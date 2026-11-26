@@ -6,9 +6,7 @@
 -- Stand: vorbereitet für den Umstieg. Die App arbeitet im Prototyp noch mit dem Browser-Speicher;
 -- die TypeScript-Typen und Umwandlungen dazu stehen in src/lib/assetDb.ts.
 --
--- ANNAHME (bitte an euer Login-Modell anpassen): Es gibt eine Tabelle public.memberships
---   (user_id uuid → auth.users, org_id uuid, level text in 'host','admin','leitung','bearbeiter','melder','leser', active boolean).
--- Diese Rechte-Stufen entsprechen denen der App (CLAUDE.md, Abschnitt 4).
+-- VORAUSSETZUNG: Migration 20261126230000_core (Firmen, Mitgliedschaften, Rechte-Hilfen, audit_log, core_harden).
 -- =====================================================================================================
 
 create extension if not exists pgcrypto;
@@ -27,21 +25,6 @@ do $$ begin
   create type public.asset_ampel as enum ('gruen', 'gelb', 'rot');
 exception when duplicate_object then null; end $$;
 
--- ---------- Rechte-Hilfen (lesen die Mitgliedschaft der angemeldeten Person) ----------
-create or replace function public.org_level(p_org uuid) returns text
-language sql stable security definer set search_path = public as $$
-  select m.level from public.memberships m
-  where m.user_id = auth.uid() and m.org_id = p_org and m.active
-  limit 1
-$$;
-create or replace function public.is_member(p_org uuid) returns boolean
-language sql stable as $$ select public.org_level(p_org) is not null $$;
--- Defekt melden: alle außer „Nur lesen“
-create or replace function public.can_report(p_org uuid) returns boolean
-language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung','bearbeiter','melder'), false) $$;
--- Anlegen, Prüfung eintragen, Reparatur, Dokumente: Bearbeiter und höher
-create or replace function public.can_edit(p_org uuid) returns boolean
-language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung','bearbeiter'), false) $$;
 
 -- ---------- Tabelle: assets ----------
 create table if not exists public.assets (
@@ -301,3 +284,6 @@ drop policy if exists asset_files_write on storage.objects;
 create policy asset_files_write on storage.objects for insert
   with check (bucket_id = 'asset-files' and public.can_report(((storage.foldername(name))[1])::uuid));
 -- Kein UPDATE/DELETE auf Dateien: Nachweise bleiben erhalten (neue Datei = neuer Pfad)
+
+-- ---------- Härtung (AP 1a): kein DELETE/TRUNCATE für App-Rollen, Fremdschlüssel org_id → organizations ----------
+select public.core_harden(t) from unnest(array['public.assets', 'public.asset_events', 'public.asset_documents']::regclass[]) t;

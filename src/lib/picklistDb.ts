@@ -1,4 +1,4 @@
-// Supabase-Typen für die Auswahllisten (passend zu supabase/auswahllisten.sql) + Umwandlung Zeile ⇄ App.
+// Supabase-Typen für die Auswahllisten (passend zu supabase/migrations/*_auswahllisten.sql) + Umwandlung Zeile ⇄ App.
 // Beim Umstieg: lesen per select ... order by sort_order (RLS: alle Mitglieder); pflegen per insert/update (Host, Administrator,
 // QM-Leitung). Startwerte nur per RPC picklist_init – sie kommen aus src/lib/picklistDefs.ts (eine Quelle).
 // former_labels pflegt beim Umbenennen der Datenbank-Trigger selbst; das Frontend schickt nur den neuen Namen.

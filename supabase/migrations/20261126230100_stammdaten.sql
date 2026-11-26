@@ -11,21 +11,13 @@
 --   · Startwerte kommen aus dem Frontend (DEFAULT_DEPARTMENTS / DEFAULT_LOCATIONS in src/types.ts) über
 --     die RPC master_data_init – so gibt es nur eine Quelle für die Standardwerte.
 --
--- ANNAHME wie in supabase/assets.sql: Tabelle public.memberships (user_id, org_id, level, active) mit den Stufen
--- ('host','admin','leitung','bearbeiter','melder','leser'). Hilfsfunktionen identisch mit den anderen Schemas (create or replace).
+-- VORAUSSETZUNG: Migration 20261126230000_core (Firmen, Mitgliedschaften, Rechte-Hilfen, audit_log, core_harden).
 -- Rechte: Abteilungen + ERP-Name = Host/Administrator (Verwaltung), Lagerorte = Host/Administrator/QM-Leitung (Prüf-Routing-Matrix),
 -- Schichten = Host/Administrator/QM-Leitung, nur über die RPC shifts_save (Paket 3d); Dokumentarten = Host/Administrator/QM-Leitung
 -- über die RPC doc_kinds_save (Paket 3e).
 -- =====================================================================================================
 create extension if not exists pgcrypto;
 
-create or replace function public.org_level(p_org uuid) returns text
-language sql stable security definer set search_path = public as $$
-  select m.level from public.memberships m where m.user_id = auth.uid() and m.org_id = p_org and m.active limit 1
-$$;
-create or replace function public.is_member(p_org uuid) returns boolean language sql stable as $$ select public.org_level(p_org) is not null $$;
-create or replace function public.can_approve(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung'), false) $$;
-create or replace function public.can_admin(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin'), false) $$;
 
 do $$ begin create type public.storage_kind as enum ('lager', 'hochregal'); exception when duplicate_object then null; end $$;
 
@@ -108,7 +100,7 @@ create unique index if not exists shifts_name_uq on public.shifts (org_id, lower
 -- Dokument der Art existiert – das prüft vorerst das Frontend (src/lib/dokKinds.ts), in der Datenbank erst mit der
 -- Dokumententabelle (AP 1).
 alter table public.org_settings add column if not exists doc_kinds jsonb not null default '{}';
--- Paket 4a: zuletzt angewendete Branchen-Vorlage (gesetzt von template_apply in auswahllisten.sql)
+-- Paket 4a: zuletzt angewendete Branchen-Vorlage (gesetzt von template_apply in Migration auswahllisten)
 alter table public.org_settings add column if not exists industry text;
 alter table public.org_settings drop constraint if exists org_settings_industry_check;
 alter table public.org_settings add constraint org_settings_industry_check check (industry in ('metall', 'kunststoff', 'lebensmittel'));
@@ -427,3 +419,81 @@ do $$ begin
     revoke insert, update, delete on public.shifts from authenticated;
   end if;
 end $$;
+
+-- =====================================================================================================
+-- AP 1a: Firmen-Einstellungen um Zeitzone, Firmendaten und Sicherheitsregeln erweitert
+-- Firmenname = organizations.name (eine Quelle), Standort-Anschrift = sites.address; hier nur Anschrift der Firma und Claim.
+-- security: Firmen-Regeln für neue Passwörter und Abmelden bei Inaktivität (SecurityPolicy in src/types.ts ohne
+-- maxFailed/lockMin – Sperre nach Fehlversuchen übernimmt Supabase Auth). Ändern nur durch den Host.
+-- =====================================================================================================
+alter table public.org_settings add column if not exists timezone text not null default 'Europe/Vienna';
+alter table public.org_settings add column if not exists company_address text not null default '';
+alter table public.org_settings add column if not exists claim text not null default 'Alles im Blick. Alles geprüft. Alles verbessert.';
+alter table public.org_settings add column if not exists security jsonb not null default '{"minPw": 8, "sessionMin": 60, "requireMixed": true}';
+alter table public.org_settings drop constraint if exists org_settings_company_check;
+alter table public.org_settings add constraint org_settings_company_check check (char_length(company_address) <= 300 and char_length(claim) <= 120);
+
+-- NULL = gültig, sonst der erste Fehler
+create or replace function public.security_error(p jsonb) returns text
+language plpgsql immutable as $$
+begin
+  if p is null or jsonb_typeof(p) <> 'object' then return 'Sicherheitsregeln als Objekt angeben'; end if;
+  if exists (select 1 from jsonb_object_keys(p) k where k not in ('minPw', 'sessionMin', 'requireMixed')) then return 'Unbekanntes Feld in den Sicherheitsregeln'; end if;
+  if jsonb_typeof(p->'minPw') <> 'number' or (p->>'minPw')::numeric not between 8 and 64 or (p->>'minPw')::numeric % 1 <> 0 then return 'Mindestlänge Passwort: ganze Zahl 8–64'; end if;
+  if jsonb_typeof(p->'sessionMin') <> 'number' or (p->>'sessionMin')::numeric not between 5 and 720 or (p->>'sessionMin')::numeric % 1 <> 0 then return 'Abmelden nach Inaktivität: ganze Zahl 5–720 Minuten'; end if;
+  if jsonb_typeof(p->'requireMixed') <> 'boolean' then return 'Groß-/Kleinbuchstaben und Ziffer: ja oder nein'; end if;
+  return null;
+end $$;
+alter table public.org_settings drop constraint if exists org_settings_security_check;
+alter table public.org_settings add constraint org_settings_security_check check (public.security_error(security) is null);
+
+-- Zeitzone muss PostgreSQL bekannt sein (Prüfung per Trigger, weil der Katalog sich ändern kann); Sicherheitsregeln nur Host
+create or replace function public.org_settings_check() returns trigger language plpgsql as $$
+begin
+  if not exists (select 1 from pg_timezone_names where name = new.timezone) then raise exception 'Unbekannte Zeitzone %', new.timezone; end if;
+  if tg_op = 'UPDATE' and new.security is distinct from old.security and not (public.is_host(new.org_id) or public.is_operator()) then
+    raise exception 'Sicherheitsregeln ändert nur der Host';
+  end if;
+  return new;
+end $$;
+drop trigger if exists org_settings_check on public.org_settings;
+create trigger org_settings_check before insert or update on public.org_settings for each row execute function public.org_settings_check();
+
+-- Zeitzone der Firma (ohne Einstellung Europe/Vienna) – für Tages- und Schichtgrenzen in Auswertungen
+create or replace function public.org_timezone(p_org uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((select s.timezone from public.org_settings s where s.org_id = p_org), 'Europe/Vienna')
+$$;
+revoke all on function public.org_timezone(uuid) from public;
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant execute on function public.org_timezone(uuid) to authenticated; end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then grant execute on function public.org_timezone(uuid) to service_role; end if;
+end $$;
+
+-- Abteilung einer Mitgliedschaft muss es geben (Kürzel aus departments)
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'memberships_dept_fk') then
+    alter table public.memberships add constraint memberships_dept_fk foreign key (org_id, dept_code)
+      references public.departments (org_id, code) on update restrict on delete restrict;
+  end if;
+end $$;
+
+-- Gemeinsame Anzeige: zentraler Audit-Trail + Änderungsprotokoll der Stammdaten (beide unverändert gespeichert).
+-- security_invoker: es gelten die Policies beider Tabellen; zusätzlich nur Einträge zu Bereichen, die man öffnen darf.
+create or replace view public.audit_trail_v with (security_invoker = true) as
+select 'audit'::text as source, l.id, l.org_id, l.site_id, l.at, l.by_user, l.by_name, l.by_level, l.entity_type, l.entity_id, l.ref,
+       l.action, l.changes, l.text, l.hash
+from public.audit_log l
+union all
+select 'stammdaten'::text, m.id, m.org_id, null::uuid, m.at, m.by_user, m.by_name, m.by_level, m.entity, m.entity_key, m.entity_key,
+       m.action, jsonb_build_object('old', m.old_data, 'new', m.new_data),
+       case m.action when 'insert' then 'Stammdaten angelegt' else 'Stammdaten geändert' end, m.hash
+from public.master_data_log m
+where public.audit_visible(m.org_id, m.entity);
+do $$ begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then revoke all on public.audit_trail_v from anon; end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then grant select on public.audit_trail_v to authenticated; end if;
+end $$;
+
+-- ---------- Härtung (AP 1a): kein DELETE/TRUNCATE für App-Rollen, Fremdschlüssel org_id → organizations ----------
+select public.core_harden(t) from unnest(array['public.departments', 'public.storage_locations', 'public.org_settings', 'public.shifts', 'public.master_data_log']::regclass[]) t;

@@ -1,4 +1,4 @@
-// Supabase-Typen für den Asset- & Instandhaltungs-Manager (passend zu supabase/assets.sql) + Umwandlung Zeile ⇄ App.
+// Supabase-Typen für den Asset- & Instandhaltungs-Manager (passend zu supabase/migrations/*_assets.sql) + Umwandlung Zeile ⇄ App.
 // Vorbereitet für den Umstieg: Die App nutzt im Prototyp noch den Browser-Speicher. Beim Umstieg
 //   const supabase = createClient<AssetDatabase>(url, anonKey)   // nur anon/publishable Key im Frontend
 // und die Aktionen in assetStore.ts durch die RPC-Funktionen ersetzen (asset_report_defect, asset_repaired, asset_record_check).

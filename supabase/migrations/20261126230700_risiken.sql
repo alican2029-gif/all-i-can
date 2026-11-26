@@ -12,22 +12,14 @@
 --     Bewertung und Beschlüsse). Danach ist sie unveränderlich; Beschlüsse dürfen nur noch als erledigt markiert werden.
 --   * Löschen gibt es nicht: active = false bzw. closed_at (Historie bleibt).
 --
--- ANNAHME wie in supabase/assets.sql: Tabelle public.memberships (user_id, org_id, level, active) mit den Stufen der App
--- ('host','admin','leitung','bearbeiter','melder','leser'). Hilfsfunktionen identisch mit struktur.sql (create or replace).
+-- VORAUSSETZUNG: Migration 20261126230000_core (Firmen, Mitgliedschaften, Rechte-Hilfen, audit_log, core_harden).
 -- Maßnahmen liegen hier in risk_measures bzw. review_decisions. Gibt es später eine gemeinsame Maßnahmen-Tabelle (CAPA),
 -- dort ref_type 'risiko' / 'review' verwenden und diese beiden Tabellen als Ansicht darauf abbilden.
 -- =====================================================================================================
 create extension if not exists pgcrypto;
 
-create or replace function public.org_level(p_org uuid) returns text
-language sql stable security definer set search_path = public as $$
-  select m.level from public.memberships m where m.user_id = auth.uid() and m.org_id = p_org and m.active limit 1
-$$;
-create or replace function public.is_member(p_org uuid) returns boolean language sql stable as $$ select public.org_level(p_org) is not null $$;
-create or replace function public.can_edit(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung','bearbeiter'), false) $$;
-create or replace function public.can_approve(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung'), false) $$;
 -- Risiken und Managementbewertung: Melder sehen sie nicht (wie in der App), Leser lesen
-create or replace function public.can_read_risks(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung','bearbeiter','leser'), false) $$;
+create or replace function public.can_read_risks(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','freigabe','bearbeiten','lesen'), false) $$;
 
 -- ---------- Risiken & Chancen ----------
 create table if not exists public.risks (
@@ -37,9 +29,9 @@ create table if not exists public.risks (
   kind          text not null default 'risiko' check (kind in ('risiko', 'chance')),
   title         text not null check (char_length(btrim(title)) >= 5),
   description   text not null default '',
-  category      text not null,                                         -- item_key der Auswahlliste 'risikoKategorien' (auswahllisten.sql)
-  process_id    uuid,                                                  -- map_processes.id (struktur.sql), absichtlich ohne FK: Modul optional
-  asset_id      uuid,                                                  -- assets.id (assets.sql)
+  category      text not null,                                         -- item_key der Auswahlliste 'risikoKategorien' (Migration auswahllisten)
+  process_id    uuid,                                                  -- map_processes.id (Migration struktur), absichtlich ohne FK: Modul optional
+  asset_id      uuid,                                                  -- assets.id (Migration assets)
   supplier      text not null default '',
   impact        smallint not null check (impact between 1 and 5),
   likelihood    smallint not null check (likelihood between 1 and 5),
@@ -82,10 +74,10 @@ create table if not exists public.risk_measures (
 );
 create index if not exists risk_measures_risk_idx on public.risk_measures (risk_id);
 
--- ---------- Kategorie = Eintrag der Auswahlliste (auswahllisten.sql, Paket 3a) ----------
+-- ---------- Kategorie = Eintrag der Auswahlliste (Migration auswahllisten, Paket 3a) ----------
 -- Gespeichert wird die feste item_key (z. B. 'risikoKategorien:maschine'). Neu gewählt werden dürfen nur aktive Einträge;
 -- bestehende Datensätze behalten ihre Kategorie auch dann, wenn sie später deaktiviert wird. Argument: Listenschlüssel.
--- Identisch in risiken.sql und schulungen.sql (create or replace).
+-- Identisch in den Migrationen risiken und schulungen (create or replace).
 create or replace function public.category_guard() returns trigger language plpgsql as $$
 begin
   if split_part(new.category, ':', 1) <> tg_argv[0] then
@@ -370,3 +362,6 @@ do $$ begin
     revoke delete on public.risks, public.risk_measures, public.management_reviews, public.review_decisions from authenticated;
   end if;
 end $$;
+
+-- ---------- Härtung (AP 1a): kein DELETE/TRUNCATE für App-Rollen, Fremdschlüssel org_id → organizations ----------
+select public.core_harden(t) from unnest(array['public.risks', 'public.risk_measures', 'public.management_reviews', 'public.review_decisions']::regclass[]) t;

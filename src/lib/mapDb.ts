@@ -1,4 +1,4 @@
-// Supabase-Typen für Prozesslandkarte & Organigramm (passend zu supabase/struktur.sql) + Umwandlung Zeile ⇄ App.
+// Supabase-Typen für Prozesslandkarte & Organigramm (passend zu supabase/migrations/*_struktur.sql) + Umwandlung Zeile ⇄ App.
 // Beim Umstieg: lesen per select (RLS: alle Mitglieder), schreiben per insert/update (Bearbeiter+),
 // Freigabe nur über RPC map_release, KI-Vorlage über RPC map_apply_template (eine Transaktion).
 // Hinweis: Die Server-Prüfsumme (map_structure_hash, über kanonisches JSON in SQL) ist eine andere Zahl als die des

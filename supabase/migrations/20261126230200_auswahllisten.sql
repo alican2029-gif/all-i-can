@@ -3,7 +3,8 @@
 -- Supabase / PostgreSQL 15+. Spiegel von PickItem / picklists in src/types.ts, Umwandlung in src/lib/picklistDb.ts,
 -- Definition der Listen und neutrale Startwerte in src/lib/picklistDefs.ts.
 --
--- VORAUSSETZUNG: supabase/stammdaten.sql ist eingespielt (Rechte-Hilfen, Änderungsprotokoll master_data_log).
+-- VORAUSSETZUNG: Migration 20261126230000_core (Firmen, Mitgliedschaften, Rechte-Hilfen, audit_log, core_harden).
+-- VORAUSSETZUNG: Migration stammdaten (Änderungsprotokoll master_data_log).
 --
 -- Grundsätze (wie im Prototyp, hier serverseitig erzwungen):
 --   · Jeder Eintrag hat eine feste item_key (= PickItem.id). Datensätze speichern den damals gewählten Text als
@@ -13,7 +14,7 @@
 --   · Ein Name ist je Liste nur einmal vergeben – auch nicht als früherer Name eines anderen Eintrags.
 --   · Merkmal 'rest' (Sammelposten) hat genau ein aktiver Eintrag; die Eskalationsstufen haben fest drei Einträge.
 --   · Risiko- und Qualifikations-Kategorien (Paket 3a): Datensätze (risks.category, skills.category) speichern nur die item_key;
---     neu gewählt werden dürfen nur aktive Einträge (Trigger category_guard in risiken.sql / schulungen.sql).
+--     neu gewählt werden dürfen nur aktive Einträge (Trigger category_guard in Migrationen risiken / schulungen).
 --   · Pflegen: Host, Administrator, QM-Leitung (can_approve). Lesen: alle Mitglieder. Jede Änderung → master_data_log.
 -- =====================================================================================================
 
@@ -127,7 +128,7 @@ end $$;
 -- Nichts wird gelöscht: jeder bisherige Eintrag einer übergebenen Liste muss enthalten sein (ggf. deaktiviert).
 -- Reihenfolge der Schritte hält die Schutzregeln ein: erst Sammelposten-Merkmal abgeben, dann anlegen/aktivieren,
 -- zuletzt deaktivieren. Mindestens ein aktiver Eintrag und genau ein Sammelposten prüfen Trigger und Index.
--- VORAUSSETZUNG: supabase/stammdaten.sql (shifts_save, org_settings.industry).
+-- VORAUSSETZUNG: Migration stammdaten (shifts_save, org_settings.industry).
 -- =====================================================================================================
 create or replace function public.template_apply(p_org uuid, p_industry text, p_lists jsonb, p_shifts jsonb, p_by_name text)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -197,3 +198,6 @@ do $$ begin
     revoke delete on public.picklist_items from authenticated;
   end if;
 end $$;
+
+-- ---------- Härtung (AP 1a): kein DELETE/TRUNCATE für App-Rollen, Fremdschlüssel org_id → organizations ----------
+select public.core_harden(t) from unnest(array['public.picklist_items']::regclass[]) t;

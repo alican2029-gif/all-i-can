@@ -1,4 +1,4 @@
-// Supabase-Typen für Risiken & Chancen und Managementbewertung (in der App zwei Werkzeuge) (passend zu supabase/risiken.sql) + Umwandlung Zeile ⇄ App.
+// Supabase-Typen für Risiken & Chancen und Managementbewertung (in der App zwei Werkzeuge) (passend zu supabase/migrations/*_risiken.sql) + Umwandlung Zeile ⇄ App.
 // Beim Umstieg: lesen über die Ansicht risks_with_status (Status wird dort berechnet, nie gespeichert), schreiben per insert/update
 // (Bearbeiter+; Akzeptanz und Stellungnahme der Geschäftsführung prüft ein Trigger auf Freigabe-Recht).
 // Freigabe der Managementbewertung NUR über RPC review_sign(p_review, p_snapshot, p_by_name) – p_snapshot = collectReviewData(…),

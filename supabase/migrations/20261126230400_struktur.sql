@@ -5,18 +5,10 @@
 -- Die Diagramme werden nie gespeichert – nur die Daten. Landkarte und Organigramm rechnet das Frontend (src/lib/mapLogic.ts).
 -- Löschen gibt es nicht: active = false (Historie bleibt). Freigaben sind unveränderlich (nur anhängen, nur per RPC).
 --
--- ANNAHME wie in supabase/assets.sql: Tabelle public.memberships (user_id, org_id, level, active) mit den Stufen der App
--- ('host','admin','leitung','bearbeiter','melder','leser'). Hilfsfunktionen sind identisch mit schulungen.sql (create or replace).
+-- VORAUSSETZUNG: Migration 20261126230000_core (Firmen, Mitgliedschaften, Rechte-Hilfen, audit_log, core_harden).
 -- =====================================================================================================
 create extension if not exists pgcrypto;
 
-create or replace function public.org_level(p_org uuid) returns text
-language sql stable security definer set search_path = public as $$
-  select m.level from public.memberships m where m.user_id = auth.uid() and m.org_id = p_org and m.active limit 1
-$$;
-create or replace function public.is_member(p_org uuid) returns boolean language sql stable as $$ select public.org_level(p_org) is not null $$;
-create or replace function public.can_edit(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung','bearbeiter'), false) $$;
-create or replace function public.can_approve(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung'), false) $$;
 
 do $$ begin create type public.map_proc_type as enum ('fuehrung', 'kern', 'unterstuetzung'); exception when duplicate_object then null; end $$;
 
@@ -277,3 +269,6 @@ do $$ begin
     revoke delete on public.org_units, public.org_roles, public.map_processes, public.map_releases from authenticated;
   end if;
 end $$;
+
+-- ---------- Härtung (AP 1a): kein DELETE/TRUNCATE für App-Rollen, Fremdschlüssel org_id → organizations ----------
+select public.core_harden(t) from unnest(array['public.org_units', 'public.org_roles', 'public.map_processes', 'public.map_releases']::regclass[]) t;

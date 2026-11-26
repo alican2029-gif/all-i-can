@@ -1,4 +1,4 @@
-// Supabase-Typen für „Schulungen & Qualifikationen“ (passend zu supabase/schulungen.sql) + Umwandlung Zeile ⇄ App.
+// Supabase-Typen für „Schulungen & Qualifikationen“ (passend zu supabase/migrations/*_schulungen.sql) + Umwandlung Zeile ⇄ App.
 // Vorbereitet für den Umstieg: Die App nutzt im Prototyp noch den Browser-Speicher. Beim Umstieg
 //   const supabase = createClient<SkillDatabase>(url, anonKey)   // nur anon/publishable Key im Frontend
 // Kontaktdaten (Telefon, E-Mail, SMS-Einwilligung) liegen getrennt in employee_contacts – nur Bearbeiter lesen sie.

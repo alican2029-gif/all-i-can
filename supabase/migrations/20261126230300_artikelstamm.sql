@@ -2,7 +2,8 @@
 -- ALL I CAN · Artikelstamm (Paket 2: Produktgruppe → Produkt → Variante) · Supabase (PostgreSQL 15+)
 -- Passend zu src/lib/articles.ts (Logik), src/lib/articleDb.ts (Typen + Mapper) und dem Werkzeug „Artikelstamm“ (#/artikel).
 --
--- VORAUSSETZUNG: supabase/stammdaten.sql ist eingespielt (Rechte-Hilfen is_member/can_approve, master_data_guard,
+-- VORAUSSETZUNG: Migration 20261126230000_core (Firmen, Mitgliedschaften, Rechte-Hilfen, audit_log, core_harden).
+-- VORAUSSETZUNG: Migration stammdaten (master_data_guard,
 -- Änderungsprotokoll master_data_log mit SHA-256-Kette; dort sind die Einträge 'product_group', 'product', 'variant' erlaubt).
 --
 -- Grundsätze (wie im Prototyp, hier serverseitig erzwungen):
@@ -84,7 +85,7 @@ create index if not exists product_variants_product_idx on public.product_varian
 -- =====================================================================================================
 -- Schutzregeln
 -- =====================================================================================================
--- Produktgruppen: Kürzel fest (master_data_guard aus stammdaten.sql), mindestens eine aktive Gruppe
+-- Produktgruppen: Kürzel fest (master_data_guard aus Migration stammdaten), mindestens eine aktive Gruppe
 drop trigger if exists product_groups_guard on public.product_groups;
 create trigger product_groups_guard before insert or update on public.product_groups for each row execute function public.master_data_guard();
 
@@ -194,3 +195,6 @@ do $$ begin
     grant select on public.article_hits to authenticated;
   end if;
 end $$;
+
+-- ---------- Härtung (AP 1a): kein DELETE/TRUNCATE für App-Rollen, Fremdschlüssel org_id → organizations ----------
+select public.core_harden(t) from unnest(array['public.product_groups', 'public.products', 'public.product_variants']::regclass[]) t;

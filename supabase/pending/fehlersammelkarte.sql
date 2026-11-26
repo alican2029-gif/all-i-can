@@ -1,3 +1,5 @@
+-- NOCH KEINE MIGRATION (AP 1, Teilschritt 1e): Diese Auswertung liest aus public.defects. Die Tabelle entsteht erst mit der
+-- Migration „qualitaet“ (1e); danach wird diese Datei als Migration direkt dahinter eingespielt.
 -- =====================================================================================================
 -- ALL I CAN · Digitale Fehlersammelkarte & Trend-Analyse · Supabase (PostgreSQL 15+)
 -- Reine Auswertung (Read-Only): gruppiert die gemeldeten Fehler nach Tag, Schicht, Ort und Fehlerart.
@@ -5,7 +7,7 @@
 --
 -- ANNAHME: Die Fehlermeldungen liegen in public.defects (Spiegel der Fehleraufnahme, Felder siehe unten).
 -- Heißt eure Tabelle anders (z. B. error_reports, quality_issues), NUR die Ansicht fsk_source anpassen.
--- VORAUSSETZUNG: supabase/auswahllisten.sql (Tabelle picklist_items) und supabase/stammdaten.sql (Tabelle shifts). error_type/location sind der Snapshot-Text der
+-- VORAUSSETZUNG: Migration auswahllisten (Tabelle picklist_items) und Migration stammdaten (Tabelle shifts). error_type/location sind der Snapshot-Text der
 -- Meldung, error_type_id/location_id die feste Eintrags-ID (PickItem.id). Gruppiert wird über den Eintrag: per ID,
 -- sonst über den heutigen oder einen früheren Namen – umbenannte Fehlerarten/-orte zählen so zusammen und
 -- erscheinen mit dem heutigen Namen. „Beim Kunden entdeckt“ kommt aus dem Merkmal 'customer' des Fehlerorts.
@@ -39,9 +41,9 @@ left join lateral public.picklist_match(d.org_id, 'fehlerarten', d.error_type, d
 left join lateral public.picklist_match(d.org_id, 'fehlerorte', d.location, d.location_id) fo on fo.id is not null
 where d.error_type is not null and d.error_type <> '';
 
--- Gruppierung in Ortszeit Wien; Schichten aus public.shifts (Paket 3d, stammdaten.sql), ohne gespeicherte Schichten die
+-- Gruppierung in der Zeitzone der Firma (org_settings.timezone, ohne Einstellung Europe/Vienna – AP 1a); Schichten aus public.shifts (Paket 3d, Migration stammdaten), ohne gespeicherte Schichten die
 -- Standardschichten Früh 6–14, Spät 14–22, Nacht 22–6. Schicht über Mitternacht: Zeit danach zählt zum Tag des Schichtbeginns.
--- VORAUSSETZUNG: supabase/stammdaten.sql (Tabelle shifts) vor dieser Datei ausführen.
+-- VORAUSSETZUNG: Migrationen core, stammdaten (shifts, org_timezone) und auswahllisten.
 create or replace function public.fsk_counts(p_org uuid, p_from date, p_to date, p_origin text default 'alle')
 returns table (day date, type text, location text, shift text, origin text, n integer, qty integer)
 language sql stable security invoker set search_path = public as $$
@@ -51,13 +53,13 @@ language sql stable security invoker set search_path = public as $$
     select v.code, v.start_min, v.end_min from (values ('frueh', 360, 840), ('spaet', 840, 1320), ('nacht', 1320, 360)) v(code, start_min, end_min)
     where not exists (select 1 from public.shifts x where x.org_id = p_org and x.active)
   ), s as (
-    select src.*, (src.created_at at time zone 'Europe/Vienna') as lt
+    select src.*, (src.created_at at time zone public.org_timezone(p_org)) as lt
     from public.fsk_source src
     where src.org_id = p_org
       and (p_origin = 'alle' or src.origin = p_origin)
       -- Puffer von einem Tag, weil Zeit nach Mitternacht zum Vortag zählen kann
-      and src.created_at >= (p_from::timestamp at time zone 'Europe/Vienna')
-      and src.created_at <  ((p_to + 2)::timestamp at time zone 'Europe/Vienna')
+      and src.created_at >= (p_from::timestamp at time zone public.org_timezone(p_org))
+      and src.created_at <  ((p_to + 2)::timestamp at time zone public.org_timezone(p_org))
   ), m as (
     select s.*, (extract(hour from s.lt) * 60 + extract(minute from s.lt))::int as mi from s
   ), k as (

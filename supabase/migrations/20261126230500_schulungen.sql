@@ -6,18 +6,12 @@
 -- Leser (z. B. Auditor) sehen Matrix und Nachweise, aber keine privaten Kontaktdaten.
 -- Nachweise (training_records) werden nie gelöscht; Status nur geplant → geschult / abgesagt.
 --
--- ANNAHME wie in supabase/assets.sql: Tabelle public.memberships (user_id, org_id, level, active) mit den Stufen der App.
+-- VORAUSSETZUNG: Migration 20261126230000_core (Firmen, Mitgliedschaften, Rechte-Hilfen, audit_log, core_harden).
 -- =====================================================================================================
 create extension if not exists pgcrypto;
 
-create or replace function public.org_level(p_org uuid) returns text
-language sql stable security definer set search_path = public as $$
-  select m.level from public.memberships m where m.user_id = auth.uid() and m.org_id = p_org and m.active limit 1
-$$;
-create or replace function public.is_member(p_org uuid) returns boolean language sql stable as $$ select public.org_level(p_org) is not null $$;
-create or replace function public.can_edit(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung','bearbeiter'), false) $$;
 -- Matrix sehen: Bearbeiter, QM-Leitung, Leser (Auswertung) – nicht Melder
-create or replace function public.can_view_skills(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','leitung','bearbeiter','leser'), false) $$;
+create or replace function public.can_view_skills(p_org uuid) returns boolean language sql stable as $$ select coalesce(public.org_level(p_org) in ('host','admin','freigabe','bearbeiten','lesen'), false) $$;
 
 do $$ begin create type public.training_status as enum ('geplant', 'geschult', 'abgesagt'); exception when duplicate_object then null; end $$;
 do $$ begin create type public.session_status as enum ('geplant', 'durchgefuehrt', 'abgesagt'); exception when duplicate_object then null; end $$;
@@ -57,7 +51,7 @@ create table if not exists public.skills (
   id              uuid primary key default gen_random_uuid(),
   org_id          uuid not null,
   name            text not null check (char_length(btrim(name)) >= 3),
-  category        text not null,                                                        -- item_key der Auswahlliste 'qualiKategorien' (auswahllisten.sql)
+  category        text not null,                                                        -- item_key der Auswahlliste 'qualiKategorien' (Migration auswahllisten)
   interval_months integer not null default 0 check (interval_months between 0 and 120),  -- 0 = einmalig
   teams           text[] not null default '{}',                                         -- '*' = alle
   onboarding_day  integer check (onboarding_day in (30, 60, 90)),
@@ -70,10 +64,10 @@ create table if not exists public.skills (
   constraint onboarding_needs_teams check (onboarding_day is null or cardinality(teams) > 0)
 );
 
--- ---------- Kategorie = Eintrag der Auswahlliste (auswahllisten.sql, Paket 3a) ----------
+-- ---------- Kategorie = Eintrag der Auswahlliste (Migration auswahllisten, Paket 3a) ----------
 -- Gespeichert wird die feste item_key (z. B. 'risikoKategorien:maschine'). Neu gewählt werden dürfen nur aktive Einträge;
 -- bestehende Datensätze behalten ihre Kategorie auch dann, wenn sie später deaktiviert wird. Argument: Listenschlüssel.
--- Identisch in risiken.sql und schulungen.sql (create or replace).
+-- Identisch in den Migrationen risiken und schulungen (create or replace).
 create or replace function public.category_guard() returns trigger language plpgsql as $$
 begin
   if split_part(new.category, ':', 1) <> tg_argv[0] then
@@ -286,3 +280,18 @@ do $$ begin
     revoke all on public.training_notifications from authenticated;
   end if;
 end $$;
+
+-- ---------- AP 1a: Mitgliedschaft ⇄ Mitarbeitende (Benutzer und Mitarbeitende über die Personalnummer verknüpft) ----------
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'employees_org_id_uq') then
+    alter table public.employees add constraint employees_org_id_uq unique (org_id, id);
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'memberships_employee_fk') then
+    alter table public.memberships add constraint memberships_employee_fk foreign key (org_id, employee_id)
+      references public.employees (org_id, id) on delete restrict;
+  end if;
+end $$;
+create unique index if not exists memberships_employee_uq on public.memberships (org_id, employee_id) where employee_id is not null and active;
+
+-- ---------- Härtung (AP 1a): kein DELETE/TRUNCATE für App-Rollen, Fremdschlüssel org_id → organizations ----------
+select public.core_harden(t) from unnest(array['public.employees', 'public.employee_contacts', 'public.skills', 'public.training_sessions', 'public.training_records', 'public.training_notifications']::regclass[]) t;

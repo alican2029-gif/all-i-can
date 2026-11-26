@@ -1,4 +1,4 @@
-// Supabase-Typen für die Stammdaten je Firma (passend zu supabase/stammdaten.sql) + Umwandlung Zeile ⇄ App.
+// Supabase-Typen für die Stammdaten je Firma (passend zu supabase/migrations/*_stammdaten.sql) + Umwandlung Zeile ⇄ App.
 // Beim Umstieg: lesen per select (RLS: alle Mitglieder), Abteilungen und ERP-Name schreiben Host/Administrator,
 // Lagerorte Host/Administrator/QM-Leitung. Startwerte einer neuen Organisation nur über RPC master_data_init –
 // die Werte kommen aus DEFAULT_DEPARTMENTS / DEFAULT_LOCATIONS (src/types.ts), damit es nur eine Quelle gibt.

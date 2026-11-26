@@ -48,14 +48,14 @@ Datenbasis: Kundenreklamationen in Modul 1 (Herkunft „Kundenreklamation“, Pr
 - **Claude-Anbindung:** `app/api/generate-review/route.ts` ruft die Anthropic Messages API per `fetch` auf (kein `@anthropic-ai/sdk` nötig; die SDK-Variante steht als Kommentar in der Datei). Einrichten: in `.env.local` `ANTHROPIC_API_KEY=` setzen (optional `REVIEW_MODEL=`), Server neu starten. **Nie** als `NEXT_PUBLIC_…` und nie im Browser. Ohne Schlüssel antwortet die Route mit 501 und die App nimmt die eingebauten Regeln. Ist in der Verwaltung Ollama oder n8n eingestellt, geht die Anfrage dorthin (Aktion `review_summary`, n8n-Vorlage erweitert).
 - **Zahlen-Prüfung:** Jede Zahl im KI-Text wird gegen die Kennzahlen geprüft; nicht belegte Zahlen werden rot markiert und beim Übernehmen im Audit-Trail vermerkt.
 - **Schutz der Route im Prototyp:** nur gleicher Ursprung, 10 Anfragen je 10 Minuten je IP, Größenlimit. Das ersetzt keine Anmeldung – beim Umstieg auf Supabase Auth das Zugriffstoken in der Route prüfen (mindestens „Bearbeiten“).
-- Supabase: `supabase/risiken.sql` ausführen (Tabellen, Ansicht `risks_with_status`, Trigger, RPC `review_sign`, RLS). Typen in `src/lib/riskDb.ts`.
+- Supabase: Migration `risiken` (Tabellen, Ansicht `risks_with_status`, Trigger, RPC `review_sign`, RLS). Typen in `src/lib/riskDb.ts`.
 - Datenschutz: Abschnitt 9 der Datenschutzerklärung nennt die Übermittlung der Kennzahlen an Anthropic – Empfänger und Rechtsgrundlage sind `[PLATZHALTER]` und vor dem Einschalten zu klären (keine Rechtsberatung durch die App).
 
 ## Prozesslandkarte & Organigramm – neu
 - „Managementsystem → Prozesslandkarte & Organigramm“ (`#/struktur`): Prozesse und Rollen eintragen – Landkarte (Führung / Kern / Unterstützung) und Organigramm zeichnen sich selbst. Klick auf einen Prozess zeigt SOPs, Prüfkarten, Fehlermeldungen, Maßnahmen, Audits, Anlagen und Qualifikation dazu.
 - **KI-Vorlage:** Reiter „KI-Vorlage“ → Unternehmen beschreiben („Bäckerei, 12 Mitarbeiter“) → Vorschlag als Entwurf → „Prüfen & übernehmen“. Ohne KI-Anbindung arbeiten eingebaute Branchen-Vorlagen; mit Ollama oder n8n (Aktion `map_build`, Workflow-Vorlage erweitert) schreibt die KI, die App prüft das Ergebnis mit denselben Regeln.
 - Freigabe durch die QM-Leitung friert den Stand mit SHA-256 ein; danach ist jede Änderung wieder Entwurf.
-- Supabase: `supabase/struktur.sql` ausführen (Tabellen, RLS, RPC `map_release`/`map_apply_template`). Typen in `src/lib/mapDb.ts`.
+- Supabase: Migration `struktur` (Tabellen, RLS, RPC `map_release`/`map_apply_template`). Typen in `src/lib/mapDb.ts`.
 
 ### Später auf React Flow umsteigen
 React Flow ist nicht installiert (die App kommt ohne Fremd-Bibliotheken aus). Die Layout-Funktionen liefern aber schon das Datenformat von React Flow. Umstieg ohne Änderung der Logik:
@@ -79,7 +79,7 @@ Die eigenen Knoten-Komponenten (`ProcNode` …) können die SVG-Formen aus `comp
 - „Managementsystem → Schulungen & Qualifikationen“ (`#/schulungen`): **Kompetenzmatrix** (Mitarbeiter × Qualifikation, nur Ampel-Symbole: grün gültig, gelb läuft in ≤ 30 Tagen ab, rot fehlt/abgelaufen, grau nicht relevant), **Mitarbeiter-Akte** als Seitenleiste (Kopf, 90-Tage-Einarbeitung mit Tag 30/60/90, Qualifikationen, Historie) und **Schulungs-Planer** (Qualifikation wählen, Personen per Vorschlag, Termin; `.ics`-Download; „Durchgeführt“ trägt Nachweise ein).
 - Beispieldaten: 13 Personen in Zuschnitt, Montage, QS und Verpackung, davon 3 in der Einarbeitung. Telefonnummern sind Platzhalter (`+43 000 …`), E-Mails `@example.com`.
 - Kalender: eigener Generator nach RFC 5545 (`src/lib/ics.ts`, kein npm-Paket nötig) – Zeiten in UTC aus Europe/Vienna, Erinnerung 1 Tag und 1 Stunde vorher. Server-Variante: `POST /api/training-ics` mit `{ events: [...] }`.
-- Supabase: `supabase/schulungen.sql` (Tabellen `employees`, `employee_contacts` – Kontaktdaten getrennt, nur Bearbeiter –, `skills`, `training_sessions`, `training_records` (nicht lösch-/änderbar nach Abschluss), `training_notifications`; Ansicht `training_matrix`; RLS auf jeder Tabelle). Typen in `src/lib/skillDb.ts`.
+- Supabase: Migration `schulungen` (Tabellen `employees`, `employee_contacts` – Kontaktdaten getrennt, nur Bearbeiter –, `skills`, `training_sessions`, `training_records` (nicht lösch-/änderbar nach Abschluss), `training_notifications`; Ansicht `training_matrix`; RLS auf jeder Tabelle). Typen in `src/lib/skillDb.ts`.
 
 ### Erinnerungen per E-Mail/SMS einrichten
 `/api/notify-training` hat zwei Wege:
@@ -87,7 +87,7 @@ Die eigenen Knoten-Komponenten (`ProcNode` …) können die SVG-Formen aus `comp
 - **GET** = täglicher Versand, nur mit `Authorization: Bearer <CRON_SECRET>`. Liest die fälligen Nachrichten selbst aus Supabase (`training_due_notifications()`), verschickt sie über Resend/Twilio und protokolliert jede (kein Doppelversand). `?dry=1` zeigt nur an.
 
 1. `.env.example` nach `.env.local` kopieren und ausfüllen (nur auf dem Server, nie `NEXT_PUBLIC_…`). Fehlt ein Dienst, wird dieser Kanal übersprungen.
-2. `supabase/schulungen.sql` im Supabase-SQL-Editor ausführen.
+2. Migrationen einspielen (`supabase db push`, siehe Abschnitt „Datenbank (Supabase)“).
 3. Cron einrichten, z. B. täglich 06:30 – Vercel (`vercel.json`): `{ "crons": [{ "path": "/api/notify-training", "schedule": "30 5 * * *" }] }` (UTC; Vercel schickt `CRON_SECRET` automatisch mit). Eigener Server:
    `30 6 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://<eure-adresse>/api/notify-training`
 4. Erst mit `?dry=1` testen.
@@ -97,14 +97,14 @@ SMS gehen nur an Personen mit vermerkter Einwilligung („SMS erlaubt“), sonst
 ## Fehlersammelkarte & Trend-Analyse – neu
 - „Überblick → Fehlersammelkarte“ (`#/fsk`): reine Auswertung aller Fehlermeldungen – Farbkarte Fehlerart × Tag/Schicht/Fehlerort, Trendkurve (14 Tage) je Fehlerart, Trend-Warnung bei mehr als +50 % gegenüber dem 30-Tage-Schnitt.
 - Zum Ausprobieren gibt es Beispieldaten mit einem eingebauten Ausreißer („Beispieldaten ansehen“). Sie werden nie gespeichert.
-- Supabase: `supabase/fehlersammelkarte.sql` ausführen; heißt eure Fehlertabelle nicht `defects`, nur die Ansicht `fsk_source` oben in der Datei anpassen.
+- Supabase: `supabase/pending/fehlersammelkarte.sql` – wird erst mit AP 1e (Tabelle `defects`) zur Migration; rechnet in der Zeitzone der Firma (`org_settings.timezone`).
 - Recharts ist im Projekt nicht installiert; die Kurven sind schlanke SVGs. Wer Recharts später für andere Diagramme nachinstalliert (`npm install recharts`), muss hier nichts ändern.
 
 ## Anlagen und Prüfmittel (zwei Werkzeuge, ein Register)
 - „Tagesgeschäft → Anlagen“ (`#/anlagen`, Maschinen/Instandhaltung) und „Tagesgeschäft → Prüfmittel“ (`#/pruefmittel`, Kalibrierung): gemeinsames Register, je Werkzeug eigene Liste mit Ampel. Suche oder **QR scannen** (Chrome/Edge am Android-Tablet direkt; am iPhone den QR-Code mit der Kamera-App öffnen – der Link führt direkt auf das Gerät).
 - **QR-Etiketten** direkt aus der App: „Anlagen → QR-Etiketten“ bzw. „Prüfmittel → QR-Etiketten“ (oder „Etikett drucken“ beim Gerät). Formate: Etikettendrucker 50×30 / 62×40 mm, A4-Bögen 3×8 und 2×4. Wichtig: Als Adresse die Netzwerk-Adresse eintragen, unter der Handys die App erreichen (z. B. `http://192.168.x.x:3001/` nach `npm run handy`, später die Server-Adresse) – „localhost“ funktioniert am Handy nicht. Beim Drucken „100 % / tatsächliche Größe“ wählen.
 - **Defekt melden** sperrt sofort (Rot). **Prüfung eintragen** braucht das Protokoll und setzt die nächste Fälligkeit aus dem Intervall. Prüfmittel bleiben nach einer Reparatur gesperrt, bis eine Prüfung i.O. eingetragen ist.
-- Supabase: `supabase/assets.sql` im SQL-Editor ausführen (vorher die Tabelle `memberships` an euer Login-Modell anpassen, siehe Kopf der Datei). Typen in `src/lib/assetDb.ts`. Getestet gegen PostgreSQL 16 mit nachgebildetem Supabase-Login.
+- Supabase: Migration `assets`. Typen in `src/lib/assetDb.ts`. Getestet gegen PostgreSQL 16 mit nachgebildetem Supabase-Login.
 
 ## Prüfkarten: Teams, Arbeitsplätze, Prüfergebnisse – neu
 - „Dokumente → Prüfkarten nach Arbeitsplatz“: Filter nach Produktionsteam und Arbeitsplatz/Montageplatz, Arbeitsplätze als Stammdaten (keine Tippfehler-Dubletten).
@@ -161,6 +161,16 @@ Hinweis: Jedes Gerät hat (noch) eigene Daten und eigene Konten – am Handy bei
 4. Im Frontend **nur den anon/publishable Key**; der `service_role`-Key gehört ausschließlich auf den Server bzw. in n8n.
 5. Region EU wählen, Auftragsverarbeitungsvertrag abschließen, Datenschutzerklärung (Abschnitt Hosting) ergänzen.
 6. Audit-Trail serverseitig schreiben (Append-only, kein UPDATE/DELETE per Policy).
+
+## Datenbank (Supabase)
+
+Alle Schemas liegen als Migrationen in `supabase/migrations/` (Supabase CLI) und werden in dieser Reihenfolge eingespielt:
+`core` → `stammdaten` → `auswahllisten` → `artikelstamm` → `struktur` → `schulungen` → `assets` → `risiken`.
+
+- **core (AP 1a):** Firmen (`organizations`), Standorte (`sites`, genau ein Hauptstandort, in AP 1 nur Filter), Mitgliedschaften (`memberships` = Benutzer ⇄ Firma mit Rechte-Stufe `host · admin · freigabe · bearbeiten · begrenzt · lesen` und Bereichs-Einschränkung), feste Bereichsliste `app_areas` (wie `ACCESS` in `src/lib/perm.ts` – bei Änderung dort auch hier anpassen), alle Rechte-Hilfen (`is_member`, `can_report`, `can_edit`, `can_approve`, `can_admin`, `is_host`, `area_allowed`), zentraler Audit-Trail `audit_log` (SHA-256-Kette je Firma, Trigger `audit_row`, RPC `audit_event`, Prüfung `audit_verify`), Nummernkreise (`next_number`, `counter_raise`) und Bausteine (`no_delete`, `freeze_when`, `core_harden`). DELETE und TRUNCATE sind für die App-Rollen entzogen, jede Tabelle mit `org_id` hat einen Fremdschlüssel auf `organizations`.
+- **Neue Firma:** nur der Betreiber über `org_create(...)` (nur `service_role`, später Server-Route). Host-Rolle nur per `host_transfer`. Gemeinsame Anzeige von Audit-Trail und Stammdaten-Protokoll: Ansicht `audit_trail_v` (gefiltert nach Bereich).
+- **Einspielen ins Cloud-Projekt (EU/Frankfurt):** einmalig `supabase init` (legt `supabase/config.toml` an, Migrationen bleiben) und `supabase link --project-ref <ref>`, danach `supabase db push`. Das Datenbank-Passwort fragt die CLI selbst ab – nicht in Dateien oder Chats ablegen.
+- **Tests:** `supabase/tests/run.sh` (lokaler PostgreSQL 16 mit nachgebildetem Supabase-Login und -Storage): Neuinstallation, zweiter Lauf, Verhaltenstests zu Stufen, Bereichen, Standorten, Host-Übertragung, Lösch-/Leersperre, Nummernkreisen, Audit-Kette (parallel, andere Zeitzone, Manipulation).
 
 ## KI über n8n (echte KI statt Simulation)
 

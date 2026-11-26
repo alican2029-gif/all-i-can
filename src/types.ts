@@ -850,7 +850,7 @@ export interface ProcFlow { roles: ProcRole[]; nodes: ProcNode[]; edges: ProcEdg
 
 // =====================================================================================================
 // Asset- & Instandhaltungs-Manager: Maschinen und Prüfmittel in einer gemeinsamen Struktur
-// (Spiegel der Supabase-Tabellen assets / asset_events / asset_documents, siehe supabase/assets.sql)
+// (Spiegel der Supabase-Tabellen assets / asset_events / asset_documents, siehe supabase/migrations/*_assets.sql)
 // =====================================================================================================
 export type AssetKind = 'maschine' | 'pruefmittel';
 /** Grün = freigegeben · Gelb = Prüfung/Wartung fällig · Rot = gesperrt/defekt – wird aus Sperre und Fälligkeit berechnet */
@@ -912,7 +912,7 @@ export interface AssetDoc { id: string; assetId: string; title: string; kind: As
 
 // =====================================================================================================
 // Schulungen & Qualifikationen (Kompetenzmatrix, 90-Tage-Onboarding, Schulungs-Planer)
-// Spiegel der Supabase-Tabellen employees / skills / training_records / training_sessions (supabase/schulungen.sql)
+// Spiegel der Supabase-Tabellen employees / skills / training_records / training_sessions (supabase/migrations/*_schulungen.sql)
 // =====================================================================================================
 /** Feste id eines Eintrags der Auswahlliste „Qualifikations-Kategorien“ (z. B. „qualiKategorien:maschine“) – Name über src/lib/picklists.ts */
 export type SkillCategory = string;

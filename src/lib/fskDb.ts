@@ -1,5 +1,5 @@
 // Supabase-Anbindung der Fehlersammelkarte (vorbereitet, im Prototyp nicht aktiv – dort kommen die Zeilen aus rowsFromDefects).
-// Die Datenbank gruppiert (supabase/fehlersammelkarte.sql, Funktion fsk_counts), das Frontend rechnet nur noch Matrix, Trend und Warnungen.
+// Die Datenbank gruppiert (supabase/pending/fehlersammelkarte.sql, Funktion fsk_counts), das Frontend rechnet nur noch Matrix, Trend und Warnungen.
 //
 // Beispiel beim Umstieg (supabase-js, nur anon/publishable Key im Frontend):
 //   const from = addDaysISO(todayISO(), -36);                 // 7 Tage + 30 Tage Basis für die Trend-Warnungen

@@ -1,4 +1,4 @@
-// Supabase-Typen für den Artikelstamm (passend zu supabase/artikelstamm.sql) + Umwandlung Zeile ⇄ App.
+// Supabase-Typen für den Artikelstamm (passend zu supabase/migrations/*_artikelstamm.sql) + Umwandlung Zeile ⇄ App.
 // Beim Umstieg (AP 1): lesen per select (RLS: alle Mitglieder), pflegen per insert/update (Host, Administrator, QM-Leitung).
 // Löschen gibt es nicht. Die Eindeutigkeit der Artikelnummer über Produkte und Varianten prüft der Trigger article_guard.
 // product_key / variant_key sind die ids aus dem Frontend (p-… / v-…) – Datensätze verweisen über ArticleRef darauf.
