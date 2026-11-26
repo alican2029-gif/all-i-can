@@ -1,0 +1,123 @@
+import type { AccessLevel, Role } from '../types';
+import { getState, useStore } from './store';
+
+export type Area = 'start' | 'dashboard' | 'fehler' | 'pruefmittel' | 'termine' | 'normen' | 'fehlerbilder' | 'pruefregeln' | 'analyse' | '8d' | 'fmea' | 'capa' | 'pruef' | 'mass' | 'pareto' | 'einstellungen' | 'sfm' | 'audit' | 'aufgaben' | 'projekte' | 'dokumente' | 'karten' | 'anlagen' | 'fsk' | 'schulungen' | 'struktur' | 'risiken' | 'managementbewertung' | 'verwaltung' | 'profil' | 'auswahllisten' | 'artikel';
+
+const ACCESS: Record<Role, Area[]> = {
+  melder: ['aufgaben', 'fehler', 'sfm', 'pruef', 'dokumente', 'karten', 'anlagen', 'pruefmittel', 'struktur'],
+  bearbeiter: ['dashboard', 'fsk', 'schulungen', 'struktur', 'risiken', 'managementbewertung', 'aufgaben', 'projekte', 'audit', 'fehler', 'sfm', 'analyse', '8d', 'fmea', 'pareto', 'capa', 'pruef', 'mass', 'dokumente', 'karten', 'anlagen', 'pruefmittel', 'termine', 'normen', 'fehlerbilder', 'pruefregeln', 'einstellungen', 'auswahllisten', 'artikel'],
+  leitung: ['dashboard', 'fsk', 'schulungen', 'struktur', 'risiken', 'managementbewertung', 'aufgaben', 'projekte', 'audit', 'fehler', 'sfm', 'analyse', '8d', 'fmea', 'pareto', 'capa', 'pruef', 'mass', 'dokumente', 'karten', 'anlagen', 'pruefmittel', 'termine', 'normen', 'fehlerbilder', 'pruefregeln', 'einstellungen', 'auswahllisten', 'artikel'],
+  leser: ['dashboard', 'fsk', 'schulungen', 'struktur', 'risiken', 'managementbewertung', 'projekte', 'audit', 'sfm', '8d', 'fmea', 'pareto', 'pruef', 'mass', 'dokumente', 'karten', 'anlagen', 'pruefmittel', 'termine', 'normen', 'fehlerbilder', 'pruefregeln', 'artikel'],
+};
+
+/** Fachliche Freigabe nach Rechte-Stufe, dazu persönliche Bereichs-Einschränkung und Verwaltung nur für Host/Admin */
+export const canAccess = (role: Role, area: Area) => {
+  const s = getState();
+  if (area === 'profil' || area === 'start') return !!s.userLevel;
+  if (area === 'verwaltung') return s.userLevel === 'host' || s.userLevel === 'admin';
+  if (!ACCESS[role].includes(area)) return false;
+  // Prüfkarten an der Maschine sind gültige Dokumente: wer Dokumente sehen darf, darf auch die Werker-Ansicht öffnen
+  return !s.allowedAreas || s.allowedAreas.includes(area) || area === 'aufgaben' || (area === 'karten' && s.allowedAreas.includes('dokumente'));
+};
+/** Alle Bereiche, die eine Rechte-Stufe grundsätzlich sehen darf (für die Bereichs-Auswahl in der Verwaltung) */
+export const areasForRole = (role: Role) => ACCESS[role].filter((a) => a !== 'einstellungen');
+export const AREA_LABEL: Record<Area, string> = { start: 'Start', dashboard: 'Kennzahlen', aufgaben: 'Meine Aufgaben', pareto: 'Produkt-Pareto', fehler: 'Fehleraufnahme', sfm: 'Shopfloor-Meeting', pruef: 'Prüf-Routing', mass: 'Maßprotokoll & Normen', analyse: '5W & Ishikawa', '8d': '8D-Reports', capa: 'Maßnahmen-Cockpit', fmea: 'FMEA-Ordner', projekte: 'Projekte', audit: 'Audits', termine: 'Termine & Fristen', dokumente: 'Dokumente', karten: 'Prüfkarten an der Maschine', anlagen: 'Anlagen', pruefmittel: 'Prüfmittel', normen: 'Normen-Cockpit', fehlerbilder: 'Fehlerbild-Katalog', pruefregeln: 'Prüfregeln & Lagerplätze', fsk: 'Fehlersammelkarte', schulungen: 'Schulungen & Qualifikationen', struktur: 'Prozesslandkarte & Organigramm', risiken: 'Risiken & Chancen', managementbewertung: 'Managementbewertung', einstellungen: 'Einstellungen', verwaltung: 'Verwaltung', profil: 'Mein Profil', auswahllisten: 'Auswahllisten', artikel: 'Artikelstamm' };
+export const homeFor = (_role: Role): string => '/start';
+
+export interface Perm {
+  role: Role;
+  level: AccessLevel | undefined;
+  /** Benutzer, Rechte, Unternehmen, Integrationen verwalten (Host, Administrator) */
+  manageUsers: boolean;
+  /** Sicherheitsrichtlinie, Host-Übertragung, Datensicherung einspielen (nur Host) */
+  isHost: boolean;
+  createDefect: boolean;
+  editDefect: boolean; // Bearbeiter/Leitung (Melder nur eigene, solange offen – siehe Fehler.tsx)
+  editAnalysis: boolean;
+  edit8D: boolean;
+  editFmea: boolean;
+  editCapa: boolean;
+  /** Shopfloor-OPL: Punkte einbringen (alle außer Leser) bzw. Maßnahmen festlegen, Meeting moderieren, schließen */
+  raiseSfm: boolean;
+  /** Audits planen, durchführen, Bericht einreichen (Bearbeiter) – Freigabe, Auditprogramm-Termine: QM-Leitung */
+  editAudit: boolean;
+  /** Projekte anlegen und bearbeiten (Bearbeiter, QM-Leitung); A-Gates, Lasten-/Pflichtenheft-Freigabe nur QM-Leitung */
+  editProject: boolean;
+  editSfm: boolean;
+  /** Dokumentenlenkung: Dokumente anlegen, Revisionen bearbeiten und einreichen (Bearbeiter, QM-Leitung) – Freigabe und Zurückziehen nur QM-Leitung */
+  editDok: boolean;
+  submit: boolean; // zur Prüfung einreichen
+  approve: boolean; // freigeben
+  editSettings: boolean;
+  seeOnlyReleased: boolean;
+  seeOnlyOwn: boolean;
+}
+
+export const permsFor = (role: Role, level?: AccessLevel): Perm => ({
+  role,
+  level,
+  manageUsers: level === 'host' || level === 'admin',
+  isHost: level === 'host',
+  createDefect: role !== 'leser',
+  editDefect: role === 'bearbeiter' || role === 'leitung',
+  editAnalysis: role === 'bearbeiter' || role === 'leitung',
+  edit8D: role === 'bearbeiter' || role === 'leitung',
+  editFmea: role === 'bearbeiter' || role === 'leitung',
+  editCapa: role === 'bearbeiter' || role === 'leitung',
+  raiseSfm: role !== 'leser',
+  editAudit: role === 'bearbeiter' || role === 'leitung',
+  editProject: role === 'bearbeiter' || role === 'leitung',
+  editSfm: role === 'bearbeiter' || role === 'leitung',
+  editDok: role === 'bearbeiter' || role === 'leitung',
+  submit: role === 'bearbeiter' || role === 'leitung',
+  approve: role === 'leitung',
+  editSettings: level === 'host' || level === 'admin',
+  seeOnlyReleased: role === 'leser',
+  seeOnlyOwn: role === 'melder',
+});
+
+export const usePerm = (): Perm => { const role = useStore((s) => s.role); const level = useStore((s) => s.userLevel); return permsFor(role, level); };
+
+export const MATRIX: { recht: string; melder: boolean; bearbeiter: boolean; leitung: boolean; leser: boolean }[] = [
+  { recht: 'Fehler & Fotos erfassen (Modul 1)', melder: true, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Nur eigene Meldungen sehen', melder: true, bearbeiter: false, leitung: false, leser: false },
+  { recht: 'Alle Meldungen ansehen & ergänzen', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: '5W / Ishikawa bearbeiten (Modul 2)', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: '8D-Entwürfe bearbeiten (Modul 3)', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'FMEA bearbeiten (Modul 4)', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Shopfloor-OPL: Punkt einbringen, eigene Sofortmaßnahme abhaken', melder: true, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Shopfloor-Meeting moderieren, Maßnahmen festlegen, Punkte schließen / eskalieren', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Audits planen, durchführen, Feststellungen & Bericht erstellen', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Auditbericht freigeben (SHA-256), Feststellungen schließen', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'Freigegebene Auditberichte lesen', melder: false, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Projekte anlegen, Benchmark, Recherchen, Lasten-/Pflichtenheft, Plan bearbeiten', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Lasten-/Pflichtenheft freigeben, Phasen-Gates von A-Projekten entscheiden', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'Gültige Dokumente lesen, herunterladen, Lesebestätigung geben', melder: true, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Prüfkarten an der Maschine ansehen (Werker-Ansicht), neue Fassung bestätigen', melder: true, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Kompetenzmatrix & Mitarbeiter-Akten ansehen', melder: false, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Prozesslandkarte & Organigramm ansehen', melder: true, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Prozesse, Rollen und Abteilungen pflegen, KI-Vorlage übernehmen', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Prozesslandkarte & Organigramm freigeben (SHA-256)', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'Risiken & Chancen (Risikomatrix) ansehen', melder: false, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Risiken/Chancen anlegen, Maßnahmen und Wirksamkeit eintragen', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Risiko akzeptieren', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'Managementbewertung ansehen', melder: false, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Managementbewertung vorbereiten (KI-Analyse, Themen, Beschlüsse)', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Managementbewertung als Geschäftsführung freigeben (SHA-256)', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'Schulungen planen, Teilnahme/Wirksamkeit eintragen, Mitarbeiter & Qualifikationen pflegen', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Fehlersammelkarte & Trend-Warnungen ansehen (nur Auswertung)', melder: false, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Anlagen und Prüfmittel ansehen, Defekt melden (sperrt sofort)', melder: true, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Anlagen und Prüfmittel anlegen, Wartung/Kalibrierung mit Protokoll eintragen, Reparatur bestätigen, Dokumente hochladen', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Dokumente anlegen, neue Revision bearbeiten, zur Prüfung einreichen', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Dokumente freigeben (SHA-256), zurückziehen, Überprüfung bestätigen', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'Archiv (ersetzte Revisionen, zurückgezogene Dokumente) einsehen', melder: false, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Meine Aufgaben (persönliche OPL) sehen und abhaken', melder: true, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Maßnahmen-Cockpit bedienen (Modul 5)', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: '8D / FMEA auf „Freigegeben“ setzen', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'Freigegebene 8D & Auswertungen lesen', melder: false, bearbeiter: true, leitung: true, leser: true },
+  { recht: 'Prüfaufträge anlegen / ERP-Import (Modul 6)', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Wareneingang buchen, Prüfling liefern, umbuchen (je Abteilung)', melder: true, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Prüfentscheidung i.O. / n.i.O., Maßprotokoll (Modul 7)', melder: false, bearbeiter: true, leitung: true, leser: false },
+  { recht: 'Sonderfreigabe trotz NON-CONFORM, Normen-Cockpit, Prüfregeln & Lagerplätze ändern', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'n8n-Webhook-URL ändern', melder: false, bearbeiter: false, leitung: true, leser: false },
+];

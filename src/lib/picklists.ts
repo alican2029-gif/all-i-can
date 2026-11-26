@@ -1,0 +1,166 @@
+// Auswahllisten je Firma: Lesen, Zuordnen und Pflegen.
+// Grundsatz: Datensätze behalten den damals gewählten Text (Snapshot) und – wo vorhanden – die stabile id.
+// Auswertungen gruppieren über die id; alte Datensätze ohne id werden über den Namen bzw. frühere Namen zugeordnet.
+// Pflegen dürfen Host, Administrator und QM-Leitung (Rolle „leitung“). Nichts wird gelöscht, nur deaktiviert.
+import type { AppState, Defect, PickItem, PickListKey } from '../types';
+import { PICKLIST_DEFS, defOf, defaultItems, type CatListKey } from './picklistDefs';
+import { commit, getState } from './store';
+import { toast } from './toast';
+import { uid } from './util';
+
+type PS = Pick<AppState, 'picklists'>;
+const EMPTY: PS = {};
+/** Sicher auch während der Store-Initialisierung (dann Startwerte) */
+const st = (): PS => { try { return getState() ?? EMPTY; } catch { return EMPTY; } };
+
+// Startwerte einmal erzeugen – stabile Referenzen, damit useStore-Selektoren nicht bei jedem Aufruf neu rendern
+const DEFAULTS = new Map<PickListKey, PickItem[]>();
+const defaults = (key: PickListKey) => { let d = DEFAULTS.get(key); if (!d) { d = defaultItems(key); DEFAULTS.set(key, d); } return d; };
+
+const norm = (t: string | null | undefined) => (t ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** Alle Einträge (auch deaktivierte) in der gepflegten Reihenfolge */
+export const pickItems = (key: PickListKey, s: PS = st()): PickItem[] => (s.picklists?.[key]?.length ? s.picklists[key]! : defaults(key));
+export const activeItems = (key: PickListKey, s: PS = st()) => pickItems(key, s).filter((i) => i.active);
+/** Aktive Namen für Auswahlfelder */
+export const pickLabels = (key: PickListKey, s: PS = st()) => activeItems(key, s).map((i) => i.label);
+/** Aktive Namen plus der aktuell gespeicherte Wert, falls er inzwischen umbenannt oder deaktiviert wurde */
+export const pickOptions = (key: PickListKey, current?: string | null, s: PS = st()) => {
+  const l = pickLabels(key, s);
+  return current && !l.some((x) => norm(x) === norm(current)) ? [...l, current] : l;
+};
+
+/** Eintrag zu id bzw. Text (aktueller oder früherer Name) */
+export function findItem(key: PickListKey, text?: string | null, id?: string | null, s: PS = st()): PickItem | undefined {
+  const list = pickItems(key, s);
+  if (id) { const byId = list.find((i) => i.id === id); if (byId) return byId; }
+  const t = norm(text);
+  if (!t) return undefined;
+  return list.find((i) => norm(i.label) === t) ?? list.find((i) => (i.formerLabels ?? []).some((f) => norm(f) === t));
+}
+/** Gruppierschlüssel für Auswertungen: stabile id, sonst der Text selbst (unbekannte Werte bleiben getrennt sichtbar) */
+export const pickKey = (key: PickListKey, text?: string | null, id?: string | null, s: PS = st()) =>
+  findItem(key, text, id, s)?.id ?? (norm(text) ? `text:${norm(text)}` : '');
+/** Heutiger Name eines Eintrags (für Auswertungen) – unbekannte Werte unverändert */
+export const pickLabel = (key: PickListKey, text?: string | null, id?: string | null, s: PS = st()) => findItem(key, text, id, s)?.label ?? (text ?? '');
+/** Name zu einem Gruppierschlüssel aus pickKey */
+export const labelOfKey = (key: PickListKey, k: string, s: PS = st()) => (k.startsWith('text:') ? k.slice(5) : pickItems(key, s).find((i) => i.id === k)?.label ?? k);
+/** id für den Snapshot beim Speichern */
+export const pickIdFor = (key: PickListKey, text?: string | null, s: PS = st()) => findItem(key, text, null, s)?.id;
+export const hasFlag = (key: PickListKey, flag: string, text?: string | null, id?: string | null, s: PS = st()) => !!findItem(key, text, id, s)?.flags?.includes(flag);
+/** Heutiger Name zu einem Vorschlag der Textregeln – nur wenn der Eintrag aktiv ist */
+export const activeLabelFor = (key: PickListKey, text: string, s: PS = st()) => { const i = findItem(key, text, null, s); return i?.active ? i.label : ''; };
+
+// ---------- Fehlermeldungen: Fehlerart und Fehlerort ----------
+export const defectTypeKey = (d: Pick<Defect, 'errorType' | 'errorTypeId'>, s: PS = st()) => pickKey('fehlerarten', d.errorType, d.errorTypeId, s);
+export const defectTypeLabel = (d: Pick<Defect, 'errorType' | 'errorTypeId'>, s: PS = st()) => pickLabel('fehlerarten', d.errorType, d.errorTypeId, s);
+export const defectLocKey = (d: Pick<Defect, 'location' | 'locationId'>, s: PS = st()) => pickKey('fehlerorte', d.location, d.locationId, s);
+export const defectLocLabel = (d: Pick<Defect, 'location' | 'locationId'>, s: PS = st()) => pickLabel('fehlerorte', d.location, d.locationId, s);
+export const isRestType = (d: Pick<Defect, 'errorType' | 'errorTypeId'>, s: PS = st()) => !d.errorType || hasFlag('fehlerarten', 'rest', d.errorType, d.errorTypeId, s);
+export const isCustomerLoc = (d: Pick<Defect, 'location' | 'locationId'>, s: PS = st()) => hasFlag('fehlerorte', 'customer', d.location, d.locationId, s);
+export const isLateLoc = (d: Pick<Defect, 'location' | 'locationId'>, s: PS = st()) => hasFlag('fehlerorte', 'late', d.location, d.locationId, s);
+/** Snapshot-ids passend zum Text setzen (beim Anlegen und Ändern einer Fehlermeldung) */
+export function withDefectIds<T extends Partial<Defect>>(d: T, s: PS = st()): T {
+  const out = { ...d };
+  if ('errorType' in d) out.errorTypeId = pickIdFor('fehlerarten', d.errorType, s);
+  if ('location' in d) out.locationId = pickIdFor('fehlerorte', d.location, s);
+  return out;
+}
+/** Heutiger Name des Sammelpostens („Sonstiges“) */
+export const restTypeLabel = (s: PS = st()) => pickItems('fehlerarten', s).find((i) => i.flags?.includes('rest'))?.label ?? 'Sonstiges';
+export const escalationLabel = (level: number, s: PS = st()) => (level > 0 ? pickItems('eskalation', s)[level - 1]?.label ?? `Stufe ${level}` : '');
+
+// ---------- Kategorien (Risiken, Qualifikationen): Datensätze speichern nur die feste id ----------
+/** Heutiger Name einer Kategorie – unbekannte ids unverändert (nie leer) */
+export const catLabel = (key: CatListKey, id: string | null | undefined, s: PS = st()) => (id ? pickItems(key, s).find((i) => i.id === id)?.label ?? id : '–');
+/** Auswahl im Formular: aktive Kategorien plus die gespeicherte, falls sie inzwischen deaktiviert ist */
+export const catOptions = (key: CatListKey, current?: string | null, s: PS = st()) =>
+  pickItems(key, s).filter((i) => i.active || i.id === current).map((i) => ({ value: i.id, label: i.active ? i.label : `${i.label} (deaktiviert)` }));
+/** Filter: aktive Kategorien plus deaktivierte, die noch verwendet werden */
+export const catFilter = (key: CatListKey, used: string[], s: PS = st()) => pickItems(key, s).filter((i) => i.active || used.includes(i.id));
+
+// ---------- Pflegen ----------
+export const canEditPicklists = () => getState().role === 'leitung';
+
+function save(key: PickListKey, next: PickItem[], text: string) {
+  commit((s) => ({ ...s, picklists: { ...(s.picklists ?? {}), [key]: next } }), { entityType: 'system', entityId: `picklist:${key}`, ref: `Auswahlliste ${defOf(key).title}`, text });
+}
+function guard(): boolean {
+  if (canEditPicklists()) return true;
+  toast('Auswahllisten pflegen dürfen Host, Administrator und QM-Leitung.', 'warn');
+  return false;
+}
+/** Name frei? (aktuelle und frühere Namen aller anderen Einträge) */
+function clash(list: PickItem[], label: string, exceptId?: string): PickItem | undefined {
+  const t = norm(label);
+  return list.find((i) => i.id !== exceptId && (norm(i.label) === t || (i.formerLabels ?? []).some((f) => norm(f) === t)));
+}
+
+export const actPL = {
+  add(key: PickListKey, label: string, flags: string[] = []): boolean {
+    if (!guard()) return false;
+    const def = defOf(key); const name = label.trim().replace(/\s+/g, ' ');
+    if (def.fixed) { toast(`${def.title} haben eine feste Anzahl – nur umbenennen möglich.`, 'warn'); return false; }
+    if (name.length < 2 || name.length > 80) { toast('Name: 2 bis 80 Zeichen.', 'warn'); return false; }
+    const list = pickItems(key);
+    const c = clash(list, name);
+    if (c) { toast(norm(c.label) === norm(name) ? `„${c.label}“ gibt es schon${c.active ? '' : ' (deaktiviert – dort wieder aktivieren)'}.` : `„${name}“ ist ein früherer Name von „${c.label}“ – bitte diesen Eintrag verwenden.`, 'warn'); return false; }
+    const single = (def.singleFlags ?? []).filter((f) => flags.includes(f));
+    const next = [...list.map((i) => (single.length ? { ...i, flags: (i.flags ?? []).filter((f) => !single.includes(f)) } : i)), { id: `${key}:${uid()}`, label: name, active: true, ...(flags.length ? { flags } : {}) }];
+    save(key, next, `Eintrag angelegt: „${name}“${flags.length ? ` (${flags.map((f) => def.flags?.find((x) => x.key === f)?.label ?? f).join(', ')})` : ''}`);
+    return true;
+  },
+  rename(key: PickListKey, id: string, label: string): boolean {
+    if (!guard()) return false;
+    const name = label.trim().replace(/\s+/g, ' ');
+    const list = pickItems(key); const it = list.find((i) => i.id === id);
+    if (!it) return false;
+    if (name === it.label) return true;
+    if (name.length < 2 || name.length > 80) { toast('Name: 2 bis 80 Zeichen.', 'warn'); return false; }
+    const c = clash(list, name, id);
+    if (c) { toast(`„${name}“ ist schon vergeben (${c.label}).`, 'warn'); return false; }
+    const former = Array.from(new Set([...(it.formerLabels ?? []), it.label])).filter((f) => norm(f) !== norm(name));
+    save(key, list.map((i) => (i.id === id ? { ...i, label: name, formerLabels: former } : i)),
+      `Umbenannt: „${it.label}“ → „${name}“ (bestehende Datensätze behalten ihren Text und werden weiter diesem Eintrag zugeordnet)`);
+    return true;
+  },
+  setActive(key: PickListKey, id: string, active: boolean): boolean {
+    if (!guard()) return false;
+    const def = defOf(key); const list = pickItems(key); const it = list.find((i) => i.id === id);
+    if (!it || it.active === active) return !!it;
+    if (def.fixed) { toast(`${def.title} haben eine feste Anzahl und bleiben aktiv.`, 'warn'); return false; }
+    if (!active) {
+      if (list.filter((i) => i.active && i.id !== id).length === 0) { toast('Mindestens ein Eintrag muss aktiv bleiben.', 'warn'); return false; }
+      const f = (def.singleFlags ?? []).find((x) => it.flags?.includes(x));
+      if (f) { toast(`„${it.label}“ ist der ${def.flags?.find((x) => x.key === f)?.label ?? f} – zuerst einem anderen Eintrag zuweisen.`, 'warn'); return false; }
+    }
+    save(key, list.map((i) => (i.id === id ? { ...i, active } : i)), `${active ? 'Reaktiviert' : 'Deaktiviert'}: „${it.label}“${active ? '' : ' (bleibt in bestehenden Datensätzen und Auswertungen erhalten)'}`);
+    return true;
+  },
+  move(key: PickListKey, id: string, dir: -1 | 1): boolean {
+    if (!guard()) return false;
+    const list = [...pickItems(key)]; const i = list.findIndex((x) => x.id === id); const j = i + dir;
+    if (i < 0 || j < 0 || j >= list.length) return false;
+    [list[i], list[j]] = [list[j], list[i]];
+    save(key, list, `Reihenfolge: „${list[j].label}“ ${dir < 0 ? 'nach oben' : 'nach unten'}`);
+    return true;
+  },
+  setFlag(key: PickListKey, id: string, flag: string, on: boolean): boolean {
+    if (!guard()) return false;
+    const def = defOf(key); const list = pickItems(key); const it = list.find((i) => i.id === id);
+    const fd = def.flags?.find((f) => f.key === flag);
+    if (!it || !fd) return false;
+    if (!!it.flags?.includes(flag) === on) return true;
+    const single = def.singleFlags?.includes(flag);
+    if (single && !on) { toast(`Genau ein Eintrag ist der ${fd.label} – dafür einen anderen Eintrag markieren.`, 'warn'); return false; }
+    if (single && !it.active) { toast('Nur ein aktiver Eintrag kann das sein.', 'warn'); return false; }
+    const next = list.map((i) => {
+      if (i.id === id) return { ...i, flags: on ? [...(i.flags ?? []), flag] : (i.flags ?? []).filter((f) => f !== flag) };
+      return single ? { ...i, flags: (i.flags ?? []).filter((f) => f !== flag) } : i;
+    });
+    save(key, next, `„${it.label}“: ${fd.label} ${on ? 'gesetzt' : 'entfernt'}`);
+    return true;
+  },
+};
+
+export { PICKLIST_DEFS };

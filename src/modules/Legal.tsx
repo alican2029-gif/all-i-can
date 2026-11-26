@@ -1,0 +1,174 @@
+import type { ReactNode } from 'react';
+import { LuArrowLeft } from 'react-icons/lu';
+import { LEGAL, LICENSES, isPlaceholder } from '../lib/legal';
+import { Link } from '../lib/router';
+import { LogoMark, Wordmark } from '../components/Logo';
+import { cx } from '../lib/util';
+
+export type LegalDoc = 'impressum' | 'datenschutz' | 'lizenzen';
+export const LEGAL_DOCS: LegalDoc[] = ['impressum', 'datenschutz', 'lizenzen'];
+
+/** Fußzeile mit Rechtslinks – auf der Anmeldeseite und in der App (1 Klick) */
+export function LegalFooter({ className, dark }: { className?: string; dark?: boolean }) {
+  const a = cx('underline-offset-2 hover:underline', dark ? 'text-teal-50' : 'text-slate-600 hover:text-slate-900');
+  return (
+    <footer className={cx('no-print flex flex-wrap items-center gap-x-4 gap-y-1 text-xs', dark ? 'text-teal-50' : 'text-slate-600', className)} aria-label="Rechtliches">
+      <Link to="/impressum" className={a}>Impressum</Link>
+      <Link to="/datenschutz" className={a}>Datenschutz</Link>
+      <Link to="/lizenzen" className={a}>Lizenzen</Link>
+    </footer>
+  );
+}
+
+/** Platzhalter sichtbar markieren, damit nichts unausgefüllt online geht */
+const V = ({ v }: { v: string }) => (isPlaceholder(v) ? <mark className="rounded bg-amber-100 px-1 text-amber-900">{v}</mark> : <>{v}</>);
+
+const Row = ({ k, v }: { k: string; v: string }) => (
+  <div className="grid gap-1 border-b border-slate-100 py-2 sm:grid-cols-[220px_1fr]"><dt className="font-semibold text-slate-700">{k}</dt><dd className="text-slate-900"><V v={v} /></dd></div>
+);
+
+function Sec({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="mt-8"><h2 className="mb-2 text-lg font-bold tracking-tight text-slate-900">{title}</h2><div className="space-y-2 text-[14.5px] leading-relaxed text-slate-700">{children}</div></section>;
+}
+
+/** Verarbeitung: Zweck, Daten, Rechtsgrundlage, Speicherdauer */
+function Proc({ title, zweck, daten, empfaenger, dauer, children }: { title: string; zweck: string; daten: string; empfaenger: string; dauer: string; children?: ReactNode }) {
+  const rg = '[PLATZHALTER: Rechtsgrundlage – mit Anwalt abstimmen]';
+  return (
+    <Sec title={title}>
+      {children}
+      <dl className="rounded-2xl border border-slate-200 bg-white px-4 text-sm">
+        <Row k="Zweck" v={zweck} />
+        <Row k="Daten" v={daten} />
+        <Row k="Empfänger" v={empfaenger} />
+        <Row k="Rechtsgrundlage" v={rg} />
+        <Row k="Speicherdauer" v={dauer} />
+      </dl>
+    </Sec>
+  );
+}
+
+export function LegalPage({ doc }: { doc: LegalDoc }) {
+  const back = () => { if (history.length > 1) history.back(); else location.hash = '#/'; };
+  return (
+    <div className="min-h-screen bg-[#f5f5f7]">
+      <header className="border-b border-black/5 bg-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+          <a href="#/" className="flex items-center gap-2" aria-label="ALL I CAN – zur Startseite"><LogoMark size={30} /><Wordmark className="text-base" /></a>
+          <button type="button" onClick={back} className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"><LuArrowLeft aria-hidden /> Zurück</button>
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl px-4 py-8">
+        {doc === 'impressum' && <Impressum />}
+        {doc === 'datenschutz' && <Datenschutz />}
+        {doc === 'lizenzen' && <Lizenzen />}
+        <LegalFooter className="mt-12 border-t border-slate-200 pt-4" />
+      </main>
+    </div>
+  );
+}
+
+function Impressum() {
+  return (
+    <article>
+      <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Impressum</h1>
+      <p className="mt-2 text-sm text-slate-600">Informationen gemäß § 5 ECG, § 14 UGB bzw. § 63 GewO und Offenlegung gemäß § 25 MedienG.</p>
+      <dl className="mt-6 rounded-2xl border border-slate-200 bg-white px-4 text-sm">
+        <Row k="Anbieter" v={LEGAL.anbieter} />
+        <Row k="Rechtsform" v={LEGAL.rechtsform} />
+        <Row k="Anschrift" v={LEGAL.anschrift} />
+        <Row k="E-Mail" v={LEGAL.email} />
+        <Row k="Telefon" v={LEGAL.telefon} />
+        <Row k="Firmenbuch" v={LEGAL.firmenbuch} />
+        <Row k="UID-Nummer" v={LEGAL.uid} />
+        <Row k="Unternehmensgegenstand" v={LEGAL.gegenstand} />
+        <Row k="Gewerbe / Behörde" v={LEGAL.gewerbe} />
+        <Row k="Kammer / Verband" v={LEGAL.kammer} />
+        <Row k="Vertretung" v={LEGAL.vertretung} />
+      </dl>
+      <Sec title="Offenlegung nach § 25 MedienG">
+        <dl className="rounded-2xl border border-slate-200 bg-white px-4 text-sm">
+          <Row k="Medieninhaber" v={LEGAL.medieninhaber} />
+          <Row k="Grundlegende Richtung" v={LEGAL.blattlinie} />
+        </dl>
+      </Sec>
+      <Sec title="Hinweis zu Firmendaten in Berichten">
+        <p>Organisationsname und Standort in Berichten und Ausdrucken stammen aus der Verwaltung der jeweiligen Installation und werden vom Betreiber eingetragen.</p>
+      </Sec>
+      <p className="mt-8 text-xs text-slate-600">Stand: <V v={LEGAL.stand} /></p>
+    </article>
+  );
+}
+
+function Datenschutz() {
+  return (
+    <article>
+      <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Datenschutzerklärung</h1>
+      <p className="mt-2 text-sm text-slate-600">Welche Daten diese App verarbeitet, wozu und wo sie gespeichert werden.</p>
+
+      <Sec title="Verantwortlicher">
+        <dl className="rounded-2xl border border-slate-200 bg-white px-4 text-sm">
+          <Row k="Verantwortlicher" v={LEGAL.verantwortlicher} />
+          <Row k="Datenschutzbeauftragter" v={LEGAL.dsb} />
+          <Row k="Kontakt für Anfragen" v={LEGAL.kontaktBetroffene} />
+        </dl>
+      </Sec>
+
+      <Proc title="1. Auslieferung der App (Hosting)" zweck="Bereitstellung der Web-App im Browser" daten="Technisch beim Seitenaufruf übermittelte Daten (z. B. IP-Adresse, Zeitpunkt, Browser) – abhängig vom Hoster" empfaenger={LEGAL.hosting} dauer="[PLATZHALTER: laut Hoster]" />
+
+      <Proc title="2. Speicherung im Browser (keine Cookies, kein Tracking)" zweck="Damit die App funktioniert: Arbeitsdaten, Anmeldung und Fotos auf diesem Gerät speichern" daten="Browser-Speicher „allican.qm.v1“ (alle Arbeitsdaten), „allican.session“ (Anmeldung; nur bei „angemeldet bleiben“ dauerhaft, sonst bis zum Schließen des Tabs), Datenbank „allican.files“ (Fotos und Zeichnungen), „allican.consent.speech“ (Ihre Zustimmung zur Spracheingabe)" empfaenger="Keine – die Daten verlassen das Gerät nicht, außer bei den unten genannten Funktionen" dauer="Bis zum Löschen in der App oder im Browser; Sitzung bis Abmeldung bzw. automatische Abmeldung nach Inaktivität">
+        <p>Die App setzt keine Cookies, bindet keine Analyse- oder Werbedienste ein und lädt keine Schriften oder Skripte von fremden Servern.</p>
+      </Proc>
+
+      <Proc title="3. Benutzerkonten" zweck="Anmeldung, Rechtevergabe, Zuordnung von Aufgaben" daten="Vorname, Nachname, Personalnummer, E-Mail, Telefon, Abteilung, Funktion, Standort, Rechte-Stufe; Passwort nur als gesalzener Hash" empfaenger="Administratoren dieser Installation" dauer="[PLATZHALTER: z. B. bis Austritt + Frist] – Konten werden deaktiviert statt gelöscht, damit die Historie erhalten bleibt" />
+
+      <Proc title="4. Änderungsprotokoll (Audit-Trail) und Anmeldeprotokoll" zweck="Nachvollziehbarkeit von Änderungen und Freigaben (Qualitätsmanagement), Schutz vor unbefugtem Zugriff" daten="Name und Rechte-Stufe der handelnden Person, Zeitstempel, geänderte Inhalte; An-/Abmeldungen und Fehlversuche" empfaenger="Personen mit Leserecht auf den jeweiligen Datensatz; Administratoren" dauer="[PLATZHALTER: Aufbewahrungsfrist]" />
+
+      <Proc title="5. Fachdaten (Fehlermeldungen, Fotos, Analysen, Maßnahmen, Audits, Projekte, Shopfloor, Anlagen und Prüfmittel, Termine, Prozesslandkarte & Organigramm, Risiken & Chancen, Managementbewertung)" zweck="Qualitätsmanagement und -sicherung; Instandhaltung und Prüfmittelüberwachung; Festlegung von Verantwortung und Befugnissen (ISO 9001, 5.3)" daten="Eingegebene Inhalte; können Namen von Verantwortlichen, Kontaktdaten externer Dienstleister (Name, Telefon, E-Mail), Fotos und Prüfprotokolle enthalten. Im Organigramm: Stellenbezeichnung, Name der Stelleninhaber und Vertretungen. Beim QR-Scan wird das Kamerabild nur auf dem Gerät ausgewertet und nicht gespeichert." empfaenger="Benutzer dieser Installation je nach Rechten" dauer="[PLATZHALTER: Aufbewahrungsfrist je Dokumentart]" />
+
+      <Proc title="6. Schulungen & Qualifikationen (Kompetenzmatrix, Onboarding)" zweck="Nachweis der Kompetenz (ISO 9001, Kapitel 7.2), Einsatzplanung, Einarbeitung neuer Mitarbeitender, Planung von Schulungen" daten="Vorname, Nachname, Personalnummer, Team, Funktion, Eintrittsdatum, Austrittsdatum; Schulungsnachweise (Thema, Datum, Trainer, gültig bis, Wirksamkeit, Bemerkung); Teilnahme an Schulungsterminen; optional Telefon und E-Mail für Erinnerungen und die Einwilligung zu SMS-Erinnerungen" empfaenger="Personen mit Bearbeiter-Recht und QM-Leitung; Leser (z. B. Auditor) sehen die Matrix und Nachweise, aber keine Kontaktdaten" dauer="[PLATZHALTER: Aufbewahrungsfrist für Schulungsnachweise nach Austritt] – Nachweise werden nicht gelöscht, Austritte nur deaktiviert">
+        <p>Die Matrix zeigt nur, ob eine Qualifikation gültig ist; sie bewertet keine Leistung. Kalender-Dateien (.ics) werden im Browser bzw. auf dem eigenen Server erzeugt und nur heruntergeladen.</p>
+        <p className="rounded bg-amber-50 p-2 text-amber-900">Offen für die rechtliche Prüfung: Rechtsgrundlage und Aufbewahrungsfrist der Qualifikationsdaten, ob eine Betriebsvereinbarung bzw. Zustimmung des Betriebsrats nötig ist (Erfassung von Mitarbeiterdaten in einem IT-System), und die Form der SMS-Einwilligung. [PLATZHALTER]</p>
+      </Proc>
+
+      <Proc title="7. Erinnerungen per E-Mail und SMS (nur wenn eingerichtet)" zweck="Hinweis auf ablaufende Pflicht-Qualifikationen (30 Tage vorher) und auf Schulungstermine (24 Stunden vorher)" daten="Vorname, Nachname, Telefonnummer bzw. E-Mail-Adresse, Name der Schulung bzw. Qualifikation, Datum, Uhrzeit, Ort, Trainer" empfaenger="[PLATZHALTER: E-Mail-Dienst (z. B. Resend) und SMS-Dienst (z. B. Twilio) – Sitz/Land, Auftragsverarbeitungsvertrag, Übermittlung in Drittländer]" dauer="[PLATZHALTER: laut Dienst]; in der App wird nur gespeichert, dass eine Erinnerung verschickt wurde">
+        <p>Solange die Dienste nicht eingerichtet sind, verschickt die App nichts – der Knopf in der App zeigt nur eine Vorschau. SMS gehen nur an Personen, deren Einwilligung im Mitarbeiter-Datensatz vermerkt ist; ohne Einwilligung wird höchstens eine E-Mail geschickt. Die Einwilligung kann jederzeit widerrufen werden: [PLATZHALTER: Ansprechperson].</p>
+      </Proc>
+
+      <Proc title="8. Spracheingabe (freiwillig)" zweck="Fehlerbeschreibung per Sprache statt Tippen" daten="Tonaufnahme während der Spracheingabe" empfaenger="Der Spracherkennungsdienst des verwendeten Browsers (z. B. Google bei Chrome, Apple bei Safari); eine Übermittlung in ein Land außerhalb der EU ist möglich" dauer="Liegt beim Anbieter des Browsers">
+        <p>Die Spracheingabe startet nur nach ausdrücklicher Bestätigung in der App und nur, solange das Mikrofon aktiv ist. Ohne Bestätigung wird nichts übertragen.</p>
+      </Proc>
+
+      <Proc title="9. KI-Assistent und Schnittstellen (nur wenn eingerichtet)" zweck="Textvorschläge, Zeichnungsauswertung, Prozess-Ereignisse an Fremdsysteme" daten="Inhalte des jeweiligen Formulars bzw. die hochgeladene Zeichnung" empfaenger="[PLATZHALTER: n8n-Server und ggf. KI-Anbieter, Sitz/Land, Auftragsverarbeitungsvertrag]" dauer="[PLATZHALTER: laut Empfänger]">
+        <p>Die KI-Anbindung wird in der Verwaltung gewählt. Mit „Eingebaute Simulation“ arbeitet der KI-Assistent regelbasiert im Browser und sendet nichts. Mit „Lokale KI (Ollama)“ gehen die Formularinhalte nur an das KI-Programm auf demselben Rechner und verlassen das Gerät nicht. Nur mit „n8n-Webhook“ werden Inhalte an die unten genannten Empfänger übertragen.</p>
+        <p>Managementbewertung: Ist keine KI eingestellt und auf dem Server der App ein Schlüssel für die Claude-API hinterlegt, sendet der Server der App bei „KI-Analyse starten“ ausschließlich Kennzahlen (Anzahlen, Quoten, Fehlerarten, Lieferanten- und Produktgruppennamen) – keine Namen von Mitarbeitenden – an Anthropic. Ohne Schlüssel bleibt alles in der App (eingebaute Regeln). Empfänger: [PLATZHALTER: Anthropic, Sitz/Land, Rechtsgrundlage der Übermittlung, Auftragsverarbeitungsvertrag].</p>
+      </Proc>
+
+      <Proc title="10. Exporte, Ausdrucke und Datensicherung" zweck="Weitergabe von Berichten, Sicherung der Daten" daten="Berichtsinhalte (PDF/Excel); die Datensicherung (JSON) enthält alle Daten inkl. Benutzerkonten und Passwort-Hashes" empfaenger="Wer die Datei erhält" dauer="Liegt bei der Person, die die Datei speichert" />
+
+      <Sec title="Ihre Rechte">
+        <p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch. Wenden Sie sich dazu an: <V v={LEGAL.kontaktBetroffene} />.</p>
+        <p>Sie können sich bei der Aufsichtsbehörde beschweren – in Österreich bei der Datenschutzbehörde (www.dsb.gv.at).</p>
+      </Sec>
+      <p className="mt-8 text-xs text-slate-600">Stand: <V v={LEGAL.stand} /></p>
+    </article>
+  );
+}
+
+function Lizenzen() {
+  return (
+    <article>
+      <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Lizenzen</h1>
+      <p className="mt-2 text-sm text-slate-600">Logo, App-Symbole und Beispielbilder wurden für ALL I CAN selbst erstellt. Verwendete Open-Source-Software:</p>
+      <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead><tr className="border-b text-xs uppercase tracking-wide text-slate-600"><th className="px-4 py-2">Software</th><th className="px-4 py-2">Verwendung</th><th className="px-4 py-2">Lizenz</th></tr></thead>
+          <tbody>
+            {LICENSES.map((l) => <tr key={l.name} className="border-b border-slate-100"><td className="px-4 py-2 font-semibold text-slate-900"><a href={l.url} target="_blank" rel="noreferrer noopener" className="underline-offset-2 hover:underline">{l.name}</a></td><td className="px-4 py-2 text-slate-700">{l.use}</td><td className="px-4 py-2 text-slate-700">{l.license}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-4 text-xs text-slate-600">Die vollständigen Lizenztexte liegen den jeweiligen Paketen bei (Ordner node_modules) und sind über die verlinkten Projektseiten abrufbar.</p>
+    </article>
+  );
+}

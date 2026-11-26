@@ -1,0 +1,1051 @@
+export type Role = 'melder' | 'bearbeiter' | 'leitung' | 'leser';
+export type Status = 'offen' | 'in_arbeit' | 'in_pruefung' | 'freigegeben';
+
+export const ROLE_LABEL: Record<Role, string> = {
+  melder: 'Melder',
+  bearbeiter: 'Bearbeiter',
+  leitung: 'QM-Leitung',
+  leser: 'Auditor / Leser',
+};
+
+/** Nur Startwerte der Auswahlliste (src/lib/picklistDefs.ts) – im Programm immer über src/lib/picklists.ts lesen */
+export const FEHLERARTEN = [
+  'Oberflächenfehler (Kratzer)',
+  'Maßabweichung',
+  'Beschichtungsfehler',
+  'Grat / Kantenfehler',
+  'Verformung / Verzug',
+  'Verunreinigung',
+  'Falsche Kennzeichnung',
+  'Materialfehler',
+  'Funktionsfehler (Mechanik / Antrieb)',
+  'Montagefehler',
+  'Fehlteile / Vollständigkeit',
+  'Transport- / Verpackungsschaden',
+  'Sonstiges',
+] as const;
+
+/** Nur Startwerte der Auswahlliste (src/lib/picklistDefs.ts) – im Programm immer über src/lib/picklists.ts lesen */
+export const FEHLERORTE = [
+  'Wareneingang',
+  'Zuschnitt / Sägen',
+  'Stanzerei',
+  'Umformung',
+  'Beschichtung / Lackierung',
+  'Montage',
+  'Endkontrolle',
+  'Verpackung / Versand',
+  'Kundenreklamation',
+] as const;
+
+// ---------- Auswahllisten je Firma (Verwaltung über „Auswahllisten“, Startwerte in src/lib/picklistDefs.ts) ----------
+export type PickListKey = 'fehlerarten' | 'fehlerorte' | 'sfmBereiche' | 'teams' | 'ursachen' | 'abschluss' | 'pruefling' | 'einheiten' | 'anforderungen' | 'eskalation' | 'risikoKategorien' | 'qualiKategorien';
+/** Ein Eintrag einer Auswahlliste. Die id bleibt beim Umbenennen gleich – Auswertungen gruppieren darüber. */
+export interface PickItem {
+  id: string;
+  label: string;
+  active: boolean;
+  /** Fachliche Merkmale, die die App auswertet (z. B. Fehlerort „beim Kunden entdeckt“) – je Liste definiert */
+  flags?: string[];
+  /** Frühere Namen: alte Datensätze behalten ihren Text, werden aber diesem Eintrag zugeordnet */
+  formerLabels?: string[];
+}
+
+export const M7 = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'] as const;
+export type M7Cat = (typeof M7)[number];
+
+export interface Defect {
+  id: string;
+  nr: string;
+  createdAt: string;
+  reporterRole: Role;
+  reporter: string;
+  article: string;
+  /** Verweis in den Artikelstamm (fehlt bei Freitext und Altdaten) – article behält den damaligen Text */
+  articleRef?: ArticleRef;
+  batch: string;
+  errorType: string;
+  location: string;
+  /** Stabile ID aus der Auswahlliste (Snapshot beim Speichern) – errorType/location behalten den damaligen Text */
+  errorTypeId?: string;
+  locationId?: string;
+  blocked: boolean | null;
+  qty: number | null;
+  description: string;
+  photos: string[];
+  status: Status;
+  /** Abschluss ohne 8D: sofort erledigt oder kurzer Weg (Ursache + Maßnahme) */
+  closure?: { kind: 'sofort' | 'kurz'; action: string; reason: string; by: string; at: string };
+  // --- Reklamation / Produkt-Pareto (FB-PA-01) – optional ---
+  /** intern = Produktion/Wareneingang; reklamation = Kundenreklamation */
+  origin?: 'intern' | 'reklamation';
+  /** Produktgruppen-Kürzel (z. B. GG = Getriebegehäuse) – Stammdaten je Firma */
+  productGroup?: string;
+  /** Lieferdatum der reklamierten Ware – Basis der Statistik (NICHT das Reklamationsdatum) */
+  deliveryDate?: string;
+  /** Konkretes Fehlerbild für das Pareto (z. B. „Gehäuse verkratzt“) – sonst zählt die Fehlerart */
+  fehlerbild?: string;
+  /** Kulanz bzw. Reklamation verrechnet → im Pareto getrennt ausgewiesen, nicht bewertet */
+  settlement?: '' | 'kulanz' | 'verrechnet';
+  /** Vorschlag für ein neues Fehlerbild (nicht im Katalog) – landet im Eingang der QM */
+  fehlerbildProposal?: string;
+}
+
+export type CauseEval = 'moeglich' | 'wahrscheinlich' | 'bestaetigt' | 'ausgeschlossen';
+export type CauseSide = 'auftreten' | 'nicht_entdeckt';
+export const EVAL_LABEL: Record<CauseEval, string> = { moeglich: 'Möglich (in Bewertung)', wahrscheinlich: 'Wahrscheinlich', bestaetigt: 'Bestätigt', ausgeschlossen: 'Ausgeschlossen' };
+
+export interface IshikawaCause {
+  id: string;
+  text: string;
+  likely: boolean;
+  /** Auftreten oder Nicht-Entdecken (VDA 8D) – Standard: Auftreten */
+  side?: CauseSide;
+  /** Bewertung der Ursache (Ishikawa-Bewertung) */
+  eval?: CauseEval;
+  /** Bewertungsmethode / Nachweis */
+  evidence?: string;
+  owner?: string;
+  due?: string;
+}
+
+export interface Analysis {
+  id: string;
+  defectId: string;
+  nr: string;
+  createdAt: string;
+  problem: string;
+  whys: string[]; // 5
+  rootCause: string;
+  ishikawa: Record<M7Cat, IshikawaCause[]>;
+  status: Status;
+  reportId: string | null;
+  /** Kurzer Weg: Analyse mit Maßnahme(n) abgeschlossen, ohne 8D-Report */
+  shortClosed?: { by: string; at: string };
+}
+
+export interface Measure {
+  id: string;
+  title: string;
+  owner: string;
+  due: string; // yyyy-mm-dd
+  done: boolean;
+  doneAt: string | null;
+  refType: '8d' | 'fmea' | 'pareto' | 'sfm' | 'audit' | 'analysis' | 'risiko' | 'review';
+  refId: string; // reportId | fmeaId | paretoSheetId | sfmPointId | riskId | reviewId
+  phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review';
+  createdAt: string;
+}
+
+export interface IsNotRow { is: string; not: string; diff: string; change: string }
+export type IsNotKey = 'was' | 'wo' | 'wann' | 'wieviel';
+export const ISNOT_ROWS: { key: IsNotKey; label: string; q: string; isHint: string; notHint: string }[] = [
+  { key: 'was', label: 'WAS', q: 'Welches Produkt / Prozess und welche Abweichung?', isHint: 'Welches Produkt/Prozess ist betroffen? Welche Abweichung?', notHint: 'Welche vergleichbaren Produkte/Prozesse sind NICHT betroffen?' },
+  { key: 'wo', label: 'WO', q: 'Wo am Produkt / in welchem Prozessschritt?', isHint: 'Wo am Produkt/Prozess trat die Abweichung auf?', notHint: 'Wo könnte sie noch auftreten – tut es aber nicht?' },
+  { key: 'wann', label: 'WANN', q: 'Seit wann, wie oft, welches Muster?', isHint: 'Wann trat sie zum ersten Mal auf? Systematik (einmalig, steigend, zyklisch)?', notHint: 'Wann trat sie nicht auf? Kann sie früher aufgetreten sein?' },
+  { key: 'wieviel', label: 'WIEVIEL', q: 'Anzahl, PPM, Kosten', isHint: 'Wie hoch ist die Anzahl (Menge, PPM)? Kosten bisher?', notHint: 'Mit wie vielen Ausfällen darf künftig noch gerechnet werden?' },
+];
+
+export interface EffortRow { id: string; who: string; what: string; hours: number }
+
+export interface DecisionMatrix {
+  goal: string;
+  variants: [string, string, string];
+  must: { text: string; ok: [boolean | null, boolean | null, boolean | null] }[];
+  soll: { text: string; weight: number; scores: [number, number, number] }[];
+}
+
+export type CheckState = 'offen' | 'in_arbeit' | 'erledigt' | 'nicht_noetig';
+export const D7_ITEMS = [
+  { key: 'fmea', label: 'FMEA angepasst' },
+  { key: 'prozess', label: 'Prozessbeschreibung / Arbeitsanweisung angepasst' },
+  { key: 'fehlermatrix', label: 'Fehlermatrix aktualisiert' },
+  { key: 'pruef', label: 'Prüfanweisung / Prüfplan angepasst' },
+  { key: 'transfer', label: 'Übertragbarkeit geprüft (Lessons Learned auf ähnliche Produkte)' },
+] as const;
+export type D7Key = (typeof D7_ITEMS)[number]['key'];
+export type D7Checks = Record<D7Key, { state: CheckState; note: string; owner: string }>;
+
+export interface Report8D {
+  id: string;
+  nr: string;
+  defectId: string;
+  analysisId: string;
+  createdAt: string;
+  status: Status;
+  d1Leader: string;
+  d1Team: string;
+  d1Partner: string;
+  d2Problem: string;
+  d3Containment: string;
+  d3Customer: string;
+  d4RootCause: string;
+  d6Method: string;
+  d6Result: '' | 'wirksam' | 'nicht_wirksam' | 'offen';
+  d6Date: string;
+  d7Text: string;
+  d8Text: string;
+  d8Date: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  // --- erweitert nach VDA-8D / TÜV-Schulung ---
+  title: string;
+  supplier: string;
+  sponsor: string;
+  startDate: string;
+  effort: EffortRow[];
+  isNot: Record<IsNotKey, IsNotRow>;
+  d2Gap: string;
+  d3Effect: string;
+  d3Risk: string;
+  /** Nicht-Entdeckung (technisch) */
+  d4Tun: string;
+  /** Systemische Ursache Auftreten */
+  d4Sua: string;
+  /** Systemische Ursache Nicht-Entdeckung */
+  d4Sun: string;
+  decision: DecisionMatrix;
+  d6Lifted: boolean;
+  d7Checks: D7Checks;
+  reviewPartner: string;
+  d8Understood: boolean;
+  d8Effective: boolean;
+  d8Comment: string;
+  /** 8D→FMEA: bewusst nicht übertragen (Begründung) */
+  fmeaSkip?: string;
+}
+
+export interface FmeaRow {
+  id: string;
+  nr: string;
+  step: string;
+  effect: string;
+  cause: string;
+  controls: string;
+  b: number;
+  a: number;
+  e: number;
+  measure: string;
+  owner: string;
+  due: string;
+  status: Status;
+  sourceReportId: string | null;
+  createdAt: string;
+  // --- FMEA-Struktur (AIAG-VDA, 7 Schritte) ---
+  docId: string;
+  nodeId?: string | null; // Prozessschritt / Systemelement im Strukturbaum
+  functionId?: string | null;
+  failureMode?: string; // Fehlerart
+  effectOwn?: string; // Fehlerfolge eigenes Werk
+  effectCustomer?: string; // Fehlerfolge beliefertes Werk / Kunde
+  effectUser?: string; // Fehlerfolge Endnutzer
+  causeElement?: string; // Ursachenelement (4M)
+  prevention?: string; // aktuelle Vermeidungsmaßnahme
+  special?: '' | 'sicherheit' | 'gesetz' | 'kunde'; // besondere Merkmale
+  actionStatus?: ActionStatus;
+  doneDate?: string;
+  evidence?: string; // Wirksamkeitsnachweis
+  b2?: number | null; // Neubewertung (Ursprungswerte bleiben unverändert)
+  a2?: number | null;
+  e2?: number | null;
+  justification?: string; // Begründung, wenn keine Maßnahme nötig
+  rev?: number; // Zeilen-Revision (für Familien-Abgleich)
+  baseRowId?: string | null; // Familien-Zeile, von der diese Variante-Zeile stammt
+  baseRev?: number | null;
+  blockId?: string | null; // Herkunft aus Baustein
+}
+
+export interface AuditEntry {
+  id: string;
+  ts: string;
+  role: Role;
+  /** Angemeldete Person (seit Login-Funktion) */
+  user?: string;
+  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review';
+  entityId: string;
+  ref: string;
+  text: string;
+  hash: string;
+}
+
+export interface Settings {
+  webhookUrl: string;
+  /** n8n-Webhook für Prozess-Ereignisse (Prüfauftrag-Status → ERP / Teams / Mail) */
+  processWebhookUrl?: string;
+  /** Welche KI die Vorschläge liefert: eingebaute Simulation, lokale KI (Ollama auf diesem Rechner) oder n8n */
+  aiProvider?: 'sim' | 'n8n' | 'ollama';
+  ollamaUrl?: string;
+  ollamaModel?: string;
+  /** Adresse der App, wie Handys im Netz sie erreichen (für QR-Etiketten), z. B. http://192.168.1.20:3001/ */
+  labelBaseUrl?: string;
+  /** Name des ERP-/Warenwirtschaftssystems der Firma (Anzeige bei Import/Umbuchung), Standard „ERP“ */
+  erpName?: string;
+}
+
+export interface AppState {
+  v: 1;
+  role: Role;
+  defects: Defect[];
+  analyses: Analysis[];
+  reports: Report8D[];
+  fmea: FmeaRow[];
+  measures: Measure[];
+  audit: AuditEntry[];
+  settings: Settings;
+  counters: { defect: number; analysis: number; report: number; fmea: number; fmeaDoc?: number; fmeaProject?: number; order?: number; protocol?: number; sfm?: number; sfmMeeting?: number; qaudit?: number; projekt?: number; dok?: Partial<Record<DokKind, number>>; asset?: Partial<Record<AssetKind, number>> };
+  fmeaProjects: FmeaProject[];
+  fmeaDocs: FmeaDoc[];
+  fmeaBlocks: FmeaBlock[];
+  // --- Modul 6/7: Prüf-Routing, Maßprotokoll, Normen-Cockpit ---
+  dept?: Dept;
+  /** Auswahllisten je Firma (fehlt eine Liste, gelten die Startwerte) */
+  picklists?: Partial<Record<PickListKey, PickItem[]>>;
+  /** Stammdaten je Firma */
+  departments?: Department[];
+  storageLocations?: StorageLocation[];
+  /** Schichten der Firma (Paket 3d) – fehlt/leer = Standardschichten aus src/lib/shifts.ts */
+  shifts?: Shift[];
+  /** Einstellungen der Dokumentarten (Paket 3e) – fehlt = Standard (Kürzel = Schlüssel, Präfix „AA-“, 3 Stellen) */
+  dokKinds?: Partial<Record<DokKind, DokKindCfg>>;
+  /** Zuletzt angewendete Branchen-Vorlage (Paket 4a, src/lib/industryTemplates.ts) */
+  industry?: 'metall' | 'kunststoff' | 'lebensmittel';
+  routingRules: RoutingRule[];
+  orders: PruefAuftrag[];
+  protocols: MassProtokoll[];
+  norms: NormTable[];
+  // --- Produkt-Pareto & Quartalsauswertung (FB-PA-01) ---
+  productGroups: ProductGroup[];
+  /** Artikelstamm: Produktgruppe → Produkt → Variante (Pflege im Werkzeug „Artikelstamm“) */
+  products?: Product[];
+  productVariants?: ProductVariant[];
+  deliveries: Delivery[];
+  paretoSheets: ParetoSheet[];
+  faultCatalog: FaultEntry[];
+  paretoReleases: ParetoRelease[];
+  // --- Shopfloor-Meeting & offene Punkteliste (OPL) ---
+  sfmPoints: SfmPoint[];
+  sfmMeetings: SfmMeeting[];
+  // --- Audits (System / Prozess / Produkt / extern) & Termine ---
+  audits: QAudit[];
+  auditEvents: AuditEvent[];
+  // --- Projekte (A: voller Entwicklungsprozess mit Phasen-Gates, B: Aktionsplan) ---
+  projects: Project[];
+  // --- Dokumentenlenkung (ISO 9001, 7.5): Register, Revisionen, Freigabe, Archiv ---
+  dokumente: Dokument[];
+  /** Beispielprozess des Prozess-Generators wurde einmal angelegt (kommt nach dem Löschen nicht wieder) */
+  dokProcSeeded?: boolean;
+  /** Beispiel-Prüfkarten (Werker-Ansicht) wurden einmal angelegt */
+  dokPkSeeded?: boolean;
+  /** Beispiel-Prüfkarte mit mehreren Merkmalen wurde einmal angelegt */
+  dokPkMultiSeeded?: boolean;
+  /** Arbeitsplatz-Stammdaten (Produktionsteam → Arbeitsplatz) für Prüfkarten */
+  workplaces?: Workplace[];
+  /** Eigene Prüfmittel (zusätzlich zu den eingebauten) */
+  pruefmittel?: PkPruefmittel[];
+  /** Anlagen & Prüfmittel (Asset- & Instandhaltungs-Manager) */
+  assets?: Asset[];
+  /** Historie je Anlage: Defekt, Reparatur, Prüfung, Freigabe … (unveränderlich) */
+  assetEvents?: AssetEvent[];
+  /** Bedienungsanleitungen, Wartungspläne, Zertifikate je Anlage */
+  assetDocs?: AssetDoc[];
+  assetsSeeded?: boolean;
+  /** Schulungen & Qualifikationen (Kompetenzmatrix) */
+  employees?: Employee[];
+  skills?: Skill[];
+  trainingRecords?: TrainingRecord[];
+  trainingSessions?: TrainingSession[];
+  skillsSeeded?: boolean;
+  /** Prozesslandkarte & Organigramm (Unternehmensstruktur, ISO 9001 4.4 / 5.3) */
+  orgUnits?: OrgUnit[];
+  orgRoles?: OrgRole[];
+  mapProcesses?: MapProcess[];
+  mapReleases?: MapRelease[];
+  mapSeeded?: boolean;
+  /** Risiken & Chancen (ISO 9001 6.1) und Managementbewertungen (9.3) */
+  risks?: Risk[];
+  reviews?: ManagementReview[];
+  risksSeeded?: boolean;
+  /** Prüfergebnisse aus der Werker-Ansicht (Nachweise) */
+  pkRecords?: PkRecord[];
+  // --- Anmeldung & Verwaltung ---
+  users: User[];
+  company: Company;
+  security: SecurityPolicy;
+  /** Stufe und Bereichs-Einschränkung der angemeldeten Person (wird beim Login gesetzt) */
+  userLevel?: AccessLevel;
+  allowedAreas?: string[] | null;
+  /** Test-Anmeldung: wessen persönliche OPL („Meine Aufgaben“) angezeigt wird – später aus dem Login */
+  me?: string;
+}
+
+// ===== Audits ====================================================================================
+export type AuditKind = 'system' | 'prozess' | 'produkt' | 'extern';
+export const AUDIT_KIND_LABEL: Record<AuditKind, string> = { system: 'Systemaudit ISO 9001:2026', prozess: 'Prozessaudit', produkt: 'Produktaudit', extern: 'Externes Audit' };
+export type ExternType = 'zertifizierung' | 'ueberwachung' | 'rezertifizierung' | 'umstellung' | 'kunde' | 'lieferant';
+export const EXTERN_LABEL: Record<ExternType, string> = { zertifizierung: 'Erstzertifizierung', ueberwachung: 'Überwachungsaudit', rezertifizierung: 'Rezertifizierungsaudit', umstellung: 'Umstellungsaudit ISO 9001:2026', kunde: 'Kundenaudit', lieferant: 'Lieferantenaudit (bei uns beim Lieferanten)' };
+export type AuditStatus = 'geplant' | 'durchfuehrung' | 'bericht' | 'abgeschlossen';
+export const AUDIT_STATUS_LABEL: Record<AuditStatus, string> = { geplant: 'Geplant', durchfuehrung: 'In Durchführung', bericht: 'Bericht in Prüfung', abgeschlossen: 'Abgeschlossen & freigegeben' };
+/** ok = konform, vp = Verbesserungspotenzial, neben/haupt = Neben-/Hauptabweichung, na = nicht anwendbar */
+export type AuditRating = '' | 'ok' | 'vp' | 'neben' | 'haupt' | 'na';
+export const RATING_LABEL: Record<Exclude<AuditRating, ''>, string> = { ok: 'Konform', vp: 'Verbesserungspotenzial', neben: 'Nebenabweichung', haupt: 'Hauptabweichung', na: 'Nicht anwendbar' };
+export interface AuditQuestion { id: string; ref: string; chapter: string; text: string; hint: string; evidence: string; areas: string[]; new2026?: boolean }
+export interface AuditAnswer { rating: AuditRating; evidence: string; note: string }
+export type FindingKind = 'haupt' | 'neben' | 'vp' | 'positiv';
+export const FINDING_LABEL: Record<FindingKind, string> = { haupt: 'Hauptabweichung', neben: 'Nebenabweichung', vp: 'Verbesserungspotenzial', positiv: 'Positive Feststellung' };
+export interface AuditFinding {
+  id: string; nr: string; qid: string | null; ref: string; kind: FindingKind; text: string;
+  cause: string; measure: string; owner: string; due: string; measureId: string | null;
+  /** Fehlerklasse im Produktaudit: A = kritisch / Funktion, B = Hauptfehler, C = Nebenfehler */
+  defectClass?: 'A' | 'B' | 'C' | '';
+  effective: string; closedAt: string | null;
+}
+export interface QAudit {
+  id: string; nr: string; kind: AuditKind; externType?: ExternType; body?: string;
+  title: string; scope: string; chapters: string[];
+  /** Prozess der Landkarte (Paket 3c) – `process` ist der Name als Snapshot zum Planungszeitpunkt; null = nicht (mehr) in der Landkarte */
+  processId?: string | null; process?: string; productGroup?: string; article?: string; sample?: number | null;
+  date: string; lead: string; team: string; auditee: string; createdAt: string; status: AuditStatus;
+  questions: AuditQuestion[]; answers: Record<string, AuditAnswer>; findings: AuditFinding[];
+  summary: string; strengths: string; releasedBy: string; releasedAt: string; hash: string;
+}
+export type AuditEventType = 'rezertifizierung' | 'ueberwachung' | 'umstellung' | 'kundenaudit' | 'reklamation' | 'managementreview' | 'sonstiges';
+export const EVENT_LABEL: Record<AuditEventType, string> = { rezertifizierung: 'Rezertifizierung', ueberwachung: 'Überwachungsaudit', umstellung: 'Umstellung ISO 9001:2026', kundenaudit: 'Kundenaudit', reklamation: 'Reklamationsfrist Kunde', managementreview: 'Managementbewertung', sonstiges: 'Sonstiger Termin' };
+export interface AuditEvent { id: string; type: AuditEventType; title: string; date: string; owner: string; note: string; reportId: string | null; auditId: string | null; done: boolean }
+
+// ===== Shopfloor-Meeting: offene Punkteliste (OPL) – abgespeckter Problemlösungs-Kreislauf ==========
+export type SfmCat = 'S' | 'Q' | 'L' | 'K' | 'P' | 'A';
+export const SFM_CAT_LABEL: Record<SfmCat, string> = { S: 'Sicherheit', Q: 'Qualität', L: 'Liefertreue', K: 'Kosten / Ausschuss', P: 'Personal', A: 'Anlage / Instandhaltung' };
+/** Nur Startwerte der Auswahlliste (src/lib/picklistDefs.ts) – im Programm immer über src/lib/picklists.ts lesen */
+export const SFM_AREAS = ['Wareneingang', 'Zuschnitt / Sägen', 'Stanzerei', 'Umformung', 'Beschichtung / Lackierung', 'Montage', 'Endkontrolle', 'Verpackung / Versand', 'Instandhaltung', 'Logistik / Lager'] as const;
+/** Nur Startwerte der Auswahlliste (src/lib/picklistDefs.ts) – im Programm immer über src/lib/picklists.ts lesen */
+export const SFM_TEAMS = ['Montage', 'Stanzerei', 'Zuschnitt', 'Beschichtung', 'Instandhaltung', 'Logistik / Versand', 'Arbeitsvorbereitung', 'QS', 'Technik'] as const;
+export type SfmPrio = 'A' | 'B' | 'C';
+export const SFM_PRIO_LABEL: Record<SfmPrio, string> = { A: 'A – sofort (Stillstand, Sicherheit, Kunde)', B: 'B – diese Woche', C: 'C – bei Gelegenheit' };
+
+export interface SfmPoint {
+  id: string;
+  nr: string;
+  createdAt: string;
+  raisedBy: string;
+  area: string;
+  cat: SfmCat;
+  prio: SfmPrio;
+  title: string;
+  description: string;
+  article: string;
+  articleRef?: ArticleRef;
+  /** Verknüpfte Fehlermeldung (Modul 1) – Daten werden nicht doppelt erfasst */
+  defectId: string | null;
+  // Sofortmaßnahme (Eindämmen – heute / bis zum nächsten Meeting)
+  sofort: string;
+  sofortOwner: string;
+  sofortDue: string;
+  sofortDone: boolean;
+  // Langfristmaßnahme (Abstellen) → wandert als Maßnahme ins Maßnahmen-Cockpit
+  lang: string;
+  langOwner: string;
+  langDue: string;
+  measureId: string | null;
+  /** Begründung, wenn keine Langfristmaßnahme nötig ist */
+  langNotNeeded: string;
+  /** Eskalation in die Problemlösung (5W/Ishikawa → 8D) */
+  analysisId: string | null;
+  closedAt: string | null;
+  closeNote: string;
+  /** In welchen Meetings besprochen (Meeting-IDs) */
+  meetings: string[];
+}
+
+export interface SfmMeeting {
+  id: string;
+  nr: string;
+  startedAt: string;
+  closedAt: string | null;
+  moderator: string;
+  teams: string[];
+  notes: string;
+  discussed: { pointId: string; nr: string; title: string; decision: string; at: string }[];
+  summary: { open: number; overdue: number; newPoints: number; closed: number } | null;
+  hash: string;
+}
+
+export const rpz = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => r.b * r.a * r.e;
+
+
+// ===== FMEA-Ordnerstruktur: Projekt → (Familie → Variante) FMEA → 7 Schritte ===============
+export type ActionStatus = 'offen' | 'in_entscheidung' | 'in_umsetzung' | 'abgeschlossen' | 'verworfen';
+export const ACTION_LABEL: Record<ActionStatus, string> = { offen: 'Offen', in_entscheidung: 'In Entscheidung', in_umsetzung: 'In Umsetzung', abgeschlossen: 'Abgeschlossen', verworfen: 'Verworfen' };
+export type FmeaType = 'pfmea' | 'dfmea';
+export type FmeaKind = 'standard' | 'familie' | 'variante';
+export type TeamRole = 'moderator' | 'projektleiter' | 'experte' | 'gast';
+export const TEAM_ROLE_LABEL: Record<TeamRole, string> = { moderator: 'Moderator:in', projektleiter: 'Projektleiter:in', experte: 'Fachexperte', gast: 'Gast (Kunde / Lieferant)' };
+
+export interface FmeaProject { id: string; nr: string; name: string; customer: string; product: string; productRef?: ArticleRef; description: string; createdAt: string }
+export interface FmeaTeamMember { id: string; name: string; fn: string; role: TeamRole }
+export interface FmeaNode { id: string; parentId: string | null; name: string; kind: string }
+export interface FmeaFunction { id: string; nodeId: string; text: string; requirement: string }
+export interface FmeaMeeting { id: string; date: string; topic: string; attendees: string[]; notes: string; decisions: string }
+export interface FmeaScope {
+  goal: string; inScope: string; outScope: string; sources: string[]; lessons: string;
+  customer: string; product: string; productRef?: ArticleRef; start: string; end: string; sourceReportIds: string[];
+}
+export interface FmeaConfirm { memberId: string; name: string; fn: string; ts: string; hash: string; ch: string }
+export interface FmeaVersion {
+  id: string; label: string; rev: number; ts: string; role: Role; by: string; note: string;
+  hash: string; snapshot: string; confirms: FmeaConfirm[];
+}
+export interface FmeaDoc {
+  id: string; nr: string; projectId: string; type: FmeaType; kind: FmeaKind; parentId: string | null; title: string;
+  status: Status; rev: number; createdAt: string; updatedAt: string;
+  scope: FmeaScope; team: FmeaTeamMember[]; nodes: FmeaNode[]; functions: FmeaFunction[]; meetings: FmeaMeeting[];
+  review: Record<string, { score: number; note: string }>; questions: Record<string, boolean>;
+  summary: string; conclusion: string; residualAccepted: boolean;
+  versions: FmeaVersion[]; pendingConfirms: FmeaConfirm[];
+}
+export interface FmeaBlockChain {
+  fn: number; failureMode: string; effectOwn: string; effectCustomer: string; effectUser: string;
+  cause: string; causeElement: string; prevention: string; controls: string; b: number; a: number; e: number;
+}
+export interface FmeaBlock {
+  id: string; name: string; category: string; type: FmeaType; description: string; nodeKind: string;
+  functions: { text: string; requirement: string }[]; chains: FmeaBlockChain[]; uses: number;
+}
+
+
+// ===== Modul 6: Prüf-Routing (Wareneingang → Prüfstelle → Umbuchung) =====================
+/** Abteilungen ergänzen die 4 festen Rollen (Rolle = was man darf, Abteilung = welche Aufgaben man sieht).
+ *  Kürzel und Namen sind Stammdaten je Firma (Verwaltung → Abteilungen). WE und QS sind Systemabteilungen des Prüf-Routings. */
+export type Dept = string;
+export interface Department { code: Dept; name: string; active: boolean; system?: boolean }
+export const DEPT_GOODS_IN: Dept = 'WE';
+export const DEPT_QS: Dept = 'QS';
+export const DEFAULT_DEPARTMENTS: Department[] = [
+  { code: 'EK', name: 'Einkauf', active: true }, { code: 'WE', name: 'Wareneingang', active: true, system: true }, { code: 'LO', name: 'Logistik / Lager', active: true },
+  { code: 'ZU', name: 'Zuschnitt', active: true }, { code: 'MO', name: 'Montage', active: true }, { code: 'VP', name: 'Verpackung', active: true },
+  { code: 'QS', name: 'Qualitätssicherung', active: true, system: true }, { code: 'IH', name: 'Instandhaltung', active: true }, { code: 'TE', name: 'Technik', active: true },
+];
+export type PruefKat = 'A' | 'B' | 'C' | 'D' | 'X' | 'E' | 'F' | 'G' | 'H' | 'L' | 'S';
+export type PruefPhase = 'muster' | 'serie' | 'hochregal' | 'laufend' | 'sonder';
+export const PHASE_LABEL: Record<PruefPhase, string> = { muster: 'Muster-Überprüfung', serie: 'Serienlieferung-Überprüfung', hochregal: 'Prüftätigkeiten Hochregallager', laufend: 'Laufende Wareneingangsprüfung', sonder: 'Sonderfall (8D)' };
+/** standard: WE liefert Prüfling an Prüfstelle · qs_bestellt: Prüfstelle fordert Länge/Anzahl an · hochregal: Team HR lagert aus und prüft · keine: keine Prüfung */
+export type PruefFlow = 'standard' | 'qs_bestellt' | 'hochregal' | 'keine';
+export interface RoutingRule {
+  cat: PruefKat; phase: PruefPhase; scenario: string; dept: Dept | null; suffix: string | null;
+  flow: PruefFlow; keepHook: boolean; dueDays: number; note: string;
+}
+/** Lagerort = Kürzel aus den Stammdaten (Prüf-Routing → Lagerorte). Prüf-, Frei- und Sperrplätze sind je Lagerort einstellbar. */
+export type Lagerort = string;
+export interface StorageLocation {
+  code: Lagerort; name: string; kind: 'lager' | 'hochregal';
+  /** Präfix des Prüflagerplatzes, ergänzt um das Kategorie-Suffix (z. B. PRUEF- + MP) */
+  testPrefix: string; releasePlace: string; blockPlace: string;
+  /** Abteilung, die hier umbucht bzw. auslagert */
+  dept: Dept; active: boolean;
+}
+export const DEFAULT_LOCATIONS: StorageLocation[] = [
+  { code: 'LA', name: 'Hauptlager', kind: 'lager', testPrefix: 'PRUEF-', releasePlace: 'LAGER-A', blockPlace: 'SPERR-01', dept: 'LO', active: true },
+  { code: 'LB', name: 'Außenlager', kind: 'lager', testPrefix: 'PRUEF-', releasePlace: 'LAGER-B', blockPlace: 'SPERR-01', dept: 'LO', active: true },
+  { code: 'HRL', name: 'Hochregallager', kind: 'hochregal', testPrefix: 'HRL-PRUEF-', releasePlace: 'HRL-FREI', blockPlace: 'HRL-SPERR', dept: 'LO', active: true },
+];
+export type PruefStage = 'bestellt' | 'eingegangen' | 'angefordert' | 'an_pruefstelle' | 'in_pruefung' | 'abgeschlossen' | 'umgebucht' | 'keine_pruefung';
+export const STAGE_LABEL: Record<PruefStage, string> = {
+  bestellt: 'Bestellt – Lieferung erwartet', eingegangen: 'Eingegangen – auf Prüfplatz', angefordert: 'Prüfling angefordert', an_pruefstelle: 'An Prüfstelle übergeben',
+  in_pruefung: 'In Prüfung', abgeschlossen: 'Prüfung abgeschlossen – Umbuchung offen', umgebucht: 'Umgebucht – erledigt', keine_pruefung: 'Keine Prüfung nötig',
+};
+export interface PruefAuftrag {
+  id: string; nr: string; createdAt: string; source: 'manuell' | 'erp';
+  cat: PruefKat; orderNo: string; articleNo: string; article: string; articleRef?: ArticleRef; supplier: string; qty: number | null; unit: string;
+  expected: string; lagerort: Lagerort; requester: string; note: string;
+  reportId: string | null; stage: PruefStage; stageAt: string; due: string;
+  bookedPlace: string; request: { length: string; count: string } | null; handoverQty: string;
+  result: '' | 'io' | 'nio' | 'sonder'; resultNote: string; protocolId: string | null; defectId: string | null; finalPlace: string;
+  /** Skip-Lot: Lieferung ohne Prüfung freigegeben (dynamisierte Prüfung) */
+  skipLot?: boolean;
+}
+
+// ===== Modul 7: Maßprotokoll (FB-MP-01) & Normen-Cockpit ===================================
+export type DimKind = 'linear' | 'radius' | 'winkel';
+export const DIMKIND_LABEL: Record<DimKind, string> = { linear: 'Längenmaß', radius: 'Radius / Fase', winkel: 'Winkel (°)' };
+export interface NormRow { id: string; from: number; to: number; plus: number; minus: number; c2From?: number | null; c2To?: number | null }
+export interface NormTable {
+  id: string; code: string; cls: string; title: string; kind: DimKind; lookup: 'nennmass' | 'schenkel';
+  crit2Label: string; rows: NormRow[]; note: string; source: string; active: boolean; updatedAt: string;
+}
+export interface MassRow {
+  id: string; nr: number; feature: string; kind: DimKind; nominal: number | null; plus: number | null; minus: number | null;
+  tolSource: 'zeichnung' | 'norm' | 'manuell' | ''; normRef: string; fit: string; leg: number | null; special: '' | 'sicherheit' | 'gesetz' | 'kunde';
+  ai: boolean; confirmed: boolean; confidence?: number; ist: number | null; gauge: string; remark: string; release: '' | 'io' | 'nio' | 'sonder';
+}
+export interface MassProtokoll {
+  id: string; nr: string; createdAt: string; orderId: string | null; status: Status;
+  artBez: string; artNr: string; abteilung: string; ersteller: string; pruefling: string; lieferant: string; datum: string; detail: string;
+  drawingNo: string; drawingRev: string; articleRef?: ArticleRef; generalTol: string; crit2: number | null;
+  file: { id: string; name: string; mime: string; size: number } | null;
+  rows: MassRow[]; signedBy: string; signedAt: string; hash: string;
+}
+
+
+// ===== Produkt-Pareto & Quartalsauswertung (FB-PA-01) =========================================
+/** Produktgruppe – wird nie gelöscht, nur deaktiviert (active fehlt bei Altdaten = aktiv) */
+export interface ProductGroup { code: string; name: string; active?: boolean }
+/** Eine Zeile „Liefermenge“: Auftrag (Kommission) mit gelieferter Elementmenge */
+export interface Delivery { id: string; year: number; q: 1 | 2 | 3 | 4; aufnr: string; qty: number; artnr: string; group: string }
+/** Verbesserungsstufe wie Spalte J der Vorlage: erwartete Reduktion der Fehlerrate in % */
+export type Improvement = 100 | 75 | 50 | 25 | 0;
+export interface ParetoItem {
+  measure: string; improvement: Improvement | null; cause: string; status: '' | 'offen' | 'abgeschlossen';
+  owner: string; due: string; measureId: string | null; updatedAt: string;
+  /** Regelkreis: Wirksamkeit nicht erreicht → eskaliert am */
+  escalatedAt?: string; escalationMeasureId?: string | null;
+}
+/** Bewertung je Produktgruppe und Jahr (= eine FB-PA-01-Datei) */
+export interface ParetoSheet {
+  id: string; year: number; group: string; followUp: string; comment: string; limit: number | null;
+  items: Record<string, ParetoItem>;
+}
+
+/** Fehlerbild-Katalog: feste Schreibweise je Produktgruppe ('*' = alle Gruppen); Varianten als Alias.
+ *  Optional enger: nur für ein Produkt (alle seine Varianten) oder nur für eine Variante – group bleibt die Gruppe des Produkts. */
+export interface FaultEntry { id: string; group: string; name: string; aliases: string[]; errorType: string; active: boolean; productId?: string; variantId?: string }
+
+// ===== Artikelstamm (Paket 2): Produktgruppe → Produkt → Variante =====================================
+/** Produkt einer Produktgruppe. Ohne Varianten ist das Produkt selbst der wählbare Artikel. Nie löschen, nur deaktivieren. */
+export interface Product {
+  id: string; groupCode: string; name: string;
+  /** Artikelnummer (Pflicht, wenn das Produkt keine Varianten hat) */
+  articleNo: string; drawingNo: string; drawingRev: string;
+  active: boolean; source: 'manuell' | 'csv'; createdAt: string; updatedAt: string;
+}
+/** Variante eines Produkts – eigene Artikelnummer (Pflicht); Zeichnung leer = Zeichnung des Produkts */
+export interface ProductVariant {
+  id: string; productId: string; name: string;
+  articleNo: string; drawingNo: string; drawingRev: string;
+  active: boolean; source: 'manuell' | 'csv'; createdAt: string; updatedAt: string;
+}
+/** Verweis eines Datensatzes in den Artikelstamm (Snapshot-Text steht weiter im Datensatz) */
+export interface ArticleRef { productId: string; variantId?: string }
+
+/** Eingefrorener Pareto-Stand (Quartals-/Jahresabschluss) mit Siegel */
+export interface ParetoSnapRow { key: string; n: number; cases: number; cum: number; pct: number; cumPct: number; top: boolean; ids: string[] }
+export interface ParetoRelease {
+  id: string; year: number; period: 'J' | 'Q1' | 'Q2' | 'Q3' | 'Q4'; group: string; basis: 'reklamation' | 'alle'; mode: 'stk' | 'anzahl';
+  version: number; releasedAt: string; by: string; reason: string; hash: string;
+  snap: {
+    rows: ParetoSnapRow[]; rest: ParetoSnapRow | null; kGoodwill: ParetoSnapRow | null; kCharged: ParetoSnapRow | null; total: number; totalAll: number;
+    quarters: { q: 1 | 2 | 3 | 4; kom: number; stk: number; delKom: number; delStk: number; quoteKom: number | null; quoteStk: number | null }[];
+    year: { q: 1 | 2 | 3 | 4; kom: number; stk: number; delKom: number; delStk: number; quoteKom: number | null; quoteStk: number | null };
+    sheet: ParetoSheet | null; deliveries: [number, string, number, string][]; defectIds: string[];
+  };
+}
+
+
+// ===== Projekte ==================================================================================
+export type ProjClass = 'A' | 'B';
+export type ProjType = 'produkt' | 'prozess' | 'organisation' | 'kunde';
+export const PROJ_TYPE_LABEL: Record<ProjType, string> = { produkt: 'Produktentwicklung', prozess: 'Prozess / Anlage', organisation: 'Organisation / IT', kunde: 'Kundenprojekt' };
+export type ProjStatus = 'entwurf' | 'aktiv' | 'pausiert' | 'abgeschlossen' | 'abgebrochen';
+export const PROJ_STATUS_LABEL: Record<ProjStatus, string> = { entwurf: 'Entwurf', aktiv: 'Aktiv', pausiert: 'Pausiert', abgeschlossen: 'Abgeschlossen', abgebrochen: 'Abgebrochen' };
+export interface ProjCriterion { id: string; name: string; weight: number; unit: string }
+export interface ProjCompetitor { id: string; name: string; product: string; own: boolean; note: string }
+export type SotaKind = 'Norm / Richtlinie' | 'Fachliteratur' | 'Wettbewerb' | 'Messe / Markt' | 'Lieferant' | 'Forschung' | 'Intern / Erfahrung';
+export interface ProjSota { id: string; kind: SotaKind; source: string; finding: string; consequence: string; relevance: 1 | 2 | 3 }
+export type PatentRisk = 'konflikt' | 'pruefen' | 'frei' | 'idee';
+export const PATENT_RISK_LABEL: Record<PatentRisk, string> = { konflikt: 'Möglicher Konflikt – Patentanwalt', pruefen: 'Genauer prüfen', frei: 'Kein Konflikt erkennbar', idee: 'Anregung / Umgehungslösung' };
+export interface ProjPatent { id: string; number: string; title: string; owner: string; date: string; status: 'angemeldet' | 'erteilt' | 'abgelaufen' | 'zurückgezogen'; risk: PatentRisk; note: string; link: string }
+export interface ProjPatentSearch { terms: string; ipc: string; databases: string[]; from: string; date: string; by: string; conclusion: '' | 'frei' | 'pruefen' | 'konflikt'; conclusionNote: string }
+export type ReqKind = 'muss' | 'soll' | 'kann';
+export const REQ_KIND_LABEL: Record<ReqKind, string> = { muss: 'Muss', soll: 'Soll', kann: 'Kann' };
+/** Nur Startwerte der Auswahlliste (src/lib/picklistDefs.ts) – im Programm immer über src/lib/picklists.ts lesen */
+export const REQ_CATS = ['Funktion', 'Leistung', 'Normen / Gesetz', 'Sicherheit', 'Qualität', 'Umwelt', 'Montage / Service', 'Schnittstellen', 'Kosten', 'Termine', 'Logistik / Verpackung'] as const;
+export type VerifyStatus = 'offen' | 'erfuellt' | 'teilweise' | 'nicht';
+export const VERIFY_LABEL: Record<VerifyStatus, string> = { offen: 'Offen', erfuellt: 'Erfüllt', teilweise: 'Teilweise', nicht: 'Nicht erfüllt' };
+export interface ProjReq {
+  id: string; nr: string; cat: string; kind: ReqKind; text: string; value: string; source: string; acceptance: string;
+  /** Pflichtenheft: wie wird die Anforderung umgesetzt, wie nachgewiesen */
+  solution: string; verification: string; verifyStatus: VerifyStatus; verifyNote: string;
+  fmeaFunctionId: string | null;
+}
+export interface ProjMilestone { id: string; name: string; due: string; owner: string; gate: number | null; criteria: string; doneAt: string | null }
+export interface ProjTask { id: string; nr: string; title: string; owner: string; start: string; end: string; progress: number; dependsOn: string[]; milestoneId: string | null; phase: number; doneAt: string | null; note: string }
+export interface ProjGate { phase: number; passedAt: string; passedBy: string; note: string }
+export interface DocRelease { by: string; at: string; hash: string; rev: number }
+export interface Project {
+  id: string; nr: string; cls: ProjClass; type: ProjType; title: string; customer: string; product: string;
+  reason: string; goal: string; scope: string; outScope: string; kpis: string;
+  sponsor: string; lead: string; team: string; start: string; end: string; budget: number | null; costActual: number | null;
+  status: ProjStatus; phase: number; gates: ProjGate[]; createdAt: string;
+  criteria: ProjCriterion[]; competitors: ProjCompetitor[]; scores: Record<string, number>; benchSummary: string;
+  sota: ProjSota[]; sotaSummary: string;
+  patentSearch: ProjPatentSearch; patents: ProjPatent[];
+  reqs: ProjReq[]; lh: DocRelease | null; ph: DocRelease | null;
+  milestones: ProjMilestone[]; tasks: ProjTask[];
+  fmeaProjectId: string | null; fmeaDocIds: string[];
+  lessons: string; closeNote: string;
+}
+
+
+// ===== Anmeldung, Benutzer & Verwaltung ==========================================================
+export type AccessLevel = 'host' | 'admin' | 'freigabe' | 'bearbeiten' | 'begrenzt' | 'lesen';
+export const LEVEL_LABEL: Record<AccessLevel, string> = { host: 'Host (Inhaber)', admin: 'Administrator', freigabe: 'Bearbeiten & Freigeben', bearbeiten: 'Bearbeiten', begrenzt: 'Begrenzt bearbeiten', lesen: 'Nur lesen' };
+export const LEVEL_HINT: Record<AccessLevel, string> = {
+  host: 'Alle Rechte inkl. Verwaltung, Administratoren, Sicherheit und Datensicherung. Es gibt genau einen Host.',
+  admin: 'Alle fachlichen Rechte inkl. Freigaben, verwaltet Benutzer und Einstellungen (nicht den Host).',
+  freigabe: 'Bearbeiten und freigeben: 8D, FMEA, Audits, Lasten-/Pflichtenheft, Gates (bisher QM-Leitung).',
+  bearbeiten: 'Analysen, 8D-Entwürfe, FMEA, Audits, Projekte, Maßnahmen bearbeiten – ohne Freigaben.',
+  begrenzt: 'Fehler melden, Shopfloor-Punkte einbringen, eigene Aufgaben und Prüfaufträge erledigen.',
+  lesen: 'Nur Lesen von freigegebenen Berichten und Auswertungen (z. B. Auditor, Kunde).',
+};
+/** Abbildung auf die fachlichen Rechte-Schablonen */
+export const LEVEL_ROLE: Record<AccessLevel, Role> = { host: 'leitung', admin: 'leitung', freigabe: 'leitung', bearbeiten: 'bearbeiter', begrenzt: 'melder', lesen: 'leser' };
+export interface User {
+  id: string; personalNr: string; firstName: string; lastName: string; email: string; phone: string;
+  dept: Dept | ''; position: string; site: string; level: AccessLevel;
+  /** null = alle Bereiche der Stufe; sonst nur diese */
+  areas: string[] | null;
+  active: boolean; pwHash: string; salt: string; mustChange: boolean;
+  createdAt: string; createdBy: string; lastLogin: string | null; failed: number; lockedUntil: string | null; color: string;
+}
+export interface Company { name: string; site: string; address: string; claim: string }
+export interface SecurityPolicy { minPw: number; sessionMin: number; maxFailed: number; lockMin: number; requireMixed: boolean }
+
+// ---------- Dokumentenlenkung (ISO 9001, Kapitel 7.5 – dokumentierte Information) ----------
+export type DokKind = 'QH' | 'VA' | 'AA' | 'PA' | 'FB' | 'EXT';
+export const DOK_KIND_LABEL: Record<DokKind, string> = { QH: 'QM-Handbuch / Politik', VA: 'Verfahrensanweisung', AA: 'Arbeitsanweisung', PA: 'Prüfanweisung', FB: 'Formblatt / Vorlage', EXT: 'Externes Dokument' };
+export const DOK_KIND_HINT: Record<DokKind, string> = {
+  QH: 'Grundsätze: Qualitätspolitik, Ziele, Aufbau des Managementsystems.', VA: 'Wer macht was im Prozess – über Abteilungen hinweg.', AA: 'Schritt für Schritt für einen Arbeitsplatz oder eine Tätigkeit.',
+  PA: 'Was wird wie, womit und wie oft geprüft.', FB: 'Leere Vorlage, die ausgefüllt zum Nachweis wird (Word, Excel, PDF).', EXT: 'Kommt von außen: Norm, Kundenvorgabe, Lieferantenunterlage.',
+};
+/** entwurf → in_pruefung → gueltig → ersetzt (Archiv) bzw. zurueckgezogen (Archiv) */
+export type DokRevStatus = 'entwurf' | 'in_pruefung' | 'gueltig' | 'ersetzt' | 'zurueckgezogen';
+export const DOK_REV_LABEL: Record<DokRevStatus, string> = { entwurf: 'Entwurf', in_pruefung: 'In Prüfung', gueltig: 'Gültig', ersetzt: 'Ersetzt (Archiv)', zurueckgezogen: 'Zurückgezogen (Archiv)' };
+export interface DokStep { id: string; text: string; who: string; note: string }
+/** Hochgeladene Datei – der Inhalt liegt im Datei-Speicher (IndexedDB, später Server), hier nur die Kenndaten */
+export interface DokFile { id: string; name: string; type: string; size: number; sha256: string }
+export interface DokRevision {
+  rev: number; status: DokRevStatus; createdAt: string; createdBy: string;
+  /** Pflicht ab Revision 2 */
+  changeReason: string;
+  purpose: string; scope: string; steps: DokStep[]; body: string; related: string;
+  /** Ausgabestand des Herausgebers bei externen Dokumenten (z. B. „B“ oder „2024-03“) */
+  extVersion: string;
+  file: DokFile | null;
+  /** Prozessmodell (Flussdiagramm + RACI) – nur bei mode 'prozess'; Diagramm, Matrix und Dokument sind Ansichten dieser einen Struktur */
+  flow?: ProcFlow | null;
+  /** Werker-Prüfkarte – nur bei mode 'pruefkarte' (Prüfanweisung als piktogrammgesteuerte Karte für die Maschine) */
+  card?: Pruefkarte | null;
+  submittedAt: string | null; submittedBy: string | null;
+  approvedAt: string | null; approvedBy: string | null; selfApproved?: boolean;
+  validFrom: string | null; validUntil: string | null;
+  /** SHA-256 über Inhalt und Freigabedaten – wird bei der Freigabe gesetzt */
+  hash: string;
+}
+export interface DokRead { rev: number; user: string; at: string }
+export interface Dokument {
+  id: string; nr: string; kind: DokKind; title: string;
+  /** 'prozess' = im Prozess- & SOP-Generator modelliert (Flussdiagramm, RACI, Dokument aus einer Quelle), 'text' = in der App geschrieben, 'datei' = hochgeladene Datei (Auschecken → bearbeiten → neue Revision hochladen), 'pruefkarte' = Werker-Prüfkarte (Foto mit Markierung, Soll/Toleranz, Prüfmittel, Intervall, PSA, Reaktion) */
+  mode: 'text' | 'datei' | 'prozess' | 'pruefkarte';
+  process: string; owner: string;
+  /** Herausgeber bei externen Dokumenten */
+  issuer: string;
+  /** Wer muss lesen? Abteilungs-Kürzel oder Funktionen; leer = alle */
+  audience: string[];
+  reviewMonths: number; nextReview: string | null; lastReviewAt: string | null; lastReviewBy: string | null;
+  revisions: DokRevision[]; reads: DokRead[];
+  createdAt: string; updatedAt: string;
+  withdrawnAt: string | null; withdrawnBy: string | null; withdrawReason: string;
+}
+
+// ---------- Werker-Prüfkarte (Inhaltsart 'pruefkarte' einer Prüfanweisung) ----------
+/** Prüfmittel – jedes fest an ein Piktogramm gekoppelt (siehe modules/Pruefkarte.tsx) */
+export type PkMittel = 'messschieber' | 'massband' | 'messuhr' | 'hoehenmess' | 'winkelmesser' | 'lehre' | 'sicht';
+/** Eigenes Prüfmittel (Stammdaten): Name + Piktogramm aus einer festen Lucide-Auswahl oder eigenes Bild.
+ *  Wird über die id an Merkmalen verwendet. Name/Symbol/Bild sind nur änderbar, solange keine freigegebene Fassung es nutzt – danach nur deaktivieren. */
+export interface PkPruefmittel {
+  id: string; name: string;
+  /** Schlüssel aus PM_ICONS (modules/Pruefkarte.tsx) */
+  icon: string;
+  /** Eigenes Bild (verkleinert, SHA-256, im Datei-Speicher) – hat Vorrang vor dem Piktogramm */
+  image: DokFile | null;
+  /** Kleinster Ablesewert in mm (für die Eignungsprüfung), leer = unbekannt */
+  resolutionMm: number | null;
+  /** Wofür: Messwert, i.O./n.i.O. oder beides */
+  art: 'mess' | 'attr' | 'beide';
+  active: boolean; createdAt: string; createdBy: string;
+}
+/** Prüfmittel an einem Merkmal: eingebauter Schlüssel (PkMittel) oder id eines eigenen Prüfmittels */
+export type PkMittelId = PkMittel | (string & {});
+/** Persönliche Schutzausrüstung – blaue Gebotszeichen (ISO 7010, M-Reihe) */
+export type PkPsa = 'handschuhe' | 'brille' | 'gehoer' | 'schuhe' | 'helm' | 'kleidung';
+/** Reaktion bei n.i.O. – immer mit rotem Warnzeichen */
+export type PkReaktion = 'stopp' | 'schichtleiter' | 'sperren' | 'aussortieren';
+export type PkIntervall = 'jedes' | 'erstes' | 'n' | 'schicht' | 'frei';
+export type PkMarkTyp = 'pfeil' | 'markierung' | 'nullpunkt';
+export type PkFarbe = 'gelb' | 'rot' | 'gruen' | 'blau';
+/** Markierung im Prüfbild – Koordinaten 0..1 relativ zum Bild (auflösungsunabhängig, bleibt bearbeitbar).
+ *  m = verknüpftes Prüfmerkmal: dann trägt die Markierung dessen Nummer als Ballon (wie in der Zeichnung). */
+export interface PkMark { id: string; typ: PkMarkTyp; farbe: PkFarbe; x1: number; y1: number; x2: number; y2: number; m?: string }
+/** Ein Prüfmerkmal der Karte – Nummer = Position in der Liste (1, 2, 3 …) */
+export interface PkMerkmal {
+  id: string;
+  /** 'mess' = Messwert mit Toleranz, 'attr' = i.O./n.i.O. (Sichtprüfung, Lehre) */
+  art: 'mess' | 'attr';
+  /** Kurzname des Merkmals, z. B. „Biegewinkel“ */
+  merkmal: string;
+  soll: number; plus: number; minus: number; /** aus der Auswahlliste „Maßeinheiten“ */ einheit: string; stellen: number;
+  /** i.O.-Kriterium bei 'attr', z. B. „Keine Kratzer“ */
+  kriterium: string;
+  mittel: PkMittelId;
+  intervall: PkIntervall; n: number; intervallText: string;
+}
+/** Arbeitsplatz-Stammdaten: Produktionsteam → Arbeitsplatz / Montageplatz / Maschine. Auswahl statt Freitext (keine Tippfehler-Dubletten). */
+export interface Workplace { id: string; team: string; name: string; active: boolean }
+/** Prüfergebnis an der Maschine (aufbewahrte Information / Nachweis) – wird nie geändert, nur ergänzt */
+export interface PkRecord {
+  id: string; at: string; by: string;
+  dokId: string; nr: string; rev: number;
+  team: string; machine: string; article: string;
+  /** Charge / Auftrag (optional) */
+  batch: string;
+  merkmalId: string; merkmalNr: number; merkmal: string;
+  art: 'mess' | 'attr';
+  /** Messwert (bei 'mess') */
+  value: number | null;
+  /** Grenzen zum Zeitpunkt der Prüfung (bleiben richtig, auch wenn die Karte später geändert wird) */
+  usg: number | null; osg: number | null; einheit: string;
+  ok: boolean;
+  note: string;
+  /** Bei n.i.O.: angelegte Fehlermeldung */
+  defectId: string | null;
+}
+export interface Pruefkarte {
+  /** Produktionsteam (z. B. „Montage“) – Filter im Register und in der Werker-Ansicht */
+  team: string;
+  /** Arbeitsplatz / Montageplatz / Maschine, z. B. „Biegestation 1“ – danach sortiert die Werker-Ansicht */
+  machine: string;
+  article: string;
+  articleRef?: ArticleRef;
+  /** Bezeichnung des Bauteils (Kopfzeile der Karte) */
+  part: string;
+  /** Bauteil-Foto im Datei-Speicher (IndexedDB, später Server) mit SHA-256 */
+  photo: DokFile | null; photoW: number; photoH: number;
+  marks: PkMark[];
+  /** Prüfmerkmale (1 bis 6) – Reihenfolge = Nummer im Ballon */
+  merkmale: PkMerkmal[];
+  psa: PkPsa[];
+  reaktion: PkReaktion;
+  /** Text im roten Kasten – höchstens 3 Worte */
+  aktion: string;
+}
+
+// ---------- Prozess- & SOP-Generator: eine Datenstruktur, drei Ansichten (Editor, RACI-Matrix, Dokument) ----------
+/** Normierte Flussdiagramm-Elemente */
+export type ProcKind = 'start' | 'end' | 'step' | 'decision' | 'doc' | 'data' | 'sub';
+export const PROC_KIND_LABEL: Record<ProcKind, string> = { start: 'Start', end: 'Ende', step: 'Prozessschritt / Tätigkeit', decision: 'Entscheidung (Ja / Nein)', doc: 'Dokument', data: 'Daten / Datei', sub: 'Teilprozess (vordefinierter Prozess)' };
+/** RACI je Rolle: R = führt aus, A = verantwortet (höchstens ein A je Schritt), C = wirkt mit, I = wird informiert; „RA“ = führt aus und verantwortet */
+export type Raci = 'R' | 'A' | 'RA' | 'C' | 'I';
+export interface ProcRole { id: string; name: string; short: string }
+export interface ProcNode { id: string; kind: ProcKind; title: string; text: string; input: string; output: string; raci: Record<string, Raci> }
+export interface ProcEdge { id: string; from: string; to: string; label: '' | 'Ja' | 'Nein' }
+export interface ProcFlow { roles: ProcRole[]; nodes: ProcNode[]; edges: ProcEdge[] }
+
+// =====================================================================================================
+// Asset- & Instandhaltungs-Manager: Maschinen und Prüfmittel in einer gemeinsamen Struktur
+// (Spiegel der Supabase-Tabellen assets / asset_events / asset_documents, siehe supabase/assets.sql)
+// =====================================================================================================
+export type AssetKind = 'maschine' | 'pruefmittel';
+/** Grün = freigegeben · Gelb = Prüfung/Wartung fällig · Rot = gesperrt/defekt – wird aus Sperre und Fälligkeit berechnet */
+export type AssetAmpel = 'gruen' | 'gelb' | 'rot';
+export interface AssetContact { name: string; company: string; phone: string; email: string }
+export interface Asset {
+  id: string;
+  /** Inventar-Nr. (AN-001 Maschine, PM-001 Prüfmittel) – steht auch im QR-Code */
+  nr: string;
+  kind: AssetKind;
+  name: string;
+  serial: string;
+  /** Standort (Halle, Raum, Schrank) */
+  location: string;
+  /** Maschine: Verknüpfung zu den Arbeitsplatz-Stammdaten (Prüfkarten) */
+  workplaceId: string | null;
+  /** Prüfmittel: Typ aus den Prüfmittel-Stammdaten (eingebaut oder eigenes) */
+  mittelId: string | null;
+  photo: DokFile | null;
+  /** Art der wiederkehrenden Prüfung, z. B. Wartung, Kalibrierung, UVV-Prüfung */
+  checkKind: string;
+  /** Intervall in Monaten, 0 = keine wiederkehrende Prüfung */
+  intervalMonths: number;
+  /** Vorwarnung in Tagen (Gelb vor Fälligkeit) */
+  warnDays: number;
+  /** Abgelaufene Prüfung sperrt das Asset (Standard bei Prüfmitteln: darf nicht mehr verwendet werden) */
+  blockOnExpiry: boolean;
+  lastCheck: string | null;
+  nextDue: string | null;
+  /** Gesperrt: Defekt gemeldet, Prüfung n.i.O. oder nach Reparatur noch nicht geprüft */
+  locked: boolean;
+  lockReason: string;
+  lockedAt: string | null;
+  lockedBy: string | null;
+  /** Nach Reparatur ist erst eine Prüfung i.O. nötig, bevor es wieder frei ist (Prüfmittel) */
+  needsCheck: boolean;
+  /** Ansprechpartner intern (Name wie in der App, z. B. „M. Probe (TE)“) – bekommt fällige Prüfungen in „Meine Aufgaben“ */
+  owner: string;
+  service: AssetContact;
+  procurement: AssetContact;
+  note: string;
+  active: boolean;
+  retiredAt: string | null;
+  createdAt: string;
+  createdBy: string;
+}
+export type AssetEventKind = 'anlage' | 'defekt' | 'reparatur' | 'pruefung' | 'freigabe' | 'aenderung' | 'dokument' | 'ausgeschieden';
+export interface AssetEvent {
+  id: string; assetId: string; at: string; by: string; kind: AssetEventKind; text: string;
+  /** nur bei Prüfung */
+  result?: 'io' | 'nio';
+  checkDate?: string;
+  nextDue?: string | null;
+  /** Prüfprotokoll bzw. Foto zum Defekt */
+  file?: DokFile | null;
+}
+export type AssetDocKind = 'anleitung' | 'wartungsplan' | 'zertifikat' | 'sonstiges';
+export interface AssetDoc { id: string; assetId: string; title: string; kind: AssetDocKind; file: DokFile; at: string; by: string; active: boolean }
+
+// =====================================================================================================
+// Schulungen & Qualifikationen (Kompetenzmatrix, 90-Tage-Onboarding, Schulungs-Planer)
+// Spiegel der Supabase-Tabellen employees / skills / training_records / training_sessions (supabase/schulungen.sql)
+// =====================================================================================================
+/** Feste id eines Eintrags der Auswahlliste „Qualifikations-Kategorien“ (z. B. „qualiKategorien:maschine“) – Name über src/lib/picklists.ts */
+export type SkillCategory = string;
+/** Mitarbeitende – auch ohne App-Konto (Werker). Verknüpfung zu einem Konto über den Namen „V. Nachname“. */
+export interface Employee {
+  id: string; firstName: string; lastName: string; personalNr: string;
+  team: string; position: string;
+  /** Eintrittsdatum – Start des 90-Tage-Onboardings */
+  startDate: string;
+  phone: string; email: string;
+  /** Einwilligung für SMS-Erinnerungen (ohne: keine SMS) */
+  smsConsent: boolean;
+  /** Zusätzliche Pflicht-Qualifikationen und ausdrücklich nicht relevante (überschreiben die Team-Vorgabe) */
+  extraSkills: string[]; exemptSkills: string[];
+  active: boolean; leftAt: string | null; createdAt: string; createdBy: string;
+}
+export interface Skill {
+  id: string; name: string; category: SkillCategory;
+  /** Gültigkeit in Monaten, 0 = einmalig (unbefristet) */
+  intervalMonths: number;
+  /** Pflicht für diese Teams („*“ = alle) */
+  teams: string[];
+  /** Teil des Onboardings: spätestens nach so vielen Tagen ab Eintritt (30/60/90), sonst null */
+  onboardingDay: 30 | 60 | 90 | null;
+  /** Maschine aus den Arbeitsplatz-Stammdaten (optional) */
+  workplaceId: string | null;
+  /** Mindestens so viele Freigegebene je Team (Vertretung), 0 = egal */
+  minQualified: number;
+  description: string; active: boolean; createdAt: string; createdBy: string;
+}
+export type TrainingStatus = 'geplant' | 'geschult' | 'abgesagt';
+/** Ein Eintrag je Person und Schulung (unveränderlich bis auf geplant → geschult/abgesagt) */
+export interface TrainingRecord {
+  id: string; employeeId: string; skillId: string; status: TrainingStatus;
+  trainedAt: string | null; trainer: string; validUntil: string | null;
+  sessionId: string | null;
+  /** Wirksamkeit bestätigt (ISO 9001, 7.2 d) */
+  effective: boolean;
+  note: string; createdAt: string; createdBy: string;
+}
+export interface TrainingSession {
+  id: string; skillId: string; date: string; time: string; durationMin: number; location: string; trainer: string;
+  participants: string[]; status: 'geplant' | 'durchgefuehrt' | 'abgesagt';
+  note: string; createdAt: string; createdBy: string; doneAt: string | null;
+}
+
+// ---------- Prozesslandkarte & Organigramm (ISO 9001 4.4 Prozesse, 5.3 Rollen/Verantwortung) ----------
+/** Führungs-, Kern- (Wertschöpfung) oder Unterstützungsprozess */
+export type MapProcType = 'fuehrung' | 'kern' | 'unterstuetzung';
+/** Abteilung / Bereich (Hierarchie über parentId) */
+export interface OrgUnit { id: string; name: string; short: string; parentId: string | null; active: boolean; createdAt: string; createdBy: string }
+/** Rolle / Stelle im Organigramm */
+export interface OrgRole {
+  id: string; title: string; unitId: string | null;
+  /** Vorgesetzte Rolle (null = oberste Ebene) */
+  reportsTo: string | null;
+  /** Stelleninhaber (Name wie in der App, z. B. „A. Beispiel (QS)“) – leer = unbesetzt */
+  holder: string;
+  /** Stellvertretung (leer = keine) */
+  deputy: string;
+  /** Stabsstelle (z. B. QM-Beauftragte): wird seitlich der vorgesetzten Rolle gezeichnet */
+  staff: boolean;
+  active: boolean; createdAt: string; createdBy: string;
+}
+/** Prozess der Prozesslandkarte. Die Nummer (F1, K1, U1 …) ergibt sich aus Art und Reihenfolge. */
+export interface MapProcess {
+  id: string; name: string; type: MapProcType;
+  /** Reihenfolge von links nach rechts innerhalb der Art */
+  order: number;
+  /** Prozessverantwortliche Rolle */
+  ownerRoleId: string | null;
+  purpose: string; input: string; output: string;
+  /** Kennzahl, an der der Prozess gemessen wird */
+  kpi: string;
+  /** Verknüpfungen für den Drill-down: gelenkte Dokumente, Fehlerorte, Produktionsteams (Prüfkarten, Anlagen, Mitarbeitende) */
+  docIds: string[]; locations: string[]; teams: string[];
+  /** Fragen-Bereiche des Systemaudit-Katalogs (feste Liste AREAS) für das Bereichsaudit dieses Prozesses */
+  auditAreas: string[];
+  active: boolean; createdAt: string; createdBy: string;
+}
+/** Freigegebener Stand der Unternehmensstruktur (eingefroren mit SHA-256) */
+export interface MapRelease { id: string; version: number; at: string; by: string; hash: string; note: string; processes: number; roles: number }
+
+// ---------- Risiken & Chancen (ISO 9001:2026 6.1.2 / 6.1.3) und Managementbewertung (9.3) ----------
+export type RiskKind = 'risiko' | 'chance';
+/** Feste id eines Eintrags der Auswahlliste „Risiko-Kategorien“ (z. B. „risikoKategorien:maschine“) – Name über src/lib/picklists.ts */
+export type RiskCategory = string;
+/** Behandlung: Risiken vermeiden / vermindern / übertragen / akzeptieren – Chancen nutzen */
+export type RiskStrategy = 'vermeiden' | 'vermindern' | 'uebertragen' | 'akzeptieren' | 'nutzen';
+export interface RiskRating { impact: number; likelihood: number }
+export interface Risk {
+  id: string; nr: string; kind: RiskKind; title: string; description: string; category: RiskCategory;
+  /** Bezug für Drill-down und Vorschläge: Prozess der Landkarte, Anlage, Lieferant */
+  processId: string | null; assetId: string | null; supplier: string;
+  /** Bewertung vor (neuen) Maßnahmen: Auswirkung × Wahrscheinlichkeit, je 1–5 */
+  impact: number; likelihood: number;
+  /** Ziel nach den Maßnahmen (Netto) */
+  target: RiskRating | null;
+  strategy: RiskStrategy; owner: string;
+  /** Nächste Überprüfung der Bewertung */
+  reviewDate: string;
+  /** Akzeptiert (nur QM-Leitung, mit Begründung) */
+  acceptance: { by: string; at: string; reason: string } | null;
+  /** Neu bewertet, nachdem die Maßnahmen umgesetzt sind → Status „gemindert“ */
+  effectiveness: (RiskRating & { by: string; at: string; note: string }) | null;
+  /** Herkunft: manuell oder Schlüssel des KI-Vorschlags (verhindert doppelte Vorschläge) */
+  source: string;
+  active: boolean; closedAt: string | null; closeReason: string; createdAt: string; createdBy: string;
+}
+/** Beschluss der Managementbewertung (ISO 9001 9.3.3) – wird als Maßnahme verfolgt */
+export interface ReviewDecision { id: string; kind: 'verbesserung' | 'aenderung' | 'ressource'; text: string; owner: string; due: string; measureId: string | null }
+export interface ManagementReview {
+  id: string; nr: string; year: number; from: string; to: string;
+  status: 'entwurf' | 'freigegeben';
+  /** Veränderungen bei externen und internen Themen (9.3.2 b) – das weiß nur die Leitung */
+  context: string;
+  /** Übernommene Bewertung (KI-Vorschlag oder eigener Text) */
+  aiSummary: string; aiSource: string; aiAcceptedBy: string; aiAcceptedAt: string | null;
+  /** Rückmeldung / Stellungnahme der Geschäftsführung */
+  feedback: string;
+  decisions: ReviewDecision[];
+  /** Eingefrorene Kennzahlen bei der Freigabe (danach unveränderlich) */
+  snapshot: unknown | null; hash: string | null;
+  signedBy: string; signedAt: string | null;
+  createdAt: string; createdBy: string;
+}
+
+// ---------- Schichten (Paket 3d) ----------
+/** Eine Schicht der Firma. Zeiten in Minuten ab Mitternacht (15-Minuten-Raster). end < start = über Mitternacht:
+ *  die Zeit nach Mitternacht zählt zum Tag des Schichtbeginns. code ist nach dem Anlegen fest. */
+export interface Shift { code: string; name: string; start: number; end: number; order: number; active: boolean }
+
+// ---------- Dokumentarten (Paket 3e) ----------
+/** Einstellbar je Firma: Bezeichnung, Kürzel (fest, sobald ein Dokument der Art existiert) und Nummernformat.
+ *  Verhalten (Pflichtfelder, Inhaltsart, Erklärung) hängt am festen Schlüssel DokKind und bleibt gleich. */
+export interface DokKindCfg { label: string; short: string; prefix: string; digits: number }

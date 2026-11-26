@@ -1,0 +1,485 @@
+import { AI_SHORT, type AiMode } from '../lib/aiBackend';
+import { useMemo, useRef, useState } from 'react';
+import { LuArrowRight, LuCamera, LuCheck, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSparkles, LuX } from 'react-icons/lu';
+import type { ArticleRef, Defect } from '../types';
+import { hitLabel, hitOfRef, refForText } from '../lib/articles';
+import { ArticlePicker } from '../components/ArticlePicker';
+import { isRestType, pickOptions, pickLabels, restTypeLabel } from '../lib/picklists';
+import { classify, entriesFor, resolve } from '../lib/faultCatalog';
+import { classifyErrorType, triage, type TriagePath } from '../lib/quality';
+import { act, useStore } from '../lib/store';
+import { usePerm } from '../lib/perm';
+import { go, Link } from '../lib/router';
+import { clip, compressImage, cx, fmtDate } from '../lib/util';
+import { toast } from '../lib/toast';
+import type { Suggestion } from '../lib/ai';
+import { AiPanel } from '../components/AiPanel';
+import { ToolFrame } from '../components/ToolFrame';
+import { Ampel, Btn, Card, Dialog, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
+import { setSpeechConsent, speechConsent } from '../lib/legal';
+
+const STEPS: [string, string, string] = [
+  'Schnelle Aufnahme eines Fehlers direkt in Halle oder Wareneingang – vom Handy aus, in unter einer Minute.',
+  'Artikel, Charge/Auftrag, Fehlerart, Fehlerort, Sofort-Sperre (Ja/Nein), Beschreibung und mindestens ein Foto. Pflichtfelder sind mit * markiert.',
+  'Alle Daten wandern ohne Neueingabe in die Ursachenanalyse (5W & Ishikawa) und später in D1–D3 des 8D-Reports. Jede Änderung wird im Audit-Trail protokolliert.',
+];
+
+// ---- Liste ------------------------------------------------------------------------------
+export function FehlerList() {
+  const perm = usePerm();
+  const all = useStore((s) => s.defects);
+  const analyses = useStore((s) => s.analyses);
+  const [q, setQ] = useState('');
+  const [f, setF] = useState<'alle' | 'offen' | 'in_arbeit' | 'freigegeben'>('alle');
+
+  const rows = useMemo(() => {
+    let r = perm.seeOnlyOwn ? all.filter((d) => d.reporterRole === 'melder') : all;
+    if (f !== 'alle') r = r.filter((d) => d.status === f);
+    const t = q.trim().toLowerCase();
+    if (t) r = r.filter((d) => [d.nr, d.article, d.batch, d.errorType, d.location].join(' ').toLowerCase().includes(t));
+    return r;
+  }, [all, perm.seeOnlyOwn, f, q]);
+
+  return (
+    <ToolFrame
+      title={perm.seeOnlyOwn ? 'Meine Meldungen' : 'Fehleraufnahme'}
+      icon={<LuClipboardList />}
+      subtitle="Schnelle Fehleraufnahme – Mobile-First für Halle und Wareneingang"
+      steps={STEPS}
+      onExport={() => window.print()}
+      headerExtra={<Btn icon={<LuPlus />} onClick={() => go('/fehler/neu')}>Neue Fehlermeldung</Btn>}
+      banner={perm.seeOnlyOwn ? <LockBanner>Rolle <b>Melder</b>: Du siehst nur eigene Meldungen und kannst Fehler samt Fotos erfassen.</LockBanner> : undefined}
+    >
+      <Card>
+        <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+          <label className="relative min-w-[200px] flex-1">
+            <LuSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Suchen: Nummer, Artikel, Charge …" aria-label="Meldungen durchsuchen" className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-3 text-sm" />
+          </label>
+          <div className="flex gap-1.5" role="group" aria-label="Statusfilter">
+            {([['alle', 'Alle'], ['offen', 'Offen'], ['in_arbeit', 'In Arbeit'], ['freigegeben', 'Abgeschlossen']] as const).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setF(k)} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', f === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>
+            ))}
+          </div>
+        </div>
+
+        {rows.length === 0 ? (
+          <Empty>Keine Meldungen gefunden. Mit „Neue Fehlermeldung“ legst du die erste an.</Empty>
+        ) : (
+          <ul className="divide-y divide-slate-100" data-testid="defect-list">
+            {rows.map((d) => {
+              const an = analyses.find((a) => a.defectId === d.id);
+              return (
+                <li key={d.id}>
+                  <Link to={`/fehler/${d.id}`} className="flex items-start gap-3 rounded-lg px-2 py-3 hover:bg-slate-50">
+                    <img src={d.photos[0]} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-slate-200 object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-extrabold text-brand-800">{d.nr}</span>
+                        <Ampel status={d.status} label={d.status === 'freigegeben' ? 'Abgeschlossen' : undefined} />
+                        {d.blocked && <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white"><LuPackageX /> GESPERRT</span>}
+                        {an && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">Analyse {an.nr}</span>}
+                      </div>
+                      <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{d.article}</div>
+                      <div className="truncate text-xs text-slate-500">{d.errorType} · {d.location} · {d.batch} · {fmtDate(d.createdAt)}</div>
+                    </div>
+                    <LuArrowRight className="mt-1 shrink-0 text-slate-500" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+    </ToolFrame>
+  );
+}
+
+// ---- Erfassen / Bearbeiten ------------------------------------------------------------------
+interface Draft { article: string; articleRef?: ArticleRef; batch: string; errorType: string; location: string; blocked: boolean | null; qty: string; description: string; photos: string[]; origin: 'intern' | 'reklamation'; productGroup: string; deliveryDate: string; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbildProposal: string }
+const EMPTY: Draft = { article: '', batch: '', errorType: '', location: '', blocked: null, qty: '', description: '', photos: [], origin: 'intern', productGroup: '', deliveryDate: '', fehlerbild: '', settlement: '', fehlerbildProposal: '' };
+
+/** Spracheingabe (Web Speech API – Chrome/Edge/Safari; ohne Unterstützung wird der Knopf ausgeblendet) */
+type SR = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void; onend: () => void; onerror: (e: { error: string }) => void };
+export function MicButton({ onText }: { onText: (t: string) => void }) {
+  const [on, setOn] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const rec = useRef<SR | null>(null);
+  const Ctor = typeof window !== 'undefined' ? ((window as unknown as Record<string, unknown>).SpeechRecognition ?? (window as unknown as Record<string, unknown>).webkitSpeechRecognition) as (new () => SR) | undefined : undefined;
+  if (!Ctor) return null;
+  const toggle = () => {
+    if (on) { rec.current?.stop(); return; }
+    // Vor der ersten Nutzung: Hinweis + Bestätigung (Ton geht an den Sprachdienst des Browsers)
+    if (!speechConsent()) { setAsk(true); return; }
+    start();
+  };
+  const start = () => {
+    const r = new Ctor(); r.lang = 'de-AT'; r.interimResults = false; r.continuous = false;
+    r.onresult = (e) => { const t = Array.from(e.results).map((x) => x[0].transcript).join(' ').trim(); if (t) onText(t); };
+    r.onend = () => setOn(false);
+    r.onerror = (e) => { setOn(false); toast(e.error === 'not-allowed' ? 'Mikrofon nicht freigegeben.' : 'Spracheingabe nicht möglich.', 'warn'); };
+    rec.current = r; r.start(); setOn(true);
+  };
+  return (
+    <>
+    {ask && (
+      <Dialog label="Spracheingabe erlauben?" onClose={() => setAsk(false)}>
+        <h2 className="pr-8 text-lg font-bold text-slate-900">Spracheingabe erlauben?</h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-700">Für die Spracheingabe schickt Ihr Browser die Tonaufnahme an seinen Spracherkennungsdienst (z. B. Google bei Chrome, Apple bei Safari). Dabei ist eine Übermittlung außerhalb der EU möglich. Ohne Zustimmung wird nichts übertragen – Sie können den Text einfach tippen.</p>
+        <p className="mt-2 text-xs text-slate-600">Mehr dazu in der <a href="#/datenschutz" className="font-semibold text-brand-700 underline">Datenschutzerklärung</a>. Die Zustimmung können Sie unter „Mein Profil“ jederzeit widerrufen.</p>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <button type="button" data-testid="speech-deny" onClick={() => setAsk(false)} className="rounded-full border-2 border-slate-700 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">Nicht erlauben</button>
+          <button type="button" data-testid="speech-allow" onClick={() => { setSpeechConsent(true); setAsk(false); start(); }} className="rounded-full border-2 border-slate-700 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">Erlauben</button>
+        </div>
+      </Dialog>
+    )}
+    <button type="button" onClick={toggle} aria-label={on ? 'Spracheingabe stoppen' : 'Fehler einsprechen'} title="Fehler einsprechen" data-testid="mic"
+      className={cx('absolute right-2 top-7 flex h-9 w-9 items-center justify-center rounded-full border shadow-sm transition', on ? 'animate-pulse border-red-300 bg-red-600 text-white' : 'border-slate-200 bg-white text-slate-600 hover:text-brand-700')}>
+      <LuMic />
+    </button>
+    </>
+  );
+}
+
+/** KI-Vorschlag Fehlerart aus dem Freitext – live, als Entwurf, Übernahme nur per Klick */
+function ErrorTypeHint({ text, current, onApply }: { text: string; current: string; onApply: (t: string) => void }) {
+  const [dismissed, setDismissed] = useState('');
+  const s = text.trim().length >= 15 ? classifyErrorType(text) : null;
+  if (!s || s.type === current || dismissed === s.type) return null;
+  const rest = !!current && isRestType({ errorType: current });
+  return (
+    <div data-suggestion data-testid="type-hint" className={cx('flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed px-3 py-2 text-sm', rest ? 'border-red-300 bg-red-50/60' : 'border-amber-300 bg-amber-50/60')}>
+      <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+      <span>Fehlerart: <b>{s.type}</b> <span className="text-xs text-slate-500">(erkannt: {s.hits.join(', ')})</span></span>
+      {rest && <span className="text-xs font-semibold text-red-700">„{restTypeLabel()}“ verschlechtert die Auswertung.</span>}
+      <Btn small variant="success" icon={<LuCheck />} data-testid="type-accept" onClick={() => onApply(s.type)}>Prüfen & übernehmen</Btn>
+      <button type="button" aria-label="Vorschlag verwerfen" onClick={() => setDismissed(s.type)} className="rounded-full p-1 text-slate-500 hover:bg-slate-100"><LuX /></button>
+    </div>
+  );
+}
+
+/** Fehlerbild nur aus dem Katalog (Poka-Yoke) – KI schlägt vor, Mensch bestätigt; Unbekanntes geht als Vorschlag an die QM. */
+function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locked: boolean; setField: <K extends keyof Draft>(k: K, val: Draft[K]) => void; isNew: boolean; err?: string }) {
+  const cat = useStore((s) => s.faultCatalog);
+  const webhook = useStore((s) => s.settings.webhookUrl);
+  const list = entriesFor(cat, v.productGroup || undefined, v.articleRef);
+  const resolved = resolve(cat, v.fehlerbild, v.productGroup || undefined);
+  const [other, setOther] = useState(!!v.fehlerbildProposal && !v.fehlerbild);
+  const [busy, setBusy] = useState(false);
+  const [sug, setSug] = useState<{ name: string; score: number; why: string; mode: string } | null>(null);
+  const [prop, setProp] = useState(v.fehlerbildProposal);
+  const value = other ? '__neu' : resolved?.name ?? (v.fehlerbild ? '__raw' : '');
+  return (
+    <div className="sm:col-span-2 space-y-2" data-testid="fehlerbild-picker">
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+        <label className="block text-xs font-semibold text-slate-700">Fehlerbild (Katalog, für das Pareto)
+          <select aria-label="Fehlerbild" value={value} disabled={locked || !v.productGroup} onChange={(e) => {
+            const x = e.target.value;
+            if (x === '__neu') { setOther(true); return; }
+            setOther(false); if (x !== '__raw') { setField('fehlerbild', x); if (v.fehlerbildProposal) setField('fehlerbildProposal', ''); }
+          }} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm">
+            <option value="">{v.productGroup ? '– aus Katalog wählen –' : 'zuerst Produktgruppe wählen'}</option>
+            {list.map((e) => <option key={e.id} value={e.name}>{e.name}{e.group === '*' ? '' : ` (${e.group})`}</option>)}
+            {v.fehlerbild && !resolved && <option value="__raw">„{v.fehlerbild}“ – nicht im Katalog</option>}
+            <option value="__neu">Nicht dabei → neues Fehlerbild vorschlagen …</option>
+          </select>
+        </label>
+        <Btn variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={locked || busy || !v.productGroup || v.description.trim().length < 10} data-testid="classify" onClick={async () => {
+          setBusy(true); const r = await classify(cat, { description: v.description, article: v.article, group: v.productGroup }, webhook); setBusy(false);
+          if (r.entry) setSug({ name: r.entry.name, score: r.score, why: r.why, mode: r.mode }); else { setSug(null); toast(r.why, 'warn'); }
+        }}>KI: Fehlerbild vorschlagen</Btn>
+      </div>
+      {sug && !locked && (
+        <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2.5 text-sm">
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+          <p className="mt-1"><b>{sug.name}</b> · Übereinstimmung {Math.round(sug.score * 100)} % · {AI_SHORT[sug.mode as AiMode] ?? 'Simulation'}</p>
+          <p className="text-[11px] text-slate-600">{sug.why}</p>
+          <div className="mt-1.5 flex gap-2">
+            <Btn small variant="success" icon={<LuCheck />} data-testid="classify-accept" onClick={() => { setOther(false); setField('fehlerbild', sug.name); if (v.fehlerbildProposal) setField('fehlerbildProposal', ''); setSug(null); }}>Prüfen & übernehmen</Btn>
+            <Btn small variant="ghost" icon={<LuX />} onClick={() => setSug(null)}>Verwerfen</Btn>
+          </div>
+        </div>
+      )}
+      {other && (
+        <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+          <TextField label="Vorschlag für neues Fehlerbild" value={prop} onChange={setProp} disabled={locked} placeholder="z. B. Deckelschraube abgerissen" hint="Die QM prüft und nimmt es in den Katalog auf (oder ordnet es zu). Bis dahin zählt die Meldung unter der Fehlerart." />
+          <Btn variant="ghost" disabled={locked || prop.trim().length < 4} onClick={() => { setField('fehlerbild', ''); setField('fehlerbildProposal', prop.trim()); toast(isNew ? 'Vorschlag wird mit der Meldung gespeichert.' : 'Vorschlag an die QM übermittelt.'); }}>Vorschlag übernehmen</Btn>
+        </div>
+      )}
+      {err && <p className="text-[11px] font-medium text-red-600" role="alert">{err}</p>}
+      {v.fehlerbildProposal && <p className="text-[11px] font-semibold text-amber-700">Offener Vorschlag an die QM: „{v.fehlerbildProposal}“</p>}
+    </div>
+  );
+}
+
+export function FehlerEditor({ id }: { id?: string }) {
+  useStore((s) => s.picklists); // neu zeichnen, wenn die QM-Leitung Auswahllisten ändert
+  const perm = usePerm();
+  const defect = useStore((s) => (id ? s.defects.find((d) => d.id === id) : undefined));
+  const analysis = useStore((s) => (id ? s.analyses.find((a) => a.defectId === id) : undefined));
+  const groups = useStore((s) => s.productGroups);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [showErr, setShowErr] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const isNew = !id;
+  const own = defect?.reporterRole === 'melder' && perm.role === 'melder';
+  const canEdit = isNew ? perm.createDefect : !!defect && (perm.editDefect || (own && defect.status === 'offen'));
+  const locked = !canEdit;
+  const v: Draft = isNew ? draft : defect ? { ...EMPTY, ...defect, description: defect.description ?? '', article: defect.article ?? '', batch: defect.batch ?? '', photos: defect.photos ?? [], origin: defect.origin ?? 'intern', productGroup: defect.productGroup ?? '', deliveryDate: defect.deliveryDate ?? '', fehlerbild: defect.fehlerbild ?? '', settlement: defect.settlement ?? '', fehlerbildProposal: defect.fehlerbildProposal ?? '', qty: defect.qty === null ? '' : String(defect.qty) } : EMPTY;
+
+  const setField = <K extends keyof Draft>(k: K, val: Draft[K]) => {
+    if (isNew) setDraft((d) => ({ ...d, [k]: val }));
+    else {
+      const patch: Partial<Defect> = { [k]: k === 'qty' ? (val === '' ? null : Number(val)) : val } as Partial<Defect>;
+      act.updateDefect(defect!.id, patch);
+    }
+  };
+  /** Artikel: Snapshot-Text + Verweis; bei Kundenreklamationen kommt die Produktgruppe automatisch aus dem Artikelstamm */
+  const groupOfRef = (ref?: ArticleRef) => { const g = hitOfRef(ref)?.groupCode; return g && groups.some((x) => x.code === g && x.active !== false) ? g : ''; };
+  const setArticle = (text: string, ref?: ArticleRef) => {
+    const grp = v.origin === 'reklamation' ? groupOfRef(ref) : '';
+    const patch: Partial<Defect> = { article: text, articleRef: ref, ...(grp && grp !== v.productGroup ? { productGroup: grp } : {}) };
+    if (isNew) setDraft((d) => ({ ...d, ...patch } as Draft)); else act.updateDefect(defect!.id, patch);
+  };
+  const setOrigin = (o: Draft['origin']) => {
+    const grp = o === 'reklamation' && !v.productGroup ? groupOfRef(v.articleRef) : '';
+    if (isNew) setDraft((d) => ({ ...d, origin: o, ...(grp ? { productGroup: grp } : {}) }));
+    else act.updateDefect(defect!.id, { origin: o, ...(grp ? { productGroup: grp } : {}) });
+  };
+  const bindText = (k: 'article' | 'batch' | 'description' | 'qty') => ({ value: v[k], disabled: locked, ...(isNew ? { onChange: (x: string) => setField(k, x) } : { onCommit: (x: string) => setField(k, x) }) });
+  const bindSel = (k: 'errorType' | 'location') => ({ value: v[k], disabled: locked, onChange: (x: string) => setField(k, x) });
+
+  const errors = useMemo(() => {
+    const e: Partial<Record<keyof Draft, string>> = {};
+    if (v.article.trim().length < 2) e.article = 'Bitte Artikel / Bauteil angeben.';
+    if (v.batch.trim().length < 3) e.batch = 'Bitte Charge oder Auftragsnummer angeben.';
+    if (!v.errorType) e.errorType = 'Bitte Fehlerart wählen.';
+    if (!v.location) e.location = 'Bitte Fehlerort wählen.';
+    if (v.blocked === null) e.blocked = 'Bitte „Ja“ oder „Nein“ wählen – ohne Entscheidung kein Speichern.';
+    if (v.description.trim().length < 15) e.description = 'Bitte den Fehler in mindestens 15 Zeichen beschreiben (Was? Wo? Wie viele?).';
+    if (v.photos.length < 1) e.photos = 'Bitte mindestens ein Foto hinzufügen.';
+    if (v.qty !== '' && !(Number.isInteger(Number(v.qty)) && Number(v.qty) >= 1)) e.qty = 'Menge als ganze Zahl ab 1.';
+    if (v.origin === 'reklamation' && !v.productGroup) e.productGroup = 'Bei Kundenreklamationen Pflicht – sonst fehlt sie im Produkt-Pareto.';
+    if (v.origin === 'reklamation' && !v.fehlerbild && !v.fehlerbildProposal) e.fehlerbild = 'Fehlerbild aus dem Katalog wählen (oder neues vorschlagen).';
+    if (v.origin === 'reklamation' && !v.deliveryDate) e.deliveryDate = 'Lieferdatum ist die Basis der Pareto-Statistik (nicht das Reklamationsdatum).';
+    return e;
+  }, [v.article, v.batch, v.errorType, v.location, v.blocked, v.description, v.photos.length, v.qty, v.origin, v.productGroup, v.deliveryDate, v.fehlerbild, v.fehlerbildProposal]);
+  const errCount = Object.keys(errors).length;
+  const eff = (k: keyof Draft) => (isNew && showErr ? errors[k] : undefined);
+  if (!isNew && !defect) return <Empty>Meldung nicht gefunden. <Link to="/fehler" className="font-semibold text-brand-700 underline">Zur Liste</Link></Empty>;
+  if (defect && perm.seeOnlyOwn && defect.reporterRole !== 'melder') return <Empty>Diese Meldung gehört nicht zu dir – als Melder siehst du nur eigene Meldungen.</Empty>;
+
+  const addPhotos = async (files: FileList | null) => {
+    if (!files || !files.length) return;
+    setBusy(true);
+    try {
+      const list = Array.from(files).slice(0, 5 - v.photos.length);
+      const imgs: string[] = [];
+      for (const f of list) imgs.push(await compressImage(f));
+      setField('photos', [...v.photos, ...imgs]);
+      if (files.length > list.length) toast('Maximal 5 Fotos je Meldung.', 'warn');
+    } catch (e) {
+      toast((e as Error).message, 'err');
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const save = () => {
+    setShowErr(true);
+    if (errCount) {
+      toast(`Bitte ${errCount} Pflichtangabe${errCount === 1 ? '' : 'n'} ergänzen.`, 'warn');
+      return;
+    }
+    const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: v.origin, productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal });
+    toast(`Meldung ${rec.nr} gespeichert.`);
+    go(`/fehler/${rec.id}`);
+  };
+
+  const applyAi = (s: Suggestion): boolean => {
+    if (locked) return false;
+    if (s.target === 'description') setField('description', v.description.trim() ? v.description.trim() + '\n' + s.text : s.text);
+    else if (s.target === 'blocked') setField('blocked', !!s.extra?.value);
+    else return false;
+    return true;
+  };
+
+  const status = defect?.status ?? 'offen';
+  const sev = v.blocked === true;
+
+  return (
+    <ToolFrame
+      title={isNew ? 'Neue Fehlermeldung' : defect!.nr}
+      icon={<LuClipboardList />}
+      subtitle={isNew ? 'Pflichtfelder sind mit * markiert' : `${defect!.article} · erfasst ${fmtDate(defect!.createdAt)} von ${defect!.reporter}`}
+      steps={STEPS}
+      status={status}
+      statusLabel={status === 'freigegeben' ? 'Abgeschlossen' : undefined}
+      onExport={() => window.print()}
+      back={{ to: '/fehler', label: 'Zur Meldungsliste' }}
+      banner={locked && !isNew ? <LockBanner>{perm.role === 'leser' ? 'Rolle Leser: nur Lesezugriff.' : own ? 'Diese Meldung wird bereits bearbeitet und ist für dich gesperrt.' : 'Für deine Rolle ist die Bearbeitung gesperrt.'}</LockBanner> : undefined}
+      ai={
+        <AiPanel
+          buttons={[{ action: 'defect_text', label: 'Fehlerbeschreibung vorformulieren' }, { action: 'defect_sperre', label: 'Sofort-Sperre einschätzen' }]}
+          context={{ defect: { nr: defect?.nr ?? 'neu', article: v.article, batch: v.batch, errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description } }}
+          entity={isNew ? undefined : { type: 'defect', id: defect!.id, ref: defect!.nr }}
+          onApply={applyAi}
+          disabled={locked}
+          disabledReason="Für deine Rolle ist das Formular gesperrt."
+        />
+      }
+      audit={isNew ? undefined : { type: 'defect', id: defect!.id }}
+    >
+      {sev && (
+        <div className="flex items-start gap-2 rounded-lg border-2 border-red-400 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-800" role="alert">
+          <LuPackageX className="mt-0.5 shrink-0 text-lg" /> Ware wird gesperrt: Sperrkennzeichnung anbringen, Ware getrennt lagern, QS informieren.
+        </div>
+      )}
+
+      <Card title="Fehlerdaten" icon={<LuClipboardList />}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <ArticlePicker label="Artikel / Bauteil" required value={v.article} articleRef={v.articleRef} disabled={locked} error={eff('article')} live={isNew} testId="defect-article"
+            onPick={(h) => setArticle(hitLabel(h), h.ref)} onText={(t) => setArticle(t, refForText(t))} />
+          <TextField label="Charge / Auftrag" required placeholder="z. B. Auftrag 4500123 / Charge WA-24-1187" error={eff('batch')} {...bindText('batch')} />
+          <div className="sm:col-span-2 space-y-2">
+            <div className="relative">
+              <TextField label="Fehlerbeschreibung – einfach eintippen oder einsprechen" required multiline rows={4} placeholder="Was ist der Fehler? Wo am Teil? Wie viele Teile? Soll-Ist?" error={eff('description')} hint="Mindestens 15 Zeichen. Die KI schlägt daraus die Fehlerart vor." {...bindText('description')} />
+              {!locked && <MicButton onText={(t) => setField('description', (v.description ? v.description.trim() + ' ' : '') + t)} />}
+            </div>
+            {!locked && <ErrorTypeHint text={`${v.description} ${v.fehlerbild}`} current={v.errorType} onApply={(t) => setField('errorType', t)} />}
+          </div>
+          <SelectField label="Fehlerart" required options={pickOptions('fehlerarten', v.errorType)} error={eff('errorType')} {...bindSel('errorType')} />
+          <SelectField label="Fehlerort (wo entdeckt?)" required options={pickOptions('fehlerorte', v.location)} error={eff('location')} {...bindSel('location')} />
+          <YesNo label="Sofort-Sperre der Ware?" required value={v.blocked} onChange={(x) => setField('blocked', x)} disabled={locked} error={eff('blocked')} />
+          <TextField label="Betroffene Menge (Stück)" type="number" min="1" placeholder="optional" error={eff('qty')} {...bindText('qty')} />
+        </div>
+      </Card>
+
+      <Card title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField label="Herkunft" value={v.origin} placeholder="" disabled={locked} options={[{ value: 'intern', label: 'Interner Fehler (Produktion / Wareneingang)' }, { value: 'reklamation', label: 'Kundenreklamation' }]} onChange={(x) => setOrigin(x as Draft['origin'])} />
+          {v.origin === 'reklamation' && <>
+            <SelectField label="Produktgruppe" required value={v.productGroup} disabled={locked} options={groups.filter((g) => g.active !== false || g.code === v.productGroup).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}` }))} onChange={(x) => setField('productGroup', x)} error={eff('productGroup')} />
+            <TextField label="Lieferdatum der Ware" required type="date" value={v.deliveryDate} disabled={locked} {...(isNew ? { onChange: (x: string) => setField('deliveryDate', x) } : { onCommit: (x: string) => setField('deliveryDate', x) })} error={eff('deliveryDate')} hint="Statistik nach Lieferdatum – nicht nach Reklamationsdatum (FB-PA-01)." />
+            <FehlerbildPicker v={v} locked={locked} setField={setField} isNew={isNew} err={eff('fehlerbild')} />
+            <SelectField label="Abrechnung" value={v.settlement} placeholder="" disabled={locked} options={[{ value: '', label: 'normal bewerten' }, { value: 'kulanz', label: 'Kulanz (nicht bewertet)' }, { value: 'verrechnet', label: 'Reklamation verrechnet (nicht bewertet)' }]} onChange={(x) => setField('settlement', x as Draft['settlement'])} />
+          </>}
+        </div>
+      </Card>
+
+      <Card title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />}>
+        <PhotoGrid photos={v.photos} onRemove={!locked && (isNew || v.photos.length > 1) ? (i) => setField('photos', v.photos.filter((_, j) => j !== i)) : undefined} />
+        {!locked && (
+          <div className="no-print mt-3">
+            <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} data-testid="photo-input" aria-label="Foto aufnehmen oder hochladen" />
+            <Btn variant="soft" icon={<LuCamera />} onClick={() => fileRef.current?.click()} disabled={busy || v.photos.length >= 5}>{busy ? 'Foto wird verarbeitet …' : 'Foto aufnehmen / hochladen'}</Btn>
+            <span className="ml-3 text-[11px] text-slate-500">{v.photos.length} von max. 5 Fotos</span>
+            {eff('photos') && <p className="mt-2 text-[11px] font-medium text-red-600" role="alert">{eff('photos')}</p>}
+          </div>
+        )}
+        {isNew && showErr && errCount > 0 && <div className="mt-3"><Notice kind="err">Es fehlen noch {errCount} Pflichtangabe{errCount === 1 ? '' : 'n'} – rot markiert.</Notice></div>}
+      </Card>
+
+      {isNew ? (
+        <div className="no-print sticky bottom-20 z-10 flex gap-2 md:bottom-4">
+          <Btn icon={<LuSave />} onClick={save} className="flex-1 sm:flex-none" data-testid="save-defect">Meldung speichern</Btn>
+          <Btn variant="ghost" onClick={() => go('/fehler')}>Abbrechen</Btn>
+        </div>
+      ) : (
+        <NextStep defect={defect!} analysis={analysis} />
+      )}
+    </ToolFrame>
+  );
+}
+
+
+/** Einstufung: Welchen Weg nimmt die Meldung? Sofort erledigt · Kurzer Weg (Ursache + Maßnahme) · 8D-Report */
+function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: string; nr: string; shortClosed?: unknown; reportId: string | null } }) {
+  const perm = usePerm();
+  const all = useStore((s) => s.defects);
+  const report = useStore((s) => s.reports.find((r) => r.defectId === defect.id));
+  const [pick, setPick] = useState<TriagePath | null>(null);
+  const [action, setAction] = useState('');
+  const [reason, setReason] = useState('');
+  const [reopen, setReopen] = useState('');
+  const t = useMemo(() => triage(defect, all), [defect, all]);
+  const c = defect.closure;
+
+  if (c) return (
+    <Card title="Abgeschlossen" icon={<LuCheck />} className="no-print">
+      <div data-testid="closure">
+        <p className="text-sm text-slate-800"><b>{c.kind === 'sofort' ? 'Sofort erledigt' : 'Kurzer Weg (Ursache + Maßnahme)'}:</b> {c.action}{c.reason ? ` – ${c.reason}` : ''}</p>
+        <p className="mt-1 text-xs text-slate-600">{c.by ? `${c.by} · ` : ''}{fmtDate(c.at)}{analysis ? <> · <Link to={`/analyse/${analysis.id}`} className="font-semibold text-brand-700 underline">{analysis.nr}</Link></> : null}</p>
+        {perm.editAnalysis && c.kind === 'sofort' && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+            <TextField label="Doch nicht erledigt? Grund für das Wiederöffnen" value={reopen} onChange={setReopen} />
+            <Btn variant="ghost" disabled={reopen.trim().length < 5} data-testid="reopen" onClick={() => { act.reopenDefect(defect.id, reopen); setReopen(''); toast('Meldung wieder geöffnet.'); }}>Wieder öffnen</Btn>
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+
+  if (analysis) return (
+    <Card title="Nächster Schritt" icon={<LuArrowRight />} className="no-print">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm text-slate-700">{report ? <>Für diese Meldung läuft der 8D-Report <b>{report.nr}</b>.</> : analysis.shortClosed ? <>Ursache ist geklärt – die Maßnahmen aus <b>{analysis.nr}</b> laufen. Sind alle erledigt, schließt sich die Meldung von selbst.</> : <>Für diese Meldung läuft die Ursachenanalyse <b>{analysis.nr}</b>.</>}</p>
+        {report && perm.edit8D ? <Btn icon={<LuArrowRight />} onClick={() => go(`/8d/${report.id}`)}>8D-Report öffnen</Btn>
+          : <Btn icon={<LuArrowRight />} onClick={() => go(`/analyse/${analysis.id}`)} disabled={!perm.editAnalysis && perm.role !== 'leser'}>Ursachenanalyse öffnen</Btn>}
+      </div>
+    </Card>
+  );
+
+  if (!perm.editAnalysis) return (
+    <Card title="Nächster Schritt" icon={<LuArrowRight />} className="no-print">
+      <Notice kind="ok">Die Meldung ist gespeichert – danke! Das QS-Team entscheidet jetzt, wie es weitergeht. Du musst nichts weiter tun.</Notice>
+    </Card>
+  );
+
+  const OPTS: { k: TriagePath; t: string; d: string; when: string }[] = [
+    { k: 'sofort', t: 'Sofort erledigt', d: 'Kleine Abweichung, schon behoben. Kurz festhalten, was getan wurde – fertig.', when: 'Einzelfall, kein Kunde betroffen' },
+    { k: 'kurz', t: 'Ursache + Maßnahme', d: 'Mit 5-mal-Warum die Ursache finden und eine Maßnahme festlegen. Ohne 8D-Bericht.', when: 'Soll nicht wieder passieren' },
+    { k: '8d', t: '8D-Report', d: 'Der volle Weg im Team – mit Sofortmaßnahme, Wirksamkeitsprüfung und Bericht für den Kunden.', when: 'Reklamation, Wiederholer, großer Schaden' },
+  ];
+  const start = (to8d: boolean) => { const a = act.startAnalysis(defect.id); toast(`Analyse ${a.nr} gestartet – alle Daten sind übernommen.${to8d ? ' Danach geht es in den 8D-Report.' : ''}`); go(`/analyse/${a.id}`); };
+  return (
+    <Card title="Wie geht es weiter?" icon={<LuArrowRight />} className="no-print">
+      <div data-testid="triage">
+        <p className="text-sm text-slate-700">Nicht jede Meldung braucht einen 8D-Report. Wähle den Weg, der zum Problem passt – alle Daten werden übernommen.</p>
+        <div className="mt-2 flex items-start gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2.5 text-sm" data-testid="triage-hint">
+          <LuSparkles className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+          <p><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">Empfehlung</span> <b>{OPTS.find((o) => o.k === t.path)!.t}</b> – {t.reasons.join('; ')}. <span className="text-slate-600">Du entscheidest.</span></p>
+        </div>
+        <div className="mt-3 grid gap-2 md:grid-cols-3" role="radiogroup" aria-label="Weg wählen">
+          {OPTS.map((o, i) => (
+            <button key={o.k} type="button" role="radio" aria-checked={pick === o.k} data-path={o.k} onClick={() => setPick(o.k)}
+              className={cx('rounded-2xl border-2 p-3 text-left transition', pick === o.k ? 'border-brand-700 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}>
+              <span className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-extrabold text-white">{i + 1}</span><span className="font-bold text-slate-900">{o.t}</span>{t.path === o.k && <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">empfohlen</span>}</span>
+              <span className="mt-1.5 block text-xs leading-snug text-slate-700">{o.d}</span>
+              <span className="mt-1.5 block text-[11px] font-semibold text-slate-600">Passt bei: {o.when}</span>
+            </button>
+          ))}
+        </div>
+        {pick === 'sofort' && (
+          <div className="mt-3 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+            {t.path !== 'sofort' && <Notice kind="warn">Empfohlen wäre „{OPTS.find((o) => o.k === t.path)!.t}“ ({t.reasons[0]}). Wenn du trotzdem sofort abschließt, begründe es bitte gut.</Notice>}
+            <SelectField label="Was wurde getan?" required value={action} options={pickLabels('abschluss').map((x) => ({ value: x, label: x }))} onChange={setAction} />
+            <TextField label="Kurze Begründung" required multiline rows={2} value={reason} onChange={setReason} placeholder="z. B. 3 Gehäuse nachgearbeitet, Rest der Charge geprüft – in Ordnung." hint="Mindestens 10 Zeichen. Steht danach unveränderbar im Audit-Trail." />
+            <Btn icon={<LuCheck />} variant="success" disabled={!action || reason.trim().length < 10} data-testid="close-direct" onClick={() => { act.closeDefectDirect(defect.id, action, reason); toast('Meldung abgeschlossen – keine weitere Arbeit nötig.'); }}>Meldung abschließen</Btn>
+          </div>
+        )}
+        {pick === 'kurz' && <div className="mt-3 flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-sm text-slate-700">Du findest in der Analyse die Ursache und legst eine Maßnahme fest. Ist sie erledigt, schließt sich die Meldung von selbst.</p><Btn icon={<LuArrowRight />} data-testid="start-analysis" onClick={() => start(false)}>Ursachenanalyse starten</Btn></div>}
+        {pick === '8d' && <div className="mt-3 flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-sm text-slate-700">Der 8D-Report beginnt mit der Ursachenanalyse (D4). Danach überführst du sie mit einem Klick – D1 bis D4 sind dann schon ausgefüllt.</p><Btn icon={<LuArrowRight />} data-testid="start-8d" onClick={() => start(true)}>Mit der Ursachenanalyse beginnen</Btn></div>}
+      </div>
+    </Card>
+  );
+}
+
+export function FehlerPage({ param }: { param?: string }) {
+  if (!param) return <FehlerList />;
+  if (param === 'neu') return <FehlerEditor />;
+  return <FehlerEditor id={param} />;
+}

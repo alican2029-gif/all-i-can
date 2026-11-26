@@ -1,0 +1,296 @@
+{
+  "name": "ALL I CAN – KI-Assistent",
+  "nodes": [
+    {
+      "id": "b30ab0e6-7f18-44da-a46c-1cc347112613",
+      "name": "Notiz",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -220
+      ],
+      "parameters": {
+        "width": 420,
+        "height": 380,
+        "content": "## ALL I CAN – KI-Assistent\n\n1. Bei **Claude fragen** eine Zugangsdaten-Verbindung **Header Auth** anlegen: Name `x-api-key`, Wert = dein Anthropic-API-Schlüssel (nur hier in n8n eintragen).\n2. Workflow **aktivieren**.\n3. Die **Production-URL** des Webhooks kopieren und in ALL I CAN unter Verwaltung → Integrationen eintragen.\n\nAlle Antworten sind Entwürfe – übernommen wird in der App erst nach „Prüfen & übernehmen“.\nModell änderbar in „Anfrage vorbereiten“ (model)."
+      }
+    },
+    {
+      "id": "3ee7349f-338e-4ead-9dbf-2be80e8f928a",
+      "name": "Webhook ALL I CAN",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "all-i-can",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "webhookId": "0b202d8e-efd2-4a5e-9a12-166a927f18e3"
+    },
+    {
+      "id": "4e0c54d7-6669-4288-8ef4-6c6c421580f8",
+      "name": "Anfrage vorbereiten",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Anfrage aus ALL I CAN annehmen und den Auftrag an Claude bauen. Antwort der KI ist IMMER nur ein Entwurf.\nconst body = $input.first().json.body || $input.first().json || {};\nif (body.ping) return [{ json: { ping: true } }];\nconst action = String(body.action || '');\nconst ctx = body.context || {};\nconst M7 = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'];\n\nconst SYSTEM = [\n  'Du bist ein erfahrener Qualitätsmanager (ISO 9001, VDA, 8D, FMEA) in einem österreichischen Produktionsbetrieb.',\n  'Du schreibst Vorschläge für die App „ALL I CAN“. Ein Mensch prüft jeden Vorschlag, bevor er übernommen wird.',\n  'Regeln: Schreibe auf Deutsch, sachlich, kurz, in der Sprache der Werkhalle. Erfinde keine Fakten, Messwerte, Namen oder Normnummern.',\n  'Wo Angaben fehlen, setze „__“ als Lücke zum Ausfüllen. Antworte AUSSCHLIESSLICH mit gültigem JSON nach dem vorgegebenen Schema – kein Text davor oder danach, keine Code-Blöcke.',\n].join('\\n');\n\nconst S = (shape) => `Antwort-Schema (JSON): ${shape}`;\nconst SUG = (extra = '') => `{\"suggestions\":[{\"title\":\"kurzer Titel\",\"text\":\"Vorschlagstext\"${extra}}]}`;\nconst TASK = {\n  defect_text: ['Formuliere 2 Varianten einer sachlichen Fehlerbeschreibung (Was, Wo, Wie viel, Soll/Ist).', S(SUG())],\n  defect_sperre: ['Empfiehl, ob die betroffene Ware sofort gesperrt werden soll, mit kurzer Begründung. Genau 1 Vorschlag.', S(SUG(',\"extra\":{\"value\":true}')) + ' – \"value\" ist true (sperren) oder false.'],\n  why_causes: ['Schlage 3 bis 5 mögliche technische Ursachen für die nächste Warum-Frage vor (je ein Satz).', S(SUG())],\n  ishikawa_7m: [`Schlage 6 bis 10 mögliche Ursachen für ein Ishikawa-Diagramm vor, verteilt auf die Kategorien ${M7.join(', ')}.`, S(SUG(',\"extra\":{\"category\":\"Maschine\"}')) + ` – \"category\" genau einer von: ${M7.join(', ')}.`],\n  d3_containment: ['Schlage Sofortmaßnahmen (D3) als einen Text vor und zusätzlich einen kurzen Entwurf einer Stellungnahme an den Kunden.', S('{\"suggestions\":[{\"title\":\"D3 · Sofortmaßnahmen\",\"text\":\"…\",\"target\":\"d3Containment\"},{\"title\":\"D3 · Kunden-Stellungnahme (Entwurf)\",\"text\":\"…\",\"target\":\"d3Customer\"}]}')],\n  d5_actions: ['Schlage 3 dauerhafte Abstellmaßnahmen (D5) vor, die an der Ursache ansetzen, je eine Zeile.', S(SUG(',\"extra\":{\"phase\":\"D5\"}'))],\n  d6_check: ['Beschreibe, wie die Wirksamkeit der Abstellmaßnahmen nachgewiesen wird (D6): Methode, Stichprobe, Zeitraum, Kriterium. Genau 1 Vorschlag.', S(SUG())],\n  d7_prevention: ['Schlage Vorbeugung (D7) vor: 1 zusammenfassender Text (target \"d7Text\") und 2 konkrete Vorbeugemaßnahmen (target \"measureDraft\", extra.phase \"D7\").', S('{\"suggestions\":[{\"title\":\"D7 · Vorbeugung (Text)\",\"text\":\"…\",\"target\":\"d7Text\"},{\"title\":\"D7 · Vorbeugemaßnahme\",\"text\":\"…\",\"target\":\"measureDraft\",\"extra\":{\"phase\":\"D7\"}}]}')],\n  fmea_risks: ['Schlage 3 bis 5 FMEA-Zeilen (Prozess-FMEA) vor. Bewertung B, A, E jeweils ganze Zahl 1–10, realistisch, nicht schönrechnen.', S(SUG(',\"extra\":{\"step\":\"Prozessschritt\",\"effect\":\"Fehlerfolge\",\"cause\":\"Fehlerursache\",\"controls\":\"Entdeckungsmaßnahme\",\"b\":7,\"a\":4,\"e\":5}')) + ' – \"text\" fasst die Zeile in einem Satz zusammen.'],\n  fmea_detection: ['Schlage 3 Entdeckungsmaßnahmen für die genannte FMEA-Zeile vor, die die Entdeckung (E) verbessern.', S(SUG(',\"extra\":{\"rowId\":\"…\"}')) + ' – \"rowId\" unverändert aus dem Kontext übernehmen.'],\n  classify_fehlerbild: ['Ordne die Beschreibung genau einem Fehlerbild aus dem Katalog zu. Wenn keines eindeutig passt, gib \"\" als name zurück.', S('{\"name\":\"exakt ein Eintrag aus catalog oder \\\\\"\\\\\"\",\"confidence\":0.0,\"reason\":\"ein Satz Begründung\"}')],\n  map_build: ['Erstelle aus der Unternehmensbeschreibung (Feld \"beschreibung\") eine Prozesslandkarte nach ISO 9001 und ein Organigramm: genau 3 Führungsprozesse, 4 bis 6 Kernprozesse in der Reihenfolge der Wertschöpfung (von der Kundenanfrage bis zur Lieferung), 3 bis 4 Unterstützungsprozesse. Rollen nur als Stellenbezeichnung, KEINE Personennamen. Jeder Prozess bekommt eine verantwortliche Rolle (owner = key einer Rolle). Fachbegriffe der Branche verwenden.', S('{\"industry\":\"Branche\",\"size\":\"klein | mittel | gross\",\"units\":[{\"key\":\"gf\",\"name\":\"Geschäftsführung\",\"short\":\"GF\",\"parent\":null}],\"roles\":[{\"key\":\"gf\",\"title\":\"Geschäftsführung\",\"unit\":\"gf\",\"reportsTo\":null,\"staff\":false}],\"processes\":[{\"name\":\"Prozessname\",\"type\":\"fuehrung | kern | unterstuetzung\",\"owner\":\"key der Rolle\",\"purpose\":\"Zweck in einem Satz\",\"input\":\"\",\"output\":\"\",\"kpi\":\"Kennzahl\"}],\"notes\":[\"kurzer Hinweis\"]}')],\n  review_summary: ['Du bist ein QM-Auditor. Analysiere die Kennzahlen (Feld \"kennzahlen\") der Managementbewertung nach ISO 9001 9.3 und schreibe eine Zusammenfassung mit genau 3 Absätzen: 1. Lage, 2. Schwachstellen, 3. Handlungsempfehlungen 1. bis 5. für die Geschäftsführung. Keine Floskeln, extrem präzise. Verwende NUR Zahlen, die in den Kennzahlen stehen – rechne nichts hinzu. Keine Personennamen, kein Markdown.', S('{\"text\":\"Absatz 1\\\\n\\\\nAbsatz 2\\\\n\\\\n1. Empfehlung\\\\n2. Empfehlung\\\\n3. Empfehlung\"}')],\n  proc_build: [\"Erstelle aus den Stichworten (Feld \\\"stichworte\\\") einen Prozessablauf als Liste von Schritten in der richtigen Reihenfolge, höchstens 15. Eine Entscheidung bekommt type \\\"entscheidung\\\", als title eine Ja/Nein-Frage und in \\\"ja\\\" und \\\"nein\\\" jeweils den exakten title des Folgeschritts oder \\\"Ende\\\". Ein Schritt, der nur über einen Zweig erreicht wird und danach endet, bekommt \\\"danach\\\":\\\"Ende\\\". Erfinde keine Schritte, die nicht aus den Stichworten folgen.\", S('{\"steps\":[{\"title\":\"kurzer Titel\",\"type\":\"schritt | entscheidung | dokument | daten | teilprozess\",\"rolle\":\"ausführende Stelle\",\"ja\":\"\",\"nein\":\"\",\"danach\":\"\"}]}')],\n  proc_text: [\"Schreibe für den Prozessschritt (Feld \\\"schritt\\\") eine Arbeitsanweisung in 2 bis 3 Sätzen: wer macht was, womit, und was ist das Ergebnis.\", S('{\"text\":\"2 bis 3 Sätze\"}')],\n  pareto_top5: ['Schlage für jeden der genannten Top-Fehler eine Maßnahme, die erwartete Verbesserungsstufe und den wahrscheinlichen Verursacher vor.', S('{\"suggestions\":[{\"key\":\"unverändert aus items\",\"measure\":\"Maßnahme\",\"improvement\":50,\"cause\":\"Verursacher (z. B. Lieferant, Montage, Konstruktion)\",\"status\":\"offen\"}]}') + ' – \"improvement\" genau einer von 0, 25, 50, 75, 100.'],\n  drawing_dimensions: ['Lies alle bemaßten Merkmale aus der technischen Zeichnung. Nur ablesen, nichts erfinden. plus/minus nur, wenn direkt am Maß angegeben, sonst weglassen. Zahlen mit Punkt, \"minus\" negativ. Unsichere Werte mit \"confidence\" < 0.8.',\n    S('{\"generalTolerance\":\"z. B. ISO 2768-mK oder \\\\\"\\\\\"\",\"drawingNo\":\"\",\"drawingRev\":\"\",\"dimensions\":[{\"feature\":\"Gesamtlänge\",\"kind\":\"linear|radius|winkel\",\"nominal\":80,\"plus\":0.1,\"minus\":-0.1,\"fit\":\"H7\",\"leg\":15,\"confidence\":0.9}]}')],\n};\nconst t = TASK[action];\nif (!t) return [{ json: { ping: false, unknown: true, action } }];\n\n// Kontext ohne Bilddaten\nconst { file, ...rest } = body;\nconst kontext = JSON.stringify(action === 'drawing_dimensions' ? { norms: body.norms || [], fileName: file && file.name } : { ...rest, context: ctx }, null, 1).slice(0, 12000);\nconst content = [];\nif (action === 'drawing_dimensions') {\n  const mime = (file && file.mime) || '';\n  if (!file || !file.base64) return [{ json: { ping: false, error: 'Keine Zeichnung übergeben', action } }];\n  if (mime === 'application/pdf') content.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: file.base64 } });\n  else if (/^image\\/(png|jpeg|gif|webp)$/.test(mime)) content.push({ type: 'image', source: { type: 'base64', media_type: mime, data: file.base64 } });\n  else return [{ json: { ping: false, error: `Dateiformat ${mime} wird nicht unterstützt (PDF, PNG, JPG)`, action } }];\n}\ncontent.push({ type: 'text', text: `Aufgabe: ${t[0]}\\n${t[1]}\\n\\nKontext aus der App:\\n${kontext}` });\n\nreturn [{ json: { ping: false, action, request: { model: 'claude-sonnet-5-5', max_tokens: action === 'drawing_dimensions' || action === 'map_build' ? 4000 : 2000, system: SYSTEM, messages: [{ role: 'user', content }] } } }];\n"
+      }
+    },
+    {
+      "id": "c10c196c-0a39-49fb-b13b-6aac0bb1aa0b",
+      "name": "Ping?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.ping === true }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a06c6e9b-72f7-4d91-977e-34177cd17f25",
+      "name": "Antwort Ping",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        -160
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, app: \"ALL I CAN\", mode: \"n8n\" }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "242c6cd8-d220-4b06-961c-8b69ff7aa4e0",
+      "name": "Auftrag gültig?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        660,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ !!$json.request }}",
+              "value2": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "932dbc62-d94d-4a53-9d10-8b934ad2f12c",
+      "name": "Antwort Fehler",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: $json.error || (\"Unbekannte Aktion: \" + $json.action) }) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          },
+          "responseCode": 422
+        }
+      }
+    },
+    {
+      "id": "463fba2c-49c1-49e1-a8b4-f12fa1903f4f",
+      "name": "Claude fragen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -20
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2023-06-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}",
+        "options": {
+          "timeout": 85000
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "4cc358ad-23df-4e1d-b044-72abaaa13f43",
+      "name": "Antwort formen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -20
+      ],
+      "parameters": {
+        "jsCode": "// Antwort von Claude in das Format bringen, das ALL I CAN erwartet. Ungültiges wird verworfen.\nconst prep = $('Anfrage vorbereiten').first().json;\nconst action = prep.action;\nconst res = $input.first().json || {};\nconst raw = Array.isArray(res.content) ? res.content.filter((c) => c.type === 'text').map((c) => c.text).join('\\n') : String(res.text || res.output || '');\nlet data = {};\ntry { const m = raw.replace(/```json|```/g, '').match(/\\{[\\s\\S]*\\}/); data = m ? JSON.parse(m[0]) : {}; } catch (e) { data = {}; }\n\nconst M7 = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'];\nconst TARGET = { defect_text: 'description', defect_sperre: 'blocked', why_causes: 'why', ishikawa_7m: 'ishikawa', d3_containment: 'd3Containment', d5_actions: 'measureDraft', d6_check: 'd6Method', d7_prevention: 'd7Text', fmea_risks: 'fmeaRow', fmea_detection: 'fmeaControls' };\nconst ALLOWED = { d3_containment: ['d3Containment', 'd3Customer'], d7_prevention: ['d7Text', 'measureDraft'] };\nconst int10 = (v) => Math.min(10, Math.max(1, Math.round(Number(v) || 0))) || null;\n\n// Struktur-Vorlage (Prozesslandkarte & Organigramm): unverändert weiterreichen – die App prüft sie mit checkTemplate\nif (action === 'map_build') return [{ json: data.processes ? data : (data.data || data) }];\n\nif (action === 'proc_build') {\n  const list = data.steps || data.schritte || data.suggestions || [];\n  const str = (v) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');\n  return [{ json: { steps: (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object' && str(x.title || x.titel)).slice(0, 30).map((x) => ({ title: str(x.title || x.titel), type: str(x.type || x.typ || x.art), rolle: str(x.rolle || x.role || x.wer), text: str(x.text), ja: str(x.ja || x.yes), nein: str(x.nein || x.no), danach: str(x.danach || x.next) })) } }];\n}\n// Managementbewertung: nur Text – die App prüft jede Zahl gegen die Kennzahlen (unknownNumbers)\nif (action === 'review_summary') {\n  return [{ json: { text: String(data.text || data.summary || '').trim().slice(0, 6000) } }];\n}\nif (action === 'proc_text') {\n  return [{ json: { text: String(data.text || data.anweisung || '').trim().slice(0, 900) } }];\n}\nif (action === 'classify_fehlerbild') {\n  return [{ json: { name: String(data.name || ''), confidence: Math.max(0, Math.min(1, Number(data.confidence) || 0)), reason: String(data.reason || 'Zuordnung durch KI (Entwurf).') } }];\n}\nif (action === 'pareto_top5') {\n  const ok = [0, 25, 50, 75, 100];\n  return [{ json: { suggestions: (data.suggestions || []).filter((x) => x && x.key && x.measure && ok.includes(Number(x.improvement))).map((x) => ({ key: String(x.key), measure: String(x.measure), improvement: Number(x.improvement), cause: String(x.cause || ''), status: 'offen' })) } }];\n}\nif (action === 'drawing_dimensions') {\n  const dims = (data.dimensions || []).filter((d) => d && typeof Number(d.nominal) === 'number' && !isNaN(Number(d.nominal)));\n  return [{ json: { generalTolerance: String(data.generalTolerance || ''), drawingNo: String(data.drawingNo || ''), drawingRev: String(data.drawingRev || ''), dimensions: dims } }];\n}\nconst out = (data.suggestions || []).map((s) => {\n  if (!s || !s.text) return null;\n  let target = String(s.target || TARGET[action]);\n  if (!(ALLOWED[action] || [TARGET[action]]).includes(target)) target = TARGET[action];\n  const extra = { ...(s.extra || {}) };\n  if (action === 'defect_sperre') extra.value = extra.value === true || extra.value === 'true';\n  if (action === 'ishikawa_7m' && !M7.includes(extra.category)) return null;\n  if (action === 'd5_actions') extra.phase = 'D5';\n  if (target === 'measureDraft' && action === 'd7_prevention') extra.phase = 'D7';\n  if (action === 'fmea_risks') { for (const k of ['b', 'a', 'e']) { extra[k] = int10(extra[k]); if (!extra[k]) return null; } for (const k of ['step', 'effect', 'cause', 'controls']) extra[k] = String(extra[k] || '__'); }\n  return { title: String(s.title || 'KI-Vorschlag'), text: String(s.text), target, extra };\n}).filter(Boolean);\nreturn [{ json: { suggestions: out } }];\n"
+      }
+    },
+    {
+      "id": "8c60b9a4-7d9a-4b94-ae12-7231cb06ed1d",
+      "name": "Antwort an App",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        -20
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook ALL I CAN": {
+      "main": [
+        [
+          {
+            "node": "Anfrage vorbereiten",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anfrage vorbereiten": {
+      "main": [
+        [
+          {
+            "node": "Ping?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ping?": {
+      "main": [
+        [
+          {
+            "node": "Antwort Ping",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Auftrag gültig?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auftrag gültig?": {
+      "main": [
+        [
+          {
+            "node": "Claude fragen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Antwort Fehler",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude fragen": {
+      "main": [
+        [
+          {
+            "node": "Antwort formen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Antwort formen": {
+      "main": [
+        [
+          {
+            "node": "Antwort an App",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

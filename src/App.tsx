@@ -1,0 +1,126 @@
+import { useEffect } from 'react';
+import { useStore } from './lib/store';
+import { canAccess, homeFor, type Area } from './lib/perm';
+import { go, useRoute } from './lib/router';
+import { Shell } from './components/Shell';
+import { Empty } from './components/ui';
+import { DashboardPage } from './modules/Dashboard';
+import { FehlerPage } from './modules/Fehler';
+import { AnalysePage } from './modules/Analyse';
+import { ReportPage } from './modules/Report8D';
+import { Print8D } from './modules/Print8D';
+import { FmeaPage } from './modules/Fmea';
+import { FmeaPrint } from './modules/fmea/Print';
+import { CapaPage } from './modules/Capa';
+import { PruefPage, MatrixPage } from './modules/Pruef';
+import { MassPage, NormenCockpit } from './modules/Mass';
+import { ParetoPage, FaultCatalogPage } from './modules/Pareto';
+import { ShopfloorPage } from './modules/Shopfloor';
+import { AuditPage, AuditReport, TerminePage } from './modules/Audit';
+import { AufgabenPage } from './modules/Aufgaben';
+import { ProjektePage, ProjectPrint } from './modules/Projekte';
+import { VerwaltungPage, ProfilPage } from './modules/Verwaltung';
+import { AuswahllistenPage } from './modules/Auswahllisten';
+import { ArtikelstammPage } from './modules/Artikelstamm';
+import { StartPage } from './modules/Start';
+import { DokumentePage, DokPrint } from './modules/Dokumente';
+import { PkCardPrint, WerkerKarten } from './modules/Pruefkarte';
+import { AnlagenPage } from './modules/Anlagen';
+import { AssetLabels } from './modules/AnlagenEtiketten';
+import { FehlersammelkartePage } from './modules/Fehlersammelkarte';
+import { SchulungenPage } from './modules/Schulungen';
+import { StrukturPage } from './modules/Struktur';
+import { RisikenPage } from './modules/Risiken';
+import { ManagementbewertungPage, ReviewPrint } from './modules/Managementbewertung';
+import { ForceChangePage, LoginPage, SetupPage } from './modules/Login';
+import { LEGAL_DOCS, LegalPage, type LegalDoc } from './modules/Legal';
+import { checkTimeout, currentUser, restoreSession, touch, useSession } from './lib/auth';
+
+export default function App() {
+  const hasUsers = useStore((s) => (s.users?.length ?? 0) > 0);
+  const session = useSession();
+  useEffect(() => { restoreSession(); }, []);
+  // Aktivität merken, bei Inaktivität automatisch abmelden
+  useEffect(() => {
+    const on = () => touch();
+    ['pointerdown', 'keydown', 'scroll'].forEach((e) => window.addEventListener(e, on, { passive: true }));
+    const t = setInterval(() => checkTimeout(), 30000);
+    return () => { ['pointerdown', 'keydown', 'scroll'].forEach((e) => window.removeEventListener(e, on)); clearInterval(t); };
+  }, []);
+  const user = session ? currentUser() : null;
+  const { parts } = useRoute();
+  // Impressum, Datenschutz, Lizenzen: immer erreichbar, auch ohne Anmeldung
+  if (LEGAL_DOCS.includes(parts[0] as LegalDoc)) return <LegalPage doc={parts[0] as LegalDoc} />;
+  if (!hasUsers) return <SetupPage />;
+  if (!user) return <LoginPage />;
+  if (user.mustChange) return <ForceChangePage />;
+  return <Routed />;
+}
+
+function Routed() {
+  const role = useStore((s) => s.role);
+  useStore((s) => s.userLevel);
+  useStore((s) => s.allowedAreas);
+  const { parts } = useRoute();
+  const area = (parts[0] || '') as Area;
+  const param = parts[1];
+  const allowed = area && canAccess(role, area);
+
+  // Nicht erlaubte Bereiche sofort auf die Startseite der Rolle umleiten
+  useEffect(() => {
+    if (!area || !allowed) go(homeFor(role));
+  }, [area, allowed, role]);
+
+  if (!allowed) return <Shell><Empty>Weiterleitung …</Empty></Shell>;
+
+  // Druckansicht ohne Rahmen
+  if (area === '8d' && parts[2] === 'druck' && param) return <Print8D id={param} />;
+
+  if (area === 'fmea' && parts[2] === 'bericht' && param) return <FmeaPrint id={param} />;
+  if (area === 'audit' && parts[2] === 'bericht' && param) return <AuditReport id={param} />;
+  if (area === 'projekte' && param && parts[2] === 'druck' && ['lastenheft', 'pflichtenheft', 'steckbrief'].includes(parts[3] ?? '')) return <ProjectPrint id={param} doc={parts[3] as 'lastenheft' | 'pflichtenheft' | 'steckbrief'} />;
+
+  if (area === 'dokumente' && param && parts[2] === 'druck') return <DokPrint id={param} rev={parts[3]} />;
+  if (area === 'dokumente' && param && parts[2] === 'karte') return <PkCardPrint id={param} rev={parts[3]} />;
+
+  if (area === 'managementbewertung' && param && parts[2] === 'bericht') return <ReviewPrint id={param} />;
+  if ((area === 'anlagen' || area === 'pruefmittel') && param === 'etiketten') return <AssetLabels kind={area === 'pruefmittel' ? 'pruefmittel' : 'maschine'} preset={parts[2]} />;
+
+  // Werker-Ansicht: Vollbild am Tablet, ohne Navigation
+  if (area === 'karten') return <WerkerKarten param={param} />;
+
+  return (
+    <Shell>
+      {area === 'start' && <StartPage />}
+      {area === 'dashboard' && <DashboardPage />}
+      {area === 'fsk' && <FehlersammelkartePage />}
+      {area === 'schulungen' && <SchulungenPage param={param} sub={parts[2]} />}
+      {area === 'struktur' && <StrukturPage param={param} sub={parts[2]} />}
+      {area === 'risiken' && <RisikenPage param={param} sub={parts[2]} />}
+      {area === 'managementbewertung' && <ManagementbewertungPage key={param ?? ''} param={param} />}
+      {area === 'fehler' && <FehlerPage param={param} />}
+      {area === 'analyse' && <AnalysePage param={param} />}
+      {area === '8d' && <ReportPage param={param} />}
+      {area === 'fmea' && <FmeaPage param={param} sub={parts[2]} />}
+      {area === 'capa' && <CapaPage />}
+      {area === 'aufgaben' && <AufgabenPage />}
+      {area === 'audit' && <AuditPage param={param} />}
+      {area === 'termine' && <TerminePage />}
+      {area === 'projekte' && <ProjektePage param={param} tab={parts[2]} />}
+      {area === 'sfm' && <ShopfloorPage param={param} sub={parts[2]} />}
+      {area === 'pruef' && <PruefPage param={param} />}
+      {area === 'mass' && <MassPage param={param} />}
+      {area === 'pareto' && <ParetoPage key={param ?? ''} param={param} />}
+      {area === 'normen' && <NormenCockpit />}
+      {area === 'fehlerbilder' && <FaultCatalogPage />}
+      {area === 'pruefregeln' && <MatrixPage />}
+      {area === 'dokumente' && <DokumentePage param={param} sub={parts[2]} />}
+      {area === 'anlagen' && <AnlagenPage key={'a' + (param ?? '')} kind="maschine" param={param} sub={parts[2]} />}
+      {area === 'pruefmittel' && <AnlagenPage key={'p' + (param ?? '')} kind="pruefmittel" param={param} sub={parts[2]} />}
+      {area === 'artikel' && <ArtikelstammPage param={param} />}
+      {area === 'auswahllisten' && <AuswahllistenPage param={param} />}
+      {area === 'verwaltung' && <VerwaltungPage tab={param} />}
+      {area === 'profil' && <ProfilPage />}
+    </Shell>
+  );
+}

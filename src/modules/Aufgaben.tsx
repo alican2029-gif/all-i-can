@@ -1,0 +1,171 @@
+import { useMemo, useState } from 'react';
+import { LuCalendarDays, LuCheck, LuListTodo, LuSparkles, LuTriangleAlert, LuUsers } from 'react-icons/lu';
+import { act, useStore } from '../lib/store';
+import { usePerm } from '../lib/perm';
+import { Link } from '../lib/router';
+import { cx, fmtDate, addDays, todayISO } from '../lib/util';
+import { actS } from '../lib/sfmStore';
+import { actA } from '../lib/auditStore';
+import { actP } from '../lib/projectStore';
+import { BUCKET_LABEL, allPeople, bucketOf, defaultMe, overdueDays, personKey, tasksFor, toIcs, type Bucket, type Task, type TaskSource } from '../lib/tasks';
+import { ToolFrame } from '../components/ToolFrame';
+import { Btn, Card, Empty, Stat } from '../components/ui';
+import { toast } from '../lib/toast';
+
+const STEPS: [string, string, string] = [
+  'Deine persönliche offene Punkteliste: Alles, wofür du verantwortlich bist – Maßnahmen aus 8D, FMEA, Pareto, Shopfloor und Audits, Arbeitspakete und Meilensteine aus Projekten, Sofortmaßnahmen, Audits, Termine und Prüfaufträge deiner Abteilung – an einem Ort.',
+  'Nichts – die Liste baut sich selbst aus den anderen Werkzeugen. Du hakst hier direkt ab oder springst mit einem Klick in den Vorgang.',
+  'Erledigt-Haken wirken sofort im Ursprung (Maßnahmen-Cockpit, Shopfloor-OPL, Termine) und werden dort im Audit-Trail protokolliert. Überfälliges eskaliert wie im Cockpit. Fristen lassen sich als Kalenderdatei (.ics) in Outlook oder aufs Handy übernehmen.',
+];
+const SRC_CLS: Record<TaskSource, string> = { Maßnahme: 'bg-brand-50 text-brand-800', Shopfloor: 'bg-sky-50 text-sky-800', Audit: 'bg-violet-50 text-violet-800', Feststellung: 'bg-violet-50 text-violet-800', Termin: 'bg-amber-50 text-amber-900', '8D': 'bg-slate-100 text-slate-700', Prüfauftrag: 'bg-emerald-50 text-emerald-800', Projekt: 'bg-indigo-50 text-indigo-800', Dokument: 'bg-teal-50 text-teal-800', Anlage: 'bg-orange-50 text-orange-900', Prüfmittel: 'bg-orange-50 text-orange-900', Schulung: 'bg-sky-50 text-sky-900' };
+const ORDER: Bucket[] = ['ueberfaellig', 'heute', 'woche', 'spaeter', 'ohne'];
+
+export function AufgabenPage() {
+  const s = useStore((x) => x);
+  const perm = usePerm();
+  // Team-Ansicht (andere Personen) nur für Bearbeiter / QM-Leitung – sonst immer die eigene Liste
+  const person = perm.editCapa ? s.me ?? defaultMe(s) : defaultMe(s);
+  const mine = personKey(person) === personKey(defaultMe(s));
+  // eigene Person immer wählbar – auch ohne Eintrag in Benutzer-/Mitarbeiterliste (Altstand ohne Anmeldung)
+  const people = useMemo(() => { const l = allPeople(s); return l.some((p) => personKey(p) === personKey(person)) ? l : [person, ...l]; }, [s, person]);
+  const [src, setSrc] = useState<TaskSource | ''>('');
+  const [showDone, setShowDone] = useState(false);
+  const all = useMemo(() => tasksFor(s, person, true), [s, person]);
+  const open = all.filter((t) => !t.done);
+  const doneRecent = all.filter((t) => t.done && (!t.doneAt || t.doneAt >= addDays(-30)));
+  const list = (showDone ? [...open, ...doneRecent] : open).filter((t) => !src || t.source === src);
+  const by = (b: Bucket) => list.filter((t) => bucketOf(t) === b).sort((a, c) => (a.due || '9').localeCompare(c.due || '9'));
+  const late = open.filter((t) => bucketOf(t) === 'ueberfaellig');
+  const week = open.filter((t) => ['heute', 'woche'].includes(bucketOf(t)));
+  const sources = Array.from(new Set(open.map((t) => t.source)));
+
+  const can = (t: Task) => !!t.action && (t.action.kind === 'measure' ? perm.editCapa : t.action.kind === 'sofort' ? perm.raiseSfm : t.action.kind === 'ptask' || t.action.kind === 'pms' ? perm.editProject : t.action.kind === 'dokread' ? false : perm.editAudit);
+  const tick = (t: Task) => {
+    if (!t.action) return;
+    if (t.action.kind === 'measure') act.toggleMeasure(t.action.id);
+    else if (t.action.kind === 'sofort') actS.toggleSofort(t.action.id);
+    else if (t.action.kind === 'ptask') actP.toggleTask(t.action.pid!, t.action.id);
+    else if (t.action.kind === 'pms') actP.toggleMilestone(t.action.pid!, t.action.id);
+    else actA.toggleEvent(t.action.id);
+    toast(t.done ? 'Wieder geöffnet.' : 'Erledigt – im Ursprung protokolliert.');
+  };
+  const ics = () => {
+    const blob = new Blob([toIcs(person, open)], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Aufgaben_${person.split('(')[0].trim().replace(/\W+/g, '_')}.ics`; a.click(); URL.revokeObjectURL(a.href);
+  };
+
+  return (
+    <ToolFrame
+      title="Meine Aufgaben" icon={<LuListTodo />}
+      subtitle={<span>Persönliche offene Punkteliste von <b data-testid="me-name">{person}</b></span>}
+      steps={STEPS} status={late.length ? 'offen' : open.length ? 'in_arbeit' : 'freigegeben'} statusLabel={late.length ? `${late.length} überfällig` : open.length ? `${open.length} offen` : 'Alles erledigt'}
+      onExport={() => window.print()}
+      headerExtra={<>
+        {perm.editCapa && !mine && <Btn variant="ghost" onClick={() => actA.setMe(defaultMe(s))}>Zu meiner Liste</Btn>}
+        {perm.editCapa && <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+          <span className="hidden sm:inline">Person:</span>
+          <select data-testid="me-switch" value={people.find((p) => personKey(p) === personKey(person)) ?? person} onChange={(e) => actA.setMe(e.target.value)} className="max-w-[14rem] rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 shadow-sm">
+            {people.map((p) => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </label>}
+        <Btn variant="ghost" icon={<LuCalendarDays />} onClick={ics} disabled={!open.some((t) => t.due)} data-testid="ics">In Kalender (.ics)</Btn>
+      </>}
+      ai={<FocusCard tasks={open} />}
+    >
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Offen" value={open.length} tone="amber" />
+        <Stat label="Überfällig" value={late.length} tone={late.length ? 'red' : 'green'} sub={late.length ? `ältestes ${Math.max(...late.map((t) => overdueDays(t)))} Tage` : 'alles im Plan'} />
+        <Stat label="Fällig in 14 Tagen" value={week.length} />
+        <Stat label="Erledigt (30 Tage)" value={doneRecent.length} tone="green" />
+      </div>
+
+      <Card>
+        <div className="no-print mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quelle">
+          <button type="button" onClick={() => setSrc('')} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', !src ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>Alle ({open.length})</button>
+          {sources.map((x) => <button key={x} type="button" onClick={() => setSrc(x)} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', src === x ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{x} ({open.filter((t) => t.source === x).length})</button>)}
+          <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-slate-600"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Erledigte (30 Tage) zeigen</label>
+        </div>
+        {list.length === 0 ? <Empty>Keine Aufgaben – gute Arbeit.</Empty> : (
+          <div className="space-y-5" data-testid="task-list">
+            {[...ORDER, ...(showDone ? (['erledigt'] as Bucket[]) : [])].map((b) => {
+              const items = by(b);
+              if (!items.length) return null;
+              return (
+                <section key={b} data-bucket={b}>
+                  <h3 className={cx('mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide', b === 'ueberfaellig' ? 'text-red-700' : b === 'heute' ? 'text-amber-700' : 'text-slate-500')}>{b === 'ueberfaellig' && <LuTriangleAlert />}{BUCKET_LABEL[b]} ({items.length})</h3>
+                  <ul className="space-y-2">{items.map((t) => <TaskRow key={t.id} t={t} canTick={can(t)} onTick={() => tick(t)} />)}</ul>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      {(perm.editCapa || perm.role === 'leitung') && <TeamOverview people={people} current={person} />}
+    </ToolFrame>
+  );
+}
+
+function TaskRow({ t, canTick, onTick }: { t: Task; canTick: boolean; onTick: () => void }) {
+  const late = overdueDays(t);
+  return (
+    <li data-task={t.id} className={cx('flex flex-wrap items-start gap-3 rounded-2xl border p-3', t.done ? 'border-emerald-200 bg-emerald-50/40' : late ? 'border-red-300 bg-red-50/50' : 'border-slate-200 bg-white')}>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className={cx('rounded px-1.5 py-0.5 font-bold', SRC_CLS[t.source])}>{t.source}</span>
+          <Link to={t.to} className="font-semibold text-brand-700 hover:underline">{t.origin}</Link>
+          {late > 0 && <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold text-white">{late} T ÜBERFÄLLIG{late > 14 ? ' · ESKALATION' : ''}</span>}
+        </div>
+        <Link to={t.to} className={cx('mt-0.5 block text-sm font-semibold hover:underline', t.done ? 'text-slate-500 line-through' : 'text-slate-900')}>{t.title}</Link>
+        {t.sub && <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{t.sub}</div>}
+      </div>
+      <div className="text-right text-xs"><div className="font-semibold uppercase text-slate-500">Frist</div><div className={cx('font-semibold', late ? 'text-red-700' : 'text-slate-800')}>{t.due ? fmtDate(t.due) : '–'}</div></div>
+      {t.action && <Btn small variant={t.done ? 'ghost' : 'success'} icon={<LuCheck />} disabled={!canTick} onClick={onTick} title={canTick ? '' : 'Für deine Rolle nicht freigegeben'}>{t.done ? 'Wieder öffnen' : 'Erledigt'}</Btn>}
+    </li>
+  );
+}
+
+/** KI-Fokus: die drei wichtigsten Dinge für heute – regelbasiert, nachvollziehbar */
+function FocusCard({ tasks }: { tasks: Task[] }) {
+  // Dringlichkeit: überfällig > heute > bald; Kundenfristen nur dann vorziehen, wenn sie in ≤ 7 Tagen fällig sind
+  const days = (t: Task) => Math.round((new Date(t.due + 'T00:00:00').getTime() - new Date(todayISO() + 'T00:00:00').getTime()) / 86400000);
+  const weight = (t: Task) => { const d = days(t); return (d < 0 ? 100 + -d * 3 : d === 0 ? 80 : Math.max(0, 40 - d * 3)) + (/reklam|kunde/i.test(t.origin + t.title) && d <= 7 ? 30 : 0) + (t.source === 'Feststellung' ? 8 : 0) + (t.source === 'Shopfloor' ? 6 : 0); };
+  const top = [...tasks].filter((t) => t.due).sort((a, b) => weight(b) - weight(a)).slice(0, 3);
+  return (
+    <Card tone="ai" title="KI-Assistent: Fokus heute" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+      <p className="mb-2 text-xs text-slate-600">Reihenfolge-Vorschlag: Überfälliges zuerst (je älter, desto weiter oben), Kundenfristen der nächsten 7 Tage vorgezogen, dann Heutiges.</p>
+      {top.length === 0 ? <p className="text-xs text-slate-500">Nichts Dringendes.</p> : (
+        <ol className="space-y-2 text-sm" data-testid="focus">
+          {top.map((t, i) => <li key={t.id} className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5"><span className="mr-1 font-extrabold text-amber-800">{i + 1}.</span><Link to={t.to} className="font-semibold text-slate-900 hover:underline">{t.title}</Link><div className="text-[11px] text-slate-500">{t.origin} · {t.due ? fmtDate(t.due) : ''}{overdueDays(t) ? ` · ${overdueDays(t)} T überfällig` : ''}</div></li>)}
+        </ol>
+      )}
+      <p className="mt-3 text-[11px] text-slate-500">Änderungen werden im jeweiligen Vorgang im Audit-Trail protokolliert (Maßnahme, Shopfloor-Punkt, Termin).</p>
+    </Card>
+  );
+}
+
+function TeamOverview({ people, current }: { people: string[]; current: string }) {
+  const s = useStore((x) => x);
+  const rows = people.map((p) => { const t = tasksFor(s, p); return { p, open: t.length, late: t.filter((x) => bucketOf(x) === 'ueberfaellig').length, week: t.filter((x) => ['heute', 'woche'].includes(bucketOf(x))).length, max: Math.max(0, ...t.map((x) => overdueDays(x))) }; })
+    .filter((r) => r.open > 0).sort((a, b) => b.late - a.late || b.open - a.open);
+  return (
+    <Card title="Übersicht je Mitarbeiter" icon={<LuUsers />} right={<span className="text-xs text-slate-500">Klick = Liste dieser Person</span>}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm" data-testid="team-table">
+          <thead className="text-xs text-slate-500"><tr><th className="py-1.5 pr-3">Person</th><th className="py-1.5 pr-3 text-right">Offen</th><th className="py-1.5 pr-3 text-right">Überfällig</th><th className="py-1.5 pr-3 text-right">14 Tage</th><th className="py-1.5 text-right">Ältestes</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((r) => (
+              <tr key={r.p} className={cx(personKey(r.p) === personKey(current) && 'bg-brand-50/60')}>
+                <td className="py-2 pr-3"><button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => { actA.setMe(r.p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{r.p}</button></td>
+                <td className="py-2 pr-3 text-right">{r.open}</td>
+                <td className={cx('py-2 pr-3 text-right font-bold', r.late ? 'text-red-700' : 'text-slate-500')}>{r.late}</td>
+                <td className="py-2 pr-3 text-right">{r.week}</td>
+                <td className={cx('py-2 text-right text-xs', r.max > 14 ? 'font-bold text-red-700' : 'text-slate-500')}>{r.max ? `${r.max} T` : '–'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}

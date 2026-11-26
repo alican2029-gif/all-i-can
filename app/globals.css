@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / .04), 0 10px 30px rgb(0 40 50 / .07);
+  --shadow-pop: 0 12px 40px rgb(0 40 50 / .18);
+  --color-brand-50: #eef8f9;
+  --color-brand-100: #d6eef1;
+  --color-brand-200: #b3dde2;
+  --color-brand-500: #1a9aa8;
+  --color-brand-600: #008291;
+  --color-brand-700: #006b78;
+  --color-brand-800: #005561;
+  --color-brand-900: #00404a;
+  /* Barrierefreiheit: etwas dunkleres Grau für Nebentexte, damit WCAG 2.1 AA (4,5:1) auch auf grauen Flächen erreicht wird */
+  --color-slate-500: #5a687c;
+}
+
+html, body { background: #f5f5f7; color: #1d1d1f; -webkit-font-smoothing: antialiased; letter-spacing: -0.011em; }
+::selection { background: #b3dde2; }
+main > * { animation: rise .38s cubic-bezier(.2,.8,.2,1) both; }
+main section, main article { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes popin { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
+.pop { animation: popin .6s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes fall { 0% { transform: translateY(-20px) rotate(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(260px) rotate(540deg); opacity: 0; } }
+.confetti { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: fall 3s ease-in infinite; }
+@media (prefers-reduced-motion: reduce) { main > *, main section, main article, .pop, .confetti { animation: none !important; } }
+body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom); }
+
+/* Sichtbarer Tastatur-Fokus (WCAG 2.4.7) – kräftig genug für 3:1 gegen den Hintergrund */
+.focus-ring:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid #006b78; outline-offset: 2px; border-color: #008291 !important;
+}
+
+.print-only { display: none; }
+
+@page {
+  size: A4; margin: 15mm 13mm 17mm 13mm;
+  @top-right { content: var(--pd-top, ""); font: 7.5pt/1.2 Inter, Arial, sans-serif; color: #64748b; }
+  @bottom-left { content: var(--pd-left, "ALL I CAN"); font: 7pt/1.2 Inter, Arial, sans-serif; color: #64748b; width: 75%; }
+  @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: 7.5pt/1.2 Inter, Arial, sans-serif; color: #334155; width: 25%; white-space: nowrap; }
+}
+@page :first { @top-right { content: none; } }
+
+@media print {
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  .print-area { box-shadow: none !important; border: 0 !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .page-break { break-before: page; }
+  .avoid-break { break-inside: avoid; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+.paper {
+  background: #fff; max-width: 210mm; margin: 0 auto; padding: 14mm; box-shadow: 0 2px 24px rgba(0, 130, 145, .15);
+}
+.watermark::before {
+  content: "ENTWURF"; position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%) rotate(-28deg);
+  font-size: 120px; font-weight: 800; color: rgba(200, 40, 40, .08); pointer-events: none; z-index: 0; letter-spacing: 12px;
+}
+.watermark-void::before { content: "UNGÜLTIG" !important; color: rgba(200, 40, 40, .11) !important; }

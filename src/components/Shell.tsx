@@ -1,0 +1,169 @@
+import { LegalFooter } from '../modules/Legal';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LuBoxes, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable } from 'react-icons/lu';
+import { LEVEL_HINT, LEVEL_LABEL } from '../types';
+import { deptLabel, locOf, allLocations } from '../lib/masterData';
+import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
+import { measureState, useStore } from '../lib/store';
+import { displayName, fullName, initials, logout, useCurrentUser } from '../lib/auth';
+import { canAccess, type Area } from '../lib/perm';
+import { Link, useRoute } from '../lib/router';
+import { cx } from '../lib/util';
+import { Toaster } from './ui';
+import { Logo, LogoMark, Wordmark } from './Logo';
+import { GlobalSearch } from './Search';
+import { sfmDue } from '../lib/sfmLogic';
+import { bucketOf, defaultMe, tasksFor } from '../lib/tasks';
+import { mustRead, openRev } from '../lib/dokLogic';
+
+const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNode; group: string }[] = [
+  { group: 'Überblick', area: 'start', to: '/start', label: 'Start', short: 'Start', icon: <LuHouse /> },
+  { group: 'Überblick', area: 'dashboard', to: '/dashboard', label: 'Kennzahlen', short: 'Zahlen', icon: <LuLayoutDashboard /> },
+  { group: 'Überblick', area: 'fsk', to: '/fsk', label: 'Fehlersammelkarte', short: 'Trends', icon: <LuGrid3X3 /> },
+  { group: 'Überblick', area: 'aufgaben', to: '/aufgaben', label: 'Meine Aufgaben', short: 'Meine', icon: <LuListTodo /> },
+  { group: 'Überblick', area: 'pareto', to: '/pareto', label: 'Produkt-Pareto', short: 'Pareto', icon: <LuChartColumn /> },
+  { group: 'Tagesgeschäft', area: 'fehler', to: '/fehler', label: 'Fehleraufnahme', short: 'Fehler', icon: <LuClipboardList /> },
+  { group: 'Tagesgeschäft', area: 'sfm', to: '/sfm', label: 'Shopfloor-Meeting (OPL)', short: 'Shopfl.', icon: <LuUsers /> },
+  { group: 'Tagesgeschäft', area: 'pruef', to: '/pruef', label: 'Prüf-Routing (WE)', short: 'Prüfen', icon: <LuPackageCheck /> },
+  { group: 'Tagesgeschäft', area: 'karten', to: '/karten', label: 'Prüfkarten an der Maschine', short: 'Karten', icon: <LuMonitorSmartphone /> },
+  { group: 'Tagesgeschäft', area: 'anlagen', to: '/anlagen', label: 'Anlagen', short: 'Anlagen', icon: <LuWrench /> },
+  { group: 'Tagesgeschäft', area: 'pruefmittel', to: '/pruefmittel', label: 'Prüfmittel', short: 'Prüfm.', icon: <LuGauge /> },
+  { group: 'Tagesgeschäft', area: 'mass', to: '/mass', label: 'Maßprotokoll', short: 'Maße', icon: <LuRuler /> },
+  { group: 'Problemlösung', area: 'analyse', to: '/analyse', label: '5W & Ishikawa', short: '5W', icon: <LuGitBranch /> },
+  { group: 'Problemlösung', area: '8d', to: '/8d', label: '8D-Reports', short: '8D', icon: <LuFileText /> },
+  { group: 'Problemlösung', area: 'capa', to: '/capa', label: 'Maßnahmen-Cockpit (CAPA)', short: 'CAPA', icon: <LuListChecks /> },
+  { group: 'Vorbeugung', area: 'fmea', to: '/fmea', label: 'FMEA-Ordner', short: 'FMEA', icon: <LuTriangleAlert /> },
+  { group: 'Projekte & Entwicklung', area: 'projekte', to: '/projekte', label: 'Projekte', short: 'Projekte', icon: <LuFolderKanban /> },
+  { group: 'Managementsystem', area: 'struktur', to: '/struktur', label: 'Prozesslandkarte & Organigramm', short: 'Struktur', icon: <LuNetwork /> },
+  { group: 'Managementsystem', area: 'risiken', to: '/risiken', label: 'Risiken & Chancen', short: 'Risiken', icon: <LuShieldAlert /> },
+  { group: 'Managementsystem', area: 'managementbewertung', to: '/managementbewertung', label: 'Managementbewertung', short: 'Review', icon: <LuClipboardCheck /> },
+  { group: 'Managementsystem', area: 'audit', to: '/audit', label: 'Audits', short: 'Audit', icon: <LuShieldCheck /> },
+  { group: 'Managementsystem', area: 'termine', to: '/termine', label: 'Termine & Fristen', short: 'Termine', icon: <LuCalendarClock /> },
+  { group: 'Managementsystem', area: 'schulungen', to: '/schulungen', label: 'Schulungen & Qualifikationen', short: 'Schulung', icon: <LuGraduationCap /> },
+  { group: 'Managementsystem', area: 'dokumente', to: '/dokumente', label: 'Dokumente', short: 'Doku', icon: <LuFiles /> },
+  { group: 'System', area: 'normen', to: '/normen', label: 'Normen-Cockpit', short: 'Normen', icon: <LuScale /> },
+  { group: 'System', area: 'fehlerbilder', to: '/fehlerbilder', label: 'Fehlerbild-Katalog', short: 'Fehlerb.', icon: <LuBookOpen /> },
+  { group: 'System', area: 'pruefregeln', to: '/pruefregeln', label: 'Prüfregeln & Lagerplätze', short: 'Regeln', icon: <LuTable /> },
+  { group: 'System', area: 'artikel', to: '/artikel', label: 'Artikelstamm', short: 'Artikel', icon: <LuBoxes /> },
+  { group: 'System', area: 'auswahllisten', to: '/auswahllisten', label: 'Auswahllisten', short: 'Listen', icon: <LuListChecks /> },
+  { group: 'System', area: 'verwaltung', to: '/verwaltung', label: 'Verwaltung', short: 'Verwalt.', icon: <LuSettings /> },
+];
+
+/** Einfache Ansicht: Das Wichtigste zuerst – der Rest steckt hinter „Mehr Werkzeuge“ (nichts geht verloren, die Startseite zeigt immer alles) */
+const CORE = new Set<Area>(['start', 'aufgaben', 'fehler', 'sfm', 'analyse', '8d', 'capa', 'dokumente']);
+const navPref = (uid?: string) => { try { return localStorage.getItem(`allican.nav.${uid ?? ''}`); } catch { return null; } };
+const setNavPref = (uid: string | undefined, v: 'alle' | 'einfach') => { try { localStorage.setItem(`allican.nav.${uid ?? ''}`, v); } catch { /* privat-Modus */ } };
+
+function isActive(path: string, to: string) {
+  return path === to || path.startsWith(to + '/');
+}
+
+export function Shell({ children }: { children: ReactNode }) {
+  const role = useStore((s) => s.role);
+  useStore((s) => s.allowedAreas);
+  const user = useCurrentUser();
+  const company = useStore((s) => s.company);
+  const { path } = useRoute();
+  const overdue = useStore((s) => s.measures.filter((m) => measureState(m).overdue).length);
+  const dept = useStore((s) => s.dept ?? 'QS');
+  const myTasks = useStore((s) => s.orders.filter((o) => isOpen(o) && nextStep(o, ruleOf(s.routingRules, o.cat), locOf(allLocations(s), o.lagerort)).dept === (s.dept ?? 'QS')).length);
+  const sfmLate = useStore((s) => s.sfmPoints.filter((p) => !p.closedAt && sfmDue(p, s.measures).late).length);
+  const myLate = useStore((s) => { const p = s.me ?? defaultMe(s); return tasksFor(s, p).filter((t) => bucketOf(t) === 'ueberfaellig').length; });
+  // Dokumente: eigene offene Lesebestätigungen, für die QM-Leitung zusätzlich wartende Freigaben
+  const dokOpen = useStore((s) => { const p = s.me ?? defaultMe(s); return (s.dokumente ?? []).filter((d) => mustRead(s, d, p)).length + (s.role === 'leitung' ? (s.dokumente ?? []).filter((d) => openRev(d)?.status === 'in_pruefung').length : 0); });
+  const allowed = NAV.filter((n) => canAccess(role, n.area));
+  const extra = allowed.filter((n) => !CORE.has(n.area));
+  const [showAll, setShowAll] = useState(() => navPref(user?.id) === 'alle');
+  // Wenig Werkzeuge (z. B. Melder) → nichts verstecken; aktive Seite nie verstecken
+  const simple = !showAll && extra.length >= 4;
+  const items = simple ? allowed.filter((n) => CORE.has(n.area) || isActive(path, n.to)) : allowed;
+  const toggleNav = () => { const v = !showAll; setShowAll(v); setNavPref(user?.id, v ? 'alle' : 'einfach'); };
+
+  return (
+    <div className="min-h-screen md:flex">
+      {/* Seitenleiste (Desktop) */}
+      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-black/5 bg-white/80 backdrop-blur-xl md:flex" aria-label="Hauptnavigation">
+        <div className="px-5 pb-4 pt-6">
+          <Logo size={40} />
+        </div>
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
+          {items.map((n, i) => [
+            (i === 0 || items[i - 1].group !== n.group) && <div key={'g' + n.group} className={cx('px-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-500', i === 0 ? 'pt-1' : 'pt-4')}>{n.group}</div>,
+            <Link key={n.to} to={n.to} className={cx('flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition', isActive(path, n.to) ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25' : 'text-slate-600 hover:bg-black/[0.04]')}>
+              <span className="text-lg">{n.icon}</span>
+              <span className="flex-1">{n.label}</span>
+              {n.area === 'capa' && overdue > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Überfällige Maßnahmen">{overdue}</span>}
+              {n.area === 'aufgaben' && myLate > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Meine überfälligen Aufgaben">{myLate}</span>}
+              {n.area === 'sfm' && sfmLate > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Überfällige OPL-Punkte">{sfmLate}</span>}
+              {n.area === 'dokumente' && dokOpen > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-950" title="Offene Lesebestätigungen und Freigaben">{dokOpen}</span>}
+              {n.area === 'pruef' && myTasks > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-950" title={`Aufgaben für ${deptLabel(dept)}`}>{myTasks}</span>}
+            </Link>,
+          ])}
+          {extra.length >= 4 && (
+            <button type="button" onClick={toggleNav} aria-expanded={!simple} data-testid="nav-more" className="mt-3 flex w-full items-center gap-3 rounded-xl border border-dashed border-slate-300 px-3 py-2 text-left text-[13px] font-semibold text-slate-700 hover:bg-black/[0.04]">
+              <LuChevronDown className={cx('text-lg transition', !simple && 'rotate-180')} aria-hidden />
+              <span className="flex-1">{simple ? `Mehr Werkzeuge (${allowed.length - items.length})` : 'Weniger anzeigen'}</span>
+            </button>
+          )}
+        </nav>
+        <div className="space-y-1 border-t border-black/5 px-5 py-3 text-[11px] leading-snug text-slate-500" data-role-hint>{user && <p><b className="text-slate-700">{LEVEL_LABEL[user.level]}:</b> {LEVEL_HINT[user.level]}</p>}<p className="text-slate-500">{company?.name ? `${company.name}${company.site ? ' · ' + company.site : ''} · ` : ''}Daten lokal im Browser</p></div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {/* Kopfleiste mit Suche und Benutzer-Menü */}
+        <div className="no-print sticky top-0 z-30 border-b border-black/5 bg-white/75 backdrop-blur-xl">
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5 md:px-6">
+            <div className="flex shrink-0 items-center gap-2 md:hidden"><LogoMark size={28} /><Wordmark className="hidden text-sm sm:inline" /></div>
+            <div className="hidden min-w-0 flex-1 md:flex"><GlobalSearch /></div>
+            <UserMenu />
+          </div>
+          <div className="border-t border-slate-100 px-4 py-1.5 md:hidden"><GlobalSearch /></div>
+        </div>
+
+        <main className="mx-auto max-w-[1400px] px-4 py-5 pb-28 md:px-6 md:pb-10">{children}<LegalFooter className="mt-10 border-t border-black/5 pt-3" /></main>
+      </div>
+
+      {/* Untere Navigationsleiste (Handy) */}
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-black/5 bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" aria-label="Hauptnavigation mobil">
+        {items.map((n) => (
+          <Link key={n.to} to={n.to} className={cx('relative flex min-w-[64px] flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-bold', isActive(path, n.to) ? 'text-brand-700' : 'text-slate-500')}>
+            <span className="text-xl">{n.icon}</span>
+            {n.short}
+            {n.area === 'capa' && overdue > 0 && <span className="absolute right-[22%] top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}
+          </Link>
+        ))}
+      </nav>
+      <Toaster />
+    </div>
+  );
+}
+
+/** Benutzer-Menü oben rechts: wer ist angemeldet, Profil, Verwaltung, Abmelden */
+function UserMenu() {
+  const u = useCurrentUser();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const f = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', f); return () => document.removeEventListener('mousedown', f); }, []);
+  // Tastatur: Escape schließt und gibt den Fokus an den Knopf zurück
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { setOpen(false); ref.current?.querySelector('button')?.focus(); } }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open]);
+  if (!u) return null;
+  const admin = u.level === 'host' || u.level === 'admin';
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="user-menu-panel" data-testid="user-menu" className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-2.5 shadow-sm hover:border-slate-300">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold text-white" style={{ background: u.color }}>{initials(u)}</span>
+        <span className="hidden text-left leading-tight sm:block"><span className="block text-[13px] font-semibold text-slate-900">{fullName(u)}</span><span className="block text-[10.5px] font-medium text-slate-500">{LEVEL_LABEL[u.level]}</span></span>
+        <LuChevronDown className="text-slate-500" />
+      </button>
+      {open && (
+        <div id="user-menu-panel" onBlur={(e) => { if (!ref.current?.contains(e.relatedTarget as Node)) setOpen(false); }} className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="rounded-xl bg-slate-50 px-3 py-2.5"><div className="font-semibold text-slate-900">{fullName(u)}</div><div className="text-xs text-slate-500">Personalnr. {u.personalNr}{u.dept ? ` · ${deptLabel(u.dept)}` : ''}</div><div className="mt-1 inline-block rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-800">{LEVEL_LABEL[u.level]}</div><div className="mt-1 text-[11px] text-slate-500">In Formularen als „{displayName(u)}“</div></div>
+          <Link to="/profil" className="mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><LuUserRound /> Mein Profil &amp; Passwort</Link>
+          <Link to="/aufgaben" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><LuListTodo /> Meine Aufgaben</Link>
+          {admin && <Link to="/verwaltung" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><LuSettings /> Verwaltung</Link>}
+          <button type="button" onClick={() => logout()} data-testid="logout" className="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50"><LuLogOut /> Abmelden</button>
+        </div>
+      )}
+    </div>
+  );
+}

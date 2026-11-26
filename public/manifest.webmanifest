@@ -1,0 +1,43 @@
+{
+  "name": "ALL I CAN – QM & QS Suite",
+  "short_name": "ALL I CAN",
+  "lang": "de",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#00616d",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "id": "/",
+  "scope": "/",
+  "orientation": "any",
+  "description": "QM & QS Suite – Ich kann. Alles im Blick. Alles geprüft. Alles verbessert.",
+  "categories": [
+    "business",
+    "productivity"
+  ]
+}
