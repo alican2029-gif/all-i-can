@@ -2,9 +2,12 @@
 // Grundsatz: Datensätze behalten den damals gewählten Text (Snapshot) und – wo vorhanden – die stabile id.
 // Auswertungen gruppieren über die id; alte Datensätze ohne id werden über den Namen bzw. frühere Namen zugeordnet.
 // Pflegen dürfen Host, Administrator und QM-Leitung (Rolle „leitung“). Nichts wird gelöscht, nur deaktiviert.
+// Mit Supabase (Bereich „auswahllisten“, AP 1c): gleiche Prüfungen, dann Store sofort ändern und im Hintergrund speichern –
+// den Audit-Eintrag schreibt die Datenbank (master_data_log), siehe src/lib/cloudWrite.ts und src/lib/db/auswahllisten.ts.
 import type { AppState, Defect, PickItem, PickListKey } from '../types';
 import { PICKLIST_DEFS, defOf, defaultItems, type CatListKey } from './picklistDefs';
-import { commit, getState } from './store';
+import { auswahllistenCloud, background, type AuswahllistenWriter } from './cloudWrite';
+import { commit, getState, setSlices } from './store';
 import { toast } from './toast';
 import { uid } from './util';
 
@@ -82,7 +85,10 @@ export const catFilter = (key: CatListKey, used: string[], s: PS = st()) => pick
 // ---------- Pflegen ----------
 export const canEditPicklists = () => getState().role === 'leitung';
 
-function save(key: PickListKey, next: PickItem[], text: string) {
+/** Speichern: lokal mit Audit-Eintrag; mit Supabase Store sofort ändern und `cloud` im Hintergrund ausführen */
+function save(key: PickListKey, next: PickItem[], text: string, cloud: (w: AuswahllistenWriter) => Promise<void>) {
+  const w = auswahllistenCloud();
+  if (w) { setSlices({ picklists: { ...(getState().picklists ?? {}), [key]: next } }); background(cloud(w)); return; }
   commit((s) => ({ ...s, picklists: { ...(s.picklists ?? {}), [key]: next } }), { entityType: 'system', entityId: `picklist:${key}`, ref: `Auswahlliste ${defOf(key).title}`, text });
 }
 function guard(): boolean {
@@ -106,8 +112,12 @@ export const actPL = {
     const c = clash(list, name);
     if (c) { toast(norm(c.label) === norm(name) ? `„${c.label}“ gibt es schon${c.active ? '' : ' (deaktiviert – dort wieder aktivieren)'}.` : `„${name}“ ist ein früherer Name von „${c.label}“ – bitte diesen Eintrag verwenden.`, 'warn'); return false; }
     const single = (def.singleFlags ?? []).filter((f) => flags.includes(f));
-    const next = [...list.map((i) => (single.length ? { ...i, flags: (i.flags ?? []).filter((f) => !single.includes(f)) } : i)), { id: `${key}:${uid()}`, label: name, active: true, ...(flags.length ? { flags } : {}) }];
-    save(key, next, `Eintrag angelegt: „${name}“${flags.length ? ` (${flags.map((f) => def.flags?.find((x) => x.key === f)?.label ?? f).join(', ')})` : ''}`);
+    const item: PickItem = { id: `${key}:${uid()}`, label: name, active: true, ...(flags.length ? { flags } : {}) };
+    const next = [...list.map((i) => (single.length ? { ...i, flags: (i.flags ?? []).filter((f) => !single.includes(f)) } : i)), item];
+    // Wandert ein Merkmal, das nur ein Eintrag haben darf (Sammelposten), wird die ganze Liste in einem Schritt gespeichert
+    const moves = single.length > 0 && list.some((i) => (i.flags ?? []).some((f) => single.includes(f)));
+    save(key, next, `Eintrag angelegt: „${name}“${flags.length ? ` (${flags.map((f) => def.flags?.find((x) => x.key === f)?.label ?? f).join(', ')})` : ''}`,
+      (w) => (moves ? w.saveList(key, next) : w.insertItem(key, item, next.length - 1)));
     return true;
   },
   rename(key: PickListKey, id: string, label: string): boolean {
@@ -120,8 +130,9 @@ export const actPL = {
     const c = clash(list, name, id);
     if (c) { toast(`„${name}“ ist schon vergeben (${c.label}).`, 'warn'); return false; }
     const former = Array.from(new Set([...(it.formerLabels ?? []), it.label])).filter((f) => norm(f) !== norm(name));
-    save(key, list.map((i) => (i.id === id ? { ...i, label: name, formerLabels: former } : i)),
-      `Umbenannt: „${it.label}“ → „${name}“ (bestehende Datensätze behalten ihren Text und werden weiter diesem Eintrag zugeordnet)`);
+    const upd: PickItem = { ...it, label: name, formerLabels: former };
+    save(key, list.map((i) => (i.id === id ? upd : i)),
+      `Umbenannt: „${it.label}“ → „${name}“ (bestehende Datensätze behalten ihren Text und werden weiter diesem Eintrag zugeordnet)`, (w) => w.updateItem(key, upd));
     return true;
   },
   setActive(key: PickListKey, id: string, active: boolean): boolean {
@@ -134,7 +145,8 @@ export const actPL = {
       const f = (def.singleFlags ?? []).find((x) => it.flags?.includes(x));
       if (f) { toast(`„${it.label}“ ist der ${def.flags?.find((x) => x.key === f)?.label ?? f} – zuerst einem anderen Eintrag zuweisen.`, 'warn'); return false; }
     }
-    save(key, list.map((i) => (i.id === id ? { ...i, active } : i)), `${active ? 'Reaktiviert' : 'Deaktiviert'}: „${it.label}“${active ? '' : ' (bleibt in bestehenden Datensätzen und Auswertungen erhalten)'}`);
+    const upd: PickItem = { ...it, active };
+    save(key, list.map((i) => (i.id === id ? upd : i)), `${active ? 'Reaktiviert' : 'Deaktiviert'}: „${it.label}“${active ? '' : ' (bleibt in bestehenden Datensätzen und Auswertungen erhalten)'}`, (w) => w.updateItem(key, upd));
     return true;
   },
   move(key: PickListKey, id: string, dir: -1 | 1): boolean {
@@ -142,7 +154,7 @@ export const actPL = {
     const list = [...pickItems(key)]; const i = list.findIndex((x) => x.id === id); const j = i + dir;
     if (i < 0 || j < 0 || j >= list.length) return false;
     [list[i], list[j]] = [list[j], list[i]];
-    save(key, list, `Reihenfolge: „${list[j].label}“ ${dir < 0 ? 'nach oben' : 'nach unten'}`);
+    save(key, list, `Reihenfolge: „${list[j].label}“ ${dir < 0 ? 'nach oben' : 'nach unten'}`, (w) => w.reorder(key, list.map((x) => x.id)));
     return true;
   },
   setFlag(key: PickListKey, id: string, flag: string, on: boolean): boolean {
@@ -158,7 +170,9 @@ export const actPL = {
       if (i.id === id) return { ...i, flags: on ? [...(i.flags ?? []), flag] : (i.flags ?? []).filter((f) => f !== flag) };
       return single ? { ...i, flags: (i.flags ?? []).filter((f) => f !== flag) } : i;
     });
-    save(key, next, `„${it.label}“: ${fd.label} ${on ? 'gesetzt' : 'entfernt'}`);
+    const upd = next.find((i) => i.id === id)!;
+    // Merkmal, das nur ein Eintrag haben darf: alter und neuer Träger in einem Schritt
+    save(key, next, `„${it.label}“: ${fd.label} ${on ? 'gesetzt' : 'entfernt'}`, (w) => (single ? w.saveList(key, next) : w.updateItem(key, upd)));
     return true;
   },
 };

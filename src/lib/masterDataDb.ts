@@ -122,13 +122,18 @@ function dokKindsText(old: unknown, nw: unknown): string {
   return `Dokumentarten geändert: ${kinds.map((k) => n[k]?.label ?? DOK_KIND_LABEL[k]).join(', ') || '–'} (gilt für neue Nummern)`;
 }
 
+/** Rolle für die Anzeige aus by_level (Betreiber und Unbekanntes → QM-Leitung, wie bisher) */
+export function auditRoleOf(byLevel: string | null): AuditEntry['role'] {
+  const level = byLevel as AccessLevel | 'operator' | null;
+  return level && level !== 'operator' && level in LEVEL_ROLE ? LEVEL_ROLE[level as AccessLevel] : 'leitung';
+}
+
 /** Ein Eintrag aus audit_trail_v (source 'stammdaten') → Eintrag für den Audit-Trail im Werkzeug; null = nicht anzeigen */
 export function masterAuditEntry(r: AuditTrailRow): AuditEntry | null {
   const nw = (r.changes?.new ?? {}) as Record<string, unknown>;
   const old = (r.changes?.old ?? {}) as Record<string, unknown>;
   const isNew = r.action === 'insert';
-  const level = r.by_level as AccessLevel | 'operator' | null;
-  const role = level && level !== 'operator' && level in LEVEL_ROLE ? LEVEL_ROLE[level as AccessLevel] : 'leitung';
+  const role = auditRoleOf(r.by_level);
   let entityId: string, ref: string, text: string;
   switch (r.entity_type) {
     case 'department': {

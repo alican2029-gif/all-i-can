@@ -9,7 +9,8 @@ import { AI_SHORT, aiMode, remoteAi, type AiMode } from './aiBackend';
 import { defOf, defaultId, slug } from './picklistDefs';
 import { pickItems } from './picklists';
 import { INDUSTRY_TEMPLATES, TEMPLATE_LISTS, templateOf, type IndustryKey, type ListPlan, type TplListKey } from './industryTemplates';
-import { commit, getState } from './store';
+import { auswahllistenCloud, background } from './cloudWrite';
+import { commit, getState, setSlices } from './store';
 
 export const MAX_PER_LIST = 6, MAX_TOTAL = 30;
 export interface ListSuggestion { key: TplListKey; label: string; flags: string[]; reason: string }
@@ -134,6 +135,14 @@ export const actAiExtras = {
     const plans = planExtras(s, picks);
     if (!plans.length) return 0;
     const who = source === 'sim' ? 'Regeln' : AI_SHORT[source];
+    const cloud = auswahllistenCloud();
+    if (cloud) {
+      let picklists = { ...(s.picklists ?? {}) };
+      plans.forEach((p) => { picklists = { ...picklists, [p.key]: p.next }; });
+      setSlices({ picklists });
+      background(cloud.applyExtras(plans));
+      return plans.reduce((n, p) => n + p.add.length, 0);
+    }
     commit((x) => {
       let picklists = { ...(x.picklists ?? {}) };
       planExtras(x, picks).forEach((p) => { picklists = { ...picklists, [p.key]: p.next }; });

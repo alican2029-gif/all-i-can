@@ -13,6 +13,7 @@ import { orgMeta, securityToRow } from './konto';
 import { setOrgTimeZone } from '../orgTime';
 // Bereiche ab AP 1c: registrieren sich beim Import (Adapter + Schreibwege), aktiv je nach Schalter in backends.ts
 import './stammdaten';
+import './auswahllisten';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';
 export interface OrgChoice { id: string; name: string; level: AccessLevel }

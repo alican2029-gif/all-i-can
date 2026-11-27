@@ -9,7 +9,8 @@ import type { AppState, PickItem, PickListKey, Shift } from '../types';
 import { defOf, defaultId } from './picklistDefs';
 import { usage } from './picklistUsage';
 import { DEFAULT_SHIFTS, allShifts, codeFor, shiftProblems, shiftRange } from './shifts';
-import { commit, getState } from './store';
+import { auswahllistenCloud, background, stammdatenCloud } from './cloudWrite';
+import { commit, getState, setSlices } from './store';
 
 export type IndustryKey = 'metall' | 'kunststoff' | 'lebensmittel';
 export type TemplateMode = 'ergaenzen' | 'angleichen';
@@ -209,7 +210,18 @@ export const actTemplate = {
     if (s.role !== 'leitung') return null;
     const plan = planTemplate(s, industry, mode, opt);
     if (plan.shifts?.changed && plan.shifts.problems.length) return null;
-    const { logs } = applyPlan(s, plan);
+    const { state: next, logs } = applyPlan(s, plan);
+    const cloud = auswahllistenCloud();
+    if (cloud) {
+      // Supabase: Listen und Branche in einem Schritt über template_apply; das Schichtmodell nur mit, wenn auch die
+      // Stammdaten über Supabase laufen – sonst bleibt es lokal (mit lokalem Audit-Eintrag).
+      const takeShifts = !!plan.shifts?.changed && !plan.shifts.problems.length;
+      const shiftsCloud = !!stammdatenCloud();
+      setSlices({ picklists: next.picklists, industry: next.industry, ...(takeShifts && shiftsCloud ? { shifts: next.shifts } : {}) });
+      if (takeShifts && !shiftsCloud) commit((x) => ({ ...x, shifts: next.shifts }), logs.filter((l) => l.entityId === 'shifts'));
+      background(cloud.applyTemplate(plan, takeShifts && shiftsCloud));
+      return plan;
+    }
     commit((x) => applyPlan(x, planTemplate(x, industry, mode, opt)).state, logs);
     return plan;
   },
