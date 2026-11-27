@@ -1,7 +1,10 @@
 // Stammdaten je Firma (Abteilungen, Lagerorte, ERP-Name) – alles einstellbar, nichts fest im Code.
 // Reine Lese-Helfer; geschrieben wird über actM (Audit-Trail). Nur zur Laufzeit aufrufen, nicht beim Modul-Laden.
+// Mit Supabase (Bereich „stammdaten“, AP 1c): gleiche Prüfungen, dann Store sofort ändern und im Hintergrund speichern –
+// den Audit-Eintrag schreibt die Datenbank (master_data_log), siehe src/lib/cloudWrite.ts.
 import { DEFAULT_DEPARTMENTS, DEFAULT_LOCATIONS, type AppState, type Department, type Dept, type Lagerort, type StorageLocation } from '../types';
-import { commit, getState } from './store';
+import { background, stammdatenCloud } from './cloudWrite';
+import { commit, getState, setSlices } from './store';
 import { toast } from './toast';
 
 type MD = Pick<AppState, 'departments' | 'storageLocations' | 'settings'>;
@@ -41,6 +44,12 @@ export const actM = {
     if (old?.system && !d.active) { toast(`${old.name} ist eine Systemabteilung des Prüf-Routings und bleibt aktiv.`, 'warn'); return false; }
     if (old?.active && !d.active && allLocations().some((l) => l.active && l.dept === code)) { toast(`${old.name} bucht noch an einem aktiven Lagerort um – dort zuerst eine andere Abteilung wählen.`, 'warn'); return false; }
     const next = isNew ? [...list, { code, name, active: true }] : list.map((x) => (x.code === code ? { ...x, name, active: d.active } : x));
+    const cloud = stammdatenCloud();
+    if (cloud) {
+      setSlices({ departments: next });
+      background(cloud.saveDepartment({ code, name, active: isNew ? true : d.active }, isNew));
+      return true;
+    }
     const text = isNew ? `Abteilung angelegt: ${code} · ${name}` : `Abteilung ${code} geändert: ${old?.name ?? ''} → ${name}${old && old.active !== d.active ? (d.active ? ' · reaktiviert' : ' · deaktiviert') : ''}`;
     commit((s) => ({ ...s, departments: next }), { entityType: 'system', entityId: 'departments', ref: 'Stammdaten', text });
     return true;
@@ -55,12 +64,24 @@ export const actM = {
     if (!departments().some((d) => d.code === v.dept)) { toast(`Abteilung ${v.dept} ist nicht aktiv.`, 'warn'); return false; }
     const old = list.find((x) => x.code === code);
     const next = isNew ? [...list, { ...v, active: true }] : list.map((x) => (x.code === code ? v : x));
+    const cloud = stammdatenCloud();
+    if (cloud) {
+      setSlices({ storageLocations: next });
+      background(cloud.saveLocation(isNew ? { ...v, active: true } : v, isNew));
+      return true;
+    }
     const diff = old ? (Object.keys(v) as (keyof StorageLocation)[]).filter((k) => old[k] !== v[k]).map((k) => `${k}: ${String(old[k])} → ${String(v[k])}`).join(', ') : '';
     commit((s) => ({ ...s, storageLocations: next }), { entityType: 'system', entityId: 'locations', ref: 'Stammdaten', text: isNew ? `Lagerort angelegt: ${code} · ${v.name}` : `Lagerort ${code} geändert: ${diff || 'keine Änderung'}` });
     return true;
   },
   setErpName(name: string) {
     const n = name.trim();
+    const cloud = stammdatenCloud();
+    if (cloud) {
+      setSlices({ settings: { ...getState().settings, erpName: n } });
+      background(cloud.setErpName(n));
+      return;
+    }
     commit((s) => ({ ...s, settings: { ...s.settings, erpName: n } }), { entityType: 'system', entityId: 'settings', ref: 'Einstellungen', text: `ERP-System benannt: ${n || 'ERP (Standard)'}` });
   },
 };

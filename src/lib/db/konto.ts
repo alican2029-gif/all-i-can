@@ -2,6 +2,7 @@
 // und Sicherheitsregeln (org_settings.security) aus Supabase. Typen passend zu supabase/migrations/*_core.sql,
 // *_stammdaten.sql und *_anbindung.sql. Schreiben über cloudAuth.ts (runQueued), nie direkt aus der Oberfläche.
 import type { AccessLevel, AppState, Company, Dept, SecurityPolicy, User } from '../../types';
+import { setOrgTimeZone } from '../orgTime';
 import { registerAdapter } from './adapter';
 import { sb } from './client';
 
@@ -13,7 +14,7 @@ export interface MembershipRow {
 export interface MemberViewRow extends MembershipRow { email: string | null; last_sign_in_at: string | null }
 export interface OrgSettingsRow {
   org_id: string; erp_name: string; industry: 'metall' | 'kunststoff' | 'lebensmittel' | null; timezone: string; company_address: string; claim: string;
-  security: { minPw: number; sessionMin: number; requireMixed: boolean }; setup_at: string | null; demo_data: boolean; updated_at: string; updated_by: string;
+  security: { minPw: number; sessionMin: number; requireMixed: boolean }; setup_at: string | null; demo_data: boolean; updated_at: string; updated_by: string;   // updated_by setzt die Datenbank
 }
 export interface OrgMeta { orgId: string; slug: string; timezone: string; industry: OrgSettingsRow['industry']; demoData: boolean; setupAt: string | null; siteId: string | null }
 
@@ -54,6 +55,7 @@ async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   const o = org.data as { id: string; name: string; slug: string };
   const st = site.data as { id: string; name: string; address: string } | null;
   meta = { orgId, slug: o.slug, timezone: s?.timezone ?? 'Europe/Vienna', industry: s?.industry ?? null, demoData: !!s?.demo_data, setupAt: s?.setup_at ?? null, siteId: st?.id ?? null };
+  setOrgTimeZone(meta.timezone);   // Tag/Schicht einer Meldung in der Zeitzone der Firma (wie fsk_counts in der Datenbank)
   const company: Company = { name: o.name, site: st?.name ?? '', address: s?.company_address || st?.address || '', claim: s?.claim ?? DEFAULT_CLAIM };
   return { users, company, security: securityFromRow(s) };
 }

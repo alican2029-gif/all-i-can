@@ -24,6 +24,9 @@ export function dbMessage(e: unknown): string {
   if (/duplicate key.*personnel/i.test(m)) return 'Personalnummer ist in dieser Firma schon vergeben.';
   if (/duplicate key.*memberships_org_id_user_id/i.test(m)) return 'Diese Person ist bereits Mitglied der Firma.';
   if (/violates foreign key.*dept/i.test(m)) return 'Abteilung ist in der Datenbank nicht angelegt.';
-  if (/row-level security/i.test(m)) return 'Keine Berechtigung für diese Änderung.';
+  if (/duplicate key.*(departments|storage_locations|product_groups)_org_id_code/i.test(m)) return 'Dieses Kürzel gibt es schon.';
+  if (/duplicate key.*shifts_name_uq/i.test(m)) return 'Diesen Schichtnamen gibt es schon.';
+  if (/duplicate key/i.test(m)) return 'Diesen Eintrag gibt es schon.';
+  if (/row-level security|permission denied/i.test(m)) return 'Keine Berechtigung für diese Änderung.';
   return m || 'Unbekannter Fehler';
 }

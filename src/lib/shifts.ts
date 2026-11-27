@@ -2,8 +2,11 @@
 // 24 Stunden lückenlos und ohne Überschneidung abdecken. Die Schicht einer Meldung wird immer aus der Erfassungszeit
 // berechnet (kein Snapshot) – geänderte Zeiten ordnen also auch bereits erfasste Meldungen neu zu.
 // Nichts wird gelöscht: Schichten werden deaktiviert. Supabase: Tabelle shifts + RPC shifts_save in stammdaten.sql.
+// Tag und Uhrzeit rechnen mit Supabase in der Zeitzone der Firma (orgTime.ts, wie fsk_counts), lokal in Ortszeit.
 import type { AppState, Shift } from '../types';
-import { commit, getState } from './store';
+import { background, stammdatenCloud } from './cloudWrite';
+import { isoDay, zonedParts } from './orgTime';
+import { commit, getState, setSlices } from './store';
 
 export const STEP = 15;
 export const DAY = 24 * 60;
@@ -51,13 +54,14 @@ export function shiftAt(m: number, list: Shift[]): { shift: Shift; prevDay: bool
   return { shift: sh, prevDay: crossesMidnight(sh) && m < sh.end };
 }
 
-const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-/** Tag + Schicht in Ortszeit aus der Erfassungszeit. Schicht über Mitternacht: Zeit danach zählt zum Tag des Schichtbeginns. */
-export function dayShiftOf(iso: string, list: Shift[] = activeShifts()): { day: string; shift: string } {
-  const d = new Date(iso);
-  const { shift, prevDay } = shiftAt(d.getHours() * 60 + d.getMinutes(), list);
-  if (prevDay) d.setDate(d.getDate() - 1);
-  return { day: localDay(d), shift: shift.code };
+/**
+ * Tag + Schicht aus der Erfassungszeit – in der Zeitzone der Firma (mit Supabase), sonst in Ortszeit.
+ * Schicht über Mitternacht: Zeit danach zählt zum Tag des Schichtbeginns. `zone` nur für Tests angeben.
+ */
+export function dayShiftOf(iso: string, list: Shift[] = activeShifts(), zone?: string | null): { day: string; shift: string } {
+  const p = zonedParts(new Date(iso), zone);
+  const { shift, prevDay } = shiftAt(p.hour * 60 + p.minute, list);
+  return { day: isoDay(p, prevDay ? -1 : 0), shift: shift.code };
 }
 
 /** Was verhindert das Speichern? (leer = gültig) */
@@ -135,6 +139,8 @@ export const actShift = {
     const ord = (l: Shift[]) => l.map((x) => x.code).join('|');
     if (ord(prev) !== ord(clean) && prev.every((p) => clean.some((x) => x.code === p.code))) lines.push(`Reihenfolge: ${clean.map((x) => x.name).join(' → ')}`);
     if (!lines.length) return true;
+    const cloud = stammdatenCloud();
+    if (cloud) { setSlices({ shifts: clean }); background(cloud.saveShifts(clean)); return true; }
     commit((s) => ({ ...s, shifts: clean }), lines.map((text) => ({ entityType: 'system' as const, entityId: 'shifts', ref: 'Schichten', text })));
     return true;
   },

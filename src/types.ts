@@ -309,6 +309,9 @@ export interface AppState {
   dokKinds?: Partial<Record<DokKind, DokKindCfg>>;
   /** Zuletzt angewendete Branchen-Vorlage (Paket 4a, src/lib/industryTemplates.ts) */
   industry?: 'metall' | 'kunststoff' | 'lebensmittel';
+  /** Supabase (AP 1c): vom Server geladene Audit-Trail-Einträge je Datenbereich (master_data_log über audit_trail_v).
+   *  Nur Anzeige – die Kette liegt in der Datenbank; der lokale Audit-Trail (audit) bleibt unverändert. */
+  serverAudit?: Partial<Record<string, AuditEntry[]>>;
   routingRules: RoutingRule[];
   orders: PruefAuftrag[];
   protocols: MassProtokoll[];

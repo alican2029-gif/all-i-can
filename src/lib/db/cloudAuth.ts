@@ -10,6 +10,9 @@ import { clearConnection, loadAreas, reportExpired, runQueued, setActiveOrg } fr
 import { dbMessage, sb } from './client';
 import { appUrl, cloudEnabled } from './env';
 import { orgMeta, securityToRow } from './konto';
+import { setOrgTimeZone } from '../orgTime';
+// Bereiche ab AP 1c: registrieren sich beim Import (Adapter + Schreibwege), aktiv je nach Schalter in backends.ts
+import './stammdaten';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';
 export interface OrgChoice { id: string; name: string; level: AccessLevel }
@@ -111,11 +114,13 @@ export async function refreshOrgs() {
   await afterSignIn(data.session.user.id, data.session.user.email ?? '', true);
 }
 
-/** Firma wählen: Bereiche laden, lokale Bereiche der Firma öffnen, Anmeldung protokollieren */
+/** Firma wählen: lokale Bereiche der Firma öffnen, Supabase-Bereiche laden, Anmeldung protokollieren.
+ *  Erst den lokalen Speicher, dann den Server: sonst überschriebe der lokale Stand Werte, die der Server in lokale
+ *  Slices mischt (ERP-Name in settings). */
 export async function selectOrg(orgId: string, fresh = true) {
   setActiveOrg(orgId);
-  await loadAreas(orgId);
   switchOrgStorage(orgId);
+  await loadAreas(orgId);
   set({ orgId });
   const u = me();
   if (!u) { set({ phase: 'noOrg', notice: 'Dein Konto ist in dieser Firma nicht aktiv.' }); return; }
@@ -148,6 +153,7 @@ export async function signOut(reason = 'Abmeldung') {
   if (u) await event('logout', `${reason}: ${displayName(u)}`).catch(() => undefined);
   await sb().auth.signOut().catch(() => undefined);
   setActiveOrg(null);
+  setOrgTimeZone(null);
   set({ phase: 'signedOut', orgId: null, userId: null, orgs: [], notice: reason === 'Abmeldung' ? '' : reason });
 }
 
@@ -244,19 +250,18 @@ export async function transferHost(toUserId: string, password: string): Promise<
 }
 
 // ---------- Unternehmen & Sicherheit ----------
+// Name der handelnden Person setzt die Datenbank (AP 1c) – hier wird keiner mitgeschickt
 export const saveCompany = (c: Company) => runQueued('konto', async () => {
-  const by = me() ? displayName(me()!) : 'Unbekannt';
   const org = cs.orgId!;
   const r1 = await sb().from('organizations').update({ name: c.name.trim() }).eq('id', org);
   if (r1.error) throw r1.error;
   const site = orgMeta()?.siteId;
   if (site && c.site.trim()) { const r2 = await sb().from('sites').update({ name: c.site.trim() }).eq('id', site); if (r2.error) throw r2.error; }
-  const r3 = await sb().from('org_settings').update({ company_address: c.address.trim(), claim: c.claim.trim(), updated_by: by }).eq('org_id', org);
+  const r3 = await sb().from('org_settings').update({ company_address: c.address.trim(), claim: c.claim.trim() }).eq('org_id', org);
   if (r3.error) throw r3.error;
 });
 export const saveSecurity = (p: SecurityPolicy) => runQueued('konto', async () => {
-  const by = me() ? displayName(me()!) : 'Unbekannt';
-  const { error } = await sb().from('org_settings').update({ security: securityToRow(p), updated_by: by }).eq('org_id', cs.orgId);
+  const { error } = await sb().from('org_settings').update({ security: securityToRow(p) }).eq('org_id', cs.orgId);
   if (error) throw error;
 });
 

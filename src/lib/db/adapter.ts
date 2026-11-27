@@ -4,7 +4,7 @@
 // fehl, erscheint der Hinweis „Nicht gespeichert“ und der Bereich wird vom Server neu geladen (keine Offline-Warteschlange).
 import { useSyncExternalStore } from 'react';
 import type { AppState } from '../../types';
-import { registerPersistFilter, setSlices } from '../store';
+import { getState, registerPersistFilter, setSlices } from '../store';
 import { toast } from '../toast';
 import { DATA_AREAS, wantedBackend, type Backend, type DataArea } from './backends';
 import { dbMessage } from './client';
@@ -54,16 +54,24 @@ if (typeof window !== 'undefined' && cloudEnabled) {
 
 const isNetwork = (m: string) => /Keine Verbindung/.test(m);
 
+/** Teilstände zusammenführen; serverAudit gehört mehreren Bereichen (je Bereich ein Schlüssel) und wird gemischt statt ersetzt */
+function merged(parts: Partial<AppState>[]): Partial<AppState> {
+  const out: Partial<AppState> = Object.assign({}, ...parts);
+  const audits = parts.filter((p) => p.serverAudit);
+  if (audits.length) out.serverAudit = Object.assign({}, getState().serverAudit, ...audits.map((p) => p.serverAudit));
+  return out;
+}
+
 /** Alle Supabase-Bereiche der Firma laden und in den Store übernehmen */
 export async function loadAreas(orgId: string): Promise<void> {
   const parts = await Promise.all(cloudAdapters().map((a) => a.load(orgId)));
-  setSlices(Object.assign({}, ...parts));
+  setSlices(merged(parts));
   if (conn.state === 'error') setConn({ state: 'ok', text: '' });
 }
 export async function reloadArea(area: DataArea): Promise<void> {
   const a = adapters.get(area);
   if (!a || !activeOrg || backendOf(area) !== 'supabase') return;
-  setSlices(await a.load(activeOrg));
+  setSlices(merged([await a.load(activeOrg)]));
 }
 
 // ---------- Schreiben: je Bereich nacheinander ----------

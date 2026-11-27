@@ -3,7 +3,8 @@
 // Nummernformat (Präfix + Stellen). Neue Einstellungen gelten nur für neue Nummern; bestehende Nummern bleiben, der
 // Zähler je Art läuft bei geändertem Präfix einfach weiter. Supabase: org_settings.doc_kinds in stammdaten.sql.
 import { DOK_KIND_LABEL, type AppState, type DokKind, type DokKindCfg } from '../types';
-import { commit, getState } from './store';
+import { background, stammdatenCloud } from './cloudWrite';
+import { commit, getState, setSlices } from './store';
 
 export const DOK_KINDS: DokKind[] = ['QH', 'VA', 'AA', 'PA', 'FB', 'EXT'];
 export const defaultCfg = (k: DokKind): DokKindCfg => ({ label: DOK_KIND_LABEL[k], short: k, prefix: `${k}-`, digits: 3 });
@@ -86,6 +87,8 @@ export const actDokKinds = {
     if (!lines.length) return true;
     // Nur Abweichungen vom Standard speichern
     const stored = Object.fromEntries(DOK_KINDS.filter((k) => JSON.stringify(next[k]) !== JSON.stringify(defaultCfg(k))).map((k) => [k, next[k]]));
+    const cloud = stammdatenCloud();
+    if (cloud) { setSlices({ dokKinds: stored }); background(cloud.saveDokKinds(stored)); return true; }
     commit((x) => ({ ...x, dokKinds: stored }), lines.map((text) => ({ entityType: 'system' as const, entityId: 'dokKinds', ref: 'Dokumentarten', text })));
     return true;
   },

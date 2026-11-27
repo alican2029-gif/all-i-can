@@ -15,8 +15,18 @@ export const RoleChip = ({ role }: { role: string }) => (
   <span className={'inline-block whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-semibold ' + ROLE_CHIP[role]}>{ROLE_LABEL[role as keyof typeof ROLE_LABEL]}</span>
 );
 
+const EMPTY: AuditEntry[] = [];
+const match = (type: AuditEntry['entityType'], id: string) => (a: AuditEntry) => a.entityType === type && (id === '*' || a.entityId === id);
+
+/** Lokale Einträge + vom Server geladene (Supabase-Bereiche, AP 1c), neueste zuerst */
 function useEntries(type: AuditEntry['entityType'], id: string) {
-  return useStore((s) => (type === 'fmeadoc' ? auditForDoc(s, id) : s.audit.filter((a) => a.entityType === type && (id === '*' || a.entityId === id)).slice().reverse()));
+  return useStore((s) => {
+    if (type === 'fmeadoc') return auditForDoc(s, id);
+    const own = s.audit.filter(match(type, id)).slice().reverse();
+    const fromServer = s.serverAudit ? Object.values(s.serverAudit).flatMap((l) => (l ?? EMPTY).filter(match(type, id))) : EMPTY;
+    if (!fromServer.length) return own;
+    return [...own, ...fromServer].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
+  });
 }
 
 /** Vollständige Änderungshistorie – steht unten im Dokument (und wird mitgedruckt). */
