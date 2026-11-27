@@ -8,6 +8,7 @@ import { assetAmpel } from './assetLogic';
 import { skillHints } from './skillLogic';
 import { anomalies, rowsFromDefects } from './fskLogic';
 import { todayISO } from './util';
+import { allMeasures } from './measureSource';
 
 export const STRATEGY_LABEL: Record<RiskStrategy, string> = { vermeiden: 'Vermeiden', vermindern: 'Vermindern', uebertragen: 'Übertragen (z. B. Versicherung, Vertrag)', akzeptieren: 'Akzeptieren', nutzen: 'Nutzen (Chance)' };
 export const IMPACT_LABEL = ['', 'unbedeutend', 'gering', 'spürbar', 'schwer', 'existenzbedrohend'];
@@ -25,7 +26,7 @@ export const CHANCE_BAND_LABEL: Record<Band, string> = { gering: 'klein', mittel
 /** Ab diesem Risikowert ist eine Maßnahme Pflicht (oder eine begründete Akzeptanz durch die QM-Leitung) */
 export const ACTION_FROM = 10;
 
-export const measuresOf = (s: Pick<AppState, 'measures'>, id: string): Measure[] => s.measures.filter((m) => m.refType === 'risiko' && m.refId === id);
+export const measuresOf = (s: Pick<AppState, 'measures' | 'cloudMeasures'>, id: string): Measure[] => allMeasures(s).filter((m) => m.refType === 'risiko' && m.refId === id);
 
 export type RiskStatus = 'offen' | 'in_behandlung' | 'wirksamkeit_pruefen' | 'gemindert' | 'akzeptiert' | 'geschlossen';
 export const STATUS_LABEL: Record<RiskStatus, string> = { offen: 'Offen', in_behandlung: 'In Behandlung', wirksamkeit_pruefen: 'Wirksamkeit prüfen', gemindert: 'Gemindert', akzeptiert: 'Akzeptiert', geschlossen: 'Geschlossen' };
@@ -33,7 +34,7 @@ export const STATUS_LABEL: Record<RiskStatus, string> = { offen: 'Offen', in_beh
  * Status (berechnet): geschlossen → akzeptiert → gemindert (Wirksamkeit neu bewertet) → Wirksamkeit prüfen (alle Maßnahmen erledigt)
  * → in Behandlung (offene Maßnahmen) → offen. Bei Chancen heißt „gemindert“ sinngemäß „genutzt“.
  */
-export function riskStatus(s: Pick<AppState, 'measures'>, r: Risk): RiskStatus {
+export function riskStatus(s: Pick<AppState, 'measures' | 'cloudMeasures'>, r: Risk): RiskStatus {
   if (!r.active) return 'geschlossen';
   if (r.acceptance) return 'akzeptiert';
   const ms = measuresOf(s, r.id);
@@ -50,7 +51,7 @@ export const currentScore = (r: Risk) => scoreOf(currentRating(r));
 export const activeRisks = (s: Pick<AppState, 'risks'>, kind?: RiskKind) => (s.risks ?? []).filter((r) => r.active && (!kind || r.kind === kind));
 
 /** Was fehlt? (für Hinweise und den Druck) */
-export function riskIssues(s: Pick<AppState, 'measures'>, r: Risk, today = todayISO()): string[] {
+export function riskIssues(s: Pick<AppState, 'measures' | 'cloudMeasures'>, r: Risk, today = todayISO()): string[] {
   const out: string[] = [];
   const st = riskStatus(s, r);
   const ms = measuresOf(s, r.id);

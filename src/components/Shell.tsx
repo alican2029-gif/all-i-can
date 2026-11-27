@@ -17,6 +17,7 @@ import { GlobalSearch } from './Search';
 import { sfmDue } from '../lib/sfmLogic';
 import { bucketOf, defaultMe, tasksFor } from '../lib/tasks';
 import { mustRead, openRev } from '../lib/dokLogic';
+import { allMeasures } from '../lib/measureSource';
 
 const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNode; group: string }[] = [
   { group: 'Überblick', area: 'start', to: '/start', label: 'Start', short: 'Start', icon: <LuHouse /> },
@@ -66,7 +67,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const user = useCurrentUser();
   const company = useStore((s) => s.company);
   const { path } = useRoute();
-  const overdue = useStore((s) => s.measures.filter((m) => measureState(m).overdue).length);
+  const overdue = useStore((s) => allMeasures(s).filter((m) => measureState(m).overdue).length);
   const dept = useStore((s) => s.dept ?? 'QS');
   const myTasks = useStore((s) => s.orders.filter((o) => isOpen(o) && nextStep(o, ruleOf(s.routingRules, o.cat), locOf(allLocations(s), o.lagerort)).dept === (s.dept ?? 'QS')).length);
   const sfmLate = useStore((s) => s.sfmPoints.filter((p) => !p.closedAt && sfmDue(p, s.measures).late).length);

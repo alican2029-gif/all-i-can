@@ -11,6 +11,8 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
+import { background, risikenCloud } from './cloudWrite';
+import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
 // Mit Supabase (AP 1b) bekommt jede Firma einen eigenen Speicherplatz für die noch lokalen Bereiche: allican.qm.v1.<orgId>
@@ -417,6 +419,16 @@ export const act = {
   },
 
   toggleMeasure(id: string) {
+    // Maßnahme zu einem Risiko / Beschluss einer Managementbewertung auf dem Server (Bereich „risiken“ über Supabase, AP 1d):
+    // sofort anzeigen, im Hintergrund speichern – Zeitpunkt und Audit-Eintrag setzt die Datenbank
+    const cm = cloudMeasureOf(state, id);
+    const w = cm ? risikenCloud() : null;
+    if (cm && w) {
+      const done = !cm.done;
+      setSlices({ cloudMeasures: (state.cloudMeasures ?? []).map((x) => (x.id === id ? { ...x, done, doneAt: done ? todayISO() : null } : x)) });
+      background(w.setMeasureDone(cm, done));
+      return;
+    }
     const old = state.measures.find((x) => x.id === id);
     if (!old) return;
     const doc = docOf(old);

@@ -5,6 +5,7 @@ import { measureState } from './store';
 import { isOpen, isOverdue } from './pruefLogic';
 import { sfmDue } from './sfmLogic';
 import { todayISO } from './util';
+import { allMeasures } from './measureSource';
 
 export const POINTS: Record<string, number> = { ok: 10, vp: 8, neben: 4, haupt: 0 };
 export const AUDIT_AMPEL: Record<QAudit['status'], Status> = { geplant: 'offen', durchfuehrung: 'in_arbeit', bericht: 'in_pruefung', abgeschlossen: 'freigegeben' };
@@ -87,7 +88,7 @@ export function evidenceFor(ref: string, s: AppState): string[] {
   const today = todayISO();
   const ch = ref.split('.')[0];
   const out: string[] = [];
-  const openM = s.measures.filter((m) => !m.done);
+  const openM = allMeasures(s).filter((m) => !m.done);
   const lateM = openM.filter((m) => measureState(m, today).overdue);
   if (ref.startsWith('10.2') || ref === 'P15') {
     out.push(`${s.reports.length} 8D-Reports, davon ${s.reports.filter((r) => r.status === 'freigegeben').length} freigegeben`);

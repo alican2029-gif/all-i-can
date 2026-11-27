@@ -312,6 +312,9 @@ export interface AppState {
   /** Supabase (AP 1c): vom Server geladene Audit-Trail-Einträge je Datenbereich (master_data_log über audit_trail_v).
    *  Nur Anzeige – die Kette liegt in der Datenbank; der lokale Audit-Trail (audit) bleibt unverändert. */
   serverAudit?: Partial<Record<string, AuditEntry[]>>;
+  /** Supabase (AP 1d): Maßnahmen zu Risiken und Beschlüsse der Managementbewertung vom Server (risk_measures / review_decisions).
+   *  Nur im Supabase-Modus des Bereichs „risiken“ gesetzt – gelesen wird immer über allMeasures() (src/lib/measureSource.ts). */
+  cloudMeasures?: Measure[];
   routingRules: RoutingRule[];
   orders: PruefAuftrag[];
   protocols: MassProtokoll[];

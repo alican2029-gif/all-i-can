@@ -9,6 +9,7 @@ import { currentName, displayName } from './auth';
 import { personKey, personOptions } from './people';
 import { mustRead, openRev, readDue, reviewDays, validRev } from './dokLogic';
 import { assetAmpel, assetBase } from './assetLogic';
+import { allMeasures } from './measureSource';
 
 /** Angemeldete Person (Fallback für Altdaten: aus Rolle/Abteilung) */
 export const defaultMe = (s: AppState) => currentName() ?? (s.role === 'leitung' ? 'QM-Leitung' : PERSON[s.dept ?? 'QS'] ?? 'QS');
@@ -30,7 +31,7 @@ export interface Task {
  */
 export function allPeople(s: AppState): string[] {
   const open = [
-    ...s.measures.filter((m) => !m.done).map((m) => m.owner),
+    ...allMeasures(s).filter((m) => !m.done).map((m) => m.owner),
     ...s.sfmPoints.filter((p) => !p.closedAt).flatMap((p) => [p.sofortDone ? '' : p.sofortOwner, p.measureId ? '' : p.langOwner]),
     ...s.audits.filter((a) => a.status !== 'abgeschlossen').map((a) => a.lead), ...s.auditEvents.filter((e) => !e.done).map((e) => e.owner),
     ...s.reports.filter((r) => r.status !== 'freigegeben').map((r) => r.d1Leader), ...(s.dokumente ?? []).filter((d) => !d.withdrawnAt).map((d) => d.owner),
@@ -59,7 +60,7 @@ export function tasksFor(s: AppState, person: string, withDone = false): Task[] 
     return { o: f ? `FMEA ${f.nr}` : 'FMEA', to: f ? `/fmea/${f.docId}/s6` : '/fmea' };
   };
   // 1) Maßnahmen aus allen Quellen (8D D5/D7, FMEA, Pareto, Shopfloor-Langfrist, Audit)
-  s.measures.filter((m) => mine(m.owner) && (withDone || !m.done)).forEach((m) => {
+  allMeasures(s).filter((m) => mine(m.owner) && (withDone || !m.done)).forEach((m) => {
     const o = originOf(m.refType, m.refId);
     out.push({ id: 'm' + m.id, source: m.refType === 'audit' ? 'Feststellung' : 'Maßnahme', origin: `${m.phase} · ${o.o}`, title: m.title, sub: m.done ? 'erledigt' : '', due: m.due, to: o.to, done: m.done, doneAt: m.doneAt, action: { kind: 'measure', id: m.id } });
   });

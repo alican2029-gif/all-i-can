@@ -16,6 +16,7 @@ import { sfmDue } from '../lib/sfmLogic';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, Stat } from '../components/ui';
 import { defectTypeLabel, isRestType, restTypeLabel } from '../lib/picklists';
+import { allMeasures } from '../lib/measureSource';
 
 const STEPS: [string, string, string] = [
   'Überblick über Fehlerhäufigkeit (Pareto 80/20), offene 8D-Reports, FMEA-Risiken und überfällige Maßnahmen.',
@@ -72,7 +73,7 @@ export function DashboardPage() {
   const defects = useStore((s) => s.defects);
   const reports = useStore((s) => s.reports);
   const fmea = useStore((s) => s.fmea);
-  const measures = useStore((s) => s.measures);
+  const measures = useStore(allMeasures);
   const sfmOpen = useStore((s) => s.sfmPoints).filter((p) => !p.closedAt);
   const orders = useStore((s) => s.orders);
   const protocols = useStore((s) => s.protocols);

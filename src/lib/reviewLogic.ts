@@ -7,6 +7,7 @@ import { activeEmployees, activeSkills, cellOf, skillHints } from './skillLogic'
 import { activeProcs, mapState } from './mapLogic';
 import { ACTION_FROM, activeRisks, bandCounts, currentScore, measuresOf, riskStatus } from './riskLogic';
 import { todayISO } from './util';
+import { allMeasures } from './measureSource';
 
 export interface Period { from: string; to: string }
 /** Erfüllungsgrad wie im Audit-Modul (Konform 10 · Verbesserungspotenzial 8 · Neben 4 · Haupt 0; n.a. zählt nicht) – hier ohne Store-Import, damit Beispieldaten ohne Zirkelbezug rechnen */
@@ -65,14 +66,14 @@ export function collectReviewData(s: AppState, period: Period, today = todayISO(
   const to = period.to < today ? period.to : today;   // „heute“ für Fälligkeiten
   // a) Maßnahmen aus der letzten freigegebenen Bewertung
   const last = [...(s.reviews ?? [])].filter((r) => r.status === 'freigegeben' && r.id !== excludeReviewId && r.to < period.to).sort((a, b) => b.to.localeCompare(a.to))[0];
-  const lastMs = last ? s.measures.filter((m) => m.refType === 'review' && m.refId === last.id) : [];
+  const lastMs = last ? allMeasures(s).filter((m) => m.refType === 'review' && m.refId === last.id) : [];
   // c) Fehler
   const complaints = s.defects.filter((d) => d.origin === 'reklamation');
   const internal = s.defects.filter((d) => d.origin !== 'reklamation');
   const internalP = internal.filter((d) => inP(d.createdAt, period));
   const pk = (s.pkRecords ?? []).filter((r) => inP(r.at, period));
   // c4) 8D und Maßnahmen (ohne Risiko-/Review-Maßnahmen – die zählen bei e bzw. a)
-  const capa = s.measures.filter((m) => m.refType !== 'risiko' && m.refType !== 'review');
+  const capa = allMeasures(s).filter((m) => m.refType !== 'risiko' && m.refType !== 'review');
   const closedInP = s.reports.filter((r) => r.status === 'freigegeben' && inP(r.approvedAt, period));
   const closeDays = closedInP.map((r) => daysBetween(day(r.createdAt), day(r.approvedAt!)));
   // c5/d) Anlagen und Prüfmittel
@@ -95,7 +96,7 @@ export function collectReviewData(s: AppState, period: Period, today = todayISO(
   // e) Risiken
   const risks = activeRisks(s, 'risiko');
   const bc = bandCounts(risks);
-  const riskMs = s.measures.filter((m) => m.refType === 'risiko');
+  const riskMs = allMeasures(s).filter((m) => m.refType === 'risiko');
   return {
     period, prev,
     a_previous: { review: last ? last.nr : null, decisions: lastMs.length, done: lastMs.filter((m) => m.done).length, open: lastMs.filter((m) => !m.done).map((m) => ({ title: m.title, due: m.due, overdue: !!m.due && m.due < to })) },
@@ -196,5 +197,5 @@ export function signBlockers(r: ManagementReview): string[] {
   if (r.decisions.some((d) => !d.owner.trim() || !d.due)) out.push('Jeder Beschluss braucht Verantwortlichen und Termin');
   return out;
 }
-export const measuresOfReview = (s: Pick<AppState, 'measures'>, id: string) => s.measures.filter((m) => m.refType === 'review' && m.refId === id);
+export const measuresOfReview = (s: Pick<AppState, 'measures' | 'cloudMeasures'>, id: string) => allMeasures(s).filter((m) => m.refType === 'review' && m.refId === id);
 export { measuresOf as riskMeasures };

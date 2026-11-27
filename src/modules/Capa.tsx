@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { LuCheck, LuListChecks, LuTriangleAlert } from 'react-icons/lu';
 import { act, measureState, useStore } from '../lib/store';
 import { escalationLabel } from '../lib/picklists';
+import { allMeasures } from '../lib/measureSource';
 import { usePerm } from '../lib/perm';
 import { Link } from '../lib/router';
 import { cx, fmtDate, todayISO } from '../lib/util';
@@ -17,7 +18,7 @@ const STEPS: [string, string, string] = [
 
 export function CapaPage() {
   const perm = usePerm();
-  const measures = useStore((s) => s.measures);
+  const measures = useStore(allMeasures);
   const reports = useStore((s) => s.reports);
   const analyses = useStore((s) => s.analyses);
   const fmea = useStore((s) => s.fmea);

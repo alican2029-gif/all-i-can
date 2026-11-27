@@ -6,9 +6,10 @@
 import type { ListPlan, TemplatePlan } from './industryTemplates';
 import type { ImportOpPayload } from './articleDb';
 import type { AssetPatch } from './assetDb';
+import type { ReviewPatch, RiskPatch } from './riskDb';
 import type { MapTemplate } from './mapLogic';
 import type {
-  Asset, AssetDoc, Department, DokFile, DokKind, DokKindCfg, Employee, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
+  Asset, AssetDoc, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
@@ -125,5 +126,33 @@ export interface AnlagenWriter {
 let anlagen: AnlagenWriter | null = null;
 export const registerAnlagenWriter = (w: AnlagenWriter) => { anlagen = w; };
 export const anlagenCloud = (): AnlagenWriter | null => (anlagen?.active() ? anlagen : null);
+
+// ---------- Risiken & Managementbewertung (AP 1d, Schritt 5) ----------
+export interface RisikenWriter {
+  /** true, wenn der Bereich „risiken“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Anlegen – die R-/C-Nummer vergibt der Server */
+  createRisk(r: Risk): Promise<void>;
+  updateRisk(id: string, patch: RiskPatch): Promise<void>;
+  /** Neue Maßnahme (risk_measures) – Akzeptanz/Wirksamkeit setzt der Server zurück */
+  addMeasure(m: Measure): Promise<void>;
+  /** Erledigt / wieder offen – Maßnahme zu einem Risiko oder Beschluss einer Managementbewertung (refType) */
+  setMeasureDone(m: Measure, done: boolean): Promise<void>;
+  rateEffectiveness(id: string, eff: RiskRating & { note: string }): Promise<void>;
+  accept(id: string, reason: string): Promise<void>;
+  revokeAcceptance(id: string): Promise<void>;
+  close(id: string, reason: string): Promise<void>;
+  /** Anlegen – die Nummer MB-<Jahr> vergibt der Server */
+  createReview(r: ManagementReview): Promise<void>;
+  updateReview(id: string, patch: ReviewPatch): Promise<void>;
+  addDecision(reviewId: string, d: ReviewDecision): Promise<void>;
+  removeDecision(decisionId: string): Promise<void>;
+  /** Freigabe (review_sign): Server friert die Kennzahlen ein und bildet die SHA-256 */
+  sign(id: string, snapshot: unknown): Promise<void>;
+}
+
+let risiken: RisikenWriter | null = null;
+export const registerRisikenWriter = (w: RisikenWriter) => { risiken = w; };
+export const risikenCloud = (): RisikenWriter | null => (risiken?.active() ? risiken : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };
