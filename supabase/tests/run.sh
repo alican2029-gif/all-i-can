@@ -1,6 +1,6 @@
 #!/bin/bash
 # Testumgebung: lokaler PostgreSQL 16 (Socket /tmp/pg, Port 5544); die Datenbank „test“ wird bei jedem Lauf neu angelegt.
-# Gesamttest AP 1a–1d: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
+# Gesamttest AP 1a–1e: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
 set -e
 cd "$(dirname "$0")/.."   # Ordner supabase/
 P="psql -h /tmp/pg -p 5544 -U postgres -d test -v ON_ERROR_STOP=1 -qtA"
@@ -9,6 +9,7 @@ $P -f tests/10_core_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed 's/^ */
 $P -f tests/20_anbindung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1b: /"
 $P -f tests/30_stammdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1c: /"
 $P -f tests/40_fachdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1d: /"
+$P -f tests/50_qualitaet_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1e: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL
@@ -27,18 +28,23 @@ insert into public.risks (org_id, nr, kind, title, category, impact, likelihood,
 SQL
 for i in 1 2 3 4; do $P -f /tmp/conc_nr.sql >/dev/null 2>&1 & done; wait
 echo "  4 parallele Sitzungen × 50 Risiken: verschiedene Nummern=$($P -c "select count(distinct nr) from risks where org_id='$ORG' and title like 'Parallel%'") (erwartet 200), höchste=$($P -c "select max(nr) from risks where org_id='$ORG' and kind='risiko'")"
+cat > /tmp/conc_df.sql <<SQL
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a5","role":"authenticated"}', false);
+set role authenticated;
+insert into public.defects (org_id, error_type, location, description)
+  select '$ORG', 'Kratzer', 'Montage', 'Parallel gemeldet ' || g from generate_series(1, 50) g;
+SQL
+for i in 1 2 3 4; do $P -f /tmp/conc_df.sql >/dev/null 2>&1 & done; wait
+echo "  4 parallele Melder × 50 Fehlermeldungen: verschiedene Nummern=$($P -c "select count(distinct nr) from defects where org_id='$ORG' and description like 'Parallel%'") (erwartet 200), Kette ok=$($P -c "select ok from audit_verify('$ORG')")"
 echo "  Prüfung unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='America/New_York'; set datestyle='SQL, DMY'; select ok from audit_verify('$ORG')")"
 echo "  Stammdaten-Protokoll aller Firmen unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='Asia/Tokyo'; set datestyle='German, DMY'; select bool_and(v.ok) from organizations o cross join lateral master_data_verify(o.id) v")"
 T=$($P -c "select id from audit_log where org_id='$ORG' order by id offset 100 limit 1")
 $P -c "alter table audit_log disable trigger audit_log_immutable; update audit_log set text = 'manipuliert' where id = $T; alter table audit_log enable trigger audit_log_immutable;" >/dev/null
 echo "  Manipulation an Eintrag $T erkannt: $($P -c "select case when not ok and broken_at = $T then 'ja' else 'NEIN' end from audit_verify('$ORG')")"
-# Fehlersammelkarte (noch keine Migration): mit Ersatz-Tabelle defects übersetzen und mit Firmen-Zeitzone rechnen
+# Fehlersammelkarte (Migration seit 1e): echte Tabelle defects, gerechnet in der Firmen-Zeitzone
 $P >/dev/null <<SQL
-create table public.defects (id uuid primary key default gen_random_uuid(), org_id uuid not null, created_at timestamptz not null, error_type text,
-  error_type_id text, location text, location_id text, qty int, origin text default 'intern');
-insert into public.defects (org_id, created_at, error_type, location) values
-  ('$ORG', '2026-11-20 05:30:00+00', 'Kratzer', 'Montage'),   -- Berlin 06:30 → Früh
-  ('$ORG', '2026-11-20 22:30:00+00', 'Kratzer', 'Montage');   -- Berlin 23:30 → Nacht des 20.
+insert into public.defects (org_id, created_at, error_type, location, description) values
+  ('$ORG', '2026-11-20 05:30:00+00', 'Kratzer', 'Montage', 'FSK-Test'),   -- Berlin 06:30 → Früh
+  ('$ORG', '2026-11-20 22:30:00+00', 'Kratzer', 'Montage', 'FSK-Test');   -- Berlin 23:30 → Nacht des 20.
 SQL
-$P -f pending/fehlersammelkarte.sql >/dev/null 2>&1 || { echo "FEHLER Fehlersammelkarte"; exit 1; }
 echo "  Fehlersammelkarte mit Firmen-Zeitzone ($($P -c "select public.org_timezone('$ORG')")): $($P -c "select string_agg(day || ' ' || shift || ' ' || n, ', ' order by shift) from public.fsk_counts('$ORG', '2026-11-20', '2026-11-21')")"

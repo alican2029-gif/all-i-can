@@ -1,12 +1,11 @@
--- NOCH KEINE MIGRATION (AP 1, Teilschritt 1e): Diese Auswertung liest aus public.defects. Die Tabelle entsteht erst mit der
--- Migration „qualitaet“ (1e); danach wird diese Datei als Migration direkt dahinter eingespielt.
 -- =====================================================================================================
--- ALL I CAN · Digitale Fehlersammelkarte & Trend-Analyse · Supabase (PostgreSQL 15+)
+-- ALL I CAN · Digitale Fehlersammelkarte & Trend-Analyse (AP 1, Teilschritt 1e) · Supabase (PostgreSQL 15+)
+-- Läuft direkt nach der Migration qualitaet (Tabelle public.defects). Wiederholbar.
 -- Reine Auswertung (Read-Only): gruppiert die gemeldeten Fehler nach Tag, Schicht, Ort und Fehlerart.
 -- Das Frontend (src/lib/fskLogic.ts) baut daraus Heatmap, Sparklines und Trend-Warnungen.
 --
--- ANNAHME: Die Fehlermeldungen liegen in public.defects (Spiegel der Fehleraufnahme, Felder siehe unten).
--- Heißt eure Tabelle anders (z. B. error_reports, quality_issues), NUR die Ansicht fsk_source anpassen.
+-- Quelle: public.defects (Migration qualitaet). Die App rechnet die Fehlersammelkarte bis auf Weiteres selbst (src/lib/fskLogic.ts);
+-- fsk_counts steht für Auswertungen am Server bereit.
 -- VORAUSSETZUNG: Migration auswahllisten (Tabelle picklist_items) und Migration stammdaten (Tabelle shifts). error_type/location sind der Snapshot-Text der
 -- Meldung, error_type_id/location_id die feste Eintrags-ID (PickItem.id). Gruppiert wird über den Eintrag: per ID,
 -- sonst über den heutigen oder einen früheren Namen – umbenannte Fehlerarten/-orte zählen so zusammen und
@@ -27,7 +26,7 @@ returns public.picklist_items language sql stable security invoker set search_pa
   limit 1
 $$;
 
--- Einheitliche Quelle – hier den Tabellen- bzw. Spaltennamen anpassen
+-- Einheitliche Quelle der Auswertung
 create or replace view public.fsk_source with (security_invoker = true) as
 select
   d.org_id,
