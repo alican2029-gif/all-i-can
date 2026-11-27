@@ -1,0 +1,98 @@
+// Adapter-Schicht (AP 1): Der Store bleibt synchron im Speicher (Oberfläche unverändert). Bereiche, deren Schalter auf
+// „supabase“ steht und für die ein Adapter registriert ist, werden beim Start aus Supabase geladen; ihre Slices werden
+// nicht mehr in den LocalStorage geschrieben. Schreibvorgänge laufen je Bereich nacheinander über runQueued – schlägt einer
+// fehl, erscheint der Hinweis „Nicht gespeichert“ und der Bereich wird vom Server neu geladen (keine Offline-Warteschlange).
+import { useSyncExternalStore } from 'react';
+import type { AppState } from '../../types';
+import { registerPersistFilter, setSlices } from '../store';
+import { toast } from '../toast';
+import { DATA_AREAS, wantedBackend, type Backend, type DataArea } from './backends';
+import { dbMessage } from './client';
+import { cloudEnabled } from './env';
+
+export interface AreaAdapter {
+  area: DataArea;
+  /** Teile des App-Zustands, die dieser Bereich verantwortet */
+  slices: (keyof AppState)[];
+  /** Stand der Firma vom Server holen (nur die eigenen Slices) */
+  load(orgId: string): Promise<Partial<AppState>>;
+}
+
+const adapters = new Map<DataArea, AreaAdapter>();
+let activeOrg: string | null = null;
+
+export function registerAdapter(a: AreaAdapter) { adapters.set(a.area, a); }
+export const setActiveOrg = (orgId: string | null) => { activeOrg = orgId; };
+export const getActiveOrg = () => activeOrg;
+
+/** Tatsächlicher Schalter: Supabase nur mit Adapter, sonst lokal */
+export function backendOf(area: DataArea): Backend {
+  return wantedBackend(area) === 'supabase' && adapters.has(area) ? 'supabase' : 'local';
+}
+/** Übersicht für die Verwaltung: gewünscht, tatsächlich */
+export const backendOverview = () => (Object.keys(DATA_AREAS) as DataArea[]).map((area) => ({ area, ...DATA_AREAS[area], wanted: wantedBackend(area), actual: backendOf(area) }));
+
+const cloudAdapters = () => [...adapters.values()].filter((a) => backendOf(a.area) === 'supabase');
+// Slices der Supabase-Bereiche nicht in den LocalStorage schreiben (die Quelle ist der Server)
+registerPersistFilter(() => new Set(cloudAdapters().flatMap((a) => a.slices)));
+
+// ---------- Verbindungsstatus ----------
+export type ConnState = 'ok' | 'offline' | 'error' | 'expired';
+export interface Conn { state: ConnState; text: string; pending: number }
+let conn: Conn = { state: 'ok', text: '', pending: 0 };
+const subs = new Set<() => void>();
+const setConn = (p: Partial<Conn>) => { conn = { ...conn, ...p }; subs.forEach((f) => f()); };
+export const useConnection = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => conn, () => conn);
+export const reportExpired = () => setConn({ state: 'expired', text: 'Sitzung abgelaufen – bitte neu anmelden.' });
+export const clearConnection = () => setConn({ state: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'ok', text: '' });
+
+if (typeof window !== 'undefined' && cloudEnabled) {
+  window.addEventListener('offline', () => setConn({ state: 'offline', text: 'Keine Internetverbindung – Änderungen werden nicht gespeichert.' }));
+  window.addEventListener('online', () => { if (conn.state === 'offline') setConn({ state: 'ok', text: '' }); if (activeOrg) void loadAreas(activeOrg).catch(() => undefined); });
+  if (!navigator.onLine) setConn({ state: 'offline', text: 'Keine Internetverbindung – Änderungen werden nicht gespeichert.' });
+}
+
+const isNetwork = (m: string) => /Keine Verbindung/.test(m);
+
+/** Alle Supabase-Bereiche der Firma laden und in den Store übernehmen */
+export async function loadAreas(orgId: string): Promise<void> {
+  const parts = await Promise.all(cloudAdapters().map((a) => a.load(orgId)));
+  setSlices(Object.assign({}, ...parts));
+  if (conn.state === 'error') setConn({ state: 'ok', text: '' });
+}
+export async function reloadArea(area: DataArea): Promise<void> {
+  const a = adapters.get(area);
+  if (!a || !activeOrg || backendOf(area) !== 'supabase') return;
+  setSlices(await a.load(activeOrg));
+}
+
+// ---------- Schreiben: je Bereich nacheinander ----------
+const queues = new Map<DataArea, Promise<unknown>>();
+
+/**
+ * Führt eine Schreib-Aktion für einen Bereich aus – nach allen vorher gestarteten desselben Bereichs.
+ * Danach wird der Bereich neu geladen (der Server ist die Quelle). Fehler: Hinweis, Bereich neu laden, Fehler weiterreichen.
+ */
+export function runQueued<T>(area: DataArea, fn: () => Promise<T>, opts: { reload?: boolean } = {}): Promise<T> {
+  const prev = queues.get(area) ?? Promise.resolve();
+  const job = prev.catch(() => undefined).then(async () => {
+    if (conn.state === 'offline') throw new Error('Keine Verbindung zum Server – bitte Internetverbindung prüfen.');
+    setConn({ pending: conn.pending + 1 });
+    try {
+      const r = await fn();
+      if (opts.reload !== false) await reloadArea(area);
+      return r;
+    } catch (e) {
+      const msg = dbMessage(e);
+      if (isNetwork(msg)) setConn({ state: 'error', text: 'Nicht gespeichert – keine Verbindung zum Server.' });
+      else if (/Sitzung abgelaufen/.test(msg)) reportExpired();
+      toast(`Nicht gespeichert: ${msg}`, 'err');
+      await reloadArea(area).catch(() => undefined);
+      throw new Error(msg);
+    } finally {
+      setConn({ pending: Math.max(0, conn.pending - 1) });
+    }
+  });
+  queues.set(area, job);
+  return job;
+}

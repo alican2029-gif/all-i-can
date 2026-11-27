@@ -588,7 +588,9 @@ drop policy if exists aud_select on public.audit_log;       create policy aud_se
 drop policy if exists cnt_select on public.org_counters;    create policy cnt_select on public.org_counters for select using (public.is_member(org_id));
 
 -- Mitglieder mit E-Mail und letzter Anmeldung – nur für Host und Administrator
-create or replace view public.members_v with (security_invoker = false) as
+-- drop + create: m.* wächst mit neuen Spalten (z. B. initials aus 1b) – sonst bricht ein erneuter Lauf ab
+drop view if exists public.members_v;
+create view public.members_v with (security_invoker = false) as
 select m.*, u.email, u.last_sign_in_at
 from public.memberships m join auth.users u on u.id = m.user_id
 where public.can_admin(m.org_id);

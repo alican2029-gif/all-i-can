@@ -1,3 +1,5 @@
+import { ConnectionBanner } from './ConnectionBanner';
+import { cloudEnabled } from '../lib/db/env';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LuBoxes, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable } from 'react-icons/lu';
@@ -106,10 +108,11 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           )}
         </nav>
-        <div className="space-y-1 border-t border-black/5 px-5 py-3 text-[11px] leading-snug text-slate-500" data-role-hint>{user && <p><b className="text-slate-700">{LEVEL_LABEL[user.level]}:</b> {LEVEL_HINT[user.level]}</p>}<p className="text-slate-500">{company?.name ? `${company.name}${company.site ? ' · ' + company.site : ''} · ` : ''}Daten lokal im Browser</p></div>
+        <div className="space-y-1 border-t border-black/5 px-5 py-3 text-[11px] leading-snug text-slate-500" data-role-hint>{user && <p><b className="text-slate-700">{LEVEL_LABEL[user.level]}:</b> {LEVEL_HINT[user.level]}</p>}<p className="text-slate-500">{company?.name ? `${company.name}${company.site ? ' · ' + company.site : ''} · ` : ''}{cloudEnabled ? 'Konten in der Datenbank (EU), Fachdaten noch lokal' : 'Daten lokal im Browser'}</p></div>
       </aside>
 
       <div className="min-w-0 flex-1">
+        <ConnectionBanner />
         {/* Kopfleiste mit Suche und Benutzer-Menü */}
         <div className="no-print sticky top-0 z-30 border-b border-black/5 bg-white/75 backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3 px-4 py-2.5 md:px-6">

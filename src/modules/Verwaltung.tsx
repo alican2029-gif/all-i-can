@@ -13,10 +13,14 @@ import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
 import { IntegrationCards } from './Einstellungen';
 import { setSpeechConsent, speechConsent } from '../lib/legal';
+import { cloudEnabled } from '../lib/db/env';
+import { CloudCompanyTab, CloudProfilPage, CloudSecurityTab, CloudUsers } from './CloudKonto';
 
 const STEPS: [string, string, string] = [
   'Zentrale Verwaltung: Benutzerkonten mit Rechte-Stufen, Unternehmensdaten, Sicherheitsrichtlinie, Integrationen und Datensicherung.',
-  'Neue Person mit Vor-/Nachname, Personalnummer (= Login), Abteilung, Funktion und Rechte-Stufe anlegen; optional die sichtbaren Bereiche einschränken. Die Person bekommt ein Startpasswort und muss es bei der ersten Anmeldung ändern.',
+  cloudEnabled
+    ? 'Neue Person mit E-Mail (= Login), Vor-/Nachname, Personalnummer, Abteilung, Funktion und Rechte-Stufe einladen; optional die sichtbaren Bereiche einschränken. Die Person bekommt eine E-Mail mit einem Link zum Festlegen ihres Passworts.'
+    : 'Neue Person mit Vor-/Nachname, Personalnummer (= Login), Abteilung, Funktion und Rechte-Stufe anlegen; optional die sichtbaren Bereiche einschränken. Die Person bekommt ein Startpasswort und muss es bei der ersten Anmeldung ändern.',
   'Der Name erscheint automatisch in allen Formularen, Verantwortlichen-Listen und in „Meine Aufgaben“. Jede Änderung an Konten wird mit Name und Zeit im Audit-Trail protokolliert. Konten werden deaktiviert statt gelöscht, damit die Historie erhalten bleibt.',
 ];
 const LEVELS: AccessLevel[] = ['host', 'admin', 'freigabe', 'bearbeiten', 'begrenzt', 'lesen'];
@@ -36,11 +40,11 @@ export function VerwaltungPage({ tab }: { tab?: string }) {
       <nav className="no-print flex flex-wrap gap-1.5" aria-label="Verwaltungsbereiche" data-testid="admin-tabs">
         {TABS.map(([k, l, i]) => <Link key={k} to={`/verwaltung/${k}`} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold', t === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-brand-400')}>{i}{l}</Link>)}
       </nav>
-      {t === 'benutzer' && <Users />}
+      {t === 'benutzer' && (cloudEnabled ? <CloudUsers /> : <Users />)}
       {t === 'rechte' && <Rights />}
-      {t === 'unternehmen' && <CompanyTab />}
+      {t === 'unternehmen' && (cloudEnabled ? <CloudCompanyTab /> : <CompanyTab />)}
       {t === 'stammdaten' && <MasterDataTab />}
-      {t === 'sicherheit' && <SecurityTab />}
+      {t === 'sicherheit' && (cloudEnabled ? <CloudSecurityTab /> : <SecurityTab />)}
       {t === 'integrationen' && <IntegrationCards />}
       {t === 'daten' && <DataTab />}
     </ToolFrame>
@@ -270,7 +274,7 @@ function DataTab() {
         <div className="mb-3" data-testid="backup-warning"><Notice kind="warn"><b>Vertraulich:</b> Die Sicherung enthält alle Daten dieser Installation – Personendaten aller Benutzer, Passwort-Hashes, Audit-Trail und Anmeldeprotokoll. Nur verschlüsselt und zugriffsgeschützt aufbewahren, nicht per E-Mail versenden, nicht in geteilte Ordner legen. Siehe <Link to="/datenschutz" className="font-semibold underline">Datenschutzerklärung</Link>, Abschnitt 8.</Notice></div>
         <div className="flex flex-wrap gap-2">
           <Btn icon={<LuDownload />} onClick={backup} data-testid="backup">Sicherung herunterladen (.json)</Btn>
-          <Btn variant="ghost" icon={<LuUpload />} disabled={!perm.isHost} onClick={() => file.current?.click()}>Sicherung einspielen</Btn>
+          {!cloudEnabled && <Btn variant="ghost" icon={<LuUpload />} disabled={!perm.isHost} onClick={() => file.current?.click()}>Sicherung einspielen</Btn>}
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ''; }} />
           <Btn variant="danger" disabled={!perm.isHost} onClick={() => { if (confirm('Alle Fachdaten zurücksetzen und Beispielfälle neu laden? Benutzer und Einstellungen bleiben erhalten.')) { act.resetDemo(); toast('Beispieldaten neu geladen.'); } }}>Fachdaten auf Beispieldaten zurücksetzen</Btn>
         </div>
@@ -361,6 +365,10 @@ function AdminHints() {
 
 // =====================================================================================================
 export function ProfilPage() {
+  return cloudEnabled ? <CloudProfilPage /> : <LocalProfilPage />;
+}
+
+function LocalProfilPage() {
   const u = useCurrentUser();
   const audit = useStore((s) => s.audit);
   const [mail, setMail] = useState(u?.email ?? ''); const [phone, setPhone] = useState(u?.phone ?? '');

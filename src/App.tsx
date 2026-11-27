@@ -35,6 +35,10 @@ import { ManagementbewertungPage, ReviewPrint } from './modules/Managementbewert
 import { ForceChangePage, LoginPage, SetupPage } from './modules/Login';
 import { LEGAL_DOCS, LegalPage, type LegalDoc } from './modules/Legal';
 import { checkTimeout, currentUser, restoreSession, touch, useSession } from './lib/auth';
+import { cloudEnabled } from './lib/db/env';
+import { startCloud, useCloud } from './lib/db/cloudAuth';
+import { ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage, SetPasswordPage } from './modules/CloudLogin';
+import { BetreiberPage } from './modules/Betreiber';
 
 export default function App() {
   const hasUsers = useStore((s) => (s.users?.length ?? 0) > 0);
@@ -51,9 +55,27 @@ export default function App() {
   const { parts } = useRoute();
   // Impressum, Datenschutz, Lizenzen: immer erreichbar, auch ohne Anmeldung
   if (LEGAL_DOCS.includes(parts[0] as LegalDoc)) return <LegalPage doc={parts[0] as LegalDoc} />;
+  if (cloudEnabled) return <CloudApp />;
   if (!hasUsers) return <SetupPage />;
   if (!user) return <LoginPage />;
   if (user.mustChange) return <ForceChangePage />;
+  return <Routed />;
+}
+
+/** Mit Supabase (AP 1b): Anmeldung, Firmenwahl, Betreiber-Seite; danach dieselbe App wie lokal */
+function CloudApp() {
+  const cs = useCloud();
+  const session = useSession();
+  const { parts } = useRoute();
+  useEffect(() => { void startCloud(); }, []);
+  if (cs.phase === 'init') return <CloudLoading />;
+  if (cs.phase === 'signedOut') return <CloudLoginPage />;
+  if (cs.phase === 'setPassword') return <SetPasswordPage />;
+  if (parts[0] === 'betreiber') return <BetreiberPage />;
+  if (cs.phase === 'chooseOrg') return <ChooseOrgPage />;
+  if (cs.phase === 'noOrg') return <NoOrgPage />;
+  const user = session ? currentUser() : null;
+  if (!user) return <CloudLoading />;
   return <Routed />;
 }
 

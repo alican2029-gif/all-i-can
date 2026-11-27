@@ -1,0 +1,61 @@
+// Bereich „konto“ (AP 1b): Benutzer (memberships + members_v), Unternehmen (organizations, Hauptstandort, org_settings)
+// und Sicherheitsregeln (org_settings.security) aus Supabase. Typen passend zu supabase/migrations/*_core.sql,
+// *_stammdaten.sql und *_anbindung.sql. Schreiben über cloudAuth.ts (runQueued), nie direkt aus der Oberfläche.
+import type { AccessLevel, AppState, Company, Dept, SecurityPolicy, User } from '../../types';
+import { registerAdapter } from './adapter';
+import { sb } from './client';
+
+export interface MembershipRow {
+  id: string; org_id: string; user_id: string; level: AccessLevel; areas: string[] | null; personnel_no: string; employee_id: string | null;
+  first_name: string; last_name: string; initials: string; position: string; dept_code: string | null; home_site_id: string | null; color: string;
+  must_change_pw: boolean; active: boolean; created_at: string; created_by: string | null; updated_at: string; updated_by: string | null;
+}
+export interface MemberViewRow extends MembershipRow { email: string | null; last_sign_in_at: string | null }
+export interface OrgSettingsRow {
+  org_id: string; erp_name: string; industry: 'metall' | 'kunststoff' | 'lebensmittel' | null; timezone: string; company_address: string; claim: string;
+  security: { minPw: number; sessionMin: number; requireMixed: boolean }; setup_at: string | null; demo_data: boolean; updated_at: string; updated_by: string;
+}
+export interface OrgMeta { orgId: string; slug: string; timezone: string; industry: OrgSettingsRow['industry']; demoData: boolean; setupAt: string | null; siteId: string | null }
+
+export const DEFAULT_CLAIM = 'Alles im Blick. Alles geprüft. Alles verbessert.';
+// Sperre nach Fehlversuchen übernimmt Supabase Auth – die beiden Werte bleiben nur für die lokale Anzeige
+const AUTH_LOCK = { maxFailed: 5, lockMin: 15 };
+
+/** Mitgliedschaft (+ E-Mail/letzte Anmeldung für Host/Admin) → Benutzer der App. id = Supabase-Benutzer-ID. */
+export function userFromRow(r: MembershipRow, v?: Pick<MemberViewRow, 'email' | 'last_sign_in_at'>): User {
+  return {
+    id: r.user_id, personalNr: r.personnel_no, firstName: r.first_name, lastName: r.last_name, email: v?.email ?? '', phone: '',
+    dept: (r.dept_code ?? '') as Dept | '', position: r.position, site: '', level: r.level, areas: r.areas, active: r.active,
+    pwHash: '', salt: '', mustChange: false, createdAt: r.created_at, createdBy: '', lastLogin: v?.last_sign_in_at ?? null,
+    failed: 0, lockedUntil: null, color: r.color, short: r.initials || undefined,
+  };
+}
+export const securityFromRow = (r: OrgSettingsRow | null): SecurityPolicy => ({
+  minPw: r?.security.minPw ?? 8, sessionMin: r?.security.sessionMin ?? 60, requireMixed: r?.security.requireMixed ?? true, ...AUTH_LOCK,
+});
+export const securityToRow = (p: SecurityPolicy): OrgSettingsRow['security'] => ({ minPw: Math.round(p.minPw), sessionMin: Math.round(p.sessionMin), requireMixed: p.requireMixed });
+
+let meta: OrgMeta | null = null;
+export const orgMeta = () => meta;
+
+async function loadKonto(orgId: string): Promise<Partial<AppState>> {
+  const c = sb();
+  const [org, site, settings, members, view] = await Promise.all([
+    c.from('organizations').select('id, name, slug').eq('id', orgId).single(),
+    c.from('sites').select('id, name, address').eq('org_id', orgId).eq('is_main', true).maybeSingle(),
+    c.from('org_settings').select('*').eq('org_id', orgId).maybeSingle(),
+    c.from('memberships').select('*').eq('org_id', orgId),
+    c.from('members_v').select('user_id, email, last_sign_in_at').eq('org_id', orgId),   // leer für alle außer Host/Admin
+  ]);
+  for (const r of [org, site, settings, members, view]) if (r.error) throw r.error;
+  const s = settings.data as OrgSettingsRow | null;
+  const extra = new Map(((view.data ?? []) as Pick<MemberViewRow, 'user_id' | 'email' | 'last_sign_in_at'>[]).map((v) => [v.user_id, v]));
+  const users = ((members.data ?? []) as MembershipRow[]).map((r) => userFromRow(r, extra.get(r.user_id)));
+  const o = org.data as { id: string; name: string; slug: string };
+  const st = site.data as { id: string; name: string; address: string } | null;
+  meta = { orgId, slug: o.slug, timezone: s?.timezone ?? 'Europe/Vienna', industry: s?.industry ?? null, demoData: !!s?.demo_data, setupAt: s?.setup_at ?? null, siteId: st?.id ?? null };
+  const company: Company = { name: o.name, site: st?.name ?? '', address: s?.company_address || st?.address || '', claim: s?.claim ?? DEFAULT_CLAIM };
+  return { users, company, security: securityFromRow(s) };
+}
+
+registerAdapter({ area: 'konto', slices: ['users', 'company', 'security'], load: loadKonto });

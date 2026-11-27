@@ -1,12 +1,14 @@
-// Anmeldung & Benutzerverwaltung (Prototyp, lokal im Browser).
-// Passwörter werden nur gesalzen und mehrfach gehasht gespeichert (SHA-256, 2 000 Runden) – nie im Klartext.
-// Für den Echtbetrieb wird dieser Teil durch einen Server-Login (z. B. Supabase Auth) ersetzt; die Oberfläche bleibt.
+// Anmeldung & Benutzerverwaltung.
+// Lokaler Prototyp (ohne Supabase): Passwörter nur gesalzen und mehrfach gehasht (SHA-256, 2 000 Runden) – nie im Klartext.
+// Mit Supabase (AP 1b, src/lib/db/cloudAuth.ts): Anmeldung über Supabase Auth; die Sitzung hier hält dann nur die
+// Benutzer-ID der angemeldeten Person (setCloudSession), Konten kommen aus der Datenbank – Oberfläche und Rechte bleiben gleich.
 import { useSyncExternalStore } from 'react';
 import { LEVEL_LABEL, LEVEL_ROLE, type AccessLevel, type Company, type Dept, type SecurityPolicy, type User } from '../types';
 import { commit, getState, registerUserName } from './store';
 import { sha256, uid } from './util';
 import { deptLabel, deptTag } from './masterData';
 import { applyPlan, planTemplate, type IndustryKey } from './industryTemplates';
+import { cloudEnabled } from './db/env';
 
 const SKEY = 'allican.session';
 const COLORS = ['#0e7490', '#7c3aed', '#c2410c', '#15803d', '#be185d', '#1d4ed8', '#a16207', '#0f766e'];
@@ -20,7 +22,7 @@ export const displayName = (u: Pick<User, 'firstName' | 'lastName' | 'position' 
   return `${u.firstName.trim().charAt(0).toUpperCase()}. ${u.lastName.trim()}${tag ? ` (${tag})` : ''}`;
 };
 export const fullName = (u: Pick<User, 'firstName' | 'lastName'>) => `${u.firstName} ${u.lastName}`.trim();
-export const initials = (u: Pick<User, 'firstName' | 'lastName'>) => `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`.toUpperCase();
+export const initials = (u: Pick<User, 'firstName' | 'lastName'> & { short?: string }) => (u.short?.trim() || `${u.firstName.charAt(0)}${u.lastName.charAt(0)}`).toUpperCase();
 
 export function pwProblems(pw: string, pol: SecurityPolicy = getState().security ?? DEFAULT_SECURITY): string[] {
   const out: string[] = [];
@@ -32,7 +34,7 @@ export const pwStrength = (pw: string) => Math.min(4, [pw.length >= 8, pw.length
 
 // ---------- Sitzung ----------
 interface Session { uid: string; at: string; last: number; remember: boolean }
-let session: Session | null = readSession();
+let session: Session | null = cloudEnabled ? null : readSession();
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 function readSession(): Session | null {
@@ -53,12 +55,13 @@ export function useSession() {
 export const useCurrentUser = () => { useSession(); return currentUser(); };
 
 /** Setzt Rolle, Abteilung, Stufe und Bereiche der angemeldeten Person in den App-Zustand (ohne Audit-Rauschen). */
-function apply(u: User, text?: string) {
+export function apply(u: User, text?: string) {
   commit((s) => ({ ...s, role: LEVEL_ROLE[u.level], dept: u.dept || undefined, userLevel: u.level, allowedAreas: u.areas, me: displayName(u) }), text ? { entityType: 'system', entityId: u.id, ref: 'Anmeldung', text } : []);
 }
 
 /** Beim App-Start: Sitzung prüfen (abgelaufen? Benutzer deaktiviert?) und Rechte anwenden */
 export function restoreSession() {
+  if (cloudLogout) return; // Supabase: cloudAuth.restoreCloud
   const u = currentUser();
   const pol = getState().security ?? DEFAULT_SECURITY;
   if (!session) return;
@@ -70,7 +73,7 @@ export function restoreSession() {
 export function touch() {
   if (!session) return;
   const now = Date.now();
-  if (now - session.last > 30000) { session = { ...session, last: now }; writeSession(session); }
+  if (now - session.last > 30000) { session = { ...session, last: now }; if (!cloudLogout) writeSession(session); }
 }
 export function checkTimeout(): boolean {
   if (!session) return false;
@@ -101,8 +104,26 @@ export function login(id: string, pw: string, remember: boolean): { ok: boolean;
   return { ok: true, mustChange: u.mustChange };
 }
 
+// ---------- Supabase-Sitzung (AP 1b) ----------
+let cloudLogout: ((reason: string) => Promise<void>) | null = null;
+/** cloudAuth meldet sich an: Abmelden läuft dann über Supabase (Protokoll serverseitig) */
+export const registerCloudLogout = (f: (reason: string) => Promise<void>) => { cloudLogout = f; };
+/** Angemeldete Person aus Supabase übernehmen (Konto liegt bereits in getState().users) bzw. Sitzung beenden */
+export function setCloudSession(u: User | null) {
+  if (u) {
+    const same = session?.uid === u.id;
+    session = { uid: u.id, at: same && session ? session.at : new Date().toISOString(), last: same && session ? session.last : Date.now(), remember: true };
+    apply(u);
+  } else {
+    session = null;
+    commit((s) => ({ ...s, userLevel: undefined, allowedAreas: null, role: 'leser' }));
+  }
+  emit();
+}
+
 export function logout(reason = 'Abmeldung') {
   const u = currentUser();
+  if (cloudLogout) { void cloudLogout(reason); session = null; commit((s) => ({ ...s, userLevel: undefined, allowedAreas: null, role: 'leser' })); emit(); return; }
   if (u) commit((s) => s, { entityType: 'system', entityId: u.id, ref: 'Anmeldung', text: `${reason}: ${displayName(u)}` });
   session = null; writeSession(null);
   commit((s) => ({ ...s, userLevel: undefined, allowedAreas: null, role: 'leser' }));

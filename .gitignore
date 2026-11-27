@@ -1,6 +1,7 @@
 node_modules
 .next
 start.log
+.tsc-check.log
 
 # Zugangsdaten nie ins Repository
 .env

@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."   # Ordner supabase/
 P="psql -h /tmp/pg -p 5544 -U postgres -d test -v ON_ERROR_STOP=1 -qtA"
 tests/fresh.sh 2 | sed 's/^/  /'
 $P -f tests/10_core_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed 's/^ */  Verhaltenstests: /'
+$P -f tests/20_anbindung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1b: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

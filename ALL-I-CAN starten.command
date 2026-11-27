@@ -14,7 +14,7 @@ if lsof -nP -iTCP:3001 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "Wenn das ALL I CAN ist: einfach http://localhost:3001 öffnen." | tee -a "$LOG"
   open "http://localhost:3001"; read -r -p "Enter zum Schließen"; exit 0
 fi
-if [ ! -d node_modules/next ]; then npm install 2>&1 | tee -a "$LOG" || { echo "npm install fehlgeschlagen"; read -r -p "Enter"; exit 1; }; fi
+if [ ! -d node_modules/next ] || [ ! -d node_modules/@supabase/supabase-js ]; then npm install 2>&1 | tee -a "$LOG" || { echo "npm install fehlgeschlagen"; read -r -p "Enter"; exit 1; }; fi
 ( sleep 8; open "http://localhost:3001" ) &
 npm run dev 2>&1 | tee -a "$LOG"
 echo "Server beendet (siehe start.log)."; read -r -p "Enter zum Schließen"

@@ -704,6 +704,8 @@ export interface User {
   areas: string[] | null;
   active: boolean; pwHash: string; salt: string; mustChange: boolean;
   createdAt: string; createdBy: string; lastLogin: string | null; failed: number; lockedUntil: string | null; color: string;
+  /** Kürzel (bis 4 Zeichen); leer = Anfangsbuchstaben von Vor- und Nachname */
+  short?: string;
 }
 export interface Company { name: string; site: string; address: string; claim: string }
 export interface SecurityPolicy { minPw: number; sessionMin: number; maxFailed: number; lockMin: number; requireMixed: boolean }

@@ -31,7 +31,7 @@ function Brand() {
   );
 }
 
-function Frame({ children }: { children: ReactNode }) {
+export function Frame({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen bg-[#f5f5f7]">
       <Brand />
@@ -46,7 +46,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function Field({ label, icon, value, onChange, type = 'text', autoComplete, id, placeholder, error }: { label: string; icon: ReactNode; value: string; onChange: (v: string) => void; type?: string; autoComplete?: string; id: string; placeholder?: string; error?: string | false }) {
+export function Field({ label, icon, value, onChange, type = 'text', autoComplete, id, placeholder, error }: { label: string; icon: ReactNode; value: string; onChange: (v: string) => void; type?: string; autoComplete?: string; id: string; placeholder?: string; error?: string | false }) {
   const [show, setShow] = useState(false);
   const pw = type === 'password';
   return (
@@ -62,7 +62,7 @@ function Field({ label, icon, value, onChange, type = 'text', autoComplete, id, 
   );
 }
 
-const Strength = ({ pw }: { pw: string }) => {
+export const Strength = ({ pw }: { pw: string }) => {
   const s = pwStrength(pw);
   return pw ? <div className="mt-1.5 flex items-center gap-2"><div className="flex flex-1 gap-1">{[0, 1, 2, 3].map((i) => <span key={i} className={cx('h-1.5 flex-1 rounded-full', i < s ? (s <= 1 ? 'bg-red-500' : s <= 2 ? 'bg-amber-500' : 'bg-emerald-500') : 'bg-slate-200')} />)}</div><span className="text-[11px] font-semibold text-slate-500">{['sehr schwach', 'schwach', 'mittel', 'gut', 'stark'][Math.max(0, s)]}</span></div> : null;
 };

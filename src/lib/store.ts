@@ -12,7 +12,25 @@ import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
 
-const KEY = 'allican.qm.v1';
+const BASE_KEY = 'allican.qm.v1';
+// Mit Supabase (AP 1b) bekommt jede Firma einen eigenen Speicherplatz für die noch lokalen Bereiche: allican.qm.v1.<orgId>
+let KEY = BASE_KEY;
+
+// Slices, deren Quelle Supabase ist (adapter.ts), werden nicht in den LocalStorage geschrieben (Listen leer, Rest unverändert)
+let persistFilter: () => Set<keyof AppState> = () => new Set();
+export const registerPersistFilter = (f: () => Set<keyof AppState>) => { persistFilter = f; };
+function persistable(s: AppState): AppState {
+  const skip = persistFilter();
+  if (!skip.size) return s;
+  const out = { ...s } as Record<string, unknown>;
+  skip.forEach((k) => { if (Array.isArray(out[k])) out[k] = []; });
+  return out as unknown as AppState;
+}
+/** Server-Slices aus dem aktuellen Stand behalten (beim Laden aus dem LocalStorage nicht überschreiben) */
+const cloudPart = (s: AppState): Partial<AppState> => Object.fromEntries([...persistFilter()].map((k) => [k, s[k]]));
+function save(s: AppState): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify(persistable(s))); return true; } catch { return false; }
+}
 
 function load(): AppState {
   try {
@@ -40,7 +58,7 @@ if (typeof window !== 'undefined') {
     try {
       const s = JSON.parse(e.newValue) as AppState;
       if (!s || s.v !== 1 || !Array.isArray(s.defects)) return;
-      state = { ...migrate(s), role: state.role, dept: state.dept, userLevel: state.userLevel, allowedAreas: state.allowedAreas, me: state.me };
+      state = { ...migrate(s), ...cloudPart(state), role: state.role, dept: state.dept, userLevel: state.userLevel, allowedAreas: state.allowedAreas, me: state.me };
       listeners.forEach((f) => f());
     } catch { /* ignore */ }
   });
@@ -63,11 +81,32 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
     next = { ...next, audit: appendAudit(next.audit, { ...a, role: next.role, ...(who ? { user: who } : {}) }) };
   }
   state = next;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(state));
-  } catch {
-    toast('Speicher voll – bitte kleinere Fotos verwenden oder alte Daten zurücksetzen.', 'err');
-  }
+  if (!save(state)) toast('Speicher voll – bitte kleinere Fotos verwenden oder alte Daten zurücksetzen.', 'err');
+  listeners.forEach((f) => f());
+}
+
+/** Vom Server geladene Slices übernehmen (Adapter-Schicht) – ohne Audit-Eintrag, der Server protokolliert selbst */
+export function setSlices(patch: Partial<AppState>) {
+  if (!Object.keys(patch).length) return;
+  state = { ...state, ...patch };
+  save(state);
+  listeners.forEach((f) => f());
+}
+
+/**
+ * Speicherplatz der Firma für die noch lokalen Bereiche wählen (nach der Anmeldung über Supabase). Gibt es dort noch
+ * keinen Stand, starten die lokalen Bereiche mit den Beispieldaten (wie bisher) – bis sie in AP 1c–1k nach Supabase
+ * umziehen. Anmeldung (Rolle, Stufe, Bereiche) und Server-Slices bleiben erhalten.
+ */
+export function switchOrgStorage(orgId: string | null) {
+  const key = orgId ? `${BASE_KEY}.${orgId}` : BASE_KEY;
+  if (key === KEY) return;
+  KEY = key;
+  const keep = { ...cloudPart(state), role: state.role, dept: state.dept, userLevel: state.userLevel, allowedAreas: state.allowedAreas, me: state.me };
+  let stored: AppState | null = null;
+  try { const raw = localStorage.getItem(KEY); const s = raw ? (JSON.parse(raw) as AppState) : null; if (s && s.v === 1 && Array.isArray(s.defects)) stored = migrate(s); } catch { /* ignore */ }
+  state = { ...(stored ?? demoExtras(migrate(seedState()))), ...keep };
+  save(state);
   listeners.forEach((f) => f());
 }
 
@@ -150,7 +189,7 @@ export async function factoryReset(): Promise<void> {
 export const act = {
   setRole(role: Role) {
     state = { ...state, role, dept: role === 'melder' ? 'WE' : 'QS' };
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
+    save(state);
     listeners.forEach((f) => f());
   },
 
@@ -171,7 +210,7 @@ export const act = {
     // Benutzer, Unternehmen, Sicherheit und die laufende Sitzung bleiben erhalten
     const keep = { role: state.role, dept: state.dept, users: state.users, company: state.company, security: state.security, userLevel: state.userLevel, allowedAreas: state.allowedAreas, me: state.me };
     state = { ...demoExtras(migrate(seedState())), ...keep };
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* ignore */ }
+    save(state);
     listeners.forEach((f) => f());
   },
 

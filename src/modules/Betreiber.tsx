@@ -1,0 +1,103 @@
+// Betreiber-Seite (AP 1b, #/betreiber): neue Firma anlegen und erste Host-Person einladen, Firmen im Überblick.
+// Nur für Benutzer-IDs in OPERATOR_USER_IDS – das prüft die Server-Route; diese Seite zeigt sonst nur einen Hinweis.
+import { useEffect, useState, type ReactNode } from 'react';
+import { LuArrowLeft, LuBuilding2, LuCheck, LuLoaderCircle, LuRefreshCw, LuServerCog } from 'react-icons/lu';
+import { INDUSTRY_TEMPLATES, type IndustryKey } from '../lib/industryTemplates';
+import { api, cloudState, operatorOrgs, signOut, type OperatorOrg } from '../lib/db/cloudAuth';
+import { demoPayload, orgSetupPayload } from '../lib/db/orgSetup';
+import { appUrl } from '../lib/db/env';
+import { go } from '../lib/router';
+import { cx, fmtDateTime } from '../lib/util';
+import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
+import { LogoMark, Wordmark } from '../components/Logo';
+
+const slugify = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+const TIMEZONES = ['Europe/Vienna', 'Europe/Berlin', 'Europe/Zurich', 'Europe/Rome', 'Europe/Prague', 'Europe/Budapest', 'Europe/Warsaw', 'Europe/Istanbul', 'Europe/London'];
+const SLUG_RE = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
+const MAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-[#f5f5f7]">
+      <header className="flex items-center gap-3 border-b border-black/5 bg-white/80 px-5 py-3"><LogoMark size={30} /><Wordmark className="text-base" /><span className="ml-2 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-800">Betreiber</span>
+        <span className="flex-1" /><span className="hidden text-xs text-slate-500 sm:inline">{cloudState().email}</span>
+        <Btn small variant="ghost" icon={<LuArrowLeft />} onClick={() => go('/start')}>Zur App</Btn><Btn small variant="ghost" onClick={() => void signOut()}>Abmelden</Btn></header>
+      <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">{children}</main>
+    </div>
+  );
+}
+
+export function BetreiberPage() {
+  const [orgs, setOrgs] = useState<OperatorOrg[] | null>(null);
+  const [denied, setDenied] = useState('');
+  const load = () => operatorOrgs().then((r) => { setOrgs(r.orgs); setDenied(''); }).catch((e: Error) => setDenied(e.message));
+  useEffect(() => { void load(); }, []);
+  if (denied) return <Page><Notice kind="warn">{denied}</Notice><p className="text-sm text-slate-600">Deine Benutzer-ID: <code className="rounded bg-white px-1.5">{cloudState().userId}</code> – sie gehört in <code>OPERATOR_USER_IDS</code> in <code>.env.local</code> (danach Server neu starten).</p></Page>;
+  return (
+    <Page>
+      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Firmen verwalten</h1>
+      <NewOrg onDone={load} />
+      <Card title="Firmen" icon={<LuBuilding2 />} right={<Btn small variant="ghost" icon={<LuRefreshCw />} onClick={() => void load()}>Aktualisieren</Btn>}>
+        {orgs === null ? <p className="flex items-center gap-2 text-sm text-slate-500"><LuLoaderCircle className="animate-spin" /> Lädt …</p> : !orgs.length ? <Empty>Noch keine Firma angelegt.</Empty> : (
+          <table className="w-full text-left text-sm" data-testid="operator-orgs">
+            <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Firma</th><th className="pr-2">Kürzel</th><th className="pr-2">Host</th><th className="pr-2">Mitglieder</th><th className="pr-2">Branche</th><th>Einrichtung</th></tr></thead>
+            <tbody>{orgs.map((o) => (
+              <tr key={o.id} className={cx('border-b border-slate-100', !o.active && 'text-slate-400')}>
+                <td className="py-1.5 pr-2 font-semibold">{o.name}{!o.active && ' (deaktiviert)'}</td><td className="pr-2 font-mono text-xs">{o.slug}</td><td className="pr-2">{o.host}</td><td className="pr-2">{o.members}</td>
+                <td className="pr-2">{INDUSTRY_TEMPLATES.find((t) => t.key === o.industry)?.label ?? '–'}{o.demoData ? ' · Demo' : ''}</td>
+                <td className="text-xs">{o.setupAt ? <span className="text-emerald-700">✓ {fmtDateTime(o.setupAt)}</span> : <span className="font-semibold text-amber-700">unvollständig – mit gleichem Kürzel erneut anlegen</span>}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </Card>
+    </Page>
+  );
+}
+
+function NewOrg({ onDone }: { onDone: () => void }) {
+  const [f, setF] = useState({ name: '', slug: '', siteName: 'Hauptstandort', timezone: 'Europe/Vienna', industry: 'metall' as IndustryKey, email: '', firstName: '', lastName: '', demo: false });
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v, ...(k === 'name' && !slugTouched ? { slug: slugify(String(v)) } : {}) }));
+  const errs = { name: !f.name.trim() && 'Pflicht', slug: !SLUG_RE.test(f.slug) && 'Kleinbuchstaben, Ziffern, Bindestrich', email: !MAIL_RE.test(f.email.trim()) && 'E-Mail ungültig', host: (!f.firstName.trim() || !f.lastName.trim()) && 'Vor- und Nachname' };
+  const submit = async () => {
+    setTried(true); setMsg(null);
+    if (Object.values(errs).some(Boolean)) return;
+    setBusy(true);
+    try {
+      const r = await api<{ host: 'invited' | 'added' }>('/api/operator/orgs', {
+        name: f.name.trim(), slug: f.slug, siteName: f.siteName.trim(), timezone: f.timezone, industry: f.industry, demo: f.demo, redirectTo: appUrl(),
+        host: { email: f.email.trim(), firstName: f.firstName.trim(), lastName: f.lastName.trim() },
+        setup: orgSetupPayload(f.industry), ...(f.demo ? { demoData: demoPayload() } : {}),
+      });
+      setMsg({ kind: 'ok', text: `${f.name.trim()} ist eingerichtet. ${r.host === 'invited' ? `Einladung an ${f.email.trim()} verschickt – der Link gilt 24 Stunden.` : `${f.firstName.trim()} ${f.lastName.trim()} hat schon ein Konto und ist jetzt Host.`}` });
+      setF((x) => ({ ...x, name: '', slug: '', email: '', firstName: '', lastName: '' })); setSlugTouched(false); setTried(false);
+      onDone();
+    } catch (e) { setMsg({ kind: 'err', text: (e as Error).message }); onDone(); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Neue Firma anlegen" icon={<LuServerCog />}>
+      <div className="grid gap-3 sm:grid-cols-3" data-testid="new-org">
+        <TextField label="Firmenname" required value={f.name} onChange={(v) => set('name', v)} error={tried && errs.name} placeholder="z. B. Muster Fertigung GmbH" />
+        <TextField label="Kürzel (fest)" required value={f.slug} onChange={(v) => { setSlugTouched(true); set('slug', v.toLowerCase()); }} error={tried && errs.slug} hint="eindeutig, später nicht änderbar" />
+        <TextField label="Hauptstandort" value={f.siteName} onChange={(v) => set('siteName', v)} />
+        <SelectField label="Branche (Auswahllisten & Schichten)" value={f.industry} options={INDUSTRY_TEMPLATES.map((t) => ({ value: t.key, label: t.label }))} onChange={(v) => set('industry', v as IndustryKey)} />
+        <SelectField label="Zeitzone" value={f.timezone} options={TIMEZONES.map((t) => ({ value: t, label: t }))} onChange={(v) => set('timezone', v)} />
+        <label className="flex items-end gap-2 pb-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.demo} onChange={(e) => set('demo', e.target.checked)} data-testid="org-demo" /> Demo-Daten (Muster Fertigung GmbH)</label>
+      </div>
+      <h3 className="mb-2 mt-4 text-sm font-bold text-slate-800">Erste Host-Person</h3>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <TextField label="E-Mail" type="email" required value={f.email} onChange={(v) => set('email', v)} error={tried && errs.email} hint="bekommt die Einladung" />
+        <TextField label="Vorname" required value={f.firstName} onChange={(v) => set('firstName', v)} error={tried && errs.host} />
+        <TextField label="Nachname" required value={f.lastName} onChange={(v) => set('lastName', v)} />
+      </div>
+      {msg && <div className="mt-3"><Notice kind={msg.kind === 'ok' ? 'ok' : 'err'}>{msg.text}</Notice></div>}
+      <Btn className="mt-3" icon={busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />} disabled={busy} onClick={submit} data-testid="org-create">{busy ? 'Richte ein …' : 'Anlegen & Host einladen'}</Btn>
+      <p className="mt-2 text-xs text-slate-500">Legt die Firma mit Hauptstandort an, spielt Abteilungen, Lagerorte, Auswahllisten und die gewählte Branchen-Vorlage ein und lädt die Host-Person ein. Die Demo-Daten füllen in diesem Schritt den Artikelstamm in der Datenbank; die noch lokalen Bereiche zeigen ohnehin Beispieldaten.</p>
+    </Card>
+  );
+}
