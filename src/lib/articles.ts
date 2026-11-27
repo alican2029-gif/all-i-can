@@ -4,8 +4,12 @@
 //  · Freitext bleibt erlaubt (Sonderteile, Übergangszeit) und wird gelb als „nicht im Artikelstamm“ markiert.
 //  · Nichts wird gelöscht, nur deaktiviert. Pflegen dürfen Host, Administrator und QM-Leitung (Rolle „leitung“).
 //  · Jede Artikelnummer gibt es unter den aktiven Produkten und Varianten nur einmal.
+//  · Mit Supabase (Bereich „artikel“, AP 1c): gleiche Prüfungen, dann Store sofort ändern und im Hintergrund speichern –
+//    den Audit-Eintrag schreibt die Datenbank (master_data_log), siehe src/lib/cloudWrite.ts und src/lib/db/artikel.ts.
 import type { AppState, ArticleRef, Product, ProductGroup, ProductVariant } from '../types';
-import { commit, getState } from './store';
+import { importPatch, type ImportOpPayload } from './articleDb';
+import { artikelCloud, background, type ArtikelWriter } from './cloudWrite';
+import { commit, getState, setSlices } from './store';
 import { uid } from './util';
 
 type AS = Pick<AppState, 'productGroups' | 'products' | 'productVariants'>;
@@ -110,6 +114,13 @@ const RIGHTS = 'Den Artikelstamm pflegen dürfen Host, Administrator und QM-Leit
 const AUDIT = { entityType: 'system' as const, entityId: 'artikelstamm', ref: 'Artikelstamm' };
 const now = () => new Date().toISOString();
 const show = (t: string) => (t ? `„${t}“` : '–');
+type ArticleSlices = Pick<AppState, 'productGroups' | 'products' | 'productVariants'>;
+/** Speichern: lokal mit Audit-Eintrag; mit Supabase Store sofort ändern und `cloud` im Hintergrund ausführen */
+function save(fn: (x: AppState) => Partial<ArticleSlices>, text: string, cloud: (w: ArtikelWriter) => Promise<void>) {
+  const w = artikelCloud();
+  if (w) { setSlices(fn(getState())); background(cloud(w)); return; }
+  commit((x) => ({ ...x, ...fn(x) }), { ...AUDIT, text });
+}
 
 /** Artikelnummer schon an einen anderen aktiven Artikel vergeben? */
 export function articleNoOwner(no: string, exceptId?: string, s: AS = st()): string | null {
@@ -141,7 +152,8 @@ export const actArticles = {
     if (name.length < 2 || name.length > 80) return NO('Bezeichnung: 2 bis 80 Zeichen.');
     const ex = groupsOf().find((x) => x.code === code);
     if (ex) return NO(ex.active === false ? `Kürzel ${code} gibt es schon (deaktiviert) – dort wieder aktivieren.` : `Kürzel ${code} gibt es schon.`);
-    commit((x) => ({ ...x, productGroups: [...x.productGroups, { code, name, active: true }] }), { ...AUDIT, text: `Produktgruppe angelegt: ${name} (${code})` });
+    const ng: ProductGroup = { code, name, active: true };
+    save((x) => ({ productGroups: [...x.productGroups, ng] }), `Produktgruppe angelegt: ${name} (${code})`, (w) => w.saveGroup(ng, true));
     return OK('Produktgruppe angelegt.');
   },
   renameGroup(code: string, name: string): Res {
@@ -150,7 +162,8 @@ export const actArticles = {
     if (!g) return NO('Produktgruppe nicht gefunden.');
     if (n === g.name) return OK('');
     if (n.length < 2 || n.length > 80) return NO('Bezeichnung: 2 bis 80 Zeichen.');
-    commit((x) => ({ ...x, productGroups: x.productGroups.map((y) => (y.code === code ? { ...y, name: n } : y)) }), { ...AUDIT, text: `Produktgruppe ${code} umbenannt: „${g.name}“ → „${n}“ (Kürzel bleibt, Auswertungen bleiben zugeordnet)` });
+    save((x) => ({ productGroups: x.productGroups.map((y) => (y.code === code ? { ...y, name: n } : y)) }), `Produktgruppe ${code} umbenannt: „${g.name}“ → „${n}“ (Kürzel bleibt, Auswertungen bleiben zugeordnet)`,
+      (w) => w.saveGroup({ ...g, name: n }, false));
     return OK('Umbenannt.');
   },
   /** Deaktivieren statt löschen: nicht mehr wählbar, bleibt in Meldungen, Liefermengen und Auswertungen erhalten */
@@ -160,8 +173,9 @@ export const actArticles = {
     if (!g) return NO('Produktgruppe nicht gefunden.');
     if ((g.active !== false) === active) return OK('');
     if (!active && groupsOf().filter((x) => x.active !== false && x.code !== code).length === 0) return NO('Mindestens eine Produktgruppe muss aktiv bleiben.');
-    commit((x) => ({ ...x, productGroups: x.productGroups.map((y) => (y.code === code ? { ...y, active } : y)) }),
-      { ...AUDIT, text: `Produktgruppe ${active ? 'reaktiviert' : 'deaktiviert'}: ${g.name} (${g.code})${active ? '' : ' – ihre Artikel sind nicht mehr wählbar, bestehende Daten und Auswertungen bleiben'}` });
+    save((x) => ({ productGroups: x.productGroups.map((y) => (y.code === code ? { ...y, active } : y)) }),
+      `Produktgruppe ${active ? 'reaktiviert' : 'deaktiviert'}: ${g.name} (${g.code})${active ? '' : ' – ihre Artikel sind nicht mehr wählbar, bestehende Daten und Auswertungen bleiben'}`,
+      (w) => w.saveGroup({ ...g, active }, false));
     return OK(active ? 'Reaktiviert.' : 'Deaktiviert – nicht mehr wählbar, Auswertungen bleiben vollständig.');
   },
 
@@ -175,7 +189,8 @@ export const actArticles = {
     if (e) return NO(e);
     if (productsOf().some((p) => p.groupCode === d.groupCode && normText(p.name) === normText(d.name))) return NO(`„${d.name}“ gibt es in ${g.name} schon.`);
     const p: Product = { id: `p-${uid()}`, ...d, active: true, source: 'manuell', createdAt: now(), updatedAt: now() };
-    commit((x) => ({ ...x, products: [...(x.products ?? []), p] }), { ...AUDIT, text: `Produkt angelegt: ${d.name} (${g.code})${d.articleNo ? ` · Art.-Nr. ${d.articleNo}` : ''}${d.drawingNo ? ` · Zeichnung ${d.drawingNo}${d.drawingRev ? ` Index ${d.drawingRev}` : ''}` : ''}` });
+    save((x) => ({ products: [...(x.products ?? []), p] }), `Produkt angelegt: ${d.name} (${g.code})${d.articleNo ? ` · Art.-Nr. ${d.articleNo}` : ''}${d.drawingNo ? ` · Zeichnung ${d.drawingNo}${d.drawingRev ? ` Index ${d.drawingRev}` : ''}` : ''}`,
+      (w) => w.saveProduct(p, true));
     return { ...OK(d.articleNo || variantsOfProduct(p.id).length ? 'Produkt angelegt.' : 'Produkt angelegt – jetzt Varianten ergänzen oder eine Artikelnummer eintragen.'), id: p.id };
   },
   updateProduct(id: string, patch: Partial<ProductInput>): Res {
@@ -189,7 +204,9 @@ export const actArticles = {
     if (next.groupCode !== p.groupCode) { const g = groupsOf().find((x) => x.code === next.groupCode); if (!g || g.active === false) return NO('Bitte eine aktive Produktgruppe wählen.'); }
     const lines = (Object.keys(LBL) as (keyof ProductInput)[]).filter((k) => next[k] !== p[k]).map((k) => `${LBL[k]} ${show(p[k])} → ${show(next[k])}`);
     if (!lines.length) return OK('');
-    commit((x) => ({ ...x, products: (x.products ?? []).map((y) => (y.id === id ? { ...next, updatedAt: now() } : y)) }), { ...AUDIT, text: `Produkt ${p.name}: ${lines.join(', ')} (bestehende Datensätze behalten ihren Text)` });
+    const patchP = Object.fromEntries((Object.keys(LBL) as (keyof ProductInput)[]).filter((k) => next[k] !== p[k]).map((k) => [k, next[k]])) as Partial<Product>;
+    save((x) => ({ products: (x.products ?? []).map((y) => (y.id === id ? { ...next, updatedAt: now() } : y)) }), `Produkt ${p.name}: ${lines.join(', ')} (bestehende Datensätze behalten ihren Text)`,
+      (w) => w.saveProduct(next, false, patchP));
     return OK('Gespeichert.');
   },
   setProductActive(id: string, active: boolean): Res {
@@ -197,8 +214,9 @@ export const actArticles = {
     const p = productsOf().find((x) => x.id === id);
     if (!p || p.active === active) return OK('');
     if (active) { const e = checkNo(p.articleNo, id); if (e) return NO(e); }
-    commit((x) => ({ ...x, products: (x.products ?? []).map((y) => (y.id === id ? { ...y, active, updatedAt: now() } : y)) }),
-      { ...AUDIT, text: `Produkt ${active ? 'reaktiviert' : 'deaktiviert'}: ${p.name}${active ? '' : ' – samt Varianten nicht mehr wählbar, bestehende Datensätze bleiben'}` });
+    save((x) => ({ products: (x.products ?? []).map((y) => (y.id === id ? { ...y, active, updatedAt: now() } : y)) }),
+      `Produkt ${active ? 'reaktiviert' : 'deaktiviert'}: ${p.name}${active ? '' : ' – samt Varianten nicht mehr wählbar, bestehende Datensätze bleiben'}`,
+      (w) => w.saveProduct({ ...p, active }, false, { active }));
     return OK(active ? 'Reaktiviert.' : 'Deaktiviert.');
   },
 
@@ -213,7 +231,8 @@ export const actArticles = {
     if (e) return NO(e);
     if (variantsOfProduct(productId).some((v) => normText(v.name) === normText(d.name))) return NO(`Variante „${d.name}“ gibt es bei ${p.name} schon.`);
     const v: ProductVariant = { id: `v-${uid()}`, productId, ...d, active: true, source: 'manuell', createdAt: now(), updatedAt: now() };
-    commit((x) => ({ ...x, productVariants: [...(x.productVariants ?? []), v] }), { ...AUDIT, text: `Variante angelegt: ${p.name} ${d.name} · Art.-Nr. ${d.articleNo}${d.drawingNo ? ` · Zeichnung ${d.drawingNo}${d.drawingRev ? ` Index ${d.drawingRev}` : ''}` : ' · Zeichnung vom Produkt'}` });
+    save((x) => ({ productVariants: [...(x.productVariants ?? []), v] }), `Variante angelegt: ${p.name} ${d.name} · Art.-Nr. ${d.articleNo}${d.drawingNo ? ` · Zeichnung ${d.drawingNo}${d.drawingRev ? ` Index ${d.drawingRev}` : ''}` : ' · Zeichnung vom Produkt'}`,
+      (w) => w.saveVariant(v, true));
     return { ...OK('Variante angelegt.'), id: v.id };
   },
   updateVariant(id: string, patch: Partial<VariantInput>): Res {
@@ -228,7 +247,9 @@ export const actArticles = {
     const lines = (['name', 'articleNo', 'drawingNo', 'drawingRev'] as const).filter((k) => next[k] !== v[k]).map((k) => `${LBL[k]} ${show(v[k])} → ${show(next[k])}`);
     if (!lines.length) return OK('');
     const pn = productsOf().find((x) => x.id === v.productId)?.name ?? '';
-    commit((x) => ({ ...x, productVariants: (x.productVariants ?? []).map((y) => (y.id === id ? { ...next, updatedAt: now() } : y)) }), { ...AUDIT, text: `Variante ${pn} ${v.name}: ${lines.join(', ')} (bestehende Datensätze behalten ihren Text)` });
+    const patchV = Object.fromEntries((['name', 'articleNo', 'drawingNo', 'drawingRev'] as const).filter((k) => next[k] !== v[k]).map((k) => [k, next[k]])) as Partial<ProductVariant>;
+    save((x) => ({ productVariants: (x.productVariants ?? []).map((y) => (y.id === id ? { ...next, updatedAt: now() } : y)) }), `Variante ${pn} ${v.name}: ${lines.join(', ')} (bestehende Datensätze behalten ihren Text)`,
+      (w) => w.saveVariant(next, false, patchV));
     return OK('Gespeichert.');
   },
   setVariantActive(id: string, active: boolean): Res {
@@ -237,8 +258,9 @@ export const actArticles = {
     if (!v || v.active === active) return OK('');
     if (active) { const e = checkNo(v.articleNo, id); if (e) return NO(e); }
     const pn = productsOf().find((x) => x.id === v.productId)?.name ?? '';
-    commit((x) => ({ ...x, productVariants: (x.productVariants ?? []).map((y) => (y.id === id ? { ...y, active, updatedAt: now() } : y)) }),
-      { ...AUDIT, text: `Variante ${active ? 'reaktiviert' : 'deaktiviert'}: ${pn} ${v.name} (${v.articleNo})${active ? '' : ' – bestehende Datensätze bleiben'}` });
+    save((x) => ({ productVariants: (x.productVariants ?? []).map((y) => (y.id === id ? { ...y, active, updatedAt: now() } : y)) }),
+      `Variante ${active ? 'reaktiviert' : 'deaktiviert'}: ${pn} ${v.name} (${v.articleNo})${active ? '' : ' – bestehende Datensätze bleiben'}`,
+      (w) => w.saveVariant({ ...v, active }, false, { active }));
     return OK(active ? 'Reaktiviert.' : 'Deaktiviert.');
   },
 
@@ -248,6 +270,23 @@ export const actArticles = {
     const todo = plan.lines.filter((l) => l.kind === 'neu' || l.kind === 'geaendert');
     if (!todo.length) return NO('Nichts zu übernehmen.');
     const ts = now();
+    const summary = `CSV-Import (${plan.fileName || 'Datei'}): ${plan.count.neu} neu, ${plan.count.geaendert} geändert, ${plan.count.gleich} unverändert${plan.count.fehler ? `, ${plan.count.fehler} fehlerhafte Zeilen übersprungen` : ''}. Fehlende Artikel wurden nicht deaktiviert.`;
+    const w = artikelCloud();
+    if (w) {
+      // Supabase: alle Schritte in einer Transaktion – scheitert einer, wird nichts übernommen und der Serverstand neu geladen
+      const ops: ImportOpPayload[] = todo.flatMap((l) => l.ops.map((op): ImportOpPayload => (
+        op.t === 'newProduct' ? { row: l.row, t: op.t, p: op.p } : op.t === 'newVariant' ? { row: l.row, t: op.t, v: op.v } : { row: l.row, t: op.t, id: op.id, patch: importPatch(op.patch) })));
+      let products = [...productsOf()]; let variants = [...variantsOf()];
+      for (const op of todo.flatMap((l) => l.ops)) {
+        if (op.t === 'newProduct') products.push({ ...op.p, createdAt: ts, updatedAt: ts });
+        else if (op.t === 'newVariant') variants.push({ ...op.v, createdAt: ts, updatedAt: ts });
+        else if (op.t === 'updProduct') products = products.map((p) => (p.id === op.id ? { ...p, ...op.patch, updatedAt: ts } : p));
+        else variants = variants.map((v) => (v.id === op.id ? { ...v, ...op.patch, updatedAt: ts } : v));
+      }
+      setSlices({ products, productVariants: variants });
+      background(w.importArticles(ops, summary));
+      return OK(`${plan.count.neu} neu, ${plan.count.geaendert} geändert – wird gespeichert.`);
+    }
     commit((x) => {
       let products = [...(x.products ?? [])]; let variants = [...(x.productVariants ?? [])];
       for (const l of todo) for (const op of l.ops) {
@@ -257,7 +296,7 @@ export const actArticles = {
         else variants = variants.map((v) => (v.id === op.id ? { ...v, ...op.patch, updatedAt: ts } : v));
       }
       return { ...x, products, productVariants: variants };
-    }, { ...AUDIT, text: `CSV-Import (${plan.fileName || 'Datei'}): ${plan.count.neu} neu, ${plan.count.geaendert} geändert, ${plan.count.gleich} unverändert${plan.count.fehler ? `, ${plan.count.fehler} fehlerhafte Zeilen übersprungen` : ''}. Fehlende Artikel wurden nicht deaktiviert.` });
+    }, { ...AUDIT, text: summary });
     return OK(`${plan.count.neu} neu, ${plan.count.geaendert} geändert übernommen.`);
   },
 };

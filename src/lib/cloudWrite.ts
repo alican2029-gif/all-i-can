@@ -4,7 +4,8 @@
 // Ablauf in der Cloud: Prüfungen wie lokal → Store sofort ändern (setSlices, ohne lokalen Audit-Eintrag – den schreibt die
 // Datenbank) → im Hintergrund speichern. Lehnt der Server ab, erscheint „Nicht gespeichert: …“ und der Bereich wird neu geladen.
 import type { ListPlan, TemplatePlan } from './industryTemplates';
-import type { Department, DokKind, DokKindCfg, PickItem, PickListKey, Shift, StorageLocation } from '../types';
+import type { ImportOpPayload } from './articleDb';
+import type { Department, DokKind, DokKindCfg, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, StorageLocation } from '../types';
 
 export interface StammdatenWriter {
   /** true, wenn der Bereich „stammdaten“ gerade über Supabase läuft */
@@ -41,6 +42,22 @@ export interface AuswahllistenWriter {
 let auswahllisten: AuswahllistenWriter | null = null;
 export const registerAuswahllistenWriter = (w: AuswahllistenWriter) => { auswahllisten = w; };
 export const auswahllistenCloud = (): AuswahllistenWriter | null => (auswahllisten?.active() ? auswahllisten : null);
+
+// ---------- Artikelstamm (AP 1c, Schritt 4) ----------
+export interface ArtikelWriter {
+  /** true, wenn der Bereich „artikel“ gerade über Supabase läuft */
+  active(): boolean;
+  saveGroup(g: ProductGroup, isNew: boolean): Promise<void>;
+  /** isNew = anlegen, sonst nur die übergebenen Felder ändern */
+  saveProduct(p: Product, isNew: boolean, patch?: Partial<Product>): Promise<void>;
+  saveVariant(v: ProductVariant, isNew: boolean, patch?: Partial<ProductVariant>): Promise<void>;
+  /** CSV-Import in einer Transaktion (articles_import) – scheitert ein Schritt, wird nichts übernommen */
+  importArticles(ops: ImportOpPayload[], summary: string): Promise<void>;
+}
+
+let artikel: ArtikelWriter | null = null;
+export const registerArtikelWriter = (w: ArtikelWriter) => { artikel = w; };
+export const artikelCloud = (): ArtikelWriter | null => (artikel?.active() ? artikel : null);
 
 /** Hintergrund-Speichern starten; Fehler meldet die Adapter-Schicht selbst (Hinweis + Neuladen) */
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };
