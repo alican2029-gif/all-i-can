@@ -104,6 +104,13 @@ async function afterSignIn(userId: string, email: string, fresh: boolean, notice
   void fresh;
 }
 
+/** Firmen der angemeldeten Person neu lesen (z. B. nachdem der Betreiber eine Firma mit sich selbst als Host angelegt hat) */
+export async function refreshOrgs() {
+  const { data } = await sb().auth.getSession();
+  if (!data.session) { set({ phase: 'signedOut' }); return; }
+  await afterSignIn(data.session.user.id, data.session.user.email ?? '', true);
+}
+
 /** Firma wählen: Bereiche laden, lokale Bereiche der Firma öffnen, Anmeldung protokollieren */
 export async function selectOrg(orgId: string, fresh = true) {
   setActiveOrg(orgId);

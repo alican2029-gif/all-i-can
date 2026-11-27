@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuBuilding2, LuCheck, LuLoaderCircle, LuRefreshCw, LuServerCog } from 'react-icons/lu';
 import { INDUSTRY_TEMPLATES, type IndustryKey } from '../lib/industryTemplates';
-import { api, cloudState, operatorOrgs, signOut, type OperatorOrg } from '../lib/db/cloudAuth';
+import { api, cloudState, operatorOrgs, refreshOrgs, signOut, type OperatorOrg } from '../lib/db/cloudAuth';
 import { demoPayload, orgSetupPayload } from '../lib/db/orgSetup';
 import { appUrl } from '../lib/db/env';
 import { go } from '../lib/router';
@@ -21,7 +21,7 @@ function Page({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-[#f5f5f7]">
       <header className="flex items-center gap-3 border-b border-black/5 bg-white/80 px-5 py-3"><LogoMark size={30} /><Wordmark className="text-base" /><span className="ml-2 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-800">Betreiber</span>
         <span className="flex-1" /><span className="hidden text-xs text-slate-500 sm:inline">{cloudState().email}</span>
-        <Btn small variant="ghost" icon={<LuArrowLeft />} onClick={() => go('/start')}>Zur App</Btn><Btn small variant="ghost" onClick={() => void signOut()}>Abmelden</Btn></header>
+        <Btn small variant="ghost" icon={<LuArrowLeft />} onClick={async () => { await refreshOrgs().catch(() => undefined); go('/start'); }}>Zur App</Btn><Btn small variant="ghost" onClick={() => void signOut()}>Abmelden</Btn></header>
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">{children}</main>
     </div>
   );

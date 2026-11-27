@@ -165,7 +165,7 @@ Hinweis: Jedes Gerät hat (noch) eigene Daten und eigene Konten – am Handy bei
 ## Datenbank (Supabase)
 
 Alle Schemas liegen als Migrationen in `supabase/migrations/` (Supabase CLI) und werden in dieser Reihenfolge eingespielt:
-`core` → `stammdaten` → `auswahllisten` → `artikelstamm` → `struktur` → `schulungen` → `assets` → `risiken` → `anbindung`.
+`core` → `stammdaten` → `auswahllisten` → `artikelstamm` → `struktur` → `schulungen` → `assets` → `risiken` → `anbindung` → `service_role_rechte`.
 
 - **core (AP 1a):** Firmen (`organizations`), Standorte (`sites`, genau ein Hauptstandort, in AP 1 nur Filter), Mitgliedschaften (`memberships` = Benutzer ⇄ Firma mit Rechte-Stufe `host · admin · freigabe · bearbeiten · begrenzt · lesen` und Bereichs-Einschränkung), feste Bereichsliste `app_areas` (wie `ACCESS` in `src/lib/perm.ts` – bei Änderung dort auch hier anpassen), alle Rechte-Hilfen (`is_member`, `can_report`, `can_edit`, `can_approve`, `can_admin`, `is_host`, `area_allowed`), zentraler Audit-Trail `audit_log` (SHA-256-Kette je Firma, Trigger `audit_row`, RPC `audit_event`, Prüfung `audit_verify`), Nummernkreise (`next_number`, `counter_raise`) und Bausteine (`no_delete`, `freeze_when`, `core_harden`). DELETE und TRUNCATE sind für die App-Rollen entzogen, jede Tabelle mit `org_id` hat einen Fremdschlüssel auf `organizations`.
 - **Neue Firma:** nur der Betreiber über `org_create(...)` (nur `service_role`, Server-Route `/api/operator/orgs` ab AP 1b). Host-Rolle nur per `host_transfer`. Gemeinsame Anzeige von Audit-Trail und Stammdaten-Protokoll: Ansicht `audit_trail_v` (gefiltert nach Bereich).

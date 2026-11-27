@@ -23,7 +23,7 @@ export const anonClient = (): SupabaseClient => createClient(url(), publicKey(),
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export function fail(e: unknown) {
-  if (e instanceof HttpError) return json({ error: e.message }, e.status);
+  if (e instanceof HttpError) { console.error(`[api] ${e.status}`, e.message); return json({ error: e.message }, e.status); }
   const m = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e);
   console.error('[api]', m);
   return json({ error: m || 'Serverfehler' }, 400);
