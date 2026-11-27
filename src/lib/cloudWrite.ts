@@ -6,7 +6,10 @@
 import type { ListPlan, TemplatePlan } from './industryTemplates';
 import type { ImportOpPayload } from './articleDb';
 import type { MapTemplate } from './mapLogic';
-import type { Department, DokKind, DokKindCfg, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, StorageLocation } from '../types';
+import type {
+  Department, DokKind, DokKindCfg, Employee, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
+  StorageLocation, TrainingRecord, TrainingSession,
+} from '../types';
 
 export interface StammdatenWriter {
   /** true, wenn der Bereich „stammdaten“ gerade über Supabase läuft */
@@ -79,6 +82,26 @@ export interface StrukturWriter {
 let struktur: StrukturWriter | null = null;
 export const registerStrukturWriter = (w: StrukturWriter) => { struktur = w; };
 export const strukturCloud = (): StrukturWriter | null => (struktur?.active() ? struktur : null);
+
+// ---------- Schulungen & Qualifikationen (AP 1d, Schritt 3) ----------
+export interface SchulungWriter {
+  /** true, wenn der Bereich „schulungen“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Anlegen oder Ändern (employee_save); withContact: Telefon/E-Mail/SMS-Einwilligung mitschreiben */
+  saveEmployee(e: Employee, withContact: boolean): Promise<void>;
+  retireEmployee(id: string, reason: string): Promise<void>;
+  saveSkill(k: Skill, isNew: boolean): Promise<void>;
+  /** Nachweis direkt eintragen (geschult) – Gültigkeit rechnet der Server */
+  recordTraining(r: TrainingRecord): Promise<void>;
+  /** Termin + geplante Nachweise in einem Schritt */
+  planSession(t: TrainingSession): Promise<void>;
+  completeSession(id: string, attended: string[], effective: boolean, note: string): Promise<void>;
+  cancelSession(id: string, reason: string): Promise<void>;
+}
+
+let schulung: SchulungWriter | null = null;
+export const registerSchulungWriter = (w: SchulungWriter) => { schulung = w; };
+export const schulungCloud = (): SchulungWriter | null => (schulung?.active() ? schulung : null);
 
 /** Hintergrund-Speichern starten; Fehler meldet die Adapter-Schicht selbst (Hinweis + Neuladen) */
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

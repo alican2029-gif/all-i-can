@@ -16,6 +16,7 @@ import './stammdaten';
 import './auswahllisten';
 import './artikel';
 import './struktur';
+import './schulungen';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';
 export interface OrgChoice { id: string; name: string; level: AccessLevel }
