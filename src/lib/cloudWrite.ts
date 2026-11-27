@@ -5,7 +5,8 @@
 // Datenbank) → im Hintergrund speichern. Lehnt der Server ab, erscheint „Nicht gespeichert: …“ und der Bereich wird neu geladen.
 import type { ListPlan, TemplatePlan } from './industryTemplates';
 import type { ImportOpPayload } from './articleDb';
-import type { Department, DokKind, DokKindCfg, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, StorageLocation } from '../types';
+import type { MapTemplate } from './mapLogic';
+import type { Department, DokKind, DokKindCfg, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, StorageLocation } from '../types';
 
 export interface StammdatenWriter {
   /** true, wenn der Bereich „stammdaten“ gerade über Supabase läuft */
@@ -58,6 +59,26 @@ export interface ArtikelWriter {
 let artikel: ArtikelWriter | null = null;
 export const registerArtikelWriter = (w: ArtikelWriter) => { artikel = w; };
 export const artikelCloud = (): ArtikelWriter | null => (artikel?.active() ? artikel : null);
+
+// ---------- Prozesslandkarte & Organigramm (AP 1d, Schritt 2) ----------
+export interface StrukturWriter {
+  /** true, wenn der Bereich „struktur“ gerade über Supabase läuft */
+  active(): boolean;
+  saveUnit(u: OrgUnit, isNew: boolean): Promise<void>;
+  saveRole(r: OrgRole, isNew: boolean): Promise<void>;
+  /** opts.withOrder: Art gewechselt (neue Position am Ende der Bahn); opts.retireReason: beim Stilllegen */
+  saveProcess(p: MapProcess, isNew: boolean, opts?: { withOrder?: boolean; retireReason?: string }): Promise<void>;
+  /** Reihenfolge einer Bahn in einem Schritt (map_reorder): alle aktiven Prozesse der Art */
+  reorder(type: MapProcType, ids: string[]): Promise<void>;
+  /** Freigabe (map_release) – Prüfsumme und Name vom Server */
+  release(note: string): Promise<void>;
+  /** KI-Vorlage (map_apply_template) in einem Schritt */
+  applyTemplate(t: MapTemplate, mode: 'ersetzen' | 'ergaenzen'): Promise<void>;
+}
+
+let struktur: StrukturWriter | null = null;
+export const registerStrukturWriter = (w: StrukturWriter) => { struktur = w; };
+export const strukturCloud = (): StrukturWriter | null => (struktur?.active() ? struktur : null);
 
 /** Hintergrund-Speichern starten; Fehler meldet die Adapter-Schicht selbst (Hinweis + Neuladen) */
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

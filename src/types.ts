@@ -363,6 +363,8 @@ export interface AppState {
   orgRoles?: OrgRole[];
   mapProcesses?: MapProcess[];
   mapReleases?: MapRelease[];
+  /** Supabase (AP 1d): Freigabe-Zustand und Prüfsumme vom Server (map_state) – die Server-Prüfsumme ist eine andere Zahl als structureHash */
+  mapServer?: { state: 'keine' | 'geaendert' | 'aktuell'; hash: string };
   mapSeeded?: boolean;
   /** Risiken & Chancen (ISO 9001 6.1) und Managementbewertungen (9.3) */
   risks?: Risk[];
@@ -968,7 +970,12 @@ export interface TrainingSession {
 /** Führungs-, Kern- (Wertschöpfung) oder Unterstützungsprozess */
 export type MapProcType = 'fuehrung' | 'kern' | 'unterstuetzung';
 /** Abteilung / Bereich (Hierarchie über parentId) */
-export interface OrgUnit { id: string; name: string; short: string; parentId: string | null; active: boolean; createdAt: string; createdBy: string }
+export interface OrgUnit {
+  id: string; name: string; short: string; parentId: string | null;
+  /** Verknüpfte Stammdaten-Abteilung (Kürzel aus „departments“, z. B. QS) – optional, je Stammdaten-Abteilung höchstens eine aktive */
+  deptCode?: string | null;
+  active: boolean; createdAt: string; createdBy: string;
+}
 /** Rolle / Stelle im Organigramm */
 export interface OrgRole {
   id: string; title: string; unitId: string | null;

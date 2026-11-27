@@ -274,10 +274,13 @@ export function structureHash(s: AppState): string {
   const u = activeUnits(s).map((x) => [x.id, x.name, x.short, x.parentId]).sort();
   return sha256(JSON.stringify({ p, r, u }));
 }
+/** Aktuelle Prüfsumme: mit Supabase die des Servers (map_structure_hash), sonst die des Browsers */
+export const currentStructureHash = (s: AppState): string => s.mapServer?.hash ?? structureHash(s);
 export type MapState = 'keine' | 'geaendert' | 'aktuell';
 export function mapState(s: AppState): { state: MapState; last?: NonNullable<AppState['mapReleases']>[number] } {
   const rel = [...(s.mapReleases ?? [])].sort((a, b) => b.version - a.version)[0];
   if (!rel) return { state: 'keine' };
+  if (s.mapServer) return { state: s.mapServer.state === 'keine' ? 'geaendert' : s.mapServer.state, last: rel };
   return { state: rel.hash === structureHash(s) ? 'aktuell' : 'geaendert', last: rel };
 }
 

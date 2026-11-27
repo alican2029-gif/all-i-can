@@ -15,6 +15,7 @@ import { setOrgTimeZone } from '../orgTime';
 import './stammdaten';
 import './auswahllisten';
 import './artikel';
+import './struktur';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';
 export interface OrgChoice { id: string; name: string; level: AccessLevel }

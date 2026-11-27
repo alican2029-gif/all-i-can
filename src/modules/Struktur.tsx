@@ -18,9 +18,9 @@ import { DOK_STATE_LABEL, dokState } from '../lib/dokLogic';
 import { assetAmpel, assetBase } from '../lib/assetLogic';
 import {
   TYPE_LABEL, TYPE_ORDER, TYPE_SHORT, activeRoles, activeUnits, mapGraph, mapHints, mapState, orgGraph, ownerLabel, procNr, processLinks, processesOfRole, procsOfType,
-  roleOf, structureHash, templateGraph, checkTemplate, layoutOrg, unitOf, type MapHint, type MapTemplate,
+  roleOf, currentStructureHash, templateGraph, checkTemplate, layoutOrg, unitOf, type MapHint, type MapTemplate,
 } from '../lib/mapLogic';
-import { actM, descendants, emptyProc, emptyRole, emptyUnit, procBlockers, releaseBlockers, roleBlockers, unitBlockers, type ProcDraft, type RoleDraft, type UnitDraft } from '../lib/mapStore';
+import { actM, descendants, emptyProc, emptyRole, emptyUnit, freeDepartments, procBlockers, releaseBlockers, roleBlockers, unitBlockers, type ProcDraft, type RoleDraft, type UnitDraft } from '../lib/mapStore';
 import { aiMapTemplate } from '../lib/mapAi';
 import { aiMode, AI_SHORT } from '../lib/aiBackend';
 import { ToolFrame } from '../components/ToolFrame';
@@ -157,14 +157,14 @@ function ReleaseDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState('');
   const s = useStore((x) => x);
   const bl = releaseBlockers();
-  const hash = structureHash(s);
+  const hash = currentStructureHash(s);
   return (
     <Dialog label="Stand freigeben" onClose={onClose}>
       <h2 className="mb-1 text-lg font-bold">Prozesslandkarte & Organigramm freigeben</h2>
       <p className="mb-3 text-sm text-slate-700">Der aktuelle Stand wird mit SHA-256 eingefroren. Jede spätere Änderung macht ihn wieder zum Entwurf.</p>
       {bl.length > 0 && <Notice kind="err"><b>Freigabe gesperrt:</b><ul className="mt-1 list-disc pl-5">{bl.map((b) => <li key={b}>{b}</li>)}</ul></Notice>}
       <label className="mt-3 block"><span className={lbl}>Was hat sich geändert? *</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={inp} placeholder="z. B. Erstfreigabe nach Managementbewertung 2026" data-testid="map-release-note" /></label>
-      <p className="mt-2 font-mono text-[11px] text-slate-600">SHA-256: {hash}</p>
+      <p className="mt-2 font-mono text-[11px] text-slate-600">SHA-256: {hash || 'wird nach dem Speichern vom Server berechnet'}</p>
       <div className="mt-4 flex gap-2">
         <Btn variant="success" icon={<LuBadgeCheck />} disabled={bl.length > 0 || note.trim().length < 10} onClick={() => { if (actM.release(note)) { toast('Stand freigegeben.'); onClose(); } }} data-testid="map-release-save">Freigeben</Btn>
         <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
@@ -380,9 +380,9 @@ function OrgTab({ s }: { s: AppState }) {
           {units.map((u, i) => (
             <li key={u.id} className="flex items-center gap-2 py-2">
               <span className="h-3 w-3 rounded-full" style={{ background: unitColor(i) }} aria-hidden />
-              <b className="w-10">{u.short}</b><span className="flex-1">{u.name}{u.parentId && <span className="text-slate-600"> · unter {unitOf(s, u.parentId)?.name}</span>}</span>
+              <b className="w-10">{u.short}</b><span className="flex-1">{u.name}{u.parentId && <span className="text-slate-600"> · unter {unitOf(s, u.parentId)?.name}</span>}{u.deptCode && <span className="ml-2 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700" title="Verknüpfte Stammdaten-Abteilung" data-testid={`unit-dept-${u.id}`}>Stammdaten: {u.deptCode}</span>}</span>
               <span className="text-xs text-slate-600">{roles.filter((r) => r.unitId === u.id).length} Rollen</span>
-              {perm.editDok && <button type="button" className="rounded p-1 text-slate-600 hover:bg-slate-100" aria-label={`${u.name} bearbeiten`} onClick={() => setUnitDlg({ id: u.id, draft: { name: u.name, short: u.short, parentId: u.parentId } })}><LuPencil aria-hidden /></button>}
+              {perm.editDok && <button type="button" className="rounded p-1 text-slate-600 hover:bg-slate-100" aria-label={`${u.name} bearbeiten`} onClick={() => setUnitDlg({ id: u.id, draft: { name: u.name, short: u.short, parentId: u.parentId, deptCode: u.deptCode ?? null } })}><LuPencil aria-hidden /></button>}
             </li>
           ))}
         </ul>
@@ -485,6 +485,13 @@ function UnitDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
         <label className="block"><span className={lbl}>Name *</span><input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} className={inp} data-testid="st-u-name" /></label>
         <label className="block"><span className={lbl}>Kürzel (max. 6)</span><input value={d.short} onChange={(e) => setD({ ...d, short: e.target.value.slice(0, 6) })} className={inp} data-testid="st-u-short" /></label>
         <label className="block"><span className={lbl}>Übergeordnet</span><select value={d.parentId ?? ''} onChange={(e) => setD({ ...d, parentId: e.target.value || null })} className={inp}><option value="">– keine –</option>{activeUnits(s).filter((u) => u.id !== init.id).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</select></label>
+        <label className="block"><span className={lbl}>Stammdaten-Abteilung (optional)</span>
+          <select value={d.deptCode ?? ''} onChange={(e) => setD({ ...d, deptCode: e.target.value || null })} className={inp} data-testid="st-u-dept">
+            <option value="">– nicht verknüpft –</option>
+            {freeDepartments(init.id).map((x) => <option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}
+          </select>
+          <span className="mt-1 block text-xs text-slate-600">Verbindet diese Abteilung mit dem Kürzel aus den Stammdaten (Prüf-Routing, Lagerorte, Benutzer). Jede Stammdaten-Abteilung kann nur einmal verknüpft werden.</span>
+        </label>
       </div>
       {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
       <div className="mt-4 flex gap-2">

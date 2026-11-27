@@ -24,7 +24,7 @@ export interface MasterDataLogRow {
 /** Zeile der Ansicht audit_trail_v (zentraler Audit-Trail + Stammdaten-Protokoll) */
 export interface AuditTrailRow {
   source: 'audit' | 'stammdaten'; id: number; org_id: string; at: string; by_user: string | null; by_name: string; by_level: string | null;
-  entity_type: string; entity_id: string; action: string; changes: { old?: Record<string, unknown> | null; new?: Record<string, unknown> | null } | null; text: string; hash: string;
+  entity_type: string; entity_id: string; ref?: string; action: string; changes: { old?: Record<string, unknown> | null; new?: Record<string, unknown> | null } | null; text: string; hash: string;
 }
 
 type Insert<R, Opt extends keyof R> = Omit<R, Opt> & Partial<Pick<R, Opt>>;

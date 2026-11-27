@@ -1,4 +1,15 @@
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+/** UUID v4 für Datensätze, die in Supabase eine uuid-Spalte als Schlüssel haben (AP 1d). crypto.randomUUID gibt es nur in
+ *  sicheren Kontexten (https, localhost) – über „npm run handy“ (http im LAN) wird sie aus getRandomValues gebildet. */
+export function uuid(): string {
+  const c = globalThis.crypto;
+  if (typeof c?.randomUUID === 'function') return c.randomUUID();
+  const b = new Uint8Array(16);
+  c.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 export const todayISO = () => {
   const d = new Date();
