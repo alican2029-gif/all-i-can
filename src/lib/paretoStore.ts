@@ -4,7 +4,7 @@ import type { Delivery, FaultEntry, Measure, ParetoItem, ParetoRelease, ParetoSh
 import { commit, getState } from './store';
 import { PERIOD_LABEL, impLabel, itemComplete, sheetId, type ParetoResult, type ParetoRow } from './paretoLogic';
 import { norm } from './faultCatalog';
-import { addDays, clip, sha256, uid } from './util';
+import { addDays, clip, sha256, uid, uuid } from './util';
 import { me } from './pruefStore';
 import { restTypeLabel } from './picklists';
 
@@ -41,7 +41,7 @@ export const actPareto = {
         measures = measures.map((m) => (m.id === ex.id ? { ...m, title, owner: it.owner, due: it.due, done, doneAt: done ? (m.doneAt ?? new Date().toISOString().slice(0, 10)) : null } : m));
         capaText = ' – Maßnahme im Maßnahmen-Cockpit aktualisiert';
       } else {
-        const m: Measure = { id: uid(), title, owner: it.owner, due: it.due, done, doneAt: done ? new Date().toISOString().slice(0, 10) : null, refType: 'pareto', refId: sh.id, phase: 'Pareto', createdAt: new Date().toISOString() };
+        const m: Measure = { id: uuid(), title, owner: it.owner, due: it.due, done, doneAt: done ? new Date().toISOString().slice(0, 10) : null, refType: 'pareto', refId: sh.id, phase: 'Pareto', createdAt: new Date().toISOString() };
         measures = [...measures, m];
         it.measureId = m.id;
         capaText = ' – als Maßnahme ins Maßnahmen-Cockpit übertragen';
@@ -156,7 +156,7 @@ export function escalate(year: number, group: string, key: string, detail: strin
   const it = sh?.items[key];
   if (!sh || !it) return { ok: false, msg: '' };
   if (it.escalatedAt) return { ok: false, msg: 'Bereits eskaliert.' };
-  const m: Measure = { id: uid(), title: `${ref(year, group)}: Wirksamkeit nicht erreicht – „${key}“: Ursachenanalyse / 8D und neue Maßnahme festlegen`, owner: it.owner || 'QM-Leitung', due: addDays(14), done: false, doneAt: null, refType: 'pareto', refId: sh.id, phase: 'Pareto', createdAt: new Date().toISOString() };
+  const m: Measure = { id: uuid(), title: `${ref(year, group)}: Wirksamkeit nicht erreicht – „${key}“: Ursachenanalyse / 8D und neue Maßnahme festlegen`, owner: it.owner || 'QM-Leitung', due: addDays(14), done: false, doneAt: null, refType: 'pareto', refId: sh.id, phase: 'Pareto', createdAt: new Date().toISOString() };
   const next = { ...sh, items: { ...sh.items, [key]: { ...it, status: 'offen' as const, escalatedAt: new Date().toISOString(), escalationMeasureId: m.id } } };
   commit((x) => ({ ...x, measures: [...x.measures, m], paretoSheets: x.paretoSheets.map((y) => (y.id === sh.id ? next : y)) }),
     { entityType: 'pareto', entityId: sh.id, ref: ref(year, group), text: `Regelkreis: „${key}“ nicht wirksam (${detail}) → eskaliert, Status wieder offen, Folgemaßnahme im Maßnahmen-Cockpit (Frist ${m.due})` });

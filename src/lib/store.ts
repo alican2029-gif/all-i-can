@@ -6,12 +6,12 @@ import { appendAudit, type AuditInput } from './audit';
 import { seedState } from './seed';
 import { emptyIsNot, migrate, reportExtras } from './migrate';
 import { demoExtras } from './demoExtras';
-import { clip, sha256, todayISO, uid } from './util';
+import { clip, sha256, todayISO, uid, uuid } from './util';
 import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { background, risikenCloud } from './cloudWrite';
+import { background, massnahmenCloud, risikenCloud } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -77,7 +77,10 @@ let userName: () => string | null = () => null;
 export const registerUserName = (f: () => string | null) => { userName = f; };
 
 export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | AuditDraft[] = []) {
+  const prevMeasures = state.measures;
   let next = mut(state);
+  // Bereich „massnahmen“ auf Supabase (AP 1e): Unterschiede im Bestand measures im Hintergrund speichern – egal welches Modul ihn ändert
+  if (next.measures !== prevMeasures) { const w = massnahmenCloud(); if (w) background(w.sync(prevMeasures, next.measures)); }
   const who = userName();
   for (const a of Array.isArray(audit) ? audit : [audit]) {
     next = { ...next, audit: appendAudit(next.audit, { ...a, role: next.role, ...(who ? { user: who } : {}) }) };
@@ -401,9 +404,9 @@ export const act = {
 
   // ---------- Maßnahmen (8D D5/D7, FMEA) ----------
   addMeasure(m: Pick<Measure, 'refType' | 'refId' | 'phase' | 'title' | 'owner' | 'due'>) {
-    const rec: Measure = { ...m, id: uid(), done: false, doneAt: null, createdAt: new Date().toISOString() };
+    const rec: Measure = { ...m, id: uuid(), done: false, doneAt: null, createdAt: new Date().toISOString() };
     const doc = docOf(m);
-    commit((s) => ({ ...s, measures: [...s.measures, rec] }), {
+    commit((s) => ({ ...s, measures: [...s.measures, rec] }), massnahmenCloud() ? [] : {
       entityType: et(m.refType), entityId: m.refId, ref: doc?.nr ?? '', text: `${m.phase}-Maßnahme angelegt: ${show(m.title)} – ${m.owner}, Frist ${m.due} (erscheint im Maßnahmen-Cockpit)`,
     });
   },
@@ -415,7 +418,7 @@ export const act = {
     if (!lines.length) return;
     const doc = docOf(old);
     commit((s) => ({ ...s, measures: setIn(s.measures, id, (x) => ({ ...x, ...patch })) }),
-      lines.map((text) => ({ entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme – ${text}` })));
+      massnahmenCloud() ? [] : lines.map((text) => ({ entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme – ${text}` })));
   },
 
   toggleMeasure(id: string) {
@@ -436,7 +439,7 @@ export const act = {
       ...s, measures: setIn(s.measures, id, (x) => ({ ...x, done: !x.done, doneAt: !x.done ? todayISO() : null })),
       // Pareto-Bewertung (FB-PA-01) zieht den Status aus dem Maßnahmen-Cockpit mit
       paretoSheets: old.refType === 'pareto' ? s.paretoSheets.map((sh) => sh.id !== old.refId ? sh : { ...sh, items: Object.fromEntries(Object.entries(sh.items).map(([k, it]) => [k, it.measureId === id ? { ...it, status: old.done ? 'offen' : 'abgeschlossen' } : it])) }) : s.paretoSheets,
-    }), {
+    }), massnahmenCloud() ? [] : {
       entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? (old.refType === 'pareto' ? `Pareto ${old.refId}` : ''), text: `${old.phase}-Maßnahme ${show(old.title)} als ${old.done ? 'wieder offen' : 'erledigt'} gesetzt`,
     });
     if (old.refType === 'analysis') syncShortPath(old.refId);
@@ -446,7 +449,7 @@ export const act = {
     const old = state.measures.find((x) => x.id === id);
     if (!old) return;
     const doc = docOf(old);
-    commit((s) => ({ ...s, measures: s.measures.filter((x) => x.id !== id) }), {
+    commit((s) => ({ ...s, measures: s.measures.filter((x) => x.id !== id) }), massnahmenCloud() ? [] : {
       entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme entfernt: ${show(old.title)}`,
     });
   },
@@ -506,7 +509,7 @@ export const act = {
       const complete = nextRow.measure.trim() && nextRow.owner.trim() && nextRow.due;
       const finished = nextRow.actionStatus === 'abgeschlossen' || nextRow.actionStatus === 'verworfen';
       if (complete && ex) measures = measures.map((m) => (m === ex ? { ...m, title: nextRow.measure, owner: nextRow.owner, due: nextRow.due, done: finished ? true : m.done && nextRow.actionStatus !== 'offen' ? m.done : finished, doneAt: finished ? m.doneAt ?? (nextRow.doneDate || todayISO()) : null } : m));
-      else if (complete) measures = [...measures, { id: uid(), refType: 'fmea', refId: id, phase: 'FMEA', title: nextRow.measure, owner: nextRow.owner, due: nextRow.due, done: finished, doneAt: finished ? todayISO() : null, createdAt: new Date().toISOString() }];
+      else if (complete) measures = [...measures, { id: uuid(), refType: 'fmea', refId: id, phase: 'FMEA', title: nextRow.measure, owner: nextRow.owner, due: nextRow.due, done: finished, doneAt: finished ? todayISO() : null, createdAt: new Date().toISOString() }];
       else if (ex && !ex.done) measures = measures.filter((m) => m !== ex);
       return {
         ...s, fmea: setIn(s.fmea, id, () => nextRow), measures,

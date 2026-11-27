@@ -3,7 +3,7 @@ import { SFM_CAT_LABEL, type ArticleRef, type Measure, type SfmMeeting, type Sfm
 import { act, commit, getState } from './store';
 import { me } from './pruefStore';
 import { closeBlockers, lastClosedMeeting, sfmDue } from './sfmLogic';
-import { clip, sha256, todayISO, uid, addDays } from './util';
+import { clip, sha256, todayISO, uid, uuid, addDays } from './util';
 import { toast } from './toast';
 
 const year = () => new Date().getFullYear();
@@ -64,7 +64,7 @@ export const actS = {
     const p = getState().sfmPoints.find((x) => x.id === id);
     if (!p || p.closedAt || p.measureId) return false;
     if (!p.lang.trim() || !p.langOwner.trim() || !p.langDue) { toast('Für das Cockpit braucht die Langfristmaßnahme Text, Verantwortlichen und Frist.', 'warn'); return false; }
-    const m: Measure = { id: uid(), title: p.lang.trim(), owner: p.langOwner.trim(), due: p.langDue, done: false, doneAt: null, refType: 'sfm', refId: p.id, phase: 'Shopfloor', createdAt: new Date().toISOString() };
+    const m: Measure = { id: uuid(), title: p.lang.trim(), owner: p.langOwner.trim(), due: p.langDue, done: false, doneAt: null, refType: 'sfm', refId: p.id, phase: 'Shopfloor', createdAt: new Date().toISOString() };
     commit((s) => ({ ...s, measures: [...s.measures, m], sfmPoints: setIn(s.sfmPoints, id, (x) => ({ ...x, measureId: m.id, langNotNeeded: '' })) }),
       log(p, `Langfristmaßnahme ins Maßnahmen-Cockpit übergeben: ${show(m.title)} – ${m.owner}, Frist ${m.due}`));
     toast('Langfristmaßnahme steht jetzt im Maßnahmen-Cockpit (mit Eskalation bei Überfälligkeit).');

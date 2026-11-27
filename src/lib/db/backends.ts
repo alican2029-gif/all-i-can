@@ -14,8 +14,14 @@ export const DATA_AREAS = {
   schulungen: { label: 'Schulungen & Qualifikationen', step: '1d' },
   anlagen: { label: 'Anlagen & Prüfmittel', step: '1d' },
   risiken: { label: 'Risiken & Managementbewertung', step: '1d' },
+  massnahmen: { label: 'Maßnahmen-Cockpit', step: '1e' },
+  fehler: { label: 'Fehlermeldungen, Analysen & 8D', step: '1e' },
+  shopfloor: { label: 'Shopfloor-OPL & Meetings', step: '1e' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
+/** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.
+ *  massnahmen → risiken: sonst landeten lokale Risiko-Maßnahmen im (dann nicht mehr lokal gespeicherten) Bestand measures. */
+export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'] };
 export type Backend = 'local' | 'supabase';
 
 const parse = (v: string | undefined): Backend | null => (v === 'supabase' ? 'supabase' : v === 'local' ? 'local' : null);

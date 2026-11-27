@@ -155,4 +155,16 @@ let risiken: RisikenWriter | null = null;
 export const registerRisikenWriter = (w: RisikenWriter) => { risiken = w; };
 export const risikenCloud = (): RisikenWriter | null => (risiken?.active() ? risiken : null);
 
+// ---------- Maßnahmen-Cockpit (AP 1e, Schritt 2) ----------
+export interface MassnahmenWriter {
+  /** true, wenn der Bereich „massnahmen“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Unterschiede zwischen zwei Ständen des Bestands `measures` speichern (neu, geändert, erledigt, entfernt) */
+  sync(before: Measure[], after: Measure[]): Promise<void>;
+}
+
+let massnahmen: MassnahmenWriter | null = null;
+export const registerMassnahmenWriter = (w: MassnahmenWriter) => { massnahmen = w; };
+export const massnahmenCloud = (): MassnahmenWriter | null => (massnahmen?.active() ? massnahmen : null);
+
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

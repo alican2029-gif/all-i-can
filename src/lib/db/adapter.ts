@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react';
 import type { AppState } from '../../types';
 import { getState, registerPersistFilter, setSlices } from '../store';
 import { toast } from '../toast';
-import { DATA_AREAS, wantedBackend, type Backend, type DataArea } from './backends';
+import { AREA_REQUIRES, DATA_AREAS, wantedBackend, type Backend, type DataArea } from './backends';
 import { dbMessage } from './client';
 import { cloudEnabled } from './env';
 
@@ -25,9 +25,10 @@ export function registerAdapter(a: AreaAdapter) { adapters.set(a.area, a); }
 export const setActiveOrg = (orgId: string | null) => { activeOrg = orgId; };
 export const getActiveOrg = () => activeOrg;
 
-/** Tatsächlicher Schalter: Supabase nur mit Adapter, sonst lokal */
+/** Tatsächlicher Schalter: Supabase nur mit Adapter (und wenn vorausgesetzte Bereiche ebenfalls über Supabase laufen), sonst lokal */
 export function backendOf(area: DataArea): Backend {
-  return wantedBackend(area) === 'supabase' && adapters.has(area) ? 'supabase' : 'local';
+  if (wantedBackend(area) !== 'supabase' || !adapters.has(area)) return 'local';
+  return (AREA_REQUIRES[area] ?? []).every((r) => backendOf(r) === 'supabase') ? 'supabase' : 'local';
 }
 /** Übersicht für die Verwaltung: gewünscht, tatsächlich */
 export const backendOverview = () => (Object.keys(DATA_AREAS) as DataArea[]).map((area) => ({ area, ...DATA_AREAS[area], wanted: wantedBackend(area), actual: backendOf(area) }));

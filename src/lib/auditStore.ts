@@ -4,7 +4,7 @@ import { commit, getState } from './store';
 import { me } from './pruefStore';
 import { processQuestions, productQuestions, systemQuestions } from './auditCatalog';
 import { findingDraft, reportBlockers, score } from './auditLogic';
-import { clip, sha256, uid } from './util';
+import { clip, sha256, uid, uuid } from './util';
 import { toast } from './toast';
 
 const year = () => new Date().getFullYear();
@@ -120,7 +120,7 @@ export const actA = {
     const f = a?.findings.find((x) => x.id === fid);
     if (!a || !f || f.measureId) return false;
     if (!f.measure.trim() || !f.owner.trim() || !f.due) { toast('Maßnahme, Verantwortlicher und Frist eintragen.', 'warn'); return false; }
-    const m: Measure = { id: uid(), title: `${f.nr}: ${f.measure.trim()}`, owner: f.owner.trim(), due: f.due, done: false, doneAt: null, refType: 'audit', refId: a.id, phase: 'Audit', createdAt: new Date().toISOString() };
+    const m: Measure = { id: uuid(), title: `${f.nr}: ${f.measure.trim()}`, owner: f.owner.trim(), due: f.due, done: false, doneAt: null, refType: 'audit', refId: a.id, phase: 'Audit', createdAt: new Date().toISOString() };
     commit((s) => ({ ...s, measures: [...s.measures, m], audits: setIn(s.audits, id, (x) => ({ ...x, findings: setIn(x.findings, fid, (y) => ({ ...y, measureId: m.id })) })) }), log(a, `${f.nr}: Maßnahme ins Maßnahmen-Cockpit – ${show(f.measure)}, ${f.owner}, Frist ${f.due}`));
     toast('Maßnahme steht im Maßnahmen-Cockpit und in „Meine Aufgaben“ des Verantwortlichen.');
     return true;
