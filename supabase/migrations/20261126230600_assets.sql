@@ -105,7 +105,9 @@ create table if not exists public.asset_documents (
 create index if not exists asset_documents_asset_idx on public.asset_documents (asset_id, active);
 
 -- ---------- Ampel als Ansicht (Grün/Gelb/Rot wird berechnet, nie gespeichert) ----------
-create or replace view public.assets_with_status with (security_invoker = true) as
+-- drop + create statt create or replace: spätere Migrationen ergänzen Spalten (z. B. 1d), assets_with_status liest alle Spalten
+drop view if exists public.assets_with_status;
+create view public.assets_with_status with (security_invoker = true) as
 select a.*,
   case
     when not a.active then 'rot'::public.asset_ampel

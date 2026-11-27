@@ -163,7 +163,9 @@ drop trigger if exists risks_close_guard on public.risks;
 create trigger risks_close_guard before update of active on public.risks for each row execute function public.risks_close_guard();
 
 -- ---------- Berechneter Status (entspricht riskStatus in src/lib/riskLogic.ts) ----------
-create or replace view public.risks_with_status with (security_invoker = true) as
+-- drop + create statt create or replace: spätere Migrationen ergänzen Spalten (z. B. 1d), risks_with_status liest alle Spalten
+drop view if exists public.risks_with_status;
+create view public.risks_with_status with (security_invoker = true) as
 select r.*,
        coalesce(r.eff_impact, r.impact) * coalesce(r.eff_likelihood, r.likelihood) as current_score,
        case when coalesce(r.eff_impact * r.eff_likelihood, r.score) >= 15 then 'kritisch'

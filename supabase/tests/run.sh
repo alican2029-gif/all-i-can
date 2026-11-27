@@ -1,6 +1,6 @@
 #!/bin/bash
 # Testumgebung: lokaler PostgreSQL 16 (Socket /tmp/pg, Port 5544); die Datenbank „test“ wird bei jedem Lauf neu angelegt.
-# Gesamttest AP 1a–1c: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
+# Gesamttest AP 1a–1d: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
 set -e
 cd "$(dirname "$0")/.."   # Ordner supabase/
 P="psql -h /tmp/pg -p 5544 -U postgres -d test -v ON_ERROR_STOP=1 -qtA"
@@ -8,6 +8,7 @@ tests/fresh.sh 2 | sed 's/^/  /'
 $P -f tests/10_core_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed 's/^ */  Verhaltenstests: /'
 $P -f tests/20_anbindung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1b: /"
 $P -f tests/30_stammdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1c: /"
+$P -f tests/40_fachdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1d: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL
@@ -18,6 +19,14 @@ select count(public.next_number('$ORG', 'parallel', 0)) from generate_series(1, 
 SQL
 for i in 1 2 3 4; do $P -f /tmp/conc.sql >/dev/null 2>&1 & done; wait
 echo "  4 parallele Sitzungen × 400: Zähler=$($P -c "select value from org_counters where org_id='$ORG' and counter_key='parallel'") (erwartet 1600), Kette ok=$($P -c "select ok from audit_verify('$ORG')"), Verzweigungen=$($P -c "select count(*) from (select prev_hash from audit_log where org_id='$ORG' and prev_hash is not null group by prev_hash having count(*) > 1) x")"
+cat > /tmp/conc_nr.sql <<SQL
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a4","role":"authenticated"}', false);
+set role authenticated;
+insert into public.risks (org_id, nr, kind, title, category, impact, likelihood, strategy, owner, review_date, created_by)
+  select '$ORG', '', 'risiko', 'Parallel angelegt ' || g, 'risikoKategorien:prozess', 2, 2, 'vermindern', 'M. Muster', current_date + 30, '' from generate_series(1, 50) g;
+SQL
+for i in 1 2 3 4; do $P -f /tmp/conc_nr.sql >/dev/null 2>&1 & done; wait
+echo "  4 parallele Sitzungen × 50 Risiken: verschiedene Nummern=$($P -c "select count(distinct nr) from risks where org_id='$ORG' and title like 'Parallel%'") (erwartet 200), höchste=$($P -c "select max(nr) from risks where org_id='$ORG' and kind='risiko'")"
 echo "  Prüfung unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='America/New_York'; set datestyle='SQL, DMY'; select ok from audit_verify('$ORG')")"
 echo "  Stammdaten-Protokoll aller Firmen unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='Asia/Tokyo'; set datestyle='German, DMY'; select bool_and(v.ok) from organizations o cross join lateral master_data_verify(o.id) v")"
 T=$($P -c "select id from audit_log where org_id='$ORG' order by id offset 100 limit 1")
