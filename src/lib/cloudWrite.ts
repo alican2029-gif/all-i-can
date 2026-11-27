@@ -5,9 +5,10 @@
 // Datenbank) → im Hintergrund speichern. Lehnt der Server ab, erscheint „Nicht gespeichert: …“ und der Bereich wird neu geladen.
 import type { ListPlan, TemplatePlan } from './industryTemplates';
 import type { ImportOpPayload } from './articleDb';
+import type { AssetPatch } from './assetDb';
 import type { MapTemplate } from './mapLogic';
 import type {
-  Department, DokKind, DokKindCfg, Employee, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
+  Asset, AssetDoc, Department, DokFile, DokKind, DokKindCfg, Employee, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
@@ -104,4 +105,25 @@ export const registerSchulungWriter = (w: SchulungWriter) => { schulung = w; };
 export const schulungCloud = (): SchulungWriter | null => (schulung?.active() ? schulung : null);
 
 /** Hintergrund-Speichern starten; Fehler meldet die Adapter-Schicht selbst (Hinweis + Neuladen) */
+// ---------- Anlagen & Prüfmittel (AP 1d, Schritt 4) ----------
+export interface AnlagenWriter {
+  /** true, wenn der Bereich „anlagen“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Anlegen (asset_create) – die Inventar-Nr. vergibt der Server */
+  create(a: Asset): Promise<void>;
+  /** Ändern (asset_update) – text = Zusammenfassung für die Historie */
+  update(id: string, patch: AssetPatch, text: string): Promise<void>;
+  setPhoto(id: string, f: DokFile | null): Promise<void>;
+  reportDefect(id: string, text: string, f: DokFile | null): Promise<void>;
+  repaired(id: string, text: string): Promise<void>;
+  recordCheck(id: string, p: { date: string; result: 'io' | 'nio'; note: string; file: DokFile }): Promise<void>;
+  addDoc(d: AssetDoc): Promise<void>;
+  retireDoc(docId: string): Promise<void>;
+  retire(id: string, reason: string): Promise<void>;
+}
+
+let anlagen: AnlagenWriter | null = null;
+export const registerAnlagenWriter = (w: AnlagenWriter) => { anlagen = w; };
+export const anlagenCloud = (): AnlagenWriter | null => (anlagen?.active() ? anlagen : null);
+
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

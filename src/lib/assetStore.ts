@@ -1,15 +1,19 @@
 // Asset- & Instandhaltungs-Manager – Aktionen. Jede Änderung schreibt einen Historien-Eintrag (fachlich, unveränderlich)
 // und einen Audit-Trail-Eintrag (System-Protokoll mit Hash-Kette). Dateien liegen im Prototyp im Datei-Speicher des Browsers
-// (IndexedDB, Schlüssel „dok:<id>“, SHA-256) – beim Umstieg auf Supabase im privaten Storage-Bucket „asset-files“.
-import type { Asset, AssetContact, AssetDoc, AssetDocKind, AssetEvent, AssetKind, DokFile } from '../types';
+// (IndexedDB, Schlüssel „dok:<id>“, SHA-256) – ab AP 1j im privaten Storage-Bucket „asset-files“.
+// Mit Supabase (Bereich „anlagen“, AP 1d): gleiche Prüfungen, dann Store sofort ändern und im Hintergrund über die RPCs speichern –
+// Inventar-Nr., Historien-Eintrag mit Namen und Audit-Eintrag setzt die Datenbank, siehe src/lib/cloudWrite.ts und src/lib/db/anlagen.ts.
+// Neue Assets und Dokumente bekommen eine UUID (Schlüssel der Supabase-Tabellen). Dateien bleiben bis 1j im Browser des erfassenden Geräts.
+import type { AppState, Asset, AssetContact, AssetDoc, AssetDocKind, AssetEvent, AssetKind, DokFile } from '../types';
 import { ASSET_DEFAULTS, ASSET_KIND_SHORT, DOC_KIND_LABEL, assetAmpel, assetBlockers, emptyContact, intervalText, nextAssetNr, nextDueFrom } from './assetLogic';
-import { commit, getState } from './store';
+import { anlagenCloud, background, type AnlagenWriter } from './cloudWrite';
+import { commit, getState, setSlices } from './store';
 import { me } from './pruefStore';
 import { fileSha256, shrinkImage } from './dokStore';
 import { getFile, putFile } from './fileStore';
 import { seedBlob } from './dokSeed';
 import { permsFor } from './perm';
-import { clip, todayISO, uid } from './util';
+import { clip, todayISO, uid, uuid } from './util';
 import { toast } from './toast';
 
 const now = () => new Date().toISOString();
@@ -19,6 +23,13 @@ const find = (id: string) => (getState().assets ?? []).find((a) => a.id === id);
 const log = (a: Pick<Asset, 'id' | 'nr'>, text: string) => ({ entityType: 'asset' as const, entityId: a.id, ref: a.nr, text });
 const evt = (a: Asset, kind: AssetEvent['kind'], text: string, x: Partial<AssetEvent> = {}): AssetEvent => ({ id: uid(), assetId: a.id, at: now(), by: me(), kind, text, ...x });
 const MAX_FILE = 15 * 1024 * 1024;
+type AssetSlices = Pick<AppState, 'assets' | 'assetEvents' | 'assetDocs'>;
+/** Speichern: lokal mit Audit-Eintrag; mit Supabase Store sofort ändern und `cloud` im Hintergrund ausführen */
+function save(fn: (x: AppState) => Partial<AssetSlices>, entry: ReturnType<typeof log>, cloud: (w: AnlagenWriter) => Promise<void>) {
+  const w = anlagenCloud();
+  if (w) { setSlices(fn(getState())); background(cloud(w)); return; }
+  commit((x) => ({ ...x, ...fn(x) }), entry);
+}
 
 async function storeFile(file: File, image = false): Promise<DokFile> {
   if (image && file.type.startsWith('image/')) {
@@ -62,13 +73,16 @@ export const actA = {
     const bl = assetBlockers(d);
     if (bl.length) { toast(`Bitte ergänzen: ${bl.join(', ')}`, 'warn'); return null; }
     const s = getState();
-    const { nr, n } = nextAssetNr(s, d.kind);
+    const w = anlagenCloud();
+    // Supabase: vorläufige Nummer aus dem geladenen Bestand – die endgültige vergibt der Server (erscheint nach dem Speichern)
+    const { nr, n } = nextAssetNr(w ? { counters: { ...s.counters, asset: undefined }, assets: s.assets } : s, d.kind);
     const nextDue = d.lastCheck ? nextDueFrom(d.lastCheck, d.intervalMonths) : d.nextDue;
     const a: Asset = {
-      ...d, name: d.name.trim(), serial: d.serial.trim(), location: d.location.trim(), owner: d.owner.trim(), id: uid(), nr, photo: null, nextDue,
+      ...d, name: d.name.trim(), serial: d.serial.trim(), location: d.location.trim(), owner: d.owner.trim(), id: uuid(), nr, photo: null, nextDue,
       locked: false, lockReason: '', lockedAt: null, lockedBy: null, needsCheck: false, active: true, retiredAt: null, createdAt: now(), createdBy: me(),
     };
     const e = evt(a, 'anlage', `${ASSET_KIND_SHORT[a.kind]} ${a.nr} angelegt · ${a.checkKind || 'Prüfung'} ${intervalText(a.intervalMonths)}${a.nextDue ? ` · fällig am ${a.nextDue.split('-').reverse().join('.')}` : ''}`);
+    if (w) { setSlices({ assets: [a, ...(s.assets ?? [])], assetEvents: [e, ...(s.assetEvents ?? [])] }); background(w.create(a)); return a; }
     commit((x) => ({ ...x, assets: [a, ...(x.assets ?? [])], assetEvents: [e, ...(x.assetEvents ?? [])], counters: { ...x.counters, asset: { ...x.counters.asset, [d.kind]: n } } }), log(a, e.text));
     return a;
   },
@@ -85,7 +99,9 @@ export const actA = {
     if (keys.includes('intervalMonths') && !keys.includes('nextDue') && next.lastCheck) next.nextDue = nextDueFrom(next.lastCheck, next.intervalMonths);
     const text = keys.map((k) => `${FIELD[k]}: ${fmtVal(k, a[k])} → ${fmtVal(k, next[k])}`).join(' · ') + (next.nextDue !== a.nextDue && !keys.includes('nextDue') ? ` · Fälligkeit neu: ${next.nextDue ?? '–'}` : '');
     const e = evt(a, 'aenderung', text);
-    commit((x) => ({ ...x, assets: (x.assets ?? []).map((y) => (y.id === id ? next : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, text));
+    const changedPatch = Object.fromEntries(keys.map((k) => [k, patch[k]])) as Partial<Editable>;
+    save((x) => ({ assets: (x.assets ?? []).map((y) => (y.id === id ? next : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, text),
+      (w) => w.update(id, changedPatch, text));
     return true;
   },
 
@@ -95,7 +111,8 @@ export const actA = {
     if (file && !file.type.startsWith('image/')) { toast('Bitte ein Foto (JPG oder PNG) wählen.', 'warn'); return false; }
     try {
       const f = file ? await storeFile(file, true) : null;
-      commit((x) => ({ ...x, assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, photo: f } : y)) }), log(a, f ? `Foto ${a.photo ? 'ersetzt' : 'hinterlegt'} (SHA-256 ${f.sha256.slice(0, 16)}…)` : 'Foto entfernt'));
+      save((x) => ({ assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, photo: f } : y)) }), log(a, f ? `Foto ${a.photo ? 'ersetzt' : 'hinterlegt'} (SHA-256 ${f.sha256.slice(0, 16)}…)` : 'Foto entfernt'),
+        (w) => w.setPhoto(id, f));
       return true;
     } catch { toast('Das Foto konnte nicht gespeichert werden.', 'err'); return false; }
   },
@@ -112,8 +129,8 @@ export const actA = {
     const cur = find(id)!;
     const e = evt(cur, 'defekt', t, { file: f });
     const reason = `Defekt: ${clip(t, 90)}`;
-    commit((x) => ({ ...x, assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, locked: true, lockReason: reason, lockedAt: e.at, lockedBy: e.by } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }),
-      log(cur, `Defekt gemeldet – Status ROT (gesperrt): ${show(t)}${f ? ' · mit Foto' : ''}`));
+    save((x) => ({ assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, locked: true, lockReason: reason, lockedAt: e.at, lockedBy: e.by } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }),
+      log(cur, `Defekt gemeldet – Status ROT (gesperrt): ${show(t)}${f ? ' · mit Foto' : ''}`), (w) => w.reportDefect(id, t, f));
     return true;
   },
 
@@ -127,8 +144,8 @@ export const actA = {
     const recheck = a.kind === 'pruefmittel';
     const e = evt(a, 'reparatur', `${t}${recheck ? ' – gesperrt bis zur Prüfung i.O.' : ' – freigegeben'}`);
     const upd: Partial<Asset> = recheck ? { lockReason: 'Nach Reparatur: Prüfung i.O. erforderlich', needsCheck: true } : { locked: false, lockReason: '', lockedAt: null, lockedBy: null, needsCheck: false };
-    commit((x) => ({ ...x, assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, ...upd } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }),
-      log(a, `Reparatur: ${show(t)}${recheck ? ' · bleibt gesperrt bis Prüfung i.O.' : ' · Sperre aufgehoben'}`));
+    save((x) => ({ assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, ...upd } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }),
+      log(a, `Reparatur: ${show(t)}${recheck ? ' · bleibt gesperrt bis Prüfung i.O.' : ' · Sperre aufgehoben'}`), (w) => w.repaired(id, t));
     return true;
   },
 
@@ -155,8 +172,10 @@ export const actA = {
     const text = `${cur.checkKind || 'Prüfung'} am ${p.date.split('-').reverse().join('.')}: ${ok ? 'i.O.' : 'n.i.O.'}${p.note.trim() ? ` – ${p.note.trim()}` : ''}`;
     const e = evt(cur, 'pruefung', text, { result: p.result, checkDate: p.date, nextDue, file: f });
     const after = assetAmpel({ ...cur, ...upd } as Asset);
-    commit((x) => ({ ...x, assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, ...upd } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }),
-      log(cur, `${text} · Protokoll ${show(f.name)} (SHA-256 ${f.sha256.slice(0, 16)}…) · Ampel ${before.label} → ${after.label}${ok && nextDue ? ` · nächste Fälligkeit ${nextDue}` : ''}`));
+    const fileRef = f;
+    save((x) => ({ assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, ...upd } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }),
+      log(cur, `${text} · Protokoll ${show(f.name)} (SHA-256 ${f.sha256.slice(0, 16)}…) · Ampel ${before.label} → ${after.label}${ok && nextDue ? ` · nächste Fälligkeit ${nextDue}` : ''}`),
+      (w) => w.recordCheck(id, { date: p.date, result: p.result, note: p.note, file: fileRef }));
     if (ok && openDefect) toast('Prüfung gespeichert. Achtung: Der gemeldete Defekt ist noch offen – erst nach „Reparatur abgeschlossen“ wird freigegeben.', 'warn');
     return true;
   },
@@ -169,9 +188,9 @@ export const actA = {
     const title = p.title.trim() || p.file.name.replace(/\.[^.]+$/, '');
     let f: DokFile;
     try { f = await storeFile(p.file, false); } catch { toast('Die Datei konnte nicht gespeichert werden.', 'err'); return false; }
-    const doc: AssetDoc = { id: uid(), assetId: id, title, kind: p.kind, file: f, at: now(), by: me(), active: true };
+    const doc: AssetDoc = { id: uuid(), assetId: id, title, kind: p.kind, file: f, at: now(), by: me(), active: true };
     const e = evt(a, 'dokument', `${DOC_KIND_LABEL[p.kind]} hinzugefügt: ${title}`, { file: f });
-    commit((x) => ({ ...x, assetDocs: [doc, ...(x.assetDocs ?? [])], assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, `${e.text} (${f.name}, SHA-256 ${f.sha256.slice(0, 16)}…)`));
+    save((x) => ({ assetDocs: [doc, ...(x.assetDocs ?? [])], assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, `${e.text} (${f.name}, SHA-256 ${f.sha256.slice(0, 16)}…)`), (w) => w.addDoc(doc));
     return true;
   },
 
@@ -181,7 +200,7 @@ export const actA = {
     const a = d && find(d.assetId);
     if (!d || !a || !perm().editDok || !d.active) return false;
     const e = evt(a, 'dokument', `Dokument ungültig gesetzt: ${d.title}`);
-    commit((x) => ({ ...x, assetDocs: (x.assetDocs ?? []).map((y) => (y.id === docId ? { ...y, active: false } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, e.text));
+    save((x) => ({ assetDocs: (x.assetDocs ?? []).map((y) => (y.id === docId ? { ...y, active: false } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, e.text), (w) => w.retireDoc(docId));
     return true;
   },
 
@@ -191,7 +210,8 @@ export const actA = {
     if (!a || !perm().editDok || !a.active) return false;
     if (reason.trim().length < 10) { toast('Bitte einen Grund angeben (mind. 10 Zeichen).', 'warn'); return false; }
     const e = evt(a, 'ausgeschieden', reason.trim());
-    commit((x) => ({ ...x, assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, active: false, retiredAt: e.at } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, `Ausgeschieden: ${show(reason.trim())}`));
+    save((x) => ({ assets: (x.assets ?? []).map((y) => (y.id === id ? { ...y, active: false, retiredAt: e.at } : y)), assetEvents: [e, ...(x.assetEvents ?? [])] }), log(a, `Ausgeschieden: ${show(reason.trim())}`),
+      (w) => w.retire(id, reason));
     return true;
   },
 };
@@ -214,7 +234,7 @@ export function logLabelsPrinted(nrs: string[], base: string, format: string) {
 /** Gespeicherte Datei öffnen (neuer Tab) oder herunterladen */
 export async function openStored(f: DokFile, download = false): Promise<void> {
   const blob = (await getFile(`dok:${f.id}`).catch(() => undefined)) ?? seedBlob(f.id);
-  if (!blob) { toast('Datei nicht gefunden – liegt sie auf einem anderen Gerät? (Prototyp: Dateien bleiben im Browser des Geräts)', 'warn'); return; }
+  if (!blob) { toast('Datei liegt nur auf dem erfassenden Gerät – bis zur zentralen Datei-Ablage bleiben Dateien im Browser, in dem sie hochgeladen wurden.', 'warn'); return; }
   const url = URL.createObjectURL(blob);
   if (download) { const el = document.createElement('a'); el.href = url; el.download = f.name; document.body.appendChild(el); el.click(); el.remove(); }
   else window.open(url, '_blank', 'noopener');
