@@ -1,12 +1,13 @@
 #!/bin/bash
 # Testumgebung: lokaler PostgreSQL 16 (Socket /tmp/pg, Port 5544); die Datenbank „test“ wird bei jedem Lauf neu angelegt.
-# Gesamttest AP 1a: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
+# Gesamttest AP 1a–1c: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
 set -e
 cd "$(dirname "$0")/.."   # Ordner supabase/
 P="psql -h /tmp/pg -p 5544 -U postgres -d test -v ON_ERROR_STOP=1 -qtA"
 tests/fresh.sh 2 | sed 's/^/  /'
 $P -f tests/10_core_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed 's/^ */  Verhaltenstests: /'
 $P -f tests/20_anbindung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1b: /"
+$P -f tests/30_stammdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1c: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL
@@ -18,6 +19,7 @@ SQL
 for i in 1 2 3 4; do $P -f /tmp/conc.sql >/dev/null 2>&1 & done; wait
 echo "  4 parallele Sitzungen × 400: Zähler=$($P -c "select value from org_counters where org_id='$ORG' and counter_key='parallel'") (erwartet 1600), Kette ok=$($P -c "select ok from audit_verify('$ORG')"), Verzweigungen=$($P -c "select count(*) from (select prev_hash from audit_log where org_id='$ORG' and prev_hash is not null group by prev_hash having count(*) > 1) x")"
 echo "  Prüfung unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='America/New_York'; set datestyle='SQL, DMY'; select ok from audit_verify('$ORG')")"
+echo "  Stammdaten-Protokoll aller Firmen unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='Asia/Tokyo'; set datestyle='German, DMY'; select bool_and(v.ok) from organizations o cross join lateral master_data_verify(o.id) v")"
 T=$($P -c "select id from audit_log where org_id='$ORG' order by id offset 100 limit 1")
 $P -c "alter table audit_log disable trigger audit_log_immutable; update audit_log set text = 'manipuliert' where id = $T; alter table audit_log enable trigger audit_log_immutable;" >/dev/null
 echo "  Manipulation an Eintrag $T erkannt: $($P -c "select case when not ok and broken_at = $T then 'ja' else 'NEIN' end from audit_verify('$ORG')")"
