@@ -1,6 +1,6 @@
 #!/bin/bash
 # Testumgebung: lokaler PostgreSQL 16 (Socket /tmp/pg, Port 5544); die Datenbank „test“ wird bei jedem Lauf neu angelegt.
-# Gesamttest AP 1a–1e: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
+# Gesamttest AP 1a–1f: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
 set -e
 cd "$(dirname "$0")/.."   # Ordner supabase/
 P="psql -h /tmp/pg -p 5544 -U postgres -d test -v ON_ERROR_STOP=1 -qtA"
@@ -10,6 +10,7 @@ $P -f tests/20_anbindung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s
 $P -f tests/30_stammdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1c: /"
 $P -f tests/40_fachdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1d: /"
 $P -f tests/50_qualitaet_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1e: /"
+$P -f tests/60_pruefen_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1f: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL
@@ -36,6 +37,14 @@ insert into public.defects (org_id, error_type, location, description)
 SQL
 for i in 1 2 3 4; do $P -f /tmp/conc_df.sql >/dev/null 2>&1 & done; wait
 echo "  4 parallele Melder × 50 Fehlermeldungen: verschiedene Nummern=$($P -c "select count(distinct nr) from defects where org_id='$ORG' and description like 'Parallel%'") (erwartet 200), Kette ok=$($P -c "select ok from audit_verify('$ORG')")"
+cat > /tmp/conc_pa.sql <<SQL
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a5","role":"authenticated"}', false);
+set role authenticated;
+insert into public.inspection_orders (org_id, cat, article, lagerort)
+  select '$ORG', 'A', 'Parallel bestellt ' || g, 'PL' from generate_series(1, 50) g;
+SQL
+for i in 1 2 3 4; do $P -f /tmp/conc_pa.sql >/dev/null 2>&1 & done; wait
+echo "  4 parallele Melder × 50 Prüfaufträge: verschiedene Nummern=$($P -c "select count(distinct nr) from inspection_orders where org_id='$ORG' and article like 'Parallel%'") (erwartet 200), Kette ok=$($P -c "select ok from audit_verify('$ORG')")"
 echo "  Prüfung unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='America/New_York'; set datestyle='SQL, DMY'; select ok from audit_verify('$ORG')")"
 echo "  Stammdaten-Protokoll aller Firmen unter anderer Zeitzone/Datumsformat: ok=$($P -c "set timezone='Asia/Tokyo'; set datestyle='German, DMY'; select bool_and(v.ok) from organizations o cross join lateral master_data_verify(o.id) v")"
 T=$($P -c "select id from audit_log where org_id='$ORG' order by id offset 100 limit 1")
