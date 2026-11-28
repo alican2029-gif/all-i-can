@@ -4,6 +4,7 @@ import { LuBookOpen, LuCheck, LuFileCheck, LuFileSpreadsheet, LuImage, LuListOrd
 import { DIMKIND_LABEL, type DimKind, type MassProtokoll, type MassRow, type NormTable } from '../types';
 import { getState, useStore } from '../lib/store';
 import { actP, protocolHash } from '../lib/pruefStore';
+import { pruefenCloud } from '../lib/cloudWrite';
 import { GENERAL_TOL_OPTIONS, download, evalRow, fmtNum, fmtTol, lookupTol, parseNum, protocolSummary } from '../lib/pruefLogic';
 import { DEMO_NAME, DRAWING_CONTRACT, demoDrawingSvg, runDrawingAi } from '../lib/drawingAi';
 import { blobToBase64, getFile, putFile } from '../lib/fileStore';
@@ -189,7 +190,7 @@ function Editor({ id }: { id: string }) {
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {p.status === 'offen' && <Btn icon={<LuFileCheck />} disabled={!canEdit} data-testid="generate" onClick={() => { const r = actP.generate(p.id); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Protokoll generieren</Btn>}
           {p.status === 'in_arbeit' && <Btn variant="success" icon={<LuShieldCheck />} disabled={!canEdit} data-testid="sign" onClick={() => { const r = actP.sign(p.id); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Abschließen & unterschreiben</Btn>}
-          {sealed && <Btn variant="ghost" icon={<LuShieldCheck />} data-testid="verify" onClick={() => setVerify(protocolHash(p, p.signedBy, p.signedAt) === p.hash)}>Prüfsumme prüfen</Btn>}
+          {sealed && <Btn variant="ghost" icon={<LuShieldCheck />} data-testid="verify" onClick={() => { const w = pruefenCloud(); if (w) void w.verify(p.id).then((ok) => setVerify(ok === true)).catch(() => setVerify(false)); else setVerify(protocolHash(p, p.signedBy, p.signedAt) === p.hash); }}>Prüfsumme prüfen</Btn>}
           {order && order.stage === 'in_pruefung' && <Btn variant="soft" onClick={() => go(`/pruef/${order.id}`)}>Zum Prüfauftrag – Ergebnis festhalten</Btn>}
         </div>
         {verify !== null && <div className="mt-2"><Notice kind={verify ? 'ok' : 'err'}>{verify ? 'Prüfsumme stimmt – Inhalt seit der Unterschrift unverändert.' : 'Prüfsumme stimmt NICHT – Inhalt wurde verändert!'}</Notice></div>}

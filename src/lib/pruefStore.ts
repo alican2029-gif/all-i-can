@@ -1,11 +1,14 @@
 // Aktionen Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Normen-Cockpit).
-// Jede Änderung läuft über commit() → LocalStorage + unveränderbarer Audit-Trail (später Supabase).
+// Jede Änderung läuft über commit() → LocalStorage + unveränderbarer Audit-Trail.
+// Bereich „pruefen“ auf Supabase (AP 1f): commit speichert die Feldänderungen; jeder Schritt eines Prüfauftrags und Status/Siegel eines
+// Maßprotokolls laufen zusätzlich über die RPCs (unten). Den Audit-Trail schreibt dann die Datenbank.
 import { STAGE_LABEL, type Dept, type MassProtokoll, type MassRow, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
 import { refForText } from './articles';
 import { currentName } from './auth';
-import { act, commit, getState } from './store';
+import { background, pruefenCloud, type PruefenWriter } from './cloudWrite';
+import { act, commit, getState, withoutLocalAudit } from './store';
 import { applyFallback, emptyRow, evalRow, fmtNum, fmtTol, nextStep, normPlace, placeFor, protocolSummary, ruleOf, targetFor } from './pruefLogic';
-import { addDays, clip, sha256, todayISO, uid } from './util';
+import { addDays, clip, sha256, todayISO, uid, uuid } from './util';
 import { deptLabel, erpName, locFor, locLabel } from './masterData';
 import { toast } from './toast';
 import { activeLabelFor, restTypeLabel } from './picklists';
@@ -55,7 +58,7 @@ export const actP = {
       const rule = ruleOf(s0.routingRules, p.cat);
       const none = rule.flow === 'keine';
       return {
-        id: uid(), nr: `PA-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), source: p.source ?? 'manuell', cat: p.cat, orderNo: p.orderNo, articleNo: p.articleNo, article: p.article, ...((p.articleRef ?? refForText(p.articleNo)) ? { articleRef: p.articleRef ?? refForText(p.articleNo) } : {}),
+        id: uuid(), nr: `PA-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), source: p.source ?? 'manuell', cat: p.cat, orderNo: p.orderNo, articleNo: p.articleNo, article: p.article, ...((p.articleRef ?? refForText(p.articleNo)) ? { articleRef: p.articleRef ?? refForText(p.articleNo) } : {}),
         supplier: p.supplier, qty: p.qty, unit: p.unit || 'Stk', expected: p.expected, lagerort: p.lagerort, requester: me(), note: p.note, reportId: p.cat === 'S' ? p.reportId : null,
         stage: none ? 'keine_pruefung' : 'bestellt', stageAt: new Date().toISOString(), due: '', bookedPlace: '', request: null, handoverQty: '', result: '', resultNote: '',
         protocolId: null, defectId: null, finalPlace: '',
@@ -170,7 +173,7 @@ export const actP = {
     const n = (s.counters.protocol ?? 0) + 1;
     const rule = o ? ruleOf(s.routingRules, o.cat) : null;
     const p: MassProtokoll = {
-      id: uid(), nr: `MP-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), orderId: o?.id ?? null, status: 'offen',
+      id: uuid(), nr: `MP-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), orderId: o?.id ?? null, status: 'offen',
       artBez: o?.article ?? '', artNr: o?.articleNo ?? '', abteilung: rule?.dept ?? (s.dept === 'TE' ? 'TE' : 'QS'), ersteller: me(), pruefling: o?.handoverQty ?? '', lieferant: o?.supplier ?? '',
       datum: todayISO(), detail: o ? `${o.nr} · Kategorie ${o.cat} · Bestellung ${o.orderNo}` : '', drawingNo: '', drawingRev: '', generalTol: '', crit2: null, file: null, rows: [], signedBy: '', signedAt: '', hash: '',
     };
@@ -235,7 +238,7 @@ export const actP = {
     if (!p) return;
     const general = p.generalTol || head.generalTol || '';
     let nr = Math.max(0, ...p.rows.map((x) => x.nr));
-    const add = rows.map((r) => applyFallback({ ...r, id: uid(), nr: ++nr, ai: true, confirmed: false }, s.norms, general, p.crit2));
+    const add = rows.map((r) => applyFallback({ ...r, id: uuid(), nr: ++nr, ai: true, confirmed: false }, s.norms, general, p.crit2));
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, generalTol: general, drawingNo: y.drawingNo || head.drawingNo || '', drawingRev: y.drawingRev || head.drawingRev || '', rows: [...y.rows, ...add] })) }),
       { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `KI-Zeichnungsanalyse (${mode}): ${add.length} Maße als ENTWURF eingefügt${head.generalTol ? `, Allgemeintoleranz erkannt: ${head.generalTol}` : ''} – noch nicht übernommen` });
   },
@@ -316,7 +319,7 @@ export const actP = {
     actP.updateNorm(id, { rows: n.rows.filter((x) => x.id !== rowId) }, `Bereich ${fmtNum(r.from)}–${fmtNum(r.to)} entfernt`);
   },
   addNorm(p: Pick<NormTable, 'code' | 'cls' | 'title' | 'kind' | 'lookup' | 'crit2Label'>) {
-    const t: NormTable = { ...p, id: uid(), rows: [], note: '', source: 'Werknorm / eigene Eingabe', active: false, updatedAt: new Date().toISOString() };
+    const t: NormTable = { ...p, id: uuid(), rows: [], note: '', source: 'Werknorm / eigene Eingabe', active: false, updatedAt: new Date().toISOString() };
     commit((x) => ({ ...x, norms: [...x.norms, t] }), { entityType: 'norm', entityId: t.id, ref: t.title, text: tag() + 'Normtabelle angelegt' });
     return t;
   },
@@ -334,3 +337,39 @@ export const stageInfo = (o: PruefAuftrag) => {
   const loc = locFor(o.lagerort, s);
   return { rule, step: nextStep(o, rule, loc), place: placeFor(rule, loc), label: STAGE_LABEL[o.stage] };
 };
+
+// ---------- Supabase-Modus ----------
+// Ohne lokale Audit-Einträge (pruef, mass, norm, rule); nach der Aktion der passende Schritt am Server.
+const CLOUD_TYPES = new Set(['pruef', 'mass', 'norm', 'rule']);
+type ActFn = (...args: unknown[]) => unknown;
+type Res = { ok: boolean; msg: string; defectId?: string } | undefined;
+type After = (w: PruefenWriter, a: unknown[], res: unknown, changed: boolean) => Promise<void> | undefined;
+const orderOf = (id: unknown) => getState().orders.find((o) => o.id === id);
+const sollOf = (id: unknown) => { const o = orderOf(id); return o ? stageInfo(o).place : ''; };
+const PRUEF_RPC: Partial<Record<keyof typeof actP, After>> = {
+  bookIn: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'buchen', { place: orderOf(a[0])?.bookedPlace ?? '' })
+    : orderOf(a[0])?.stage === 'bestellt' && (res as Res)?.msg.startsWith('Falscher') ? w.misbook(a[0] as string, a[1] as string, sollOf(a[0])) : undefined),
+  requestSample: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'anfordern', { length: a[1], count: a[2] }) : undefined),
+  handover: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'liefern', { qty: a[1] }) : undefined),
+  startTest: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'starten', {}) : undefined),
+  // Zielplatz der App mitgeben: fehlt der Lagerort am Server (Standard-Lagerorte der App), übernimmt ihn der Server
+  finish: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'abschliessen', { result: a[1], note: a[2], defectId: (res as Res)?.defectId ?? null, finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
+  skipLot: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'skiplot', { reason: a[1], finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
+  rebook: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'umbuchen', {}) : undefined),
+  generate: (w, a, res) => ((res as Res)?.ok ? w.generate(a[0] as string) : undefined),
+  sign: (w, a, res) => ((res as Res)?.ok ? w.sign(a[0] as string) : undefined),
+  reopen: (w, a, _r, ch) => (ch ? w.reopen(a[0] as string, a[1] as string) : undefined),
+};
+for (const k of Object.keys(actP) as (keyof typeof actP)[]) {
+  const f = actP[k] as unknown as ActFn;
+  const after = PRUEF_RPC[k];
+  (actP as unknown as Record<string, ActFn>)[k] = (...args: unknown[]) => {
+    const w = pruefenCloud();
+    if (!w) return f.apply(actP, args);
+    const before = getState();
+    const res = withoutLocalAudit(CLOUD_TYPES, () => f.apply(actP, args));
+    const p = after?.(w, args, res, getState() !== before);
+    if (p) background(p);
+    return res;
+  };
+}

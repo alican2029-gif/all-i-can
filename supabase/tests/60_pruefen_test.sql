@@ -80,6 +80,10 @@ select public.t_err($$update public.inspection_orders set requester = 'Jemand' w
 select public.order_misbook(:'o1', 'lager-a');
 select public.t_ok((select entity_type = 'pruef' and action = 'system' and text = 'Fehlbuchung verhindert: gescannt „lager-a“, Soll-Platz PRUEF-MP' from public.t_last_audit), 'verhinderte Fehlbuchung im Audit-Trail');
 select public.t_err($$select public.order_advance('$$ || :'o1' || $$', 'buchen', '{"place":"LAGER-A"}')$$, 'Falscher Lagerplatz – Soll-Platz PRUEF-MP', 'falscher Prüfplatz abgelehnt');
+insert into public.inspection_orders (org_id, cat, article, lagerort) values (:ORG_A, 'A', 'Ohne Lagerort am Server', 'ZZ') returning id as oz \gset
+select public.order_misbook(:'oz', 'irgendwo', 'PRUEF-MP');
+select public.t_ok((select text = 'Fehlbuchung verhindert: gescannt „irgendwo“, Soll-Platz PRUEF-MP' from public.t_last_audit), 'Fehlbuchung: Soll-Platz der App, wenn der Lagerort am Server fehlt');
+select public.t_ok((select booked_place = 'PRUEF-MP' from public.order_advance(:'oz', 'buchen', '{"place":"PRUEF-MP"}')), 'ohne Lagerort am Server: Platz aus der App');
 select public.t_ok((select stage = 'eingegangen' and booked_place = 'PRUEF-MP' and due = :'today'::date + 4 from public.order_advance(:'o1', 'buchen', '{"place":" pruef_mp "}')),
   'Buchen: Soll-Platz, Frist aus Prüfregel in Firmen-Zeitzone');
 select public.t_ok((select entity_type = 'pruef' and changes->'stage'->>'old' = 'bestellt' and changes->'stage'->>'new' = 'eingegangen' and changes ? 'due' from public.t_last_audit), 'Schritt im Audit-Trail');
@@ -140,6 +144,18 @@ select public.t_ok((select hash = public.protocol_digest(p.id, p.signed_by, p.si
 reset timezone; reset datestyle;
 :AS_BEAR
 select public.t_err($$select public.protocol_digest('$$ || :'p1' || $$', 'x', now())$$, 'permission', 'Prüfsumme nicht direkt aufrufbar');
+select public.t_ok(public.protocol_verify(:'p1'), 'protocol_verify: Siegel gültig');
+:AS_BEGR
+select public.t_err($$select public.protocol_verify('$$ || :'p1' || $$')$$, 'Berechtigung', 'Melder prüft kein Maßprotokoll');
+:OP
+alter table public.protocols disable trigger ab_guard;
+update public.protocols set lieferant = 'manipuliert' where id = :'p1';
+:AS_LES
+select public.t_ok(public.protocol_verify(:'p1') = false, 'protocol_verify erkennt Manipulation');
+:OP
+update public.protocols set lieferant = '' where id = :'p1';
+alter table public.protocols enable trigger ab_guard;
+:AS_BEAR
 select public.t_err($$update public.protocol_rows set remark = 'Nachträglich' where id = '$$ || :'r2' || $$'$$, 'unveränderlich', 'unterschrieben: Maßzeile gesperrt');
 select public.t_err($$insert into public.protocol_rows (org_id, protocol_id, nr) values ('$$ || :ORG_A || $$', '$$ || :'p1' || $$', 9)$$, 'unveränderlich', 'unterschrieben: keine neue Maßzeile');
 select public.t_err($$update public.protocols set detail = 'Nachträglich' where id = '$$ || :'p1' || $$'$$, 'unveränderlich', 'unterschrieben: Kopf gesperrt');

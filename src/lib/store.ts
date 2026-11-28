@@ -11,7 +11,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { background, fehlerCloud, massnahmenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
+import { background, fehlerCloud, massnahmenCloud, pruefenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -113,6 +113,12 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
   if (next.sfmPoints !== prev.sfmPoints || next.sfmMeetings !== prev.sfmMeetings) {
     const w = shopfloorCloud();
     if (w) background(w.sync({ sfmPoints: prev.sfmPoints, sfmMeetings: prev.sfmMeetings }, { sfmPoints: next.sfmPoints, sfmMeetings: next.sfmMeetings }));
+  }
+  // Bereich „pruefen“ (AP 1f): Kopfdaten der Prüfaufträge, Maßprotokolle mit Maßzeilen, Prüfregeln, Normtabellen (Abläufe über RPCs in pruefStore)
+  if (next.orders !== prev.orders || next.protocols !== prev.protocols || next.routingRules !== prev.routingRules || next.norms !== prev.norms) {
+    const w = pruefenCloud();
+    if (w) background(w.sync({ routingRules: prev.routingRules, orders: prev.orders, protocols: prev.protocols, norms: prev.norms },
+      { routingRules: next.routingRules, orders: next.orders, protocols: next.protocols, norms: next.norms }));
   }
   const who = userName();
   for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType))) {

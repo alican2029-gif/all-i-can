@@ -1,7 +1,7 @@
 // Fachlogik Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Normen-Cockpit).
 // Bewusst als feste, nachvollziehbare Regeln – die KI liest nur Zeichnungen, gerechnet wird hier.
 import type { Dept, Lagerort, StorageLocation, MassProtokoll, MassRow, NormRow, NormTable, PruefAuftrag, PruefKat, PruefStage, Role, RoutingRule, DimKind } from '../types';
-import { uid } from './util';
+import { uid, uuid } from './util';
 
 // ---------------------------------------------------------------------------------------
 // Verantwortungsmatrix (Startwerte – je Firma unter Prüf-Routing → Regeln anpassbar)
@@ -161,7 +161,7 @@ export function protocolSummary(p: MassProtokoll) {
 }
 
 export const emptyRow = (nr: number, p: Partial<MassRow> = {}): MassRow => ({
-  id: uid(), nr, feature: '', kind: 'linear', nominal: null, plus: null, minus: null, tolSource: '', normRef: '', fit: '', leg: null, special: '',
+  id: uuid(), nr, feature: '', kind: 'linear', nominal: null, plus: null, minus: null, tolSource: '', normRef: '', fit: '', leg: null, special: '',
   ai: false, confirmed: true, ist: null, gauge: '', remark: '', release: '', ...p,
 });
 

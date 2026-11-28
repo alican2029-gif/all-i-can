@@ -8,6 +8,7 @@ import type { ImportOpPayload } from './articleDb';
 import type { AssetPatch } from './assetDb';
 import type { ReviewPatch, RiskPatch } from './riskDb';
 import type { ShopfloorSlices } from './sfmDb';
+import type { PruefSlices } from './pruefDb';
 import type { MapTemplate } from './mapLogic';
 import type {
   Analysis, Asset, AssetDoc, Defect, FaultEntry, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
@@ -216,5 +217,26 @@ export interface FehlerbilderWriter {
 let fehlerbilder: FehlerbilderWriter | null = null;
 export const registerFehlerbilderWriter = (w: FehlerbilderWriter) => { fehlerbilder = w; };
 export const fehlerbilderCloud = (): FehlerbilderWriter | null => (fehlerbilder?.active() ? fehlerbilder : null);
+
+// ---------- Prüf-Routing, Maßprotokolle, Normen (AP 1f, Schritt 3) ----------
+export type OrderAction = 'buchen' | 'anfordern' | 'liefern' | 'starten' | 'abschliessen' | 'skiplot' | 'umbuchen';
+export interface PruefenWriter {
+  /** true, wenn der Bereich „pruefen“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Feldänderungen zwischen zwei Ständen speichern – ohne Ablauf der Prüfaufträge und ohne Status/Siegel der Maßprotokolle */
+  sync(prev: PruefSlices, next: PruefSlices): Promise<void>;
+  advance(orderId: string, action: OrderAction, data: Record<string, unknown>): Promise<void>;
+  /** verhinderte Fehlbuchung protokollieren; soll = Soll-Platz, den die App angezeigt hat */
+  misbook(orderId: string, scanned: string, soll: string): Promise<void>;
+  generate(protocolId: string): Promise<void>;
+  sign(protocolId: string): Promise<void>;
+  reopen(protocolId: string, reason: string): Promise<void>;
+  /** Siegel am Server nachrechnen (null = nicht unterschrieben) */
+  verify(protocolId: string): Promise<boolean | null>;
+}
+
+let pruefen: PruefenWriter | null = null;
+export const registerPruefenWriter = (w: PruefenWriter) => { pruefen = w; };
+export const pruefenCloud = (): PruefenWriter | null => (pruefen?.active() ? pruefen : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

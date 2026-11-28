@@ -18,14 +18,16 @@ export const DATA_AREAS = {
   fehler: { label: 'Fehlermeldungen, Analysen & 8D', step: '1e' },
   shopfloor: { label: 'Shopfloor-OPL & Meetings', step: '1e' },
   fehlerbilder: { label: 'Fehlerbild-Katalog', step: '1f' },
+  pruefen: { label: 'Prüf-Routing, Maßprotokolle & Normen', step: '1f' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.
  *  massnahmen → risiken: sonst landeten lokale Risiko-Maßnahmen im (dann nicht mehr lokal gespeicherten) Bestand measures.
  *  fehler → massnahmen: der kurze Weg prüft am Server die Maßnahmen der Analyse.
  *  shopfloor → fehler, massnahmen: Eskalation (Meldung, Analyse) und Langfristmaßnahme – Verweise zeigen nie auf lokale Datensätze.
- *  fehlerbilder → artikel: der Server prüft Produktgruppe, Produkt und Variante eines Fehlerbilds. */
-export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'] };
+ *  fehlerbilder → artikel: der Server prüft Produktgruppe, Produkt und Variante eines Fehlerbilds.
+ *  pruefen → fehler, stammdaten: n.i.O. legt eine Fehlermeldung an; Prüf- und Zielplätze rechnet der Server aus den Lagerorten. */
+export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'] };
 export type Backend = 'local' | 'supabase';
 
 const parse = (v: string | undefined): Backend | null => (v === 'supabase' ? 'supabase' : v === 'local' ? 'local' : null);
