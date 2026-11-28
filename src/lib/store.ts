@@ -11,7 +11,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { background, fehlerCloud, massnahmenCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
+import { background, fehlerCloud, fmeaCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -125,8 +125,21 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
     const w = pruefkartenCloud();
     if (w) background(w.sync({ workplaces: prev.workplaces ?? [], pruefmittel: prev.pruefmittel ?? [] }, { workplaces: next.workplaces ?? [], pruefmittel: next.pruefmittel ?? [] }));
   }
+  // Bereich „fmea“ (AP 1g): Projekte, FMEA, Fehlerketten, Bausteine (Bestätigen, Einreichen, Freigabe, Revision über RPCs in act)
+  const fw = fmeaCloud();
+  const fmeaChanged = next.fmeaProjects !== prev.fmeaProjects || next.fmeaDocs !== prev.fmeaDocs || next.fmea !== prev.fmea || next.fmeaBlocks !== prev.fmeaBlocks;
+  if (fw && fmeaChanged) {
+    background(fw.sync({ fmeaProjects: prev.fmeaProjects, fmeaDocs: prev.fmeaDocs, fmea: prev.fmea, fmeaBlocks: prev.fmeaBlocks },
+      { fmeaProjects: next.fmeaProjects, fmeaDocs: next.fmeaDocs, fmea: next.fmea, fmeaBlocks: next.fmeaBlocks }));
+  }
+  // Bereich „pareto“ (AP 1g): Bewertungen je Jahr und Gruppe (Liefermengen und Abschlüsse über RPCs in paretoStore)
+  const pw = paretoCloud();
+  const paretoChanged = next.paretoSheets !== prev.paretoSheets || next.deliveries !== prev.deliveries || next.paretoReleases !== prev.paretoReleases;
+  if (pw && next.paretoSheets !== prev.paretoSheets) background(pw.syncSheets(prev.paretoSheets, next.paretoSheets));
+  // Den Audit-Eintrag geänderter Supabase-Daten schreibt die Datenbank – lokal nur noch Einträge ohne Datenänderung (z. B. KI-Hinweis)
+  const serverLogged = (t: string) => (fw && fmeaChanged && (t === 'fmea' || t === 'fmeadoc')) || (pw && paretoChanged && t === 'pareto');
   const who = userName();
-  for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType))) {
+  for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType) && !serverLogged(x.entityType))) {
     next = { ...next, audit: appendAudit(next.audit, { ...a, role: next.role, ...(who ? { user: who } : {}) }) };
   }
   state = next;
@@ -522,7 +535,7 @@ export const act = {
     const doc = (extraDoc ?? docs.find((d) => d.id === docId))!;
     const node = p.nodeId ? doc.nodes.find((x) => x.id === p.nodeId) : undefined;
     const r: FmeaRow = {
-      ...rowDefaults(docId), id: uid(), nr: `P-${pad(n)}`, step: node?.name ?? '', effect: '', cause: '', controls: '', b: 5, a: 5, e: 5, measure: '', owner: '', due: '',
+      ...rowDefaults(docId), id: uuid(), nr: `P-${pad(n)}`, step: node?.name ?? '', effect: '', cause: '', controls: '', b: 5, a: 5, e: 5, measure: '', owner: '', due: '',
       status: 'in_arbeit', sourceReportId: null, createdAt: new Date().toISOString(), ...p, docId,
     } as FmeaRow;
     commit((s) => ({
@@ -578,8 +591,8 @@ export const act = {
   // ---------- FMEA-Ordnerstruktur (Projekt → Familie/Variante → FMEA) ----------
   addProject(p: Pick<FmeaProject, 'name' | 'customer' | 'product' | 'description' | 'productRef'>): FmeaProject {
     const n = (state.counters.fmeaProject ?? state.fmeaProjects.length) + 1;
-    const rec: FmeaProject = { ...p, id: uid(), nr: `PRJ-${year()}-${pad(n)}`, createdAt: new Date().toISOString() };
-    commit((s) => ({ ...s, fmeaProjects: [...s.fmeaProjects, rec], counters: { ...s.counters, fmeaProject: n } }), { entityType: 'system', entityId: rec.id, ref: rec.nr, text: `FMEA-Projekt angelegt: ${show(rec.name)}` });
+    const rec: FmeaProject = { ...p, id: uuid(), nr: `PRJ-${year()}-${pad(n)}`, createdAt: new Date().toISOString() };
+    commit((s) => ({ ...s, fmeaProjects: [...s.fmeaProjects, rec], counters: { ...s.counters, fmeaProject: n } }), { entityType: 'fmeadoc', entityId: rec.id, ref: rec.nr, text: `FMEA-Projekt angelegt: ${show(rec.name)}` });
     return rec;
   },
 
@@ -598,7 +611,7 @@ export const act = {
       doc.team = parent.team.map((m) => ({ ...m, id: uid() }));
       newRows = state.fmea.filter((r) => r.docId === parent.id).map((r) => {
         counter += 1;
-        return { ...r, id: uid(), nr: `P-${pad(counter)}`, docId: doc.id, nodeId: r.nodeId ? map.get(r.nodeId) ?? null : null, functionId: r.functionId ? fmap.get(r.functionId) ?? null : null,
+        return { ...r, id: uuid(), nr: `P-${pad(counter)}`, docId: doc.id, nodeId: r.nodeId ? map.get(r.nodeId) ?? null : null, functionId: r.functionId ? fmap.get(r.functionId) ?? null : null,
           status: 'in_arbeit', measure: '', owner: '', due: '', actionStatus: 'offen', doneDate: '', evidence: '', b2: null, a2: null, e2: null, sourceReportId: null, createdAt: new Date().toISOString(),
           baseRowId: r.id, baseRev: r.rev ?? 1, rev: 1, blockId: null };
       });
@@ -642,7 +655,7 @@ export const act = {
     let counter = state.counters.fmea;
     const rows: FmeaRow[] = b.chains.map((c) => {
       counter += 1;
-      return { ...rowDefaults(docId), id: uid(), nr: `P-${pad(counter)}`, step: b.name, effect: c.effectUser || c.effectCustomer || c.effectOwn, cause: c.cause, controls: c.controls, b: c.b, a: c.a, e: c.e,
+      return { ...rowDefaults(docId), id: uuid(), nr: `P-${pad(counter)}`, step: b.name, effect: c.effectUser || c.effectCustomer || c.effectOwn, cause: c.cause, controls: c.controls, b: c.b, a: c.a, e: c.e,
         measure: '', owner: '', due: '', status: 'in_arbeit', sourceReportId: null, createdAt: new Date().toISOString(), docId, nodeId: node.id, functionId: fns[c.fn]?.id ?? null, failureMode: c.failureMode,
         effectOwn: c.effectOwn, effectCustomer: c.effectCustomer, effectUser: c.effectUser, causeElement: c.causeElement, prevention: c.prevention, blockId: b.id } as FmeaRow;
     });
@@ -660,7 +673,7 @@ export const act = {
     const fns = d.functions.filter((f) => f.nodeId === nodeId);
     const rows = state.fmea.filter((r) => r.docId === docId && r.nodeId === nodeId);
     const blk: FmeaBlock = {
-      id: uid(), name: name.trim(), category: category.trim() || 'Allgemein', type: d.type, description: `Aus ${d.nr} – ${node.name}`, nodeKind: node.kind, uses: 0,
+      id: uuid(), name: name.trim(), category: category.trim() || 'Allgemein', type: d.type, description: `Aus ${d.nr} – ${node.name}`, nodeKind: node.kind, uses: 0,
       functions: fns.map((f) => ({ text: f.text, requirement: f.requirement })),
       chains: rows.map((r) => ({ fn: Math.max(0, fns.findIndex((f) => f.id === r.functionId)), failureMode: r.failureMode ?? '', effectOwn: r.effectOwn ?? '', effectCustomer: r.effectCustomer ?? '', effectUser: r.effectUser ?? '',
         cause: r.cause, causeElement: r.causeElement ?? '', prevention: r.prevention ?? '', controls: r.controls, b: r.b, a: r.a, e: r.e })),
@@ -684,7 +697,7 @@ export const act = {
     let counter = state.counters.fmea;
     const rows = state.fmea.filter((r) => r.docId === fromDocId && r.nodeId && ids.has(r.nodeId)).map((r) => {
       counter += 1;
-      return { ...r, id: uid(), nr: `P-${pad(counter)}`, docId: toDocId, nodeId: nmap.get(r.nodeId as string)!, functionId: r.functionId ? fmap.get(r.functionId) ?? null : null, status: 'in_arbeit' as Status,
+      return { ...r, id: uuid(), nr: `P-${pad(counter)}`, docId: toDocId, nodeId: nmap.get(r.nodeId as string)!, functionId: r.functionId ? fmap.get(r.functionId) ?? null : null, status: 'in_arbeit' as Status,
         measure: '', owner: '', due: '', actionStatus: 'offen' as const, doneDate: '', evidence: '', b2: null, a2: null, e2: null, sourceReportId: null, createdAt: new Date().toISOString(), baseRowId: null, baseRev: null, rev: 1, blockId: null };
     });
     commit((s) => ({
@@ -721,7 +734,7 @@ export const act = {
       let fn = ffn && node ? fns.find((f) => f.nodeId === node!.id && f.text === ffn.text) : undefined;
       if (!fn && ffn && node) { fn = { id: uid(), nodeId: node.id, text: ffn.text, requirement: ffn.requirement }; fns = [...fns, fn]; }
       counter += 1;
-      return { ...r, id: uid(), nr: `P-${pad(counter)}`, docId, nodeId: node?.id ?? null, functionId: fn?.id ?? null, status: 'in_arbeit' as Status, measure: '', owner: '', due: '', actionStatus: 'offen' as const, doneDate: '', evidence: '',
+      return { ...r, id: uuid(), nr: `P-${pad(counter)}`, docId, nodeId: node?.id ?? null, functionId: fn?.id ?? null, status: 'in_arbeit' as Status, measure: '', owner: '', due: '', actionStatus: 'offen' as const, doneDate: '', evidence: '',
         b2: null, a2: null, e2: null, sourceReportId: null, createdAt: new Date().toISOString(), baseRowId: r.id, baseRev: r.rev ?? 1, rev: 1, blockId: null };
     });
     commit((s) => ({ ...s, fmeaDocs: setIn(s.fmeaDocs, docId, (x) => ({ ...x, nodes, functions: fns, updatedAt: new Date().toISOString() })), fmea: [...s.fmea, ...rows], counters: { ...s.counters, fmea: counter } }),
@@ -739,6 +752,8 @@ export const act = {
     const c = { memberId, name: m.name, fn: m.fn, ts, ch, hash: sha256(`${ch}|${m.name}|${ts}`) };
     commit((s) => ({ ...s, fmeaDocs: setIn(s.fmeaDocs, docId, (x) => ({ ...x, pendingConfirms: [...x.pendingConfirms.filter((p) => p.memberId !== memberId), c] })) }),
       { entityType: 'fmeadoc', entityId: docId, ref: d.nr, text: `Team-Bestätigung: ${m.name} (${m.fn}) bestätigt den Stand ${ch.slice(0, 8)}` });
+    const w = fmeaCloud();
+    if (w) background(w.confirm(docId, memberId, ch));
   },
 
   submitDoc(docId: string): boolean {
@@ -748,6 +763,8 @@ export const act = {
     if (blocks.length) { toast(`Einreichen nicht möglich: ${blocks.length} offene Pflichtpunkte (siehe Freigabe-Check).`, 'warn'); return false; }
     commit((s) => ({ ...s, fmeaDocs: setIn(s.fmeaDocs, docId, (x) => ({ ...x, status: 'in_pruefung' })), fmea: s.fmea.map((r) => (r.docId === docId ? { ...r, status: 'in_pruefung' } : r)) }),
       { entityType: 'fmeadoc', entityId: docId, ref: d.nr, text: `Status: ${statusLabel(d.status)} → In Prüfung (zur Freigabe eingereicht)` });
+    const w = fmeaCloud();
+    if (w) background(w.submit(docId));
     return true;
   },
 
@@ -769,6 +786,8 @@ export const act = {
       fmeaDocs: setIn(s.fmeaDocs, docId, (x) => ({ ...x, status: 'freigegeben', versions: [...x.versions, ver], pendingConfirms: [], updatedAt: ts })),
       fmea: s.fmea.map((r) => (r.docId === docId ? { ...r, status: 'freigegeben' } : r)),
     }), { entityType: 'fmeadoc', entityId: docId, ref: d.nr, text: `FREIGEGEBEN als ${ver.label} · SHA-256 ${ver.hash.slice(0, 16)}… · ${valid.length}/${d.team.length} Team-Bestätigungen${note ? ` · ${show(note)}` : ''}` });
+    const w = fmeaCloud();
+    if (w) background(w.release(docId, ch, snapshot, note));
     return true;
   },
 
@@ -777,6 +796,8 @@ export const act = {
     if (!d || d.status !== 'freigegeben') return;
     commit((s) => ({ ...s, fmeaDocs: setIn(s.fmeaDocs, docId, (x) => ({ ...x, status: 'in_arbeit', rev: x.rev + 1, pendingConfirms: [], updatedAt: new Date().toISOString() })), fmea: s.fmea.map((r) => (r.docId === docId ? { ...r, status: 'in_arbeit' } : r)) }),
       { entityType: 'fmeadoc', entityId: docId, ref: d.nr, text: `Neue Revision ${versionLabel(d.rev + 1)} gestartet – Grund: ${show(reason)} (Vorversion ${versionLabel(d.rev)} bleibt unveränderlich archiviert)` });
+    const w = fmeaCloud();
+    if (w) background(w.newRevision(docId, reason));
   },
 
   // ---------- KI ----------

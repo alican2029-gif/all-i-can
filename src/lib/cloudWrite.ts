@@ -10,9 +10,10 @@ import type { ReviewPatch, RiskPatch } from './riskDb';
 import type { ShopfloorSlices } from './sfmDb';
 import type { PruefSlices } from './pruefDb';
 import type { PkSlices } from './pkDb';
+import type { FmeaSlices } from './fmeaDb';
 import type { MapTemplate } from './mapLogic';
 import type {
-  Analysis, Asset, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
+  Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
@@ -253,5 +254,38 @@ export interface PruefkartenWriter {
 let pruefkarten: PruefkartenWriter | null = null;
 export const registerPruefkartenWriter = (w: PruefkartenWriter) => { pruefkarten = w; };
 export const pruefkartenCloud = (): PruefkartenWriter | null => (pruefkarten?.active() ? pruefkarten : null);
+
+// ---------- FMEA-Ordner (AP 1g, Schritt 2) ----------
+export interface FmeaWriter {
+  /** true, wenn der Bereich „fmea“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Projekte, FMEA, Fehlerketten, Bausteine: Unterschiede zwischen zwei Ständen speichern */
+  sync(prev: FmeaSlices, next: FmeaSlices): Promise<void>;
+  confirm(docId: string, memberId: string, ch: string): Promise<void>;
+  submit(docId: string): Promise<void>;
+  /** Freigabe: snapshot = JSON.stringify({projekt, fmea, fehlerketten}) – Zeit, Name und Siegel vom Server */
+  release(docId: string, ch: string, snapshot: string, note: string): Promise<void>;
+  newRevision(docId: string, reason: string): Promise<void>;
+}
+
+let fmea: FmeaWriter | null = null;
+export const registerFmeaWriter = (w: FmeaWriter) => { fmea = w; };
+export const fmeaCloud = (): FmeaWriter | null => (fmea?.active() ? fmea : null);
+
+// ---------- Produkt-Pareto (AP 1g, Schritt 3) ----------
+export interface ParetoWriter {
+  /** true, wenn der Bereich „pareto“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Bewertungen je Jahr und Produktgruppe: Unterschiede speichern */
+  syncSheets(prev: ParetoSheet[], next: ParetoSheet[]): Promise<void>;
+  importDeliveries(rows: Omit<Delivery, 'id'>[], replace: boolean): Promise<void>;
+  clearDeliveries(year: number, group: string): Promise<void>;
+  /** Abschluss: snap = JSON.stringify(snap) – Version, Zeit, Name und Siegel vom Server */
+  release(p: { year: number; period: ParetoRelease['period']; group: string; basis: ParetoRelease['basis']; mode: ParetoRelease['mode']; reason: string; snap: string }): Promise<void>;
+}
+
+let pareto: ParetoWriter | null = null;
+export const registerParetoWriter = (w: ParetoWriter) => { pareto = w; };
+export const paretoCloud = (): ParetoWriter | null => (pareto?.active() ? pareto : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

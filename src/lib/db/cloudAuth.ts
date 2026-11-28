@@ -25,6 +25,8 @@ import './shopfloor';
 import './fehlerbilder';
 import './pruefen';
 import './pruefkarten';
+import './fmea';
+import './pareto';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';
 export interface OrgChoice { id: string; name: string; level: AccessLevel }

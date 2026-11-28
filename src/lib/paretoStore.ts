@@ -1,7 +1,7 @@
 // Aktionen Produkt-Pareto (FB-PA-01): Bewertung der Top-Fehler, Liefermengen, Produktgruppen.
 // Vollständige Top-5-Bewertungen werden automatisch als Maßnahme ins Maßnahmen-Cockpit (Modul 5) übertragen.
 import type { Delivery, FaultEntry, Measure, ParetoItem, ParetoRelease, ParetoSheet } from '../types';
-import { background, fehlerbilderCloud, fehlerCloud } from './cloudWrite';
+import { background, fehlerbilderCloud, fehlerCloud, paretoCloud } from './cloudWrite';
 import { commit, getState } from './store';
 import { PERIOD_LABEL, impLabel, itemComplete, sheetId, type ParetoResult, type ParetoRow } from './paretoLogic';
 import { norm } from './faultCatalog';
@@ -56,18 +56,23 @@ export const actPareto = {
 
   importDeliveries(rows: Omit<Delivery, 'id'>[], replace: boolean): number {
     const keys = new Set(rows.map((r) => `${r.year}|${r.q}|${r.group}`));
-    const fresh: Delivery[] = rows.map((r) => ({ ...r, id: uid() }));
+    const fresh: Delivery[] = rows.map((r) => ({ ...r, id: uuid() }));
     const qs = Array.from(keys).map((k) => { const [y, q, g] = k.split('|'); return `${g} ${q}Q/${y}`; });
     commit((x) => {
       const kept = replace ? x.deliveries.filter((d) => !keys.has(`${d.year}|${d.q}|${d.group}`)) : x.deliveries;
       const seen = new Set(kept.map((d) => `${d.year}|${d.q}|${d.group}|${d.aufnr}|${d.artnr}`));
       return { ...x, deliveries: [...kept, ...fresh.filter((d) => !seen.has(`${d.year}|${d.q}|${d.group}|${d.aufnr}|${d.artnr}`))] };
     }, { entityType: 'pareto', entityId: 'liefermengen', ref: 'Liefermengen', text: `${rows.length} Liefermengen-Zeilen importiert (${replace ? 'ersetzt' : 'ergänzt'}): ${qs.slice(0, 8).join(', ')}${qs.length > 8 ? ' …' : ''}` });
+    // Supabase (AP 1g): ganz oder gar nicht über deliveries_import – ersetzte Zeilen werden am Server als entfernt markiert
+    const w = paretoCloud();
+    if (w && rows.length) background(w.importDeliveries(rows, replace));
     return fresh.length;
   },
   clearDeliveries(year: number, group: string) {
     const n = getState().deliveries.filter((d) => d.year === year && (group === 'alle' || d.group === group)).length;
     commit((x) => ({ ...x, deliveries: x.deliveries.filter((d) => !(d.year === year && (group === 'alle' || d.group === group))) }), { entityType: 'pareto', entityId: 'liefermengen', ref: 'Liefermengen', text: `${n} Liefermengen-Zeilen gelöscht (${group} ${year})` });
+    const w = paretoCloud();
+    if (w) background(w.clearDeliveries(year, group));
   },
 
   // Produktgruppen werden seit Paket 2 im Artikelstamm gepflegt (src/lib/articles.ts → actArticles)
@@ -154,6 +159,9 @@ export const actRelease = {
       },
     };
     rel.hash = releaseHash(rel);
+    // Supabase (AP 1g): Version, Zeitpunkt, Name und Siegel setzt der Server (pareto_release) – gleiche Formel wie releaseHash()
+    const w = paretoCloud();
+    if (w) background(w.release({ year: p.year, period: p.period, group: p.group, basis: p.basis, mode: p.mode, reason: rel.reason, snap: JSON.stringify(rel.snap) }));
     commit((x) => ({ ...x, paretoReleases: [...x.paretoReleases, rel] }), { entityType: 'pareto', entityId: sheetId(p.year, p.group), ref: `Pareto ${p.group} ${p.year}`, text: `${PERIOD_LABEL[p.period]} abgeschlossen und freigegeben – Version ${rel.version}${rel.reason ? ` (Grund: „${clip(rel.reason, 60)}“)` : ''}, ${p.res.defects.length} Meldungen, SHA-256 ${rel.hash.slice(0, 16)}…` });
     return { ok: true, msg: `Freigegeben – Version ${rel.version}.` };
   },
