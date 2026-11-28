@@ -9,9 +9,10 @@ import type { AssetPatch } from './assetDb';
 import type { ReviewPatch, RiskPatch } from './riskDb';
 import type { ShopfloorSlices } from './sfmDb';
 import type { PruefSlices } from './pruefDb';
+import type { PkSlices } from './pkDb';
 import type { MapTemplate } from './mapLogic';
 import type {
-  Analysis, Asset, AssetDoc, Defect, FaultEntry, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
+  Analysis, Asset, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
@@ -238,5 +239,19 @@ export interface PruefenWriter {
 let pruefen: PruefenWriter | null = null;
 export const registerPruefenWriter = (w: PruefenWriter) => { pruefen = w; };
 export const pruefenCloud = (): PruefenWriter | null => (pruefen?.active() ? pruefen : null);
+
+// ---------- Prüfkarten: Arbeitsplätze, eigene Prüfmittel, Prüfergebnisse (AP 1f, Schritt 4) ----------
+export interface PruefkartenWriter {
+  /** true, wenn der Bereich „pruefkarten“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Arbeitsplätze und Prüfmittel: Unterschiede zwischen zwei Ständen speichern */
+  sync(prev: PkSlices, next: PkSlices): Promise<void>;
+  /** Eine Prüfung an der Maschine (pk_records_save) – Prüfer und Zeit vom Server */
+  saveRecords(dokId: string, card: { nr: string; rev: number; team: string; machine: string; article: string }, batch: string, recs: PkRecord[], defectId: string | null): Promise<void>;
+}
+
+let pruefkarten: PruefkartenWriter | null = null;
+export const registerPruefkartenWriter = (w: PruefkartenWriter) => { pruefkarten = w; };
+export const pruefkartenCloud = (): PruefkartenWriter | null => (pruefkarten?.active() ? pruefkarten : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

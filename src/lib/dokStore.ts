@@ -8,7 +8,8 @@ import { act, commit, getState } from './store';
 import { me } from './pruefStore';
 import { addMonths, audienceLabel, downloadName, emptyRev, fmtSize, nextNr, nrTaken, openRev, personKey, releaseBlockers, revHash, revOf, validRev } from './dokLogic';
 import { delFile, getFile, putFile } from './fileStore';
-import { clip, sha256, todayISO, uid } from './util';
+import { clip, sha256, todayISO, uid, uuid } from './util';
+import { background, pruefkartenCloud as pkCloud } from './cloudWrite';
 import { toast } from './toast';
 import { seedBlob } from './dokSeed';
 
@@ -227,8 +228,8 @@ export const actD = {
     if (!t || n.length < 2) { toast('Bitte Team und Bezeichnung angeben.', 'warn'); return null; }
     const ex = (getState().workplaces ?? []).find((w) => wpKey(w.name) === wpKey(n));
     if (ex) { if (!ex.active) actD.updateWorkplace(ex.id, { active: true }); else toast(`„${ex.name}“ gibt es schon (Team ${ex.team}).`, 'warn'); return ex; }
-    const w: Workplace = { id: uid(), team: t, name: n, active: true };
-    commit((s) => ({ ...s, workplaces: [...(s.workplaces ?? []), w] }), { entityType: 'system', entityId: w.id, ref: 'Arbeitsplätze', text: `Arbeitsplatz angelegt: ${show(n)} im Team ${show(t)}` });
+    const w: Workplace = { id: uuid(), team: t, name: n, active: true };
+    commit((s) => ({ ...s, workplaces: [...(s.workplaces ?? []), w] }), pkCloud() ? [] : { entityType: 'system', entityId: w.id, ref: 'Arbeitsplätze', text: `Arbeitsplatz angelegt: ${show(n)} im Team ${show(t)}` });
     return w;
   },
   updateWorkplace(wid: string, patch: Partial<Pick<Workplace, 'team' | 'name' | 'active'>>) {
@@ -243,7 +244,7 @@ export const actD = {
       workplaces: (s.workplaces ?? []).map((x) => (x.id === wid ? { ...x, ...patch, name: (patch.name ?? x.name).trim() } : x)),
       // Umbenennen wirkt nur auf Entwürfe – freigegebene Fassungen bleiben, wie sie freigegeben wurden
       dokumente: renamed || patch.team ? s.dokumente.map((d) => ({ ...d, revisions: d.revisions.map((r) => (r.card && (r.status === 'entwurf') && wpKey(r.card.machine) === wpKey(w.name) ? { ...r, card: { ...r.card, machine: renamed ?? r.card.machine, team: patch.team ?? r.card.team } } : r)) })) : s.dokumente,
-    }), { entityType: 'system', entityId: wid, ref: 'Arbeitsplätze', text: `Arbeitsplatz ${show(w.name)}: ${keys.map((k) => (k === 'active' ? (patch.active ? 'wieder aktiv' : 'deaktiviert') : `${k === 'team' ? 'Team' : 'Bezeichnung'} ${show(w[k])} → ${show(patch[k])}`)).join(', ')}` });
+    }), pkCloud() ? [] : { entityType: 'system', entityId: wid, ref: 'Arbeitsplätze', text: `Arbeitsplatz ${show(w.name)}: ${keys.map((k) => (k === 'active' ? (patch.active ? 'wieder aktiv' : 'deaktiviert') : `${k === 'team' ? 'Team' : 'Bezeichnung'} ${show(w[k])} → ${show(patch[k])}`)).join(', ')}` });
   },
 
   // ---------- Eigene Prüfmittel (Stammdaten) ----------
@@ -254,7 +255,7 @@ export const actD = {
     const ex = all.find((x) => wpKey(x.name) === wpKey(n)) ;
     if (ex || Object.values(PK_MITTEL_LABEL).some((b) => wpKey(b) === wpKey(n))) { toast(`„${n}“ gibt es schon.`, 'warn'); return ex && ex.active ? ex : null; }
     const pm: PkPruefmittel = { id: `pm-${uid()}`, name: n, icon: p.icon, image: null, resolutionMm: p.resolutionMm && p.resolutionMm > 0 ? p.resolutionMm : null, art: p.art, active: true, createdAt: now(), createdBy: me() };
-    commit((s) => ({ ...s, pruefmittel: [...(s.pruefmittel ?? []), pm] }), { entityType: 'system', entityId: pm.id, ref: 'Prüfmittel', text: `Prüfmittel angelegt: ${show(n)} (Symbol ${pm.icon}${pm.resolutionMm ? `, Auflösung ${String(pm.resolutionMm).replace('.', ',')} mm` : ''})` });
+    commit((s) => ({ ...s, pruefmittel: [...(s.pruefmittel ?? []), pm] }), pkCloud() ? [] : { entityType: 'system', entityId: pm.id, ref: 'Prüfmittel', text: `Prüfmittel angelegt: ${show(n)} (Symbol ${pm.icon}${pm.resolutionMm ? `, Auflösung ${String(pm.resolutionMm).replace('.', ',')} mm` : ''})` });
     return pm;
   },
   /** Name/Symbol/Bild nur, solange keine freigegebene Fassung das Prüfmittel nutzt (revisionssicher) – Aktivieren/Deaktivieren immer */
@@ -272,7 +273,7 @@ export const actD = {
     }
     const lbl: Record<string, string> = { name: 'Name', icon: 'Symbol', art: 'Verwendung', resolutionMm: 'Auflösung (mm)' };
     commit((s) => ({ ...s, pruefmittel: (s.pruefmittel ?? []).map((x) => (x.id === pid ? { ...x, ...patch } : x)) }),
-      { entityType: 'system', entityId: pid, ref: 'Prüfmittel', text: `Prüfmittel ${show(p.name)}: ${keys.map((k) => (k === 'active' ? (patch.active ? 'wieder aktiv' : 'deaktiviert') : `${lbl[k]} ${show(String(p[k] ?? '–'))} → ${show(String(patch[k] ?? '–'))}`)).join(', ')}` });
+      pkCloud() ? [] : { entityType: 'system', entityId: pid, ref: 'Prüfmittel', text: `Prüfmittel ${show(p.name)}: ${keys.map((k) => (k === 'active' ? (patch.active ? 'wieder aktiv' : 'deaktiviert') : `${lbl[k]} ${show(String(p[k] ?? '–'))} → ${show(String(patch[k] ?? '–'))}`)).join(', ')}` });
     return true;
   },
   /** Eigenes Bild statt Piktogramm (quadratisch verkleinert, SHA-256 im Datei-Speicher). file = null entfernt das Bild. */
@@ -291,7 +292,7 @@ export const actD = {
       }
       if (p.image) void delFile(`dok:${p.image.id}`).catch(() => undefined);
       commit((s) => ({ ...s, pruefmittel: (s.pruefmittel ?? []).map((x) => (x.id === pid ? { ...x, image: f } : x)) }),
-        { entityType: 'system', entityId: pid, ref: 'Prüfmittel', text: f ? `Prüfmittel ${show(p.name)}: Bild ${p.image ? 'ersetzt' : 'hinterlegt'} ${show(f.name)} (SHA-256 ${f.sha256.slice(0, 16)}…)` : `Prüfmittel ${show(p.name)}: Bild entfernt – Piktogramm wird verwendet` });
+        pkCloud() ? [] : { entityType: 'system', entityId: pid, ref: 'Prüfmittel', text: f ? `Prüfmittel ${show(p.name)}: Bild ${p.image ? 'ersetzt' : 'hinterlegt'} ${show(f.name)} (SHA-256 ${f.sha256.slice(0, 16)}…)` : `Prüfmittel ${show(p.name)}: Bild entfernt – Piktogramm wird verwendet` });
       return true;
     } catch {
       toast('Das Bild konnte nicht gespeichert werden.', 'err');
@@ -312,7 +313,7 @@ export const actD = {
       const m = c.merkmale[i];
       const g = m.art === 'mess' ? grenzen(m) : null;
       const ok = m.art === 'mess' ? e.value !== null && inTol(m, e.value) : !!e.ok;
-      return { id: uid(), at, by, dokId: d.id, nr: d.nr, rev: r.rev, team: c.team, machine: c.machine, article: c.article, batch: batch.trim(), merkmalId: m.id, merkmalNr: i + 1, merkmal: m.merkmal, art: m.art, value: m.art === 'mess' ? e.value : null, usg: g?.usg ?? null, osg: g?.osg ?? null, einheit: m.art === 'mess' ? m.einheit : '', ok, note: (e.note ?? '').trim(), defectId: null };
+      return { id: uuid(), at, by, dokId: d.id, nr: d.nr, rev: r.rev, team: c.team, machine: c.machine, article: c.article, batch: batch.trim(), merkmalId: m.id, merkmalNr: i + 1, merkmal: m.merkmal, art: m.art, value: m.art === 'mess' ? e.value : null, usg: g?.usg ?? null, osg: g?.osg ?? null, einheit: m.art === 'mess' ? m.einheit : '', ok, note: (e.note ?? '').trim(), defectId: null };
     });
     const bad = recs.filter((x) => !x.ok);
     let defectId: string | null = null;
@@ -325,7 +326,10 @@ export const actD = {
       defectId = def.id;
       bad.forEach((x) => { x.defectId = def.id; });
     }
-    commit((s) => ({ ...s, pkRecords: [...recs, ...(s.pkRecords ?? [])] }), log(d, `Prüfung erfasst an ${c.machine}${batch.trim() ? ` (${batch.trim()})` : ''}: ` + recs.map((x) => `M${x.merkmalNr} ${x.merkmal} ${x.value !== null ? `${String(x.value).replace('.', ',')} ${x.einheit} ` : ''}${x.ok ? 'i.O.' : 'n.i.O.'}`).join(' · ') + (defectId ? ' → gesperrte Fehlermeldung angelegt' : bad.length ? ' → ohne Fehlermeldung' : '')));
+    const pk = pkCloud();
+    commit((s) => ({ ...s, pkRecords: [...recs, ...(s.pkRecords ?? [])] }), pk ? [] : log(d, `Prüfung erfasst an ${c.machine}${batch.trim() ? ` (${batch.trim()})` : ''}: ` + recs.map((x) => `M${x.merkmalNr} ${x.merkmal} ${x.value !== null ? `${String(x.value).replace('.', ',')} ${x.einheit} ` : ''}${x.ok ? 'i.O.' : 'n.i.O.'}`).join(' · ') + (defectId ? ' → gesperrte Fehlermeldung angelegt' : bad.length ? ' → ohne Fehlermeldung' : '')));
+    // Supabase: Prüfer, Zeit und Audit-Eintrag an der Karte setzt pk_records_save
+    if (pk) background(pk.saveRecords(d.id, { nr: d.nr, rev: r.rev, team: c.team, machine: c.machine, article: c.article }, batch.trim(), recs, defectId));
     return { recs, defectId };
   },
 

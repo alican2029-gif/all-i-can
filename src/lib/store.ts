@@ -11,7 +11,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { background, fehlerCloud, massnahmenCloud, pruefenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
+import { background, fehlerCloud, massnahmenCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -119,6 +119,11 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
     const w = pruefenCloud();
     if (w) background(w.sync({ routingRules: prev.routingRules, orders: prev.orders, protocols: prev.protocols, norms: prev.norms },
       { routingRules: next.routingRules, orders: next.orders, protocols: next.protocols, norms: next.norms }));
+  }
+  // Bereich „pruefkarten“ (AP 1f): Arbeitsplätze und eigene Prüfmittel (Prüfergebnisse über pk_records_save in dokStore)
+  if (next.workplaces !== prev.workplaces || next.pruefmittel !== prev.pruefmittel) {
+    const w = pruefkartenCloud();
+    if (w) background(w.sync({ workplaces: prev.workplaces ?? [], pruefmittel: prev.pruefmittel ?? [] }, { workplaces: next.workplaces ?? [], pruefmittel: next.pruefmittel ?? [] }));
   }
   const who = userName();
   for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType))) {
