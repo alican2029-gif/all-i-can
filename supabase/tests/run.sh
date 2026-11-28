@@ -1,6 +1,6 @@
 #!/bin/bash
 # Testumgebung: lokaler PostgreSQL 16 (Socket /tmp/pg, Port 5544); die Datenbank „test“ wird bei jedem Lauf neu angelegt.
-# Gesamttest AP 1a–1f: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
+# Gesamttest AP 1a–1g: Neuinstallation, zweiter Lauf, Verhaltenstests, zweiter Lauf mit Daten, Parallelbetrieb, Zeitzone, Manipulation, FSK
 set -e
 cd "$(dirname "$0")/.."   # Ordner supabase/
 P="psql -h /tmp/pg -p 5544 -U postgres -d test -v ON_ERROR_STOP=1 -qtA"
@@ -11,6 +11,7 @@ $P -f tests/30_stammdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "
 $P -f tests/40_fachdaten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1d: /"
 $P -f tests/50_qualitaet_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1e: /"
 $P -f tests/60_pruefen_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1f: /"
+$P -f tests/70_fmea_pareto_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 1g: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL
