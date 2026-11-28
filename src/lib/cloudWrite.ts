@@ -10,7 +10,7 @@ import type { ReviewPatch, RiskPatch } from './riskDb';
 import type { ShopfloorSlices } from './sfmDb';
 import type { MapTemplate } from './mapLogic';
 import type {
-  Analysis, Asset, AssetDoc, Defect, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
+  Analysis, Asset, AssetDoc, Defect, FaultEntry, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
@@ -203,5 +203,18 @@ export interface ShopfloorWriter {
 let shopfloor: ShopfloorWriter | null = null;
 export const registerShopfloorWriter = (w: ShopfloorWriter) => { shopfloor = w; };
 export const shopfloorCloud = (): ShopfloorWriter | null => (shopfloor?.active() ? shopfloor : null);
+
+// ---------- Fehlerbild-Katalog (AP 1f, Schritt 2) ----------
+export interface FehlerbilderWriter {
+  /** true, wenn der Bereich „fehlerbilder“ gerade über Supabase läuft */
+  active(): boolean;
+  add(e: FaultEntry): Promise<void>;
+  /** Unterschiede zwischen zwei Ständen eines Eintrags speichern (Name, Varianten, Fehlerart, aktiv) */
+  update(before: FaultEntry, after: FaultEntry): Promise<void>;
+}
+
+let fehlerbilder: FehlerbilderWriter | null = null;
+export const registerFehlerbilderWriter = (w: FehlerbilderWriter) => { fehlerbilder = w; };
+export const fehlerbilderCloud = (): FehlerbilderWriter | null => (fehlerbilder?.active() ? fehlerbilder : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

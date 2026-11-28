@@ -1,6 +1,7 @@
 // Aktionen Produkt-Pareto (FB-PA-01): Bewertung der Top-Fehler, Liefermengen, Produktgruppen.
 // Vollständige Top-5-Bewertungen werden automatisch als Maßnahme ins Maßnahmen-Cockpit (Modul 5) übertragen.
 import type { Delivery, FaultEntry, Measure, ParetoItem, ParetoRelease, ParetoSheet } from '../types';
+import { background, fehlerbilderCloud, fehlerCloud } from './cloudWrite';
 import { commit, getState } from './store';
 import { PERIOD_LABEL, impLabel, itemComplete, sheetId, type ParetoResult, type ParetoRow } from './paretoLogic';
 import { norm } from './faultCatalog';
@@ -79,8 +80,10 @@ export const actCatalog = {
     if (name.length < 4) return { ok: false, msg: 'Bitte ein aussagekräftiges Fehlerbild (mind. 4 Zeichen).' };
     const cat = getState().faultCatalog;
     if (cat.some((x) => (x.group === e.group || x.group === '*' || e.group === '*') && (norm(x.name) === norm(name) || x.aliases.some((a) => norm(a) === norm(name))))) return { ok: false, msg: 'Dieses Fehlerbild gibt es schon (als Name oder Variante).' };
-    const entry: FaultEntry = { id: uid(), group: e.group, name, aliases: e.aliases ?? [], errorType: e.errorType || restTypeLabel(), active: true, ...(e.group !== '*' && e.productId ? { productId: e.productId, ...(e.variantId ? { variantId: e.variantId } : {}) } : {}) };
-    commit((x) => ({ ...x, faultCatalog: [...x.faultCatalog, entry] }), { entityType: 'pareto', entityId: 'katalog', ref: 'Fehlerbild-Katalog', text: `Fehlerbild angelegt: „${name}“ (${e.group === '*' ? 'alle Produktgruppen' : e.group}${entry.variantId ? ', nur eine Variante' : entry.productId ? ', nur ein Produkt' : ''})` });
+    const entry: FaultEntry = { id: uuid(), group: e.group, name, aliases: e.aliases ?? [], errorType: e.errorType || restTypeLabel(), active: true, ...(e.group !== '*' && e.productId ? { productId: e.productId, ...(e.variantId ? { variantId: e.variantId } : {}) } : {}) };
+    const w = fehlerbilderCloud();
+    commit((x) => ({ ...x, faultCatalog: [...x.faultCatalog, entry] }), w ? [] : { entityType: 'pareto', entityId: 'katalog', ref: 'Fehlerbild-Katalog', text: `Fehlerbild angelegt: „${name}“ (${e.group === '*' ? 'alle Produktgruppen' : e.group}${entry.variantId ? ', nur eine Variante' : entry.productId ? ', nur ein Produkt' : ''})` });
+    if (w) background(w.add(entry));
     return { ok: true, msg: 'Angelegt.', entry };
   },
   update(id: string, patch: Partial<Pick<FaultEntry, 'name' | 'aliases' | 'active' | 'errorType'>>) {
@@ -90,21 +93,27 @@ export const actCatalog = {
     if (!parts.length) return;
     // Umbenennen: alter Name wird Variante, damit bestehende Meldungen weiter zählen
     const next = { ...e, ...patch, aliases: patch.name && patch.name !== e.name ? Array.from(new Set([...(patch.aliases ?? e.aliases), e.name])) : (patch.aliases ?? e.aliases) };
-    commit((x) => ({ ...x, faultCatalog: x.faultCatalog.map((y) => (y.id === id ? next : y)) }), { entityType: 'pareto', entityId: 'katalog', ref: 'Fehlerbild-Katalog', text: `„${e.name}“ geändert – ${parts.join(', ')}` });
+    const w = fehlerbilderCloud();
+    commit((x) => ({ ...x, faultCatalog: x.faultCatalog.map((y) => (y.id === id ? next : y)) }), w ? [] : { entityType: 'pareto', entityId: 'katalog', ref: 'Fehlerbild-Katalog', text: `„${e.name}“ geändert – ${parts.join(', ')}` });
+    if (w) background(w.update(e, next));
   },
   /** Schreibvariante einem Katalogeintrag zuordnen: Variante wird Alias, betroffene Meldungen werden vereinheitlicht. */
   merge(text: string, ids: string[], entryId: string, ai: boolean) {
     const s = getState(); const e = s.faultCatalog.find((x) => x.id === entryId);
     if (!e) return;
     const nrs = s.defects.filter((d) => ids.includes(d.id)).map((d) => d.nr);
+    const next: FaultEntry = { ...e, aliases: Array.from(new Set([...e.aliases, text.trim()])) };
+    // Supabase: den Katalog-Eintrag bzw. die Meldungen protokolliert die Datenbank
+    const w = fehlerbilderCloud(), wf = fehlerCloud();
     commit((x) => ({
       ...x,
-      faultCatalog: x.faultCatalog.map((y) => (y.id === entryId ? { ...y, aliases: Array.from(new Set([...y.aliases, text.trim()])) } : y)),
+      faultCatalog: x.faultCatalog.map((y) => (y.id === entryId ? next : y)),
       defects: x.defects.map((d) => (ids.includes(d.id) ? { ...d, fehlerbild: e.name } : d)),
     }), [
-      { entityType: 'pareto', entityId: 'katalog', ref: 'Fehlerbild-Katalog', text: `Variante „${clip(text, 40)}“ → „${e.name}“ zusammengeführt${ai ? ' (KI-Vorschlag geprüft und übernommen)' : ''}; ${ids.length} Meldungen vereinheitlicht` },
-      ...ids.map((id) => ({ entityType: 'defect' as const, entityId: id, ref: s.defects.find((d) => d.id === id)?.nr ?? '', text: `Fehlerbild vereinheitlicht: „${clip(text, 40)}“ → „${e.name}“ (Katalog-Bereinigung)` })),
+      ...(w ? [] : [{ entityType: 'pareto' as const, entityId: 'katalog', ref: 'Fehlerbild-Katalog', text: `Variante „${clip(text, 40)}“ → „${e.name}“ zusammengeführt${ai ? ' (KI-Vorschlag geprüft und übernommen)' : ''}; ${ids.length} Meldungen vereinheitlicht` }]),
+      ...(wf ? [] : ids.map((id) => ({ entityType: 'defect' as const, entityId: id, ref: s.defects.find((d) => d.id === id)?.nr ?? '', text: `Fehlerbild vereinheitlicht: „${clip(text, 40)}“ → „${e.name}“ (Katalog-Bereinigung)` }))),
     ]);
+    if (w) background(w.update(e, next));
     return nrs.length;
   },
   /** Vorschlag aus der Erfassung: neues Fehlerbild anlegen oder bestehendem zuordnen. */
@@ -119,7 +128,7 @@ export const actCatalog = {
     }
     if (!entry) return { ok: false, msg: 'Bitte Fehlerbild wählen.' };
     const name = entry.name;
-    commit((x) => ({ ...x, defects: x.defects.map((y) => (y.id === defectId ? { ...y, fehlerbild: name, fehlerbildProposal: '' } : y)) }), { entityType: 'defect', entityId: defectId, ref: d.nr, text: `Fehlerbild-Vorschlag „${clip(d.fehlerbildProposal ?? '', 40)}“ von der QM entschieden → „${name}“` });
+    commit((x) => ({ ...x, defects: x.defects.map((y) => (y.id === defectId ? { ...y, fehlerbild: name, fehlerbildProposal: '' } : y)) }), fehlerCloud() ? [] : { entityType: 'defect', entityId: defectId, ref: d.nr, text: `Fehlerbild-Vorschlag „${clip(d.fehlerbildProposal ?? '', 40)}“ von der QM entschieden → „${name}“` });
     return { ok: true, msg: `Zugeordnet: ${name}` };
   },
 };

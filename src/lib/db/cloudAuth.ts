@@ -22,6 +22,7 @@ import './risiken';
 import './massnahmen';
 import './fehler';
 import './shopfloor';
+import './fehlerbilder';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';
 export interface OrgChoice { id: string; name: string; level: AccessLevel }
