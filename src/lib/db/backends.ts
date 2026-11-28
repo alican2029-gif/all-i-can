@@ -21,8 +21,9 @@ export const DATA_AREAS = {
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.
  *  massnahmen → risiken: sonst landeten lokale Risiko-Maßnahmen im (dann nicht mehr lokal gespeicherten) Bestand measures.
- *  fehler → massnahmen: der kurze Weg prüft am Server die Maßnahmen der Analyse. */
-export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'] };
+ *  fehler → massnahmen: der kurze Weg prüft am Server die Maßnahmen der Analyse.
+ *  shopfloor → fehler, massnahmen: Eskalation (Meldung, Analyse) und Langfristmaßnahme – Verweise zeigen nie auf lokale Datensätze. */
+export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'] };
 export type Backend = 'local' | 'supabase';
 
 const parse = (v: string | undefined): Backend | null => (v === 'supabase' ? 'supabase' : v === 'local' ? 'local' : null);

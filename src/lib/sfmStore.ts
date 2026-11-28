@@ -1,9 +1,12 @@
 // Aktionen Shopfloor-Meeting / offene Punkteliste. Jede Änderung über commit() → LocalStorage + Audit-Trail.
+// Bereich „shopfloor“ auf Supabase (AP 1e): commit speichert die Feldänderungen, Schließen/Wiederöffnen, Besprechen und
+// Meeting-Abschluss laufen zusätzlich über die RPCs (unten); den Audit-Trail schreibt dann die Datenbank.
 import { SFM_CAT_LABEL, type ArticleRef, type Measure, type SfmMeeting, type SfmPoint } from '../types';
-import { act, commit, getState } from './store';
+import { background, shopfloorCloud, type ShopfloorWriter } from './cloudWrite';
+import { act, commit, getState, withoutLocalAudit } from './store';
 import { me } from './pruefStore';
 import { closeBlockers, lastClosedMeeting, sfmDue } from './sfmLogic';
-import { clip, sha256, todayISO, uid, uuid, addDays } from './util';
+import { clip, sha256, todayISO, uuid, addDays } from './util';
 import { toast } from './toast';
 
 const year = () => new Date().getFullYear();
@@ -25,7 +28,7 @@ export const actS = {
     const s0 = getState();
     const n = (s0.counters.sfm ?? 0) + 1;
     const rec: SfmPoint = {
-      id: uid(), nr: `OP-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), raisedBy: p.raisedBy || me(), area: p.area, cat: p.cat, prio: p.prio,
+      id: uuid(), nr: `OP-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), raisedBy: p.raisedBy || me(), area: p.area, cat: p.cat, prio: p.prio,
       title: p.title.trim(), description: p.description.trim(), article: p.article.trim(), ...(p.articleRef && p.article.trim() ? { articleRef: p.articleRef } : {}), defectId: p.defectId ?? null,
       sofort: p.sofort ?? '', sofortOwner: p.sofortOwner ?? '', sofortDue: p.sofortDue ?? (p.sofort ? addDays(1) : ''), sofortDone: false,
       lang: '', langOwner: '', langDue: '', measureId: null, langNotNeeded: '', analysisId: null, closedAt: null, closeNote: '', meetings: meetingId ? [meetingId] : [],
@@ -111,7 +114,7 @@ export const actS = {
     const running = s0.sfmMeetings.find((m) => !m.closedAt);
     if (running) return running;
     const n = (s0.counters.sfmMeeting ?? 0) + 1;
-    const m: SfmMeeting = { id: uid(), nr: `SFM-${year()}-${pad(n)}`, startedAt: new Date().toISOString(), closedAt: null, moderator: me(), teams, notes: '', discussed: [], summary: null, hash: '' };
+    const m: SfmMeeting = { id: uuid(), nr: `SFM-${year()}-${pad(n)}`, startedAt: new Date().toISOString(), closedAt: null, moderator: me(), teams, notes: '', discussed: [], summary: null, hash: '' };
     commit((s) => ({ ...s, sfmMeetings: [m, ...s.sfmMeetings], counters: { ...s.counters, sfmMeeting: n } }), { entityType: 'sfm', entityId: m.id, ref: m.nr, text: `Shopfloor-Meeting gestartet – Moderation ${m.moderator}, Teams: ${teams.join(', ') || '–'}` });
     return m;
   },
@@ -158,5 +161,31 @@ export const actS = {
       { entityType: 'sfm', entityId: mid, ref: m.nr, text: `Meeting abgeschlossen – ${m.discussed.length} Punkte besprochen, ${summary.open} offen, ${summary.overdue} überfällig · SHA-256 ${hash.slice(0, 16)}…` });
   },
 };
+
+// ---------- Supabase-Modus ----------
+// Ohne lokale Audit-Einträge (sfm, und 'defect' beim Übernehmen einer Meldung); hat die Aktion etwas geändert, folgt die RPC.
+const CLOUD_TYPES = new Set(['sfm', 'defect']);
+type ActFn = (...args: unknown[]) => unknown;
+const SFM_RPC: Partial<Record<keyof typeof actS, (w: ShopfloorWriter, args: unknown[]) => Promise<void>>> = {
+  close: (w, a) => w.close(a[0] as string, a[1] as string),
+  reopen: (w, a) => w.reopen(a[0] as string, a[1] as string),
+  discuss: (w, a) => w.discuss(a[0] as string, a[1] as string, a[2] as string),
+  closeMeeting: (w, a) => {
+    const m = getState().sfmMeetings.find((x) => x.id === a[0]);
+    return m?.summary ? w.closeMeeting(m.id, m.summary) : Promise.resolve();
+  },
+};
+for (const k of Object.keys(actS) as (keyof typeof actS)[]) {
+  const f = actS[k] as unknown as ActFn;
+  const after = SFM_RPC[k];
+  (actS as unknown as Record<string, ActFn>)[k] = (...args: unknown[]) => {
+    const w = shopfloorCloud();
+    if (!w) return f.apply(actS, args);
+    const before = getState();
+    const res = withoutLocalAudit(CLOUD_TYPES, () => f.apply(actS, args));
+    if (after && getState() !== before) background(after(w, args));
+    return res;
+  };
+}
 
 export const todayKey = todayISO;

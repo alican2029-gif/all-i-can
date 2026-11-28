@@ -7,10 +7,11 @@ import type { ListPlan, TemplatePlan } from './industryTemplates';
 import type { ImportOpPayload } from './articleDb';
 import type { AssetPatch } from './assetDb';
 import type { ReviewPatch, RiskPatch } from './riskDb';
+import type { ShopfloorSlices } from './sfmDb';
 import type { MapTemplate } from './mapLogic';
 import type {
   Analysis, Asset, AssetDoc, Defect, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
-  Report8D, Status, StorageLocation, TrainingRecord, TrainingSession,
+  Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
 export interface StammdatenWriter {
@@ -186,5 +187,21 @@ export interface FehlerWriter {
 let fehler: FehlerWriter | null = null;
 export const registerFehlerWriter = (w: FehlerWriter) => { fehler = w; };
 export const fehlerCloud = (): FehlerWriter | null => (fehler?.active() ? fehler : null);
+
+// ---------- Shopfloor-OPL & Meetings (AP 1e, Schritt 4) ----------
+export interface ShopfloorWriter {
+  /** true, wenn der Bereich „shopfloor“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Feldänderungen zwischen zwei Ständen speichern (neue Punkte/Meetings, geänderte Felder) – ohne Schließen, Besprechen, Abschluss */
+  sync(prev: ShopfloorSlices, next: ShopfloorSlices): Promise<void>;
+  close(pointId: string, note: string): Promise<void>;
+  reopen(pointId: string, reason: string): Promise<void>;
+  discuss(meetingId: string, pointId: string, decision: string): Promise<void>;
+  closeMeeting(meetingId: string, summary: NonNullable<SfmMeeting['summary']>): Promise<void>;
+}
+
+let shopfloor: ShopfloorWriter | null = null;
+export const registerShopfloorWriter = (w: ShopfloorWriter) => { shopfloor = w; };
+export const shopfloorCloud = (): ShopfloorWriter | null => (shopfloor?.active() ? shopfloor : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

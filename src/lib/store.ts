@@ -11,7 +11,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { background, fehlerCloud, massnahmenCloud, risikenCloud, type FehlerWriter } from './cloudWrite';
+import { background, fehlerCloud, massnahmenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -92,6 +92,13 @@ function fehlerAct<T>(f: () => T, after?: (w: FehlerWriter, result: T) => Promis
   return result;
 }
 
+/** Aktion eines Supabase-Bereichs ohne lokale Audit-Einträge dieser Typen ausführen (den Eintrag schreibt die Datenbank) */
+export function withoutLocalAudit<T>(types: ReadonlySet<string>, f: () => T): T {
+  const prev = skipAudit;
+  skipAudit = new Set([...(prev ?? []), ...types]);
+  try { return f(); } finally { skipAudit = prev; }
+}
+
 export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | AuditDraft[] = []) {
   const prev = state;
   let next = mut(state);
@@ -101,6 +108,11 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
   if (next.defects !== prev.defects || next.analyses !== prev.analyses || next.reports !== prev.reports) {
     const w = fehlerCloud();
     if (w) background(w.sync({ defects: prev.defects, analyses: prev.analyses, reports: prev.reports }, { defects: next.defects, analyses: next.analyses, reports: next.reports }));
+  }
+  // Bereich „shopfloor“ (AP 1e): Feldänderungen an OPL-Punkten und Meetings (Schließen, Besprechen, Abschluss über RPCs in sfmStore)
+  if (next.sfmPoints !== prev.sfmPoints || next.sfmMeetings !== prev.sfmMeetings) {
+    const w = shopfloorCloud();
+    if (w) background(w.sync({ sfmPoints: prev.sfmPoints, sfmMeetings: prev.sfmMeetings }, { sfmPoints: next.sfmPoints, sfmMeetings: next.sfmMeetings }));
   }
   const who = userName();
   for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType))) {
