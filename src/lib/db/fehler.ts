@@ -1,0 +1,113 @@
+// Bereich „fehler“ (AP 1e, Schritt 3): Fehlermeldungen (inkl. Fotos), Ursachenanalysen (5-Why/Ishikawa) und 8D-Reports aus Supabase.
+// Tabellen und RPCs aus supabase/migrations/*_qualitaet.sql, Mapper in ../defectDb.ts.
+//   Lesen:     defects (Melder nur eigene – RLS), aktive defect_photos, analyses, reports_8d (alle außer Meldern),
+//              Audit-Einträge aus audit_trail_v (entity_type 'defect', 'analysis', '8d').
+//   Schreiben: Feldänderungen über sync() (store.commit vergleicht vorher/nachher, diffFehler); Abläufe über RPCs:
+//              analysis_start, analysis_close_short / _reopen_short, defect_close_direct / defect_reopen, report_create, report_set_status.
+// Setzt den Bereich „massnahmen“ auf Supabase voraus (backends.ts): der kurze Weg prüft am Server die Maßnahmen der Analyse.
+import type { AppState, IshikawaCause, Report8D } from '../../types';
+import { registerFehlerWriter } from '../cloudWrite';
+import type { AuditTrailRow } from '../masterDataDb';
+import { emptyIsNot, reportExtras } from '../migrate';
+import {
+  analysisFromRow, defectFromRow, defectToInsert, diffFehler, fehlerAuditEntry, reportFromRow, reportToRow,
+  type AnalysisRow, type DefectPhotoRow, type DefectRow, type Report8DRow,
+} from '../defectDb';
+import { uuid } from '../util';
+import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
+import { sb } from './client';
+
+const AREA = 'fehler' as const;
+/** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
+const AUDIT_LIMIT = 1200;
+
+/** Foto-IDs je Meldung und Bild (die App kennt nur die Bilder selbst) */
+const photoIds = new Map<string, string>();
+const photoKey = (defectId: string, url: string) => `${defectId}|${url.length}|${url.slice(-64)}`;
+/** In der App entfernte Ishikawa-Ursachen je Analyse (am Server mit removed: true) */
+const hiddenCauses = new Map<string, Record<string, IshikawaCause[]>>();
+
+const reportBase = (): Report8D => ({
+  id: '', nr: '', defectId: '', analysisId: '', createdAt: '', status: 'in_arbeit', d1Leader: '', d1Team: '', d1Partner: '', d2Problem: '', d3Containment: '',
+  d3Customer: '', d4RootCause: '', d6Method: '', d6Result: '', d6Date: '', d7Text: '', d8Text: '', d8Date: '', approvedBy: null, approvedAt: null, ...reportExtras(), isNot: emptyIsNot(),
+});
+
+async function loadFehler(orgId: string): Promise<Partial<AppState>> {
+  const c = sb();
+  const [defects, photos, analyses, reports, audit] = await Promise.all([
+    c.from('defects').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    c.from('defect_photos').select('id, defect_id, data_url, sort_order, created_at').eq('org_id', orgId).eq('active', true).order('sort_order').order('created_at'),
+    c.from('analyses').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    c.from('reports_8d').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
+      .eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['defect', 'analysis', '8d']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
+  ]);
+  for (const r of [defects, photos, analyses, reports, audit]) if (r.error) throw r.error;
+  photoIds.clear(); hiddenCauses.clear();
+  const byDefect = new Map<string, string[]>();
+  for (const p of (photos.data ?? []) as Pick<DefectPhotoRow, 'id' | 'defect_id' | 'data_url'>[]) {
+    byDefect.set(p.defect_id, [...(byDefect.get(p.defect_id) ?? []), p.data_url]);
+    photoIds.set(photoKey(p.defect_id, p.data_url), p.id);
+  }
+  const defectList = ((defects.data ?? []) as DefectRow[]).map((d) => defectFromRow(d, byDefect.get(d.id) ?? []));
+  const analysisList = ((analyses.data ?? []) as AnalysisRow[]).map((r) => { const { a, hidden } = analysisFromRow(r); if (Object.keys(hidden).length) hiddenCauses.set(a.id, hidden); return a; });
+  const reportList = ((reports.data ?? []) as Report8DRow[]).map((r) => reportFromRow(r, reportBase()));
+  const nr = <X extends { id: string; nr: string }>(l: X[]) => { const m = new Map(l.map((x) => [x.id, x.nr])); return (id: string) => m.get(id) ?? ''; };
+  const look = { defectNr: nr(defectList), analysisNr: nr(analysisList), reportNr: nr(reportList) };
+  const entries = ((audit.data ?? []) as AuditTrailRow[]).map((r) => fehlerAuditEntry(r, look)).filter((e): e is NonNullable<typeof e> => !!e).reverse();
+  return { defects: defectList, analyses: analysisList, reports: reportList, serverAudit: { [AREA]: entries } };
+}
+
+registerAdapter({ area: AREA, slices: ['defects', 'analyses', 'reports', 'serverAudit'], load: loadFehler });
+
+// ---------- Schreiben ----------
+const org = (): string => {
+  const o = getActiveOrg();
+  if (!o) throw new Error('Keine Firma gewählt – bitte neu anmelden.');
+  return o;
+};
+/** Update ohne Treffer: Supabase meldet bei fehlendem Recht (RLS) keinen Fehler, sondern ändert einfach nichts */
+const changed = (r: { data: unknown[] | null; error: unknown }) => {
+  if (r.error) throw r.error;
+  if (!r.data?.length) throw new Error('Keine Berechtigung für diese Änderung (oder Eintrag nicht gefunden).');
+};
+const update = async (table: string, id: string, patch: Record<string, unknown>) => changed(await sb().from(table).update(patch).eq('org_id', org()).eq('id', id).select('id'));
+const rpc = async (fn: string, args: Record<string, unknown>) => { const { error } = await sb().rpc(fn, args); if (error) throw error; };
+
+registerFehlerWriter({
+  active: () => backendOf(AREA) === 'supabase',
+
+  sync: (prev, next) => {
+    const ops = diffFehler(prev, next, (id) => hiddenCauses.get(id) ?? {});
+    if (!ops.length) return Promise.resolve();
+    return runQueued(AREA, async () => {
+      const o = org();
+      for (const op of ops) {
+        if (op.kind === 'defect_insert') { const { error } = await sb().from('defects').insert(defectToInsert(op.d, o)); if (error) throw error; }
+        else if (op.kind === 'defect_update') await update('defects', op.id, op.patch);
+        else if (op.kind === 'analysis_update') await update('analyses', op.id, op.patch);
+        else if (op.kind === 'report_update') await update('reports_8d', op.id, op.patch);
+        else {
+          for (const url of op.added) {
+            const id = uuid();
+            const { error } = await sb().from('defect_photos').insert({ id, org_id: o, defect_id: op.defectId, data_url: url, sort_order: Math.max(0, op.all.indexOf(url)) });
+            if (error) throw error;
+            photoIds.set(photoKey(op.defectId, url), id);
+          }
+          for (const url of op.removed) {
+            const id = photoIds.get(photoKey(op.defectId, url));
+            if (id) await update('defect_photos', id, { active: false });
+          }
+        }
+      }
+    });
+  },
+
+  startAnalysis: (defectId, analysisId) => runQueued(AREA, () => rpc('analysis_start', { p_defect: defectId, p_id: analysisId })),
+  closeShort: (analysisId) => runQueued(AREA, () => rpc('analysis_close_short', { p_analysis: analysisId })),
+  reopenShort: (analysisId, reason) => runQueued(AREA, () => rpc('analysis_reopen_short', { p_analysis: analysisId, p_reason: reason.trim() })),
+  closeDirect: (defectId, action, reason) => runQueued(AREA, () => rpc('defect_close_direct', { p_defect: defectId, p_action: action, p_reason: reason.trim() })),
+  reopenDefect: (defectId, reason) => runQueued(AREA, () => rpc('defect_reopen', { p_defect: defectId, p_reason: reason.trim() })),
+  createReport: (analysisId, r) => runQueued(AREA, () => rpc('report_create', { p_analysis: analysisId, p_report: reportToRow(r) })),
+  setReportStatus: (id, to, note) => runQueued(AREA, () => rpc('report_set_status', { p_report: id, p_to: to, p_note: note.trim() })),
+});

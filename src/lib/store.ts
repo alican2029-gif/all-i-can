@@ -11,7 +11,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { background, massnahmenCloud, risikenCloud } from './cloudWrite';
+import { background, fehlerCloud, massnahmenCloud, risikenCloud, type FehlerWriter } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -76,13 +76,34 @@ type AuditDraft = Omit<AuditInput, 'role'>;
 let userName: () => string | null = () => null;
 export const registerUserName = (f: () => string | null) => { userName = f; };
 
+/** Während einer Aktion im Supabase-Modus: lokale Audit-Einträge dieser Typen weglassen – den Eintrag schreibt die Datenbank */
+let skipAudit: Set<string> | null = null;
+const FEHLER_TYPES = new Set(['defect', 'analysis', '8d']);
+/** Aktion des Bereichs „fehler“: im Supabase-Modus ohne lokalen Audit-Eintrag ausführen, danach ggf. die RPC (after) anstoßen */
+function fehlerAct<T>(f: () => T, after?: (w: FehlerWriter, result: T) => Promise<void> | void): T {
+  const w = fehlerCloud();
+  if (!w) return f();
+  const prev = skipAudit;
+  skipAudit = FEHLER_TYPES;
+  let result: T;
+  try { result = f(); } finally { skipAudit = prev; }
+  const p = after?.(w, result);
+  if (p) background(p);
+  return result;
+}
+
 export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | AuditDraft[] = []) {
-  const prevMeasures = state.measures;
+  const prev = state;
   let next = mut(state);
   // Bereich „massnahmen“ auf Supabase (AP 1e): Unterschiede im Bestand measures im Hintergrund speichern – egal welches Modul ihn ändert
-  if (next.measures !== prevMeasures) { const w = massnahmenCloud(); if (w) background(w.sync(prevMeasures, next.measures)); }
+  if (next.measures !== prev.measures) { const w = massnahmenCloud(); if (w) background(w.sync(prev.measures, next.measures)); }
+  // Bereich „fehler“ (AP 1e): Feldänderungen an Meldungen, Analysen und 8D (Status/Freigabe laufen über die RPCs der Aktionen)
+  if (next.defects !== prev.defects || next.analyses !== prev.analyses || next.reports !== prev.reports) {
+    const w = fehlerCloud();
+    if (w) background(w.sync({ defects: prev.defects, analyses: prev.analyses, reports: prev.reports }, { defects: next.defects, analyses: next.analyses, reports: next.reports }));
+  }
   const who = userName();
-  for (const a of Array.isArray(audit) ? audit : [audit]) {
+  for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType))) {
     next = { ...next, audit: appendAudit(next.audit, { ...a, role: next.role, ...(who ? { user: who } : {}) }) };
   }
   state = next;
@@ -168,6 +189,10 @@ const docOf = (m: Pick<Measure, 'refType' | 'refId'>): { nr: string } | undefine
 
 /** Kurzer Weg: Meldung ist erst erledigt, wenn alle Maßnahmen der Analyse erledigt sind */
 function syncShortPath(analysisId: string) {
+  // Supabase: die Meldung folgt am Server den Maßnahmen (Trigger auf measures) – hier nur sofort anzeigen
+  fehlerAct(() => syncShortPathLocal(analysisId));
+}
+function syncShortPathLocal(analysisId: string) {
   const a = state.analyses.find((x) => x.id === analysisId);
   if (!a?.shortClosed) return;
   const d = state.defects.find((x) => x.id === a.defectId);
@@ -224,7 +249,7 @@ export const act = {
     const role = state.role;
     const n = state.counters.defect + 1;
     const rec: Defect = {
-      ...withDefectIds(d), id: uid(), nr: `F-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), reporterRole: role,
+      ...withDefectIds(d), id: uuid(), nr: `F-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), reporterRole: role,
       reporter: state.me ?? (role === 'melder' ? 'M. Probe (Produktion)' : 'A. Beispiel (QM)'), status: 'offen',
     };
     commit((s) => ({ ...s, defects: [rec, ...s.defects], counters: { ...s.counters, defect: n } }), {
@@ -284,7 +309,7 @@ export const act = {
     const d = state.defects.find((x) => x.id === defectId)!;
     const n = state.counters.analysis + 1;
     const a: Analysis = {
-      id: uid(), defectId, nr: `A-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), problem: d.description,
+      id: uuid(), defectId, nr: `A-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), problem: d.description,
       whys: ['', '', '', '', ''], rootCause: '', status: 'offen', reportId: null,
       ishikawa: { Mensch: [], Maschine: [], Methode: [], Material: [], Mitwelt: [], Messung: [], Management: [] },
     };
@@ -361,7 +386,7 @@ export const act = {
     const d = state.defects.find((x) => x.id === a.defectId)!;
     const n = state.counters.report + 1;
     const r: Report8D = {
-      id: uid(), nr: `8D-${year()}-${pad(n)}`, defectId: d.id, analysisId, createdAt: new Date().toISOString(), status: 'in_arbeit',
+      id: uuid(), nr: `8D-${year()}-${pad(n)}`, defectId: d.id, analysisId, createdAt: new Date().toISOString(), status: 'in_arbeit',
       d1Leader: state.role === 'bearbeiter' || state.role === 'leitung' ? 'A. Beispiel (QM)' : '', d1Team: '', d1Partner: '',
       d2Problem: a.problem || d.description,
       d3Containment: d.blocked ? `Betroffene Ware (${d.qty ?? '?'} Stk., ${d.batch}) gesperrt und gekennzeichnet. ` : '',
@@ -736,6 +761,27 @@ export const act = {
     commit((s) => s, { entityType, entityId, ref, text: `KI-Vorschlag geprüft und übernommen: ${text}` });
   },
 };
+
+// ---------- Bereich „fehler“ auf Supabase (AP 1e, Schritt 3) ----------
+// Feldänderungen speichert commit (fehlerCloud().sync). Diese Aktionen laufen ohne lokalen Audit-Eintrag (den schreibt die Datenbank);
+// Status, Abschluss, Freigabe, Analyse- und 8D-Anlage zusätzlich über die passende RPC.
+type ActFn = (...args: unknown[]) => unknown;
+type RpcAfter = (w: FehlerWriter, args: unknown[], result: unknown) => Promise<void> | void;
+const FEHLER_RPC: Partial<Record<string, RpcAfter>> = {
+  closeDefectDirect: (w, a) => w.closeDirect(a[0] as string, a[1] as string, a[2] as string),
+  reopenDefect: (w, a) => w.reopenDefect(a[0] as string, a[1] as string),
+  closeAnalysisShort: (w, a) => w.closeShort(a[0] as string),
+  reopenAnalysisShort: (w, a) => w.reopenShort(a[0] as string, a[1] as string),
+  startAnalysis: (w, a, res) => w.startAnalysis(a[0] as string, (res as Analysis).id),
+  createReport: (w, a, res) => w.createReport(a[0] as string, res as Report8D),
+  setReportStatus: (w, a) => w.setReportStatus(a[0] as string, a[1] as Status, (a[2] as string | undefined) ?? ''),
+};
+for (const k of ['addDefect', 'updateDefect', 'closeDefectDirect', 'reopenDefect', 'closeAnalysisShort', 'reopenAnalysisShort', 'startAnalysis', 'updateAnalysis',
+                 'updateCause', 'addCause', 'removeCause', 'toggleLikely', 'createReport', 'updateReport', 'setReportStatus'] as const) {
+  const f = act[k] as unknown as ActFn;
+  const after = FEHLER_RPC[k];
+  (act as unknown as Record<string, ActFn>)[k] = (...args: unknown[]) => fehlerAct(() => f.apply(act, args), after ? (w, res) => after(w, args, res) : undefined);
+}
 
 // ---- Selektoren / Ableitungen ----------------------------------------------------------
 /** Inhalts-Prüfsumme einer FMEA (ohne Versionen/Bestätigungen/Zeitstempel) */

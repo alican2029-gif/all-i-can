@@ -9,8 +9,8 @@ import type { AssetPatch } from './assetDb';
 import type { ReviewPatch, RiskPatch } from './riskDb';
 import type { MapTemplate } from './mapLogic';
 import type {
-  Asset, AssetDoc, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
-  StorageLocation, TrainingRecord, TrainingSession,
+  Analysis, Asset, AssetDoc, Defect, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
+  Report8D, Status, StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
 export interface StammdatenWriter {
@@ -166,5 +166,25 @@ export interface MassnahmenWriter {
 let massnahmen: MassnahmenWriter | null = null;
 export const registerMassnahmenWriter = (w: MassnahmenWriter) => { massnahmen = w; };
 export const massnahmenCloud = (): MassnahmenWriter | null => (massnahmen?.active() ? massnahmen : null);
+
+// ---------- Fehlermeldungen, Analysen & 8D (AP 1e, Schritt 3) ----------
+export interface FehlerSlices { defects: Defect[]; analyses: Analysis[]; reports: Report8D[] }
+export interface FehlerWriter {
+  /** true, wenn der Bereich „fehler“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Feldänderungen zwischen zwei Ständen speichern (neue Meldung inkl. Fotos, geänderte Felder) – ohne Status/Abschluss/Freigabe */
+  sync(prev: FehlerSlices, next: FehlerSlices): Promise<void>;
+  startAnalysis(defectId: string, analysisId: string): Promise<void>;
+  closeShort(analysisId: string): Promise<void>;
+  reopenShort(analysisId: string, reason: string): Promise<void>;
+  closeDirect(defectId: string, action: string, reason: string): Promise<void>;
+  reopenDefect(defectId: string, reason: string): Promise<void>;
+  createReport(analysisId: string, r: Report8D): Promise<void>;
+  setReportStatus(id: string, to: Status, note: string): Promise<void>;
+}
+
+let fehler: FehlerWriter | null = null;
+export const registerFehlerWriter = (w: FehlerWriter) => { fehler = w; };
+export const fehlerCloud = (): FehlerWriter | null => (fehler?.active() ? fehler : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };
