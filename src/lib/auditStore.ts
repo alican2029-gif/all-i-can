@@ -6,6 +6,7 @@ import { processQuestions, productQuestions, systemQuestions } from './auditCata
 import { findingDraft, reportBlockers, score } from './auditLogic';
 import { clip, sha256, uid, uuid } from './util';
 import { toast } from './toast';
+import { auditsCloud, background } from './cloudWrite';
 
 const year = () => new Date().getFullYear();
 const pad = (n: number) => String(n).padStart(3, '0');
@@ -27,7 +28,7 @@ export const actA = {
     const n = (s0.counters.qaudit ?? 0) + 1;
     const questions = p.kind === 'system' ? systemQuestions(p.chapters, p.areas) : p.kind === 'prozess' ? processQuestions() : p.kind === 'produkt' ? productQuestions() : (p.chapters.length ? systemQuestions(p.chapters) : []);
     const a: QAudit = {
-      id: uid(), nr: `AU-${year()}-${pad(n)}`, kind: p.kind, externType: p.externType, body: p.body, title: p.title.trim(), scope: p.process ?? p.productGroup ?? '',
+      id: uuid(), nr: `AU-${year()}-${pad(n)}`, kind: p.kind, externType: p.externType, body: p.body, title: p.title.trim(), scope: p.process ?? p.productGroup ?? '',
       chapters: p.chapters, processId: p.processId ?? undefined, process: p.process, productGroup: p.productGroup, article: p.article, sample: p.sample ?? null, date: p.date, lead: p.lead.trim(), team: p.team.trim(), auditee: p.auditee.trim(),
       createdAt: new Date().toISOString(), status: 'geplant', questions, answers: {}, findings: [], summary: '', strengths: '', releasedBy: '', releasedAt: '', hash: '',
     };
@@ -55,6 +56,8 @@ export const actA = {
     const a = get(id);
     if (!a || a.status !== 'geplant') return;
     commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => ({ ...x, status: 'durchfuehrung' })) }), log(a, `Status: ${AUDIT_STATUS_LABEL.geplant} → ${AUDIT_STATUS_LABEL.durchfuehrung}`));
+    const w = auditsCloud();
+    if (w) background(w.setStatus(id, 'start'));
   },
 
   /** Bewertung einer Frage. Abweichung/VP erzeugt automatisch einen Feststellungs-Entwurf (keine Doppelerfassung). */
@@ -74,7 +77,7 @@ export const actA = {
     const fk: FindingKind | null = next.rating === 'haupt' ? 'haupt' : next.rating === 'neben' ? 'neben' : next.rating === 'vp' ? 'vp' : null;
     const ex = findings.find((f) => f.qid === qid);
     if (fk && !ex) {
-      findings = [...findings, { id: uid(), nr: fnr(a), qid, ref: q.ref, kind: fk, text: findingDraft(q, next), cause: '', measure: '', owner: '', due: '', measureId: null, defectClass: a.kind === 'produkt' && fk !== 'vp' ? (fk === 'haupt' ? 'A' : 'B') : '', effective: '', closedAt: null }];
+      findings = [...findings, { id: uuid(), nr: fnr(a), qid, ref: q.ref, kind: fk, text: findingDraft(q, next), cause: '', measure: '', owner: '', due: '', measureId: null, defectClass: a.kind === 'produkt' && fk !== 'vp' ? (fk === 'haupt' ? 'A' : 'B') : '', effective: '', closedAt: null }];
       lines.push(`${q.ref}: ${FINDING_LABEL[fk]} als Feststellung angelegt`);
     } else if (fk && ex && ex.kind !== fk && !ex.measureId) {
       findings = findings.map((f) => (f.id === ex.id ? { ...f, kind: fk } : f));
@@ -88,7 +91,7 @@ export const actA = {
   addFinding(id: string, kind: FindingKind, ref: string, text: string) {
     const a = get(id);
     if (!a || a.status === 'abgeschlossen' || !text.trim()) return;
-    const f: AuditFinding = { id: uid(), nr: fnr(a), qid: null, ref: ref.trim() || '–', kind, text: text.trim(), cause: '', measure: '', owner: '', due: '', measureId: null, defectClass: '', effective: '', closedAt: null };
+    const f: AuditFinding = { id: uuid(), nr: fnr(a), qid: null, ref: ref.trim() || '–', kind, text: text.trim(), cause: '', measure: '', owner: '', due: '', measureId: null, defectClass: '', effective: '', closedAt: null };
     commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => ({ ...x, findings: [...x.findings, f] })) }), log(a, `${FINDING_LABEL[kind]} ${f.nr} (${f.ref}) erfasst: ${show(f.text)}`));
   },
 
@@ -143,6 +146,8 @@ export const actA = {
     const b = reportBlockers(a);
     if (b.length) { toast('Bericht noch nicht vollständig: ' + b[0] + (b.length > 1 ? ` (+${b.length - 1})` : ''), 'warn'); return false; }
     commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => ({ ...x, status: 'bericht' })) }), log(a, `Status: ${AUDIT_STATUS_LABEL[a.status]} → ${AUDIT_STATUS_LABEL.bericht} (Bericht zur Freigabe eingereicht)`));
+    const w = auditsCloud();
+    if (w) background(w.setStatus(id, 'submit'));
     return true;
   },
 
@@ -150,6 +155,8 @@ export const actA = {
     const a = get(id);
     if (!a || a.status !== 'bericht' || !reason.trim()) return;
     commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => ({ ...x, status: 'durchfuehrung' })) }), log(a, `Bericht zurück an Auditor – ${show(reason)}`));
+    const w = auditsCloud();
+    if (w) background(w.setStatus(id, 'back', reason.trim()));
   },
 
   release(id: string) {
@@ -159,14 +166,18 @@ export const actA = {
     const sc = score(a);
     const releasedAt = new Date().toISOString();
     const releasedBy = me();
-    const hash = sha256(JSON.stringify({ nr: a.nr, kind: a.kind, date: a.date, lead: a.lead, questions: a.questions.map((q) => [q.ref, q.text]), answers: a.answers, findings: a.findings.map((f) => [f.nr, f.kind, f.text, f.measure, f.owner, f.due]), summary: a.summary, releasedAt, releasedBy }));
+    const content = { nr: a.nr, kind: a.kind, date: a.date, lead: a.lead, questions: a.questions.map((q) => [q.ref, q.text]), answers: a.answers, findings: a.findings.map((f) => [f.nr, f.kind, f.text, f.measure, f.owner, f.due]), summary: a.summary };
+    const hash = sha256(JSON.stringify({ ...content, releasedAt, releasedBy }));
+    // Supabase: Inhalt ohne Zeit und Name an den Server – der hängt releasedAt/releasedBy an und rechnet dasselbe Siegel
+    const w = auditsCloud();
+    if (w) background(w.release(id, JSON.stringify(content), `Erfüllungsgrad ${sc.pct ?? '–'} %, ${sc.haupt} Haupt-, ${sc.neben} Nebenabweichungen, ${sc.vp} Verbesserungspotenziale`));
     commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => ({ ...x, status: 'abgeschlossen', releasedAt, releasedBy, hash })) }),
       log(a, `FREIGEGEBEN durch ${releasedBy} – Erfüllungsgrad ${sc.pct ?? '–'} %, ${sc.haupt} Haupt-, ${sc.neben} Nebenabweichungen, ${sc.vp} Verbesserungspotenziale · SHA-256 ${hash.slice(0, 16)}…`));
   },
 
   // ---------- Termine ----------
   addEvent(e: Omit<AuditEvent, 'id' | 'done'>) {
-    const rec: AuditEvent = { ...e, id: uid(), done: false };
+    const rec: AuditEvent = { ...e, id: uuid(), done: false };
     commit((s) => ({ ...s, auditEvents: [...s.auditEvents, rec] }), { entityType: 'qaudit', entityId: 'termine', ref: 'Termine', text: `Termin angelegt: ${EVENT_LABEL[rec.type]} – ${show(rec.title)} am ${rec.date}${rec.owner ? `, verantwortlich ${rec.owner}` : ''}` });
   },
   toggleEvent(eid: string) {

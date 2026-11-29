@@ -1,0 +1,184 @@
+// Supabase-Typen für Audits & Termine (passend zu supabase/migrations/*_audits_projekte.sql, Tabellen audits, audit_answers,
+// audit_findings, audit_events) + Umwandlung Zeile ⇄ App.
+// Schreiben: Die Aktionen in auditStore.ts (actA.create, answer, addFinding …) ändern den Bestand wie bisher; im Supabase-Modus
+// vergleicht store.commit vorher/nachher (diffAudits) und speichert die Unterschiede. Status (Start, Einreichen, Zurück) und Freigabe
+// ändern nur die RPCs qaudit_set_status / qaudit_release. Nummern (AU-, Feststellungen -Fnn), Namen und Zeitpunkte setzt der Server.
+// Entfernte Feststellungen werden am Server als entfernt markiert (nie gelöscht) und nicht mehr geladen.
+import { EVENT_LABEL, FINDING_LABEL, RATING_LABEL, type AuditAnswer, type AuditEntry, type AuditEvent, type AuditFinding, type QAudit } from '../types';
+import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
+import { clip } from './util';
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Actor = { created_at: string; created_by: string; updated_at: string; updated_by: string };
+
+export interface AuditRow extends Actor {
+  id: string; org_id: string; nr: string; kind: QAudit['kind']; extern_type: QAudit['externType'] | null; body: string; title: string; scope: string;
+  chapters: string[]; process_id: string | null; process: string; product_group: string; article: string; sample: number | null; audit_date: string;
+  lead: string; team: string; auditee: string; status: QAudit['status']; questions: QAudit['questions']; summary: string; strengths: string;
+  released_by: string; released_at: string; hash: string; active: boolean;
+}
+export interface AuditAnswerRow extends Actor { id: string; org_id: string; audit_id: string; qid: string; rating: AuditAnswer['rating']; evidence: string; note: string }
+export interface AuditFindingRow extends Actor {
+  id: string; org_id: string; audit_id: string; nr: string; qid: string | null; ref: string; kind: AuditFinding['kind']; text: string; cause: string;
+  measure: string; owner: string; due: string | null; measure_id: string | null; defect_class: NonNullable<AuditFinding['defectClass']>; effective: string;
+  closed_at: string | null; removed: boolean;
+}
+export interface AuditEventRow extends Actor {
+  id: string; org_id: string; type: AuditEvent['type']; title: string; event_date: string; owner: string; note: string; report_id: string | null;
+  audit_id: string | null; done: boolean; active: boolean;
+}
+export interface AuditSlices { audits: QAudit[]; auditEvents: AuditEvent[] }
+
+// ---------- Zeile → App ----------
+export const findingFromRow = (r: AuditFindingRow): AuditFinding => ({
+  id: r.id, nr: r.nr, qid: r.qid, ref: r.ref, kind: r.kind, text: r.text, cause: r.cause, measure: r.measure, owner: r.owner, due: r.due ?? '',
+  measureId: r.measure_id, defectClass: r.defect_class, effective: r.effective, closedAt: r.closed_at,
+});
+export const auditFromRow = (r: AuditRow, answers: AuditAnswerRow[], findings: AuditFindingRow[]): QAudit => ({
+  id: r.id, nr: r.nr, kind: r.kind, ...(r.extern_type ? { externType: r.extern_type } : {}), ...(r.body ? { body: r.body } : {}), title: r.title, scope: r.scope,
+  chapters: r.chapters ?? [], processId: r.process_id, ...(r.process ? { process: r.process } : {}), ...(r.product_group ? { productGroup: r.product_group } : {}),
+  ...(r.article ? { article: r.article } : {}), sample: r.sample, date: r.audit_date, lead: r.lead, team: r.team, auditee: r.auditee, createdAt: r.created_at,
+  status: r.status, questions: r.questions ?? [], summary: r.summary, strengths: r.strengths, releasedBy: r.released_by, releasedAt: r.released_at, hash: r.hash,
+  answers: Object.fromEntries(answers.map((a) => [a.qid, { rating: a.rating, evidence: a.evidence, note: a.note }])),
+  findings: findings.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(findingFromRow),
+});
+export const eventFromRow = (r: AuditEventRow): AuditEvent => ({
+  id: r.id, type: r.type, title: r.title, date: r.event_date, owner: r.owner, note: r.note, reportId: r.report_id, auditId: r.audit_id, done: r.done,
+});
+
+// ---------- App → Zeile ----------
+const d = (v: string | undefined | null) => (v ? v.slice(0, 10) : null);
+const auditCols = (a: QAudit) => ({
+  title: a.title, scope: a.scope ?? '', chapters: a.chapters ?? [], process: a.process ?? '', product_group: a.productGroup ?? '', article: a.article ?? '',
+  sample: a.sample ?? null, audit_date: d(a.date), lead: a.lead, team: a.team, auditee: a.auditee, body: a.body ?? '', questions: a.questions,
+  summary: a.summary, strengths: a.strengths,
+});
+const answerCols = (x: AuditAnswer) => ({ rating: x.rating, evidence: x.evidence, note: x.note });
+const findingCols = (f: AuditFinding) => ({
+  qid: f.qid, ref: f.ref, kind: f.kind, text: f.text, cause: f.cause, measure: f.measure, owner: f.owner, due: d(f.due),
+  measure_id: f.measureId && UUID.test(f.measureId) ? f.measureId : null, defect_class: f.defectClass ?? '', effective: f.effective,
+  // geschlossen wird mit dem Zeitpunkt des Servers – die App meldet nur „jetzt geschlossen“
+  ...(f.closedAt ? { closed_at: f.closedAt } : {}),
+});
+const eventCols = (e: AuditEvent) => ({
+  title: e.title, event_date: d(e.date), owner: e.owner, note: e.note, report_id: e.reportId ?? null, audit_id: e.auditId && UUID.test(e.auditId) ? e.auditId : null, done: e.done,
+});
+
+function patchOf<T extends Record<string, unknown>>(a: T, b: T): Partial<T> {
+  const p: Partial<T> = {};
+  (Object.keys(b) as (keyof T)[]).forEach((k) => { if (JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null)) p[k] = b[k]; });
+  return p;
+}
+
+type Table = 'audits' | 'audit_answers' | 'audit_findings' | 'audit_events';
+export type AuditOp =
+  | { kind: 'insert'; table: Table; rows: Record<string, unknown>[] }
+  | { kind: 'update'; table: Table; match: Record<string, string>; patch: Record<string, unknown> };
+
+/** Unterschiede zwischen zwei Ständen → Schreibschritte (Audits → Bewertungen/Feststellungen → Termine) */
+export function diffAudits(prev: AuditSlices, next: AuditSlices, orgId: string, newId: () => string): AuditOp[] {
+  const heads: AuditOp[] = [];
+  const kids: AuditOp[] = [];
+  const upd: AuditOp[] = [];
+  if (prev.audits !== next.audits) {
+    const old = new Map(prev.audits.map((a) => [a.id, a]));
+    const freshAudits: Record<string, unknown>[] = [];
+    const freshAnswers: Record<string, unknown>[] = [];
+    const freshFindings: Record<string, unknown>[] = [];
+    for (const a of next.audits) {
+      if (!UUID.test(a.id)) continue;
+      const o = old.get(a.id);
+      if (o === a) continue;
+      if (!o) {
+        freshAudits.push({ id: a.id, org_id: orgId, nr: '', kind: a.kind, extern_type: a.externType ?? null, process_id: a.processId && UUID.test(a.processId) ? a.processId : null, ...auditCols(a) });
+      } else {
+        const p = patchOf(auditCols(o), auditCols(a));
+        if (Object.keys(p).length) upd.push({ kind: 'update', table: 'audits', match: { id: a.id }, patch: p });
+      }
+      // Bewertungen je Frage
+      Object.entries(a.answers).forEach(([qid, x]) => {
+        const ox = o?.answers[qid];
+        if (!ox) freshAnswers.push({ id: newId(), org_id: orgId, audit_id: a.id, qid, ...answerCols(x) });
+        else {
+          const p = patchOf(answerCols(ox), answerCols(x));
+          if (Object.keys(p).length) upd.push({ kind: 'update', table: 'audit_answers', match: { audit_id: a.id, qid }, patch: p });
+        }
+      });
+      // Feststellungen
+      const of = new Map((o?.findings ?? []).map((f) => [f.id, f]));
+      for (const f of a.findings) {
+        if (!UUID.test(f.id)) continue;
+        const ofx = of.get(f.id);
+        if (!ofx) { freshFindings.push({ id: f.id, org_id: orgId, audit_id: a.id, nr: '', ...findingCols(f), closed_at: null, effective: '' }); continue; }
+        const p = patchOf(findingCols(ofx), findingCols(f));
+        if (Object.keys(p).length) upd.push({ kind: 'update', table: 'audit_findings', match: { id: f.id }, patch: p });
+      }
+      const still = new Set(a.findings.map((f) => f.id));
+      (o?.findings ?? []).filter((f) => !still.has(f.id) && UUID.test(f.id)).forEach((f) => upd.push({ kind: 'update', table: 'audit_findings', match: { id: f.id }, patch: { removed: true } }));
+    }
+    if (freshAudits.length) heads.push({ kind: 'insert', table: 'audits', rows: freshAudits });
+    if (freshAnswers.length) kids.push({ kind: 'insert', table: 'audit_answers', rows: freshAnswers });
+    if (freshFindings.length) kids.push({ kind: 'insert', table: 'audit_findings', rows: freshFindings });
+  }
+  if (prev.auditEvents !== next.auditEvents) {
+    const old = new Map(prev.auditEvents.map((e) => [e.id, e]));
+    const fresh: Record<string, unknown>[] = [];
+    for (const e of next.auditEvents) {
+      if (!UUID.test(e.id)) continue;
+      const o = old.get(e.id);
+      if (!o) { fresh.push({ id: e.id, org_id: orgId, type: e.type, ...eventCols(e) }); continue; }
+      const p = patchOf(eventCols(o), eventCols(e));
+      if (Object.keys(p).length) upd.push({ kind: 'update', table: 'audit_events', match: { id: e.id }, patch: p });
+    }
+    if (fresh.length) kids.push({ kind: 'insert', table: 'audit_events', rows: fresh });
+  }
+  return [...heads, ...kids, ...upd];
+}
+
+// ---------- Audit-Trail aus audit_log (AP 1h) ----------
+type Change = { old?: unknown; new?: unknown };
+const LABEL: Record<string, string> = {
+  title: 'Titel', audit_date: 'Termin', lead: 'Leitender Auditor', team: 'Auditteam', auditee: 'Auditierte / Ansprechpartner', summary: 'Zusammenfassung',
+  strengths: 'Stärken', sample: 'Stichprobe', article: 'Artikel', body: 'Zertifizierer / Kunde', questions: 'Fragen', chapters: 'Kapitel', scope: 'Umfang',
+  process: 'Prozess', process_id: 'Prozess', product_group: 'Produktgruppe', rating: 'Bewertung', evidence: 'Nachweis', note: 'Notiz', ref: 'Bezug', kind: 'Art',
+  text: 'Feststellung', cause: 'Ursache', measure: 'Maßnahme', owner: 'Verantwortlich', due: 'Frist', measure_id: 'Maßnahme im Cockpit', defect_class: 'Fehlerklasse',
+  effective: 'Wirksamkeit', closed_at: 'geschlossen', event_date: 'Datum', done: 'erledigt', report_id: '8D-Report', audit_id: 'Audit', active: 'aktiv',
+};
+const q = (v: unknown) => (typeof v === 'boolean' ? (v ? 'ja' : 'nein') : v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
+const SCALAR = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+const rating = (v: unknown) => (v ? RATING_LABEL[v as keyof typeof RATING_LABEL] ?? String(v) : '(offen)');
+const STATUS: Record<string, string> = { geplant: 'Geplant', durchfuehrung: 'In Durchführung', bericht: 'Bericht in Prüfung', abgeschlossen: 'Abgeschlossen & freigegeben' };
+
+/** Audit-Einträge für die Ansicht – Typ 'qaudit', ID = Audit bzw. 'termine' (wie bisher lokal). qref: Frage-ID → Bezug (z. B. „7.2“) */
+export function qauditAuditEntry(r: AuditTrailRow, qref: (auditId: string, qid: string) => string): AuditEntry | null {
+  if (r.entity_type !== 'qaudit') return null;
+  const ch = (r.changes ?? {}) as unknown as Record<string, Change> & { _t?: string; _label?: string };
+  const base = { id: `al-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, hash: r.hash, entityType: 'qaudit' as const, entityId: r.entity_id, ref: r.ref ?? '' };
+  const t = ch._t as string | undefined;
+  const label = String(ch._label ?? '');
+  const fields = Object.keys(ch).filter((k) => !k.startsWith('_'));
+  const list = (skip: string[] = []) => fields.filter((k) => !skip.includes(k)).map((k) => (SCALAR(ch[k].new) ? `${LABEL[k] ?? k}: ${k === 'rating' ? rating(ch[k].new) : q(ch[k].new)}` : `${LABEL[k] ?? k} geändert`)).join(', ');
+  if (t === 'audit_answers') {
+    const ref = qref(r.entity_id, label) || label;
+    if (r.action === 'insert') return { ...base, text: `${ref}: Bewertung ${rating(ch.rating?.new)}${ch.evidence?.new ? ` · Nachweis ${q(ch.evidence.new)}` : ''}` };
+    return { ...base, text: `${ref}: ${list()}` };
+  }
+  if (t === 'audit_findings') {
+    if (r.action === 'insert') return { ...base, text: `${FINDING_LABEL[ch.kind?.new as keyof typeof FINDING_LABEL] ?? 'Feststellung'} ${label} (${String(ch.ref?.new ?? '–')}) erfasst: ${q(ch.text?.new)}` };
+    if (fields.length === 1 && fields[0] === 'removed') return { ...base, text: `Feststellung ${label} entfernt` };
+    if ('closed_at' in ch && ch.closed_at.new) return { ...base, text: `${label} geschlossen – Wirksamkeit: ${q(ch.effective?.new)}` };
+    return { ...base, text: `${label} ${list()}` };
+  }
+  if (t === 'audit_events') {
+    if (r.action === 'insert') return { ...base, text: `Termin angelegt: ${EVENT_LABEL[ch.type?.new as keyof typeof EVENT_LABEL] ?? 'Termin'} – ${q(label)} am ${String(ch.event_date?.new ?? '')}` };
+    if (fields.length === 1 && fields[0] === 'done') return { ...base, text: `Termin ${q(label)} ${ch.done.new ? 'erledigt' : 'wieder offen'}` };
+    return { ...base, text: `Termin ${q(label)}: ${list()}` };
+  }
+  // Kopfdaten (audit_row) bzw. Einträge der RPCs (Text vom Server)
+  if (r.action === 'insert') return { ...base, text: `Audit geplant für ${String(ch.audit_date?.new ?? '')} – Auditor ${String(ch.lead?.new || '–')}: ${q(ch.title?.new)}` };
+  if (r.text.startsWith('Status: ') && 'status' in ch && fields.length <= 1 && !r.text.includes('eingereicht')) {
+    return { ...base, text: `Status: ${STATUS[String(ch.status.old)] ?? '–'} → ${STATUS[String(ch.status.new)] ?? '–'}` };
+  }
+  if (r.text.startsWith('Geändert: ')) return { ...base, text: list(['status']) || r.text };
+  return { ...base, text: r.text };
+}

@@ -3,7 +3,8 @@ import { PROJ_TYPE_LABEL, REQ_KIND_LABEL, VERIFY_LABEL, type FmeaFunction, type 
 import { act, commit, getState } from './store';
 import { me } from './pruefStore';
 import { CRIT_DEFAULT, PHASES, gateChecks, lastPhase, planTemplate } from './projectLogic';
-import { clip, sha256, uid } from './util';
+import { clip, sha256, uid, uuid } from './util';
+import { background, projekteCloud } from './cloudWrite';
 import { toast } from './toast';
 
 const year = () => new Date().getFullYear();
@@ -31,7 +32,7 @@ export const actP = {
     const s0 = getState();
     const k = (s0.counters.projekt ?? 0) + 1;
     const p: Project = {
-      id: uid(), nr: `PJ-${year()}-${pad(k)}`, cls: n.cls, type: n.type, title: n.title.trim(), customer: n.customer, product: n.product, reason: n.reason, goal: n.goal, scope: '', outScope: '', kpis: '',
+      id: uuid(), nr: `PJ-${year()}-${pad(k)}`, cls: n.cls, type: n.type, title: n.title.trim(), customer: n.customer, product: n.product, reason: n.reason, goal: n.goal, scope: '', outScope: '', kpis: '',
       sponsor: n.sponsor, lead: n.lead, team: '', start: n.start, end: n.end, budget: n.budget, costActual: null, status: 'aktiv', phase: 0, gates: [], createdAt: new Date().toISOString(),
       criteria: n.cls === 'A' ? CRIT_DEFAULT(n.type) : [], competitors: n.cls === 'A' ? [{ id: uid(), name: 'Eigenes Produkt (Ist)', product: n.product || 'aktueller Stand', own: true, note: '' }] : [], scores: {}, benchSummary: '',
       sota: [], sotaSummary: '', patentSearch: { terms: '', ipc: '', databases: [], from: '', date: '', by: '', conclusion: '', conclusionNote: '' }, patents: [],
@@ -64,7 +65,7 @@ export const actP = {
       commit((s) => ({ ...s, projects: setIn(s.projects, id, (x) => ({ ...x, [key]: (x[key] as unknown as { id: string }[]).map((y) => (y.id === ex.id ? { ...y, ...item } : y)) })) }), lines.map((t) => log(p, t)));
     } else {
       const nr = key === 'reqs' ? `LH-${pad(p.reqs.length + 1)}` : key === 'tasks' ? `AP-${pad(p.tasks.length + 1)}` : undefined;
-      const rec = { ...item, id: uid(), ...(nr ? { nr } : {}) } as Record<string, unknown>;
+      const rec = { ...item, id: uuid(), ...(nr ? { nr } : {}) } as Record<string, unknown>;
       commit((s) => ({ ...s, projects: setIn(s.projects, id, (x) => ({ ...x, [key]: [...(x[key] as unknown as object[]), rec] })) }), log(p, `${LIST_NAME[key]} hinzugefügt: ${show(label(rec))}`));
     }
   },
@@ -108,6 +109,9 @@ export const actP = {
     if (!reqs.length) return;
     const at = new Date().toISOString(), by = me();
     const hash = sha256(JSON.stringify({ nr: p.nr, which, reqs, at, by }));
+    // Supabase: Anforderungen an den Server – Revision, Zeit, Name und Siegel (gleiche Formel) setzt er
+    const w = projekteCloud();
+    if (w) background(w.release(id, which, JSON.stringify(reqs)));
     const prevRev = getState().audit.filter((e) => e.entityId === id && e.text.startsWith(which === 'lh' ? 'Lastenheft freigegeben' : 'Pflichtenheft freigegeben')).length;
     commit((s) => ({ ...s, projects: setIn(s.projects, id, (x) => ({ ...x, [which]: { by, at, hash, rev: prevRev + 1 } })) }), log(p, `${which === 'lh' ? 'Lastenheft' : 'Pflichtenheft'} freigegeben (Rev. ${prevRev + 1}) durch ${by} – ${p.reqs.length} Anforderungen · SHA-256 ${hash.slice(0, 16)}…`));
   },
@@ -116,6 +120,8 @@ export const actP = {
     const p = get(id);
     if (!p || !p[which] || reason.trim().length < 5) return;
     commit((s) => ({ ...s, projects: setIn(s.projects, id, (x) => ({ ...x, [which]: null, ...(which === 'lh' ? { ph: null } : {}) })) }), log(p, `${which === 'lh' ? 'Lastenheft (und damit Pflichtenheft)' : 'Pflichtenheft'} zur Überarbeitung geöffnet – Grund: ${show(reason)}`));
+    const w = projekteCloud();
+    if (w) background(w.revise(id, which, reason.trim()));
   },
 
   passGate(id: string, note: string): boolean {
@@ -128,6 +134,8 @@ export const actP = {
     const g = { phase: p.phase, passedAt: new Date().toISOString(), passedBy: me(), note: note.trim() };
     commit((s) => ({ ...s, projects: setIn(s.projects, id, (x) => ({ ...x, gates: [...x.gates, g], phase: last ? x.phase : x.phase + 1, status: last ? 'abgeschlossen' : x.status })) }),
       log(p, last ? `Projekt abgeschlossen – Abschluss-Gate durch ${g.passedBy}${g.note ? `: ${show(g.note)}` : ''}` : `Gate ${p.phase + 1} bestanden: ${PHASES[p.cls][p.phase].name} → ${PHASES[p.cls][p.phase + 1].name} (Entscheidung ${g.passedBy}${g.note ? `: ${g.note}` : ''})`));
+    const w = projekteCloud();
+    if (w) background(w.passGate(id, g.note));
     return true;
   },
 
@@ -136,10 +144,10 @@ export const actP = {
     const p = get(id);
     if (!p) return;
     const t = planTemplate(p);
-    const ms = t.milestones.filter((m) => !p.milestones.some((x) => x.name === m.name)).map((m) => ({ ...m, id: uid(), doneAt: m.gate !== null && m.gate < p.phase ? (p.gates.find((g) => g.phase === m.gate)?.passedAt ?? new Date().toISOString()) : null }));
+    const ms = t.milestones.filter((m) => !p.milestones.some((x) => x.name === m.name)).map((m) => ({ ...m, id: uuid(), doneAt: m.gate !== null && m.gate < p.phase ? (p.gates.find((g) => g.phase === m.gate)?.passedAt ?? new Date().toISOString()) : null }));
     const allMs = [...p.milestones, ...ms];
     let n = p.tasks.length;
-    const tasks = t.tasks.filter((x) => !p.tasks.some((y) => y.title === x.title)).map(({ ms: mi, ...x }) => ({ ...x, ...(x.phase < p.phase ? { doneAt: new Date().toISOString(), progress: 100 } : {}), id: uid(), nr: `AP-${pad(++n)}`, dependsOn: [] as string[], milestoneId: allMs.find((m) => m.name === t.milestones[mi]?.name)?.id ?? null }));
+    const tasks = t.tasks.filter((x) => !p.tasks.some((y) => y.title === x.title)).map(({ ms: mi, ...x }) => ({ ...x, ...(x.phase < p.phase ? { doneAt: new Date().toISOString(), progress: 100 } : {}), id: uuid(), nr: `AP-${pad(++n)}`, dependsOn: [] as string[], milestoneId: allMs.find((m) => m.name === t.milestones[mi]?.name)?.id ?? null }));
     // Vorgänger: das zuletzt endende Paket, das vor dem Start fertig ist
     tasks.forEach((x, i) => { const pre = tasks.slice(0, i).filter((y) => y.end <= x.start).sort((a, b) => b.end.localeCompare(a.end))[0]; if (pre) x.dependsOn = [pre.id]; });
     commit((s) => ({ ...s, projects: setIn(s.projects, id, (x) => ({ ...x, milestones: [...x.milestones, ...ms], tasks: [...x.tasks, ...tasks] })) }), log(p, `Projektplan aus Vorlage übernommen (KI-Vorschlag geprüft): ${ms.length} Meilensteine, ${tasks.length} Arbeitspakete`));

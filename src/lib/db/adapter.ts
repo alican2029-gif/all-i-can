@@ -77,6 +77,8 @@ export async function reloadArea(area: DataArea): Promise<void> {
 
 // ---------- Schreiben: je Bereich nacheinander ----------
 const queues = new Map<DataArea, Promise<unknown>>();
+/** Laufende Schreibvorgänge eines anderen Bereichs abwarten (z. B. Verweis auf einen gerade angelegten Datensatz) */
+export const queueOf = (area: DataArea): Promise<unknown> => queues.get(area) ?? Promise.resolve();
 
 /**
  * Führt eine Schreib-Aktion für einen Bereich aus – nach allen vorher gestarteten desselben Bereichs.

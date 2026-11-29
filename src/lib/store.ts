@@ -11,7 +11,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { background, fehlerCloud, fmeaCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
+import { auditsCloud, background, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -136,8 +136,17 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
   const pw = paretoCloud();
   const paretoChanged = next.paretoSheets !== prev.paretoSheets || next.deliveries !== prev.deliveries || next.paretoReleases !== prev.paretoReleases;
   if (pw && next.paretoSheets !== prev.paretoSheets) background(pw.syncSheets(prev.paretoSheets, next.paretoSheets));
+  // Bereich „audits“ (AP 1h): Audits, Bewertungen, Feststellungen, Termine (Status und Freigabe über RPCs in auditStore)
+  const aw = auditsCloud();
+  const auditsChanged = next.audits !== prev.audits || next.auditEvents !== prev.auditEvents;
+  if (aw && auditsChanged) background(aw.sync({ audits: prev.audits, auditEvents: prev.auditEvents }, { audits: next.audits, auditEvents: next.auditEvents }));
+  // Bereich „projekte“ (AP 1h): Projekte mit Anforderungen, Meilensteinen, Arbeitspaketen (Gates und Heft-Freigaben über RPCs in projectStore)
+  const jw = projekteCloud();
+  const projectsChanged = next.projects !== prev.projects;
+  if (jw && projectsChanged) background(jw.sync(prev.projects, next.projects));
   // Den Audit-Eintrag geänderter Supabase-Daten schreibt die Datenbank – lokal nur noch Einträge ohne Datenänderung (z. B. KI-Hinweis)
-  const serverLogged = (t: string) => (fw && fmeaChanged && (t === 'fmea' || t === 'fmeadoc')) || (pw && paretoChanged && t === 'pareto');
+  const serverLogged = (t: string) => (fw && fmeaChanged && (t === 'fmea' || t === 'fmeadoc')) || (pw && paretoChanged && t === 'pareto')
+    || (aw && auditsChanged && t === 'qaudit') || (jw && projectsChanged && t === 'projekt');
   const who = userName();
   for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType) && !serverLogged(x.entityType))) {
     next = { ...next, audit: appendAudit(next.audit, { ...a, role: next.role, ...(who ? { user: who } : {}) }) };

@@ -11,10 +11,11 @@ import type { ShopfloorSlices } from './sfmDb';
 import type { PruefSlices } from './pruefDb';
 import type { PkSlices } from './pkDb';
 import type { FmeaSlices } from './fmeaDb';
+import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
-  Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
+  Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
 } from '../types';
 
 export interface StammdatenWriter {
@@ -287,5 +288,34 @@ export interface ParetoWriter {
 let pareto: ParetoWriter | null = null;
 export const registerParetoWriter = (w: ParetoWriter) => { pareto = w; };
 export const paretoCloud = (): ParetoWriter | null => (pareto?.active() ? pareto : null);
+
+// ---------- Audits & Termine (AP 1h, Schritt 2) ----------
+export interface AuditsWriter {
+  /** true, wenn der Bereich „audits“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Audits, Bewertungen, Feststellungen, Termine: Unterschiede zwischen zwei Ständen speichern */
+  sync(prev: AuditSlices, next: AuditSlices): Promise<void>;
+  setStatus(auditId: string, action: 'start' | 'submit' | 'back', reason?: string): Promise<void>;
+  /** Freigabe: body = JSON.stringify({nr, kind, date, lead, questions, answers, findings, summary}) – Zeit, Name und Siegel vom Server */
+  release(auditId: string, body: string, score: string): Promise<void>;
+}
+let audits: AuditsWriter | null = null;
+export const registerAuditsWriter = (w: AuditsWriter) => { audits = w; };
+export const auditsCloud = (): AuditsWriter | null => (audits?.active() ? audits : null);
+
+// ---------- Projekte (AP 1h, Schritt 3) ----------
+export interface ProjekteWriter {
+  /** true, wenn der Bereich „projekte“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Projekte, Anforderungen, Meilensteine, Arbeitspakete: Unterschiede zwischen zwei Ständen speichern */
+  sync(prev: Project[], next: Project[]): Promise<void>;
+  /** Lasten-/Pflichtenheft freigeben: reqs = JSON.stringify(reqs) – Revision, Zeit, Name und Siegel vom Server */
+  release(projectId: string, which: 'lh' | 'ph', reqs: string): Promise<void>;
+  revise(projectId: string, which: 'lh' | 'ph', reason: string): Promise<void>;
+  passGate(projectId: string, note: string): Promise<void>;
+}
+let projekte: ProjekteWriter | null = null;
+export const registerProjekteWriter = (w: ProjekteWriter) => { projekte = w; };
+export const projekteCloud = (): ProjekteWriter | null => (projekte?.active() ? projekte : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };
