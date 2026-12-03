@@ -502,7 +502,7 @@ export const actD = {
     if (!d || !r?.file) return false;
     try {
       const blob = (await getFile(`dok:${r.file.id}`).catch(() => undefined)) ?? seedBlob(r.file.id);
-      if (!blob) { toast('Die Datei liegt nicht in diesem Browser. Hochgeladene Dateien sind im Prototyp nur auf dem Gerät gespeichert, auf dem sie hochgeladen wurden.', 'warn'); return false; }
+      if (!blob) { toast('Die Datei ist weder im gesicherten Speicher noch in diesem Browser. Sie wurde vor dem Umzug in den Speicher auf einem anderen Gerät hochgeladen – dort einmal öffnen, dann wird sie übernommen.', 'warn'); return false; }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = downloadName(d, r);

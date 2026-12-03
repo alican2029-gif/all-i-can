@@ -25,6 +25,7 @@ import { FlowDiagram, SopTable } from '../components/ProcView';
 import { DocSection, PrintDoc } from '../components/PrintDoc';
 import { PkCard, PkEditor, PkRegister, PkResults, PkSide, PkSpecTable, Scaled, usePhotoUrl } from './Pruefkarte';
 import { Btn, Card, Dialog, Empty, LockBanner, Notice, SelectField, TextField } from '../components/ui';
+import { backendOf } from '../lib/db/adapter';
 
 const KINDS = DOK_KINDS;
 const STEPS_REGISTER: [string, string, string] = [
@@ -725,7 +726,7 @@ function FileCard({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }
           <div>
             <input ref={input} type="file" id="dok-file-input" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} data-testid="file-input" />
             <label htmlFor="dok-file-input" className={cx('inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold', busy ? 'bg-slate-300 text-white' : 'bg-brand-600 text-white hover:bg-brand-700')}><LuUpload aria-hidden /> {busy ? 'Wird gespeichert …' : r.file ? 'Geänderte Datei hochladen' : 'Datei hochladen'}</label>
-            <p className="mt-1.5 text-[11px] text-slate-600">Word, Excel, PDF oder Bild, höchstens {fmtSize(MAX_FILE)}. Im Prototyp liegt die Datei nur im Speicher dieses Browsers und ist nicht in der Datensicherung enthalten – für den Betrieb mit mehreren Geräten kommt sie auf den Server.</p>
+            <p className="mt-1.5 text-[11px] text-slate-600">Word, Excel, PDF oder Bild, höchstens {fmtSize(MAX_FILE)}. {backendOf('dateien') === 'supabase' ? 'Die Datei liegt im gesicherten Speicher der Firma (unveränderlich, mit SHA-256) und ist auf allen Geräten abrufbar.' : 'Im Prototyp liegt die Datei nur im Speicher dieses Browsers und ist nicht in der Datensicherung enthalten.'}</p>
           </div>
         )}
       </div>

@@ -25,6 +25,7 @@ export const DATA_AREAS = {
   audits: { label: 'Audits, Feststellungen & Termine', step: '1h' },
   projekte: { label: 'Projekte (Lasten-/Pflichtenheft, Plan, Gates)', step: '1h' },
   dokumente: { label: 'Dokumentenlenkung (Register, Revisionen, Freigaben, Lesebestätigungen)', step: '1i' },
+  dateien: { label: 'Dateien (Zeichnungen, Dokument-Dateien, Fotos, Bilder) im Storage', step: '1j' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.
