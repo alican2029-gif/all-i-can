@@ -1,18 +1,19 @@
 import { AI_LABEL, aiMode } from '../lib/aiBackend';
 import { useEffect, useMemo, useState } from 'react';
-import { LuBookOpen, LuCheck, LuFileCheck, LuFileSpreadsheet, LuImage, LuListOrdered, LuLoader, LuPlus, LuRefreshCw, LuRotateCcw, LuRuler, LuScale, LuShieldCheck, LuSparkles, LuTrash2, LuTriangleAlert, LuUpload, LuX } from 'react-icons/lu';
+import { LuBookOpen, LuCheck, LuFileCheck, LuFileSpreadsheet, LuImage, LuListOrdered, LuLoader, LuPlus, LuRefreshCw, LuRotateCcw, LuRuler, LuScale, LuShieldCheck, LuSparkles, LuTrash2, LuTriangleAlert, LuX } from 'react-icons/lu';
 import { DIMKIND_LABEL, type DimKind, type MassProtokoll, type MassRow, type NormTable } from '../types';
 import { getState, useStore } from '../lib/store';
 import { actP, protocolHash } from '../lib/pruefStore';
 import { pruefenCloud } from '../lib/cloudWrite';
 import { GENERAL_TOL_OPTIONS, download, evalRow, fmtNum, fmtTol, lookupTol, parseNum, protocolSummary } from '../lib/pruefLogic';
-import { DEMO_NAME, DRAWING_CONTRACT, demoDrawingSvg, runDrawingAi } from '../lib/drawingAi';
-import { blobToBase64, getFile, putFile } from '../lib/fileStore';
-import { fileSha256 } from '../lib/dokStore';
+import { DEMO_NAME, DRAWING_CONTRACT, runDrawingAi } from '../lib/drawingAi';
+import { blobToBase64, getFile } from '../lib/fileStore';
+import { Drawing, loadDemo } from './mass/MassDrawing';
+import { isDxf } from '../lib/dxf/load';
 import { exportFormMp01 } from '../lib/xlsxExport';
 import { fileName } from '../lib/brand';
 import { go, Link } from '../lib/router';
-import { cx, fmtDate, fmtDateTime, uid } from '../lib/util';
+import { cx, fmtDate, fmtDateTime } from '../lib/util';
 import { toast } from '../lib/toast';
 import { Redirect } from '../components/Redirect';
 import { ToolFrame } from '../components/ToolFrame';
@@ -271,53 +272,6 @@ function RowsTable({ p, vorgabe, messung, role }: { p: MassProtokoll; vorgabe: b
   );
 }
 
-// ---- Zeichnung -----------------------------------------------------------------------------
-function useFileUrl(fileId: string | undefined) {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let u: string | null = null; let live = true;
-    if (fileId) getFile(fileId).then((b) => { if (b && live) { u = URL.createObjectURL(b); setUrl(u); } }).catch(() => setUrl(null));
-    else setUrl(null);
-    return () => { live = false; if (u) URL.revokeObjectURL(u); };
-  }, [fileId]);
-  return url;
-}
-
-async function storeFile(p: MassProtokoll, blob: Blob, name: string) {
-  const id = uid();
-  const sha256 = await fileSha256(blob);
-  await putFile(id, blob);
-  actP.updateProtocol(p.id, { file: { id, name, mime: blob.type || 'application/octet-stream', size: blob.size, sha256 } }, `Zeichnung hinterlegt: „${name}“ (${Math.round(blob.size / 1024)} KB, SHA-256 ${sha256.slice(0, 16)}…)`);
-}
-const loadDemo = (p: MassProtokoll) => storeFile(p, new Blob([demoDrawingSvg()], { type: 'image/svg+xml' }), DEMO_NAME);
-
-function Drawing({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
-  const url = useFileUrl(p.file?.id);
-  const [open, setOpen] = useState(true);
-  return (
-    <Card title="Zeichnung" icon={<LuImage />} right={p.file ? <button type="button" className="text-xs font-semibold text-brand-700" onClick={() => setOpen(!open)}>{open ? 'einklappen' : 'anzeigen'}</button> : undefined}>
-      {!disabled && (
-        <div className="no-print mb-3 flex flex-wrap gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white">
-            <LuUpload /> {p.file ? 'Andere Zeichnung' : 'Zeichnung hochladen'} (PDF / Bild)
-            <input type="file" accept="application/pdf,image/*" className="hidden" data-testid="drawing-file" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 25 * 1024 * 1024) { toast('Datei größer als 25 MB.', 'err'); return; } await storeFile(p, f, f.name); toast('Zeichnung gespeichert.'); }} />
-          </label>
-          <Btn variant="ghost" icon={<LuImage />} onClick={() => loadDemo(p)} data-testid="demo-drawing">Demo-Zeichnung laden</Btn>
-        </div>
-      )}
-      {!p.file ? <p className="text-sm text-slate-500">Keine Zeichnung hinterlegt. Die Datei bleibt lokal in diesem Browser gespeichert (IndexedDB) – mit Supabase später zentral.</p> : (
-        <>
-          <p className="mb-2 text-xs text-slate-600"><b>{p.file.name}</b> · {Math.round(p.file.size / 1024)} KB</p>
-          {open && (url ? (p.file.mime === 'application/pdf'
-            ? <iframe title="Zeichnung" src={url} className="h-[520px] w-full rounded-2xl border border-slate-200" />
-            : <img src={url} alt="Zeichnung" className="max-h-[560px] w-full rounded-2xl border border-slate-200 bg-white object-contain" />)
-            : <p className="text-xs text-slate-500">Datei ist in diesem Browser nicht verfügbar (anderes Gerät?).</p>)}
-        </>
-      )}
-    </Card>
-  );
-}
-
 function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
   const url = useStore((s) => s.settings.webhookUrl);
   const norms = useStore((s) => s.norms);
@@ -349,7 +303,7 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
         <li>Alles landet als <b>Entwurf</b> in der Tabelle – erst dein ✓ übernimmt es.</li>
       </ol>
       <div className="flex flex-col gap-2">
-        <Btn variant="soft" disabled={disabled || busy || !p.file} data-testid="analyze" onClick={() => run(false)} icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} className="!justify-start">Zeichnung analysieren</Btn>
+        <Btn variant="soft" disabled={disabled || busy || !p.file || isDxf(p.file)} title={isDxf(p.file) ? 'DXF enthält die Bemaßungen selbst – in der Zeichnung anklicken' : undefined} data-testid="analyze" onClick={() => run(false)} icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} className="!justify-start">Zeichnung analysieren</Btn>
         <Btn variant="soft" disabled={disabled || busy} data-testid="analyze-demo" onClick={() => run(true)} icon={<LuImage />} className="!justify-start">Mit Demo-Zeichnung ausprobieren</Btn>
       </div>
       {disabled && <p className="mt-2 text-[11px] text-slate-500">Nur in der Phase „Vorgabe“ (vor „Protokoll generieren“) und für Bearbeiter.</p>}

@@ -190,7 +190,7 @@ export function parseDxf(text: string, opt: ParseOptions = {}): DxfDoc {
     else if (s.t === 'circle') { boxAdd(box, [s.c[0] - s.r, s.c[1] - s.r]); boxAdd(box, [s.c[0] + s.r, s.c[1] + s.r]); }
     else if (s.t === 'arc') { for (const p of arcPoints(s.c, s.r, s.a0, s.a1, Math.max(s.r / 50, 0.01))) boxAdd(box, p); }
     else if (s.t === 'poly') for (const p of s.pts) boxAdd(box, p);
-    else boxAdd(box, s.p);
+    else { boxAdd(box, s.p); boxAdd(box, [s.p[0] + Math.cos(s.rot) * s.s.length * s.size * 0.6, s.p[1] + Math.sin(s.rot) * s.s.length * s.size * 0.6 + s.size]); }   // Text etwa 0,6 × Höhe je Zeichen
   };
   /** Bogen unter Matrix m: bleibt Bogen bei Ähnlichkeitsabbildung, sonst Polylinie */
   const arcOut = (c: Pt, r: number, a0: number, a1: number, m: Mat, layer: string, h?: string, dim?: string, full = false) => {

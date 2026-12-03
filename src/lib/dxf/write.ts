@@ -76,7 +76,8 @@ export class DxfWriter {
       const u = sub(a1, c), v = sub(a2, c);
       value = Math.acos((u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v)));
       const r = Math.max(Math.hypot(...u), Math.hypot(...v)) * 0.6;
-      const s0 = Math.atan2(u[1], u[0]), s1 = Math.atan2(v[1], v[0]);
+      let s0 = Math.atan2(u[1], u[0]), s1 = Math.atan2(v[1], v[0]);
+      if ((((s1 - s0) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) > Math.PI) [s0, s1] = [s1, s0];   // kurzer Weg
       this.arc(c, r, (s0 * 180) / Math.PI, (s1 * 180) / Math.PI, layer, be);
       at = polar(c, r + 3, (s0 + s1) / 2);
       // 3-Punkt-Winkelmaß (Typ 5): 15 = Scheitel, 13/14 = Schenkelpunkte
