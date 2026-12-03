@@ -1,4 +1,5 @@
-// Zentraler State mit LocalStorage-Persistenz.
+// Zentraler State. Ohne Supabase (lokaler Prototyp) mit LocalStorage-Persistenz; mit Supabase kommen die Fachdaten
+// über die Adapter-Schicht (src/lib/db) vom Server, im LocalStorage liegen je Firma nur Geräte-Einstellungen und Zähler.
 // Alle Zugriffe laufen über `act.*` – damit lässt sich die Persistenzschicht später 1:1 gegen Supabase tauschen.
 import { useSyncExternalStore } from 'react';
 import { EVAL_LABEL, type FmeaBlock, type FmeaDoc, type FmeaFunction, type FmeaNode, type FmeaProject, type FmeaType, type Analysis, type AppState, type AuditEntry, type CauseSide, type Defect, type FmeaRow, type IshikawaCause, type M7Cat, type Measure, type Report8D, type Role, type Status } from '../types';
@@ -169,9 +170,25 @@ export function setSlices(patch: Partial<AppState>) {
 }
 
 /**
- * Speicherplatz der Firma für die noch lokalen Bereiche wählen (nach der Anmeldung über Supabase). Gibt es dort noch
- * keinen Stand, starten die lokalen Bereiche mit den Beispieldaten (wie bisher) – bis sie in AP 1c–1k nach Supabase
- * umziehen. Anmeldung (Rolle, Stufe, Bereiche) und Server-Slices bleiben erhalten.
+ * Leerer Start einer Firma mit Supabase (AP 1k): Alle Fachdaten kommen vom Server (Adapter), lokal bleiben nur
+ * Geräte-Einstellungen (Webhook, KI, QR-Basis) und Zähler. Keine Beispieldaten – auch nicht für Bereiche, die per
+ * Schalter noch lokal laufen; die lokalen Beispiel-Generatoren (…Seeded) gelten als erledigt.
+ * Demo-Daten einer Firma spielt der Betreiber am Server ein (demo_seed + demo_seed_content).
+ */
+function cloudBase(): AppState {
+  const s = migrate(seedState()) as unknown as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(s)) out[k] = Array.isArray(v) ? [] : v;
+  return {
+    ...(out as unknown as AppState), audit: [],
+    assetsSeeded: true, mapSeeded: true, risksSeeded: true, skillsSeeded: true, dokProcSeeded: true, dokPkSeeded: true, dokPkMultiSeeded: true,
+  };
+}
+
+/**
+ * Speicherplatz der Firma für die lokalen Reste wählen (nach der Anmeldung über Supabase). Gibt es dort noch keinen
+ * Stand, startet die Firma leer (cloudBase) – die Daten lädt die Adapter-Schicht. Anmeldung (Rolle, Stufe, Bereiche)
+ * und Server-Slices bleiben erhalten.
  */
 export function switchOrgStorage(orgId: string | null) {
   const key = orgId ? `${BASE_KEY}.${orgId}` : BASE_KEY;
@@ -180,10 +197,13 @@ export function switchOrgStorage(orgId: string | null) {
   const keep = { ...cloudPart(state), role: state.role, dept: state.dept, userLevel: state.userLevel, allowedAreas: state.allowedAreas, me: state.me };
   let stored: AppState | null = null;
   try { const raw = localStorage.getItem(KEY); const s = raw ? (JSON.parse(raw) as AppState) : null; if (s && s.v === 1 && Array.isArray(s.defects)) stored = migrate(s); } catch { /* ignore */ }
-  state = { ...(stored ?? demoExtras(migrate(seedState()))), ...keep };
+  state = { ...(stored ?? (orgId ? cloudBase() : demoExtras(migrate(seedState())))), ...keep };
   save(state);
   listeners.forEach((f) => f());
 }
+
+/** Mit Supabase angemeldet (eigener Speicherplatz je Firma): Fachdaten liegen am Server */
+export const isCloudSession = () => KEY !== BASE_KEY;
 
 // ---- Feldbezeichnungen für den Audit-Trail ------------------------------------------
 const L = {
@@ -254,7 +274,9 @@ function syncShortPathLocal(analysisId: string) {
     { entityType: 'defect', entityId: d.id, ref: d.nr, text: allDone ? `Status: → Freigegeben (alle Maßnahmen aus ${a.nr} erledigt – Meldung abgeschlossen)` : `Status: → In Prüfung (Maßnahme aus ${a.nr} wieder offen)` });
 }
 
-/** Werkszustand: entfernt alle ALL-I-CAN-Daten dieses Browsers (LocalStorage, SessionStorage, IndexedDB) und lädt neu. */
+/** Werkszustand dieses Browsers: entfernt alle ALL-I-CAN-Daten des Geräts (LocalStorage, SessionStorage, IndexedDB) und lädt neu.
+ *  Lokaler Prototyp: alle Daten. Mit Supabase (AP 1k): nur Zwischenspeicher, Geräte-Einstellungen und Anmeldung dieses
+ *  Browsers – die Daten der Firma am Server bleiben unverändert (dort wird nie gelöscht). */
 export async function factoryReset(): Promise<void> {
   const wipe = (st: Storage) => { try { Object.keys(st).filter((k) => k.startsWith('allican.')).forEach((k) => st.removeItem(k)); } catch { /* Privat-Modus */ } };
   wipe(localStorage); wipe(sessionStorage);
@@ -286,6 +308,8 @@ export const act = {
   },
 
   resetDemo() {
+    // Nur lokaler Prototyp – mit Supabase liegen die Fachdaten am Server und werden nie gelöscht (AP 1k)
+    if (isCloudSession()) { toast('Mit Supabase werden Fachdaten nicht zurückgesetzt – Datensätze bleiben erhalten.', 'err'); return; }
     // Benutzer, Unternehmen, Sicherheit und die laufende Sitzung bleiben erhalten
     const keep = { role: state.role, dept: state.dept, users: state.users, company: state.company, security: state.security, userLevel: state.userLevel, allowedAreas: state.allowedAreas, me: state.me };
     state = { ...demoExtras(migrate(seedState())), ...keep };

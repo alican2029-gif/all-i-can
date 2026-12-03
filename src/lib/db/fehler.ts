@@ -1,6 +1,7 @@
 // Bereich „fehler“ (AP 1e, Schritt 3): Fehlermeldungen (inkl. Fotos), Ursachenanalysen (5-Why/Ishikawa) und 8D-Reports aus Supabase.
 // Tabellen und RPCs aus supabase/migrations/*_qualitaet.sql, Mapper in ../defectDb.ts.
 //   Lesen:     defects (Melder nur eigene – RLS), aktive defect_photos, analyses, reports_8d (alle außer Meldern),
+//              Fotos aus dem Datei-Speicher (AP 1k, über fileStore; Altbestand als data-URL wird im Hintergrund umgezogen: defect_photo_move),
 //              Audit-Einträge aus audit_trail_v (entity_type 'defect', 'analysis', '8d').
 //   Schreiben: Feldänderungen über sync() (store.commit vergleicht vorher/nachher, diffFehler); Abläufe über RPCs:
 //              analysis_start, analysis_close_short / _reopen_short, defect_close_direct / defect_reopen, report_create, report_set_status.
@@ -11,8 +12,9 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { emptyIsNot, reportExtras } from '../migrate';
 import {
   analysisFromRow, defectFromRow, defectToInsert, diffFehler, fehlerAuditEntry, reportFromRow, reportToRow,
-  type AnalysisRow, type DefectPhotoRow, type DefectRow, type Report8DRow,
+  photoFileKey, type AnalysisRow, type DefectPhotoRow, type DefectRow, type Report8DRow,
 } from '../defectDb';
+import { getFile, putFile } from '../fileStore';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
@@ -36,7 +38,7 @@ async function loadFehler(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [defects, photos, analyses, reports, audit] = await Promise.all([
     c.from('defects').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
-    c.from('defect_photos').select('id, defect_id, data_url, sort_order, created_at').eq('org_id', orgId).eq('active', true).order('sort_order').order('created_at'),
+    c.from('defect_photos').select('id, defect_id, data_url, file_key, sha256, sort_order, created_at').eq('org_id', orgId).eq('active', true).order('sort_order').order('created_at'),
     c.from('analyses').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
     c.from('reports_8d').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
@@ -45,10 +47,16 @@ async function loadFehler(orgId: string): Promise<Partial<AppState>> {
   for (const r of [defects, photos, analyses, reports, audit]) if (r.error) throw r.error;
   photoIds.clear(); hiddenCauses.clear();
   const byDefect = new Map<string, string[]>();
-  for (const p of (photos.data ?? []) as Pick<DefectPhotoRow, 'id' | 'defect_id' | 'data_url'>[]) {
-    byDefect.set(p.defect_id, [...(byDefect.get(p.defect_id) ?? []), p.data_url]);
-    photoIds.set(photoKey(p.defect_id, p.data_url), p.id);
-  }
+  const rows = (photos.data ?? []) as Pick<DefectPhotoRow, 'id' | 'defect_id' | 'data_url' | 'file_key' | 'sha256'>[];
+  const urls = await mapLimit(rows, 6, async (p) => (p.data_url ?? (p.file_key ? await photoUrl(p.file_key) : null)));
+  rows.forEach((p, i) => {
+    const url = urls[i];
+    if (!url) return;   // Datei (noch) nicht abrufbar – Meldung bleibt ohne dieses Bild sichtbar
+    byDefect.set(p.defect_id, [...(byDefect.get(p.defect_id) ?? []), url]);
+    photoIds.set(photoKey(p.defect_id, url), p.id);
+  });
+  const legacy = rows.filter((p) => p.data_url && !p.file_key);
+  if (legacy.length && filesOnServer()) void movePhotos(legacy as { id: string; data_url: string }[]);
   const defectList = ((defects.data ?? []) as DefectRow[]).map((d) => defectFromRow(d, byDefect.get(d.id) ?? []));
   const analysisList = ((analyses.data ?? []) as AnalysisRow[]).map((r) => { const { a, hidden } = analysisFromRow(r); if (Object.keys(hidden).length) hiddenCauses.set(a.id, hidden); return a; });
   const reportList = ((reports.data ?? []) as Report8DRow[]).map((r) => reportFromRow(r, reportBase()));
@@ -59,6 +67,38 @@ async function loadFehler(orgId: string): Promise<Partial<AppState>> {
 }
 
 registerAdapter({ area: AREA, slices: ['defects', 'analyses', 'reports', 'serverAudit'], load: loadFehler });
+
+// ---------- Fotos im Datei-Speicher (AP 1k) ----------
+/** Fotos liegen im Bucket, sobald der Bereich „dateien“ auf Supabase läuft; sonst wie bisher als data-URL in der Tabelle */
+const filesOnServer = () => backendOf('dateien') === 'supabase';
+const blobToDataUrl = (b: Blob): Promise<string> =>
+  new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function dataUrlToBlob(url: string): Promise<Blob> { return (await fetch(url)).blob(); }
+async function photoUrl(key: string): Promise<string | null> {
+  try { const b = await getFile(key); return b ? await blobToDataUrl(b) : null; } catch { return null; }
+}
+async function mapLimit<T, R>(items: T[], limit: number, f: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await f(items[i]); } }));
+  return out;
+}
+/** Altbestand (Fotos aus 1e) einmalig in den Datei-Speicher: hochladen, Schlüssel eintragen, Server prüft die Prüfsumme */
+let moving = false;
+async function movePhotos(list: { id: string; data_url: string }[]): Promise<void> {
+  if (moving) return;
+  moving = true;
+  try {
+    for (const p of list) {
+      const key = photoFileKey(p.id);
+      try {
+        await putFile(key, await dataUrlToBlob(p.data_url));
+        const { error } = await sb().rpc('defect_photo_move', { p_photo: p.id, p_key: key });
+        if (error) throw error;
+      } catch { /* nächster Start versucht es erneut – das Foto bleibt bis dahin in der Tabelle */ }
+    }
+  } finally { moving = false; }
+}
 
 // ---------- Schreiben ----------
 const org = (): string => {
@@ -90,7 +130,14 @@ registerFehlerWriter({
         else {
           for (const url of op.added) {
             const id = uuid();
-            const { error } = await sb().from('defect_photos').insert({ id, org_id: o, defect_id: op.defectId, data_url: url, sort_order: Math.max(0, op.all.indexOf(url)) });
+            const sort = Math.max(0, op.all.indexOf(url));
+            let row: Record<string, unknown> = { id, org_id: o, defect_id: op.defectId, data_url: url, sort_order: sort };
+            if (filesOnServer()) {
+              const key = photoFileKey(id);
+              await putFile(key, await dataUrlToBlob(url));
+              row = { id, org_id: o, defect_id: op.defectId, file_key: key, sort_order: sort };
+            }
+            const { error } = await sb().from('defect_photos').insert(row);
             if (error) throw error;
             photoIds.set(photoKey(op.defectId, url), id);
           }

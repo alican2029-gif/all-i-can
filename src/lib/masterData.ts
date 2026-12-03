@@ -4,7 +4,7 @@
 // den Audit-Eintrag schreibt die Datenbank (master_data_log), siehe src/lib/cloudWrite.ts.
 import { DEFAULT_DEPARTMENTS, DEFAULT_LOCATIONS, type AppState, type Department, type Dept, type Lagerort, type StorageLocation } from '../types';
 import { background, stammdatenCloud } from './cloudWrite';
-import { commit, getState, setSlices } from './store';
+import { commit, getState, isCloudSession, setSlices } from './store';
 import { toast } from './toast';
 
 type MD = Pick<AppState, 'departments' | 'storageLocations' | 'settings'>;
@@ -12,13 +12,15 @@ const EMPTY: MD = { settings: { webhookUrl: '' } };
 /** Sicher auch während der Store-Initialisierung (dann Standardwerte) */
 const st = (): MD => { try { return getState() ?? EMPTY; } catch { return EMPTY; } };
 
-export const allDepartments = (s: MD = st()): Department[] => (s.departments?.length ? s.departments : DEFAULT_DEPARTMENTS);
+/** Mit Supabase gelten nur die Stammdaten der Firma am Server – keine lokalen Startwerte als Ersatz (AP 1k) */
+const cloud = () => { try { return isCloudSession(); } catch { return false; } };
+export const allDepartments = (s: MD = st()): Department[] => (s.departments?.length || cloud() ? s.departments ?? [] : DEFAULT_DEPARTMENTS);
 export const departments = (s: MD = st()): Department[] => allDepartments(s).filter((d) => d.active);
 export const deptLabel = (code: Dept | null | undefined, s: MD = st()): string => (code ? allDepartments(s).find((d) => d.code === code)?.name ?? code : '');
 /** Kurzform für Namenszusätze wie „A. Beispiel (QS)“ */
 export const deptTag = (code: Dept | null | undefined) => (code === 'QS' ? 'QS' : deptLabel(code));
 
-export const allLocations = (s: MD = st()): StorageLocation[] => (s.storageLocations?.length ? s.storageLocations : DEFAULT_LOCATIONS);
+export const allLocations = (s: MD = st()): StorageLocation[] => (s.storageLocations?.length || cloud() ? s.storageLocations ?? [] : DEFAULT_LOCATIONS);
 export const locations = (s: MD = st()): StorageLocation[] => allLocations(s).filter((l) => l.active);
 /** Lagerort zum Kürzel – unbekannte Kürzel fallen auf den ersten Lagerort zurück, damit Altdaten nie abstürzen. */
 export function locOf(list: StorageLocation[], code: Lagerort | null | undefined): StorageLocation {

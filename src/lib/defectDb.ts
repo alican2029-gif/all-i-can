@@ -3,7 +3,8 @@
 //   · Feldänderungen gleicht store.commit ab (diffFehler): neue Meldung → insert (+ Fotos), geänderte Felder → update. Status,
 //     Abschluss, Freigabe, 8D-Verknüpfung und kurzer Weg werden dabei NIE geschrieben – die laufen über die RPCs (siehe db/fehler.ts).
 //   · Neue Analysen und 8D-Reports legt nur der Server an (analysis_start, report_create).
-//   · Fotos: komprimierte Bilder als data-URL in defect_photos; Größe und SHA-256 rechnet der Server. Entfernt = active false.
+//   · Fotos: komprimierte Bilder im Datei-Speicher (AP 1k, Schlüssel defect-photo:<id>), Altbestand als data-URL in defect_photos;
+//     Größe und SHA-256 rechnet der Server. Entfernt = active false.
 //   · Ishikawa-Ursachen werden am Server nie gelöscht: in der App entfernte Ursachen gehen mit removed: true mit; beim Laden
 //     blendet die App sie aus und hält sie für das nächste Speichern bereit (hiddenCauses).
 import { EVAL_LABEL, type Analysis, type AuditEntry, type Defect, type IshikawaCause, type M7Cat, type Report8D, type Status } from '../types';
@@ -18,7 +19,10 @@ export interface DefectRow extends Stamp {
   blocked: boolean | null; qty: number | null; description: string; status: Status; closure: Json | null; status_note: string;
   origin: 'intern' | 'reklamation'; product_group: string; delivery_date: string | null; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbild_proposal: string;
 }
-export interface DefectPhotoRow extends Stamp { id: string; org_id: string; defect_id: string; data_url: string; mime: string; size_bytes: number; sha256: string; sort_order: number; active: boolean }
+/** Foto einer Meldung: seit 1k im Datei-Speicher (file_key → file_objects); data_url nur noch Altbestand bis zum Umzug */
+export interface DefectPhotoRow extends Stamp { id: string; org_id: string; defect_id: string; data_url: string | null; file_key: string | null; mime: string; size_bytes: number; sha256: string; sort_order: number; active: boolean }
+/** Schlüssel eines Fotos im Datei-Speicher (fileStore / file_objects) */
+export const photoFileKey = (photoId: string) => `defect-photo:${photoId}`;
 export interface AnalysisRow extends Stamp {
   id: string; org_id: string; nr: string; defect_id: string; problem: string; whys: string[]; root_cause: string;
   ishikawa: Record<string, (IshikawaCause & { removed?: boolean })[]>; status: Status; report_id: string | null;

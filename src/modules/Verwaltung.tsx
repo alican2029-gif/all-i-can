@@ -276,26 +276,31 @@ function DataTab() {
           <Btn icon={<LuDownload />} onClick={backup} data-testid="backup">Sicherung herunterladen (.json)</Btn>
           {!cloudEnabled && <Btn variant="ghost" icon={<LuUpload />} disabled={!perm.isHost} onClick={() => file.current?.click()}>Sicherung einspielen</Btn>}
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ''; }} />
-          <Btn variant="danger" disabled={!perm.isHost} onClick={() => { if (confirm('Alle Fachdaten zurücksetzen und Beispielfälle neu laden? Benutzer und Einstellungen bleiben erhalten.')) { act.resetDemo(); toast('Beispieldaten neu geladen.'); } }}>Fachdaten auf Beispieldaten zurücksetzen</Btn>
+          {!cloudEnabled && <Btn variant="danger" disabled={!perm.isHost} onClick={() => { if (confirm('Alle Fachdaten zurücksetzen und Beispielfälle neu laden? Benutzer und Einstellungen bleiben erhalten.')) { act.resetDemo(); toast('Beispieldaten neu geladen.'); } }}>Fachdaten auf Beispieldaten zurücksetzen</Btn>}
         </div>
-        <p className="mt-2 text-xs text-slate-500">Einspielen und Zurücksetzen nur durch den Host. Benutzer, Unternehmen und Sicherheit bleiben beim Zurücksetzen erhalten.</p>
+        <p className="mt-2 text-xs text-slate-500">{cloudEnabled
+          ? 'Die Daten der Firma liegen in Supabase (EU/Frankfurt) und werden dort nie gelöscht; Datensätze werden nur deaktiviert oder archiviert. Demo-Daten für eine neue Firma spielt der Betreiber beim Anlegen ein.'
+          : 'Einspielen und Zurücksetzen nur durch den Host. Benutzer, Unternehmen und Sicherheit bleiben beim Zurücksetzen erhalten.'}</p>
       </Card>
       <FactoryResetCard enabled={perm.isHost} />
     </>
   );
 }
 
-/** Werkszustand: löscht ALLE Daten dieses Browsers (inkl. Benutzer, Dateien, Audit-Trail) – nur Host, doppelte Bestätigung. */
+/** Werkszustand: löscht ALLE Daten dieses Browsers – nur Host, doppelte Bestätigung. Lokaler Prototyp: inkl. Benutzer, Dateien,
+ *  Audit-Trail. Mit Supabase (AP 1k): nur Zwischenspeicher, Geräte-Einstellungen und Anmeldung – die Firma am Server bleibt unberührt. */
 function FactoryResetCard({ enabled }: { enabled: boolean }) {
   const [word, setWord] = useState('');
   const [busy, setBusy] = useState(false);
   const ok = word.trim().toUpperCase() === 'WERKSZUSTAND';
   return (
     <Card title="Werkszustand herstellen" icon={<LuTrash2 />}>
-      <Notice kind="warn"><b>Unwiderruflich:</b> Löscht in diesem Browser alle Daten von ALL I CAN – Benutzer, Unternehmen, Fachdaten, Fotos und Dateien sowie den Audit-Trail. Danach startet die App mit der Ersteinrichtung. Vorher eine Sicherung herunterladen. Daten auf anderen Geräten bleiben unberührt.</Notice>
+      {cloudEnabled
+        ? <Notice kind="info"><b>Nur dieses Gerät:</b> Entfernt in diesem Browser den Zwischenspeicher (Dateien, Fotos), die Geräte-Einstellungen (n8n-Webhook, KI-Anbindung) und die Anmeldung. Die Daten der Firma in Supabase – Fachdaten, Dateien, Benutzer und Audit-Trail – bleiben vollständig erhalten; nach der nächsten Anmeldung lädt die App sie neu.</Notice>
+        : <Notice kind="warn"><b>Unwiderruflich:</b> Löscht in diesem Browser alle Daten von ALL I CAN – Benutzer, Unternehmen, Fachdaten, Fotos und Dateien sowie den Audit-Trail. Danach startet die App mit der Ersteinrichtung. Vorher eine Sicherung herunterladen. Daten auf anderen Geräten bleiben unberührt.</Notice>}
       <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
         <TextField label="Zur Bestätigung WERKSZUSTAND eingeben" value={word} onChange={setWord} disabled={!enabled || busy} />
-        <Btn variant="danger" disabled={!enabled || !ok || busy} data-testid="factory-reset" onClick={async () => { if (!confirm('Wirklich alle Daten in diesem Browser löschen?')) return; setBusy(true); await factoryReset(); }}>Alles löschen & neu starten</Btn>
+        <Btn variant="danger" disabled={!enabled || !ok || busy} data-testid="factory-reset" onClick={async () => { if (!confirm(cloudEnabled ? 'Zwischenspeicher und Anmeldung in diesem Browser entfernen? Die Daten am Server bleiben erhalten.' : 'Wirklich alle Daten in diesem Browser löschen?')) return; setBusy(true); await factoryReset(); }}>{cloudEnabled ? 'Gerät zurücksetzen & neu anmelden' : 'Alles löschen & neu starten'}</Btn>
       </div>
       {!enabled && <p className="mt-2 text-xs text-slate-500">Nur der Host darf den Werkszustand herstellen.</p>}
     </Card>

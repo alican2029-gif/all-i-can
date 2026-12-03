@@ -8,6 +8,9 @@ import type { AuditEntry, FmeaBlock, FmeaDoc, FmeaProject, FmeaRow, FmeaVersion,
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
 
+/** Planung & Umfang: fehlende Felder (z. B. FMEA aus den Server-Demo-Daten, AP 1k) mit leeren Werten ergänzen – wie emptyScope() */
+const SCOPE_DEFAULTS: FmeaDoc['scope'] = { goal: '', inScope: '', outScope: '', sources: [], lessons: '', customer: '', product: '', start: '', end: '', sourceReportIds: [] };
+
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTOR = ['created_at', 'created_by', 'updated_at', 'updated_by'] as const;
 type Actor = { [K in (typeof ACTOR)[number]]: string };
@@ -51,7 +54,7 @@ export const versionFromRow = (r: FmeaVersionRow): FmeaVersion => ({
 });
 export const docFromRow = (r: FmeaDocRow, versions: FmeaVersion[]): FmeaDoc => ({
   id: r.id, nr: r.nr, projectId: r.project_id ?? '', type: r.type, kind: r.kind, parentId: r.parent_id, title: r.title, status: r.status, rev: r.rev,
-  createdAt: r.created_at, updatedAt: r.updated_at, scope: r.scope as FmeaDoc['scope'], team: r.team ?? [], nodes: r.nodes ?? [], functions: r.functions ?? [],
+  createdAt: r.created_at, updatedAt: r.updated_at, scope: { ...SCOPE_DEFAULTS, ...((r.scope ?? {}) as Partial<FmeaDoc['scope']>) }, team: r.team ?? [], nodes: r.nodes ?? [], functions: r.functions ?? [],
   meetings: r.meetings ?? [], review: r.review ?? {}, questions: r.questions ?? {}, summary: r.summary, conclusion: r.conclusion,
   residualAccepted: r.residual_accepted, versions, pendingConfirms: r.pending_confirms ?? [],
 });

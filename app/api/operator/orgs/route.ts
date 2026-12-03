@@ -3,10 +3,10 @@
 //   POST /api/operator/orgs   { name, slug, siteName, timezone, industry, demo, redirectTo,
 //                               host: { email, firstName, lastName },
 //                               setup: { p_departments, p_locations, p_lists, p_tpl_lists, p_tpl_shifts },     (aus orgSetup.ts)
-//                               demoData?: { groups, products, variants } }
+//                               demoData?: { groups, products, variants, rules, norms } }
 //     → { orgId, host: 'invited' | 'added', setup, demo }
 // Ablauf: Host einladen bzw. vorhandenes Konto finden → org_create → org_setup (Startwerte + Branchen-Vorlage) →
-// optional demo_seed. Nichts wird gelöscht: Bricht ein Schritt ab, bleibt die Firma „Einrichtung unvollständig“ und
+// optional demo_seed + demo_seed_content (AP 1k: alle Fachbereiche). Nichts wird gelöscht: Bricht ein Schritt ab, bleibt die Firma „Einrichtung unvollständig“ und
 // derselbe Aufruf mit demselben Kürzel setzt die Einrichtung fort (jeder Schritt ist wiederholbar).
 import { EMAIL_RE, HttpError, adminClient, caller, fail, isOperator, json, readJson, str, throttle } from '../../../../src/lib/server/supa';
 
@@ -103,7 +103,10 @@ export async function POST(req: Request) {
       const d = (b.demoData ?? {}) as Record<string, unknown>;
       const { data, error } = await a.rpc('demo_seed', { p_org: orgId, p_groups: d.groups ?? [], p_products: d.products ?? [], p_variants: d.variants ?? [] });
       if (error) throw new HttpError(400, `Firma eingerichtet, Demo-Daten fehlgeschlagen (erneut „Anlegen“ versucht es noch einmal): ${error.message}`);
-      demo = data;
+      // AP 1k: alle übrigen Fachbereiche (nur Bereiche ohne Daten – erneutes „Anlegen“ ergänzt, ändert aber nichts Vorhandenes)
+      const c = await a.rpc('demo_seed_content', { p_org: orgId, p_extra: { rules: d.rules ?? [], norms: d.norms ?? [] } });
+      if (c.error) throw new HttpError(400, `Firma eingerichtet, Demo-Daten unvollständig (erneut „Anlegen“ setzt fort): ${c.error.message}`);
+      demo = { artikel: data, bereiche: c.data };
     }
     return json({ orgId, host: hostStatus, setup: res, demo });
   } catch (e) { return fail(e); }
