@@ -12,6 +12,7 @@ import { clip, sha256, todayISO, uid, uuid } from './util';
 import { background, dokumenteCloud, pruefkartenCloud as pkCloud } from './cloudWrite';
 import { toast } from './toast';
 import { seedBlob } from './dokSeed';
+import { autoNumbered } from './dokDb';
 
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
 const log = (d: Pick<Dokument, 'id' | 'nr'>, text: string) => ({ entityType: 'dok' as const, entityId: d.id, ref: d.nr, text });
@@ -97,9 +98,10 @@ export const actD = {
     const nr = p.nr.trim() || auto.nr;
     if (nrTaken(s0, nr)) { toast(`Die Dokument-Nr. ${nr} ist schon vergeben.`, 'warn'); return null; }
     const d: Dokument = {
-      id: uid(), nr, kind: p.kind, title: p.title.trim(), mode: p.mode, process: p.process.trim(), owner: p.owner.trim(), issuer: p.issuer.trim(), audience: p.audience,
+      id: uuid(), nr, kind: p.kind, title: p.title.trim(), mode: p.mode, process: p.process.trim(), owner: p.owner.trim(), issuer: p.issuer.trim(), audience: p.audience,
       reviewMonths: p.reviewMonths, nextReview: null, lastReviewAt: null, lastReviewBy: null, revisions: [{ ...emptyRev(1, me()), flow: p.mode === 'prozess' ? emptyFlow(p.audience.map((a) => deptLabel(a as Dept))) : null, card: p.mode === 'pruefkarte' ? emptyCard(p.title.trim().replace(/^Prüfkarte\s*/i, ''), '', teamsOf(s0).find((t) => t.toLowerCase() === p.process.trim().toLowerCase()) ?? '') : null }], reads: [], createdAt: now(), updatedAt: now(), withdrawnAt: null, withdrawnBy: null, withdrawReason: '',
     };
+    if (!p.nr.trim()) autoNumbered.add(d.id);
     // Zähler nur weiterdrehen, wenn die Nummer aus dem Nummernkreis stammt
     const q = nrSeq(p.kind, nr, s0);
     const n = q !== null ? Math.max(q, s0.counters.dok?.[p.kind] ?? 0) : s0.counters.dok?.[p.kind] ?? 0;
@@ -211,9 +213,10 @@ export const actD = {
     const s0 = getState();
     const { nr } = nextNr(s0, d.kind);
     const nd: Dokument = {
-      id: uid(), nr, kind: d.kind, title: `${d.title} (Kopie)`, mode: 'pruefkarte', process: d.process, owner: me(), issuer: '', audience: [...d.audience], reviewMonths: d.reviewMonths,
+      id: uuid(), nr, kind: d.kind, title: `${d.title} (Kopie)`, mode: 'pruefkarte', process: d.process, owner: me(), issuer: '', audience: [...d.audience], reviewMonths: d.reviewMonths,
       nextReview: null, lastReviewAt: null, lastReviewBy: null, revisions: [{ ...emptyRev(1, me()), purpose: r.purpose, card: cloneCard(r.card, true) }], reads: [], createdAt: now(), updatedAt: now(), withdrawnAt: null, withdrawnBy: null, withdrawReason: '',
     };
+    autoNumbered.add(nd.id);
     const q = nrSeq(d.kind, nr, s0);
     commit((s) => ({ ...s, dokumente: [nd, ...s.dokumente], counters: { ...s.counters, dok: { ...s.counters.dok, [d.kind]: q !== null ? Math.max(q, s.counters.dok?.[d.kind] ?? 0) : s.counters.dok?.[d.kind] ?? 0 } } }), [
       log(nd, `Prüfkarte als Kopie von ${d.nr} Rev. ${r.rev} angelegt – Rev. 1 als Entwurf (Prüfbild, Merkmale, Markierungen übernommen)`),

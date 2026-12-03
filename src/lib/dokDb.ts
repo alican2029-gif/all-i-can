@@ -51,6 +51,9 @@ function patchOf<T extends Record<string, unknown>>(a: T, b: T): Partial<T> {
   return p;
 }
 
+/** Dokumente, deren Nummer automatisch vorgeschlagen wurde (Feld leer gelassen): die endgültige Nummer vergibt der Server */
+export const autoNumbered = new Set<string>();
+
 type Table = 'documents' | 'document_revisions';
 export type DokOp =
   | { kind: 'insert'; table: Table; rows: Record<string, unknown>[] }
@@ -66,7 +69,7 @@ export function diffDokumente(prev: Dokument[], next: Dokument[], orgId: string,
     if (!UUID.test(d.id)) continue;
     const o = old.get(d.id);
     if (o === d) continue;
-    if (!o) heads.push({ id: d.id, org_id: orgId, nr: d.nr, mode: d.mode, ...metaCols(d) });
+    if (!o) heads.push({ id: d.id, org_id: orgId, nr: autoNumbered.has(d.id) ? '' : d.nr, mode: d.mode, ...metaCols(d) });
     else {
       const p = patchOf(metaCols(o), metaCols(d));
       if (Object.keys(p).length) upd.push({ kind: 'update', table: 'documents', match: { id: d.id }, patch: p });
@@ -102,6 +105,8 @@ const fileText = (f: unknown) => { const x = f as DokFile | null; return x ? `${
 /** Audit-Einträge für die Ansicht – Typ 'dok', ID = Dokument (wie bisher lokal) */
 export function dokAuditEntry(r: AuditTrailRow): AuditEntry | null {
   if (r.entity_type !== 'dok') return null;
+  // Prüfergebnisse an der Karte (pk_records_save) lädt der Bereich „pruefkarten“
+  if (r.action === 'insert' && r.text.startsWith('Prüfung erfasst an')) return null;
   const ch = (r.changes ?? {}) as unknown as Record<string, Change> & { _t?: string; _label?: string };
   const base = { id: `al-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, hash: r.hash, entityType: 'dok' as const, entityId: r.entity_id, ref: r.ref ?? '' };
   const fields = Object.keys(ch).filter((k) => !k.startsWith('_'));
