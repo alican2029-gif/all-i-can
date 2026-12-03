@@ -8,6 +8,7 @@ import { pruefenCloud } from '../lib/cloudWrite';
 import { GENERAL_TOL_OPTIONS, download, evalRow, fmtNum, fmtTol, lookupTol, parseNum, protocolSummary } from '../lib/pruefLogic';
 import { DEMO_NAME, DRAWING_CONTRACT, demoDrawingSvg, runDrawingAi } from '../lib/drawingAi';
 import { blobToBase64, getFile, putFile } from '../lib/fileStore';
+import { fileSha256 } from '../lib/dokStore';
 import { exportFormMp01 } from '../lib/xlsxExport';
 import { fileName } from '../lib/brand';
 import { go, Link } from '../lib/router';
@@ -284,8 +285,9 @@ function useFileUrl(fileId: string | undefined) {
 
 async function storeFile(p: MassProtokoll, blob: Blob, name: string) {
   const id = uid();
+  const sha256 = await fileSha256(blob);
   await putFile(id, blob);
-  actP.updateProtocol(p.id, { file: { id, name, mime: blob.type || 'application/octet-stream', size: blob.size } }, `Zeichnung hinterlegt: „${name}“ (${Math.round(blob.size / 1024)} KB)`);
+  actP.updateProtocol(p.id, { file: { id, name, mime: blob.type || 'application/octet-stream', size: blob.size, sha256 } }, `Zeichnung hinterlegt: „${name}“ (${Math.round(blob.size / 1024)} KB, SHA-256 ${sha256.slice(0, 16)}…)`);
 }
 const loadDemo = (p: MassProtokoll) => storeFile(p, new Blob([demoDrawingSvg()], { type: 'image/svg+xml' }), DEMO_NAME);
 

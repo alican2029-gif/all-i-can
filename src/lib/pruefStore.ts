@@ -199,6 +199,8 @@ export const actP = {
     const r = p?.rows.find((x) => x.id === rowId);
     if (!p || !r) return;
     let next: MassRow = { ...r, ...patch };
+    // IST von Hand geändert (ohne neuen Messweg) → bisheriger Messweg gilt nicht mehr (wie Trigger protocol_rows_dxf)
+    if ('ist' in patch && !('istMeta' in patch) && patch.ist !== r.ist && next.istMeta) { const { istMeta: _m, ...rest } = next; next = rest; }
     if (('plus' in patch || 'minus' in patch) && (r.tolSource === 'norm' || r.tolSource === '')) next.tolSource = 'manuell', next.normRef = 'manuell eingetragen';
     if ('tolSource' in patch && patch.tolSource === '') next = applyFallback({ ...next, tolSource: '' }, s.norms, p.generalTol, p.crit2);
     else if (['nominal', 'kind', 'leg', 'fit'].some((k) => k in patch)) next = applyFallback(next, s.norms, p.generalTol, p.crit2);

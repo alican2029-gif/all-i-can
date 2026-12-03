@@ -4,7 +4,7 @@
 // (diffPruefen) und schreibt nur Feldänderungen. Ablauf, Frist, Lagerplätze und Ergebnis eines Prüfauftrags sowie Status und
 // Siegel eines Maßprotokolls werden dabei NIE geschrieben – die laufen über order_advance / protocol_generate / _sign / _reopen.
 // Maßzeilen sind eigene Zeilen (protocol_rows): jede Änderung wird einzeln gespeichert, entfernte Zeilen nur markiert.
-import { STAGE_LABEL, type AuditEntry, type MassProtokoll, type MassRow, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
+import { MASS_TOOL_LABEL, STAGE_LABEL, type AuditEntry, type DxfUnits, type MassAlign, type MassBalloon, type MassIstMeta, type MassProtokoll, type MassRow, type MassScan, type MassTool, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
 
@@ -27,12 +27,18 @@ export interface ProtocolRow extends Meta {
   id: string; org_id: string; nr: string; order_id: string | null; status: MassProtokoll['status']; status_note: string; art_bez: string; art_nr: string;
   abteilung: string; ersteller: string; pruefling: string; lieferant: string; datum: string | null; detail: string; drawing_no: string; drawing_rev: string;
   article_ref: MassProtokoll['articleRef'] | null; general_tol: string; crit2: number | null;
-  file: { id: string; name: string; mime?: string; size?: number; path: string } | null; signed_by: string | null; signed_at: string | null; hash: string | null;
+  file: { id: string; name: string; mime?: string; size?: number; path: string; sha256?: string; units?: DxfUnits } | null; signed_by: string | null; signed_at: string | null; hash: string | null;
 }
 export interface ProtocolLineRow extends Meta {
   id: string; org_id: string; protocol_id: string; nr: number; feature: string; kind: MassRow['kind']; nominal: number | null; plus: number | null; minus: number | null;
   tol_source: MassRow['tolSource']; norm_ref: string; fit: string; leg: number | null; special: MassRow['special']; ai: boolean; confirmed: boolean;
   confidence: number | null; ist: number | null; gauge: string; remark: string; release: MassRow['release']; removed: boolean;
+  balloon: MassBalloon | null; ist_meta: MassIstMeta | null;
+}
+export interface ProtocolScanRow extends Meta {
+  id: string; org_id: string; protocol_id: string; name: string; sample: string;
+  file: { id: string; name: string; mime?: string; size?: number; path: string; sha256: string }; units: DxfUnits;
+  align: MassAlign | null; aligned_by: string | null; aligned_at: string | null; removed: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -101,21 +107,35 @@ const PROTO_COLS = {
 const LINE_COLS = {
   nr: 'nr', feature: 'feature', kind: 'kind', nominal: 'nominal', plus: 'plus', minus: 'minus', tolSource: 'tol_source', normRef: 'norm_ref', fit: 'fit', leg: 'leg',
   special: 'special', ai: 'ai', confirmed: 'confirmed', confidence: 'confidence', ist: 'ist', gauge: 'gauge', remark: 'remark', release: 'release',
+  balloon: 'balloon', istMeta: 'ist_meta',
 } as const;
-/** Zeichnung bis 1j: nur Verweis auf die Datei im Speicher des erfassenden Geräts */
-const fileToRow = (f: MassProtokoll['file']) => (f ? { id: f.id, name: f.name, mime: f.mime, size: f.size, path: `local/${f.id}` } : null);
+/** Ist-Scans: änderbar sind nur Name, Stichprobe und Ausrichtung (Datei und Einheit fest) */
+const SCAN_COLS = { name: 'name', sample: 'sample', align: 'align' } as const;
+/** Verweis auf die Datei im Datei-Speicher (Schlüssel = id); SHA-256 ist Teil des Siegels (AP 2a) */
+const fileToRow = (f: MassProtokoll['file']) => (f ? { id: f.id, name: f.name, mime: f.mime, size: f.size, path: `local/${f.id}`, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...(f.units ? { units: f.units } : {}) } : null);
 
 export const lineFromRow = (r: ProtocolLineRow): MassRow => ({
   id: r.id, nr: r.nr, feature: r.feature, kind: r.kind, nominal: num(r.nominal), plus: num(r.plus), minus: num(r.minus), tolSource: r.tol_source, normRef: r.norm_ref,
   fit: r.fit, leg: num(r.leg), special: r.special, ai: r.ai, confirmed: r.confirmed, ...(r.confidence !== null ? { confidence: num(r.confidence)! } : {}),
   ist: num(r.ist), gauge: r.gauge, remark: r.remark, release: r.release,
+  ...(r.balloon ? { balloon: r.balloon } : {}), ...(r.ist_meta ? { istMeta: r.ist_meta } : {}),
 });
-export const protocolFromRow = (r: ProtocolRow, rows: MassRow[]): MassProtokoll => ({
+export const scanFromRow = (r: ProtocolScanRow): MassScan => ({
+  id: r.id, name: r.name, sample: r.sample, units: r.units, createdAt: r.created_at,
+  file: { id: r.file.id, name: r.file.name, mime: r.file.mime ?? '', size: r.file.size ?? 0, sha256: r.file.sha256, units: r.units },
+  align: r.align ?? null, alignedBy: s(r.aligned_by), alignedAt: s(r.aligned_at),
+});
+export const scanToInsert = (x: MassScan, protocolId: string, orgId: string) => ({
+  id: x.id, org_id: orgId, protocol_id: protocolId, name: x.name, sample: x.sample, units: x.units, align: x.align,
+  file: { id: x.file.id, name: x.file.name, mime: x.file.mime, size: x.file.size, path: `local/${x.file.id}`, sha256: x.file.sha256 },
+});
+export const protocolFromRow = (r: ProtocolRow, rows: MassRow[], scans: MassScan[] = []): MassProtokoll => ({
   id: r.id, nr: r.nr, createdAt: r.created_at, orderId: r.order_id, status: r.status, artBez: r.art_bez, artNr: r.art_nr, abteilung: r.abteilung, ersteller: r.ersteller,
   pruefling: r.pruefling, lieferant: r.lieferant, datum: s(r.datum), detail: r.detail, drawingNo: r.drawing_no, drawingRev: r.drawing_rev,
   ...(r.article_ref ? { articleRef: r.article_ref } : {}), generalTol: r.general_tol, crit2: num(r.crit2),
-  file: r.file ? { id: r.file.id, name: r.file.name, mime: r.file.mime ?? '', size: r.file.size ?? 0 } : null,
+  file: r.file ? { id: r.file.id, name: r.file.name, mime: r.file.mime ?? '', size: r.file.size ?? 0, ...(r.file.sha256 ? { sha256: r.file.sha256 } : {}), ...(r.file.units ? { units: r.file.units } : {}) } : null,
   rows: rows.slice().sort((a, b) => a.nr - b.nr), signedBy: s(r.signed_by), signedAt: s(r.signed_at), hash: s(r.hash),
+  ...(scans.length ? { scans: scans.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : {}),
 });
 export const protocolToInsert = (p: MassProtokoll, orgId: string) => ({ id: p.id, org_id: orgId, nr: '', order_id: p.orderId, ...pick(PROTO_COLS, p), file: fileToRow(p.file) });
 export const lineToInsert = (r: MassRow, protocolId: string, orgId: string) => ({ id: r.id, org_id: orgId, protocol_id: protocolId, ...pick(LINE_COLS, r) });
@@ -128,12 +148,14 @@ export type PruefOp =
   | { kind: 'protocol_update'; id: string; patch: Record<string, unknown> }
   | { kind: 'line_insert'; r: MassRow; protocolId: string }
   | { kind: 'line_update'; id: string; patch: Record<string, unknown> }
+  | { kind: 'scan_insert'; x: MassScan; protocolId: string }
+  | { kind: 'scan_update'; id: string; patch: Record<string, unknown> }
   | { kind: 'order_update'; id: string; patch: Record<string, unknown> }
   | { kind: 'rule_update'; cat: RoutingRule['cat']; patch: Record<string, unknown> }
   | { kind: 'norm_insert'; n: NormTable }
   | { kind: 'norm_update'; id: string; patch: Record<string, unknown> };
 
-/** Reihenfolge: neue Aufträge → neue Protokolle → Kopf/Zeilen der Protokolle → Kopfdaten der Aufträge (Verweis aufs Protokoll) → Regeln, Normen */
+/** Reihenfolge: neue Aufträge → neue Protokolle → Kopf und Ist-Scans → Zeilen (Messweg verweist auf den Scan) → Kopfdaten der Aufträge (Verweis aufs Protokoll) → Regeln, Normen */
 export function diffPruefen(prev: PruefSlices, next: PruefSlices): PruefOp[] {
   const inserts: PruefOp[] = [], protos: PruefOp[] = [], lines: PruefOp[] = [], orders: PruefOp[] = [], rest: PruefOp[] = [];
   if (prev.orders !== next.orders) {
@@ -165,6 +187,19 @@ export function diffPruefen(prev: PruefSlices, next: PruefSlices): PruefOp[] {
       const patch = changed(PROTO_COLS, a, p);
       if (!same(a.file, p.file)) patch.file = fileToRow(p.file);
       if (Object.keys(patch).length) protos.push({ kind: 'protocol_update', id: p.id, patch });
+      if (a.scans !== p.scans) {
+        const before = new Map((a.scans ?? []).map((x) => [x.id, x]));
+        const now = new Set((p.scans ?? []).map((x) => x.id));
+        for (const x of p.scans ?? []) {
+          if (!isUuid(x.id)) continue;
+          const b = before.get(x.id);
+          if (!b) { protos.push({ kind: 'scan_insert', x, protocolId: p.id }); continue; }
+          if (b === x) continue;
+          const sp = changed(SCAN_COLS, b, x);
+          if (Object.keys(sp).length) protos.push({ kind: 'scan_update', id: x.id, patch: sp });
+        }
+        for (const x of a.scans ?? []) if (!now.has(x.id) && isUuid(x.id)) protos.push({ kind: 'scan_update', id: x.id, patch: { removed: true } });
+      }
       if (a.rows !== p.rows) {
         const before = new Map(a.rows.map((r) => [r.id, r]));
         const now = new Set(p.rows.map((r) => r.id));
@@ -265,16 +300,31 @@ export function pruefAuditEntry(r: AuditTrailRow, look: PruefLookup): AuditEntry
     if (!has('stage')) lines.push(...fields(ch, ORDER_LABEL).map((t) => `Geändert – ${t}`));
     return lines.length ? { ...e, text: lines.join(' · ') } : null;
   }
+  if (r.entity_type === 'mass' && (r.changes as Record<string, unknown> | null)?._t === 'protocol_scans') {
+    const label = show(String((r.changes as Record<string, unknown>)._label ?? ''));
+    const e = { ...base, entityType: 'mass' as const, entityId: r.entity_id, ref: look.protocolNr(r.entity_id) || r.ref || 'Maßprotokoll' };
+    if (isNew) return { ...e, text: `Ist-Scan hochgeladen: ${label}${nw('sample') ? ` (${String(nw('sample'))})` : ''} · SHA-256 ${String((nw('file') as { sha256?: string } | undefined)?.sha256 ?? '').slice(0, 16)}…` };
+    if (has('removed') && nw('removed')) return { ...e, text: `Ist-Scan entfernt: ${label}` };
+    const lines: string[] = [];
+    if (has('align')) lines.push(nw('align') ? `Ist-Scan ${label} ausgerichtet (2-Punkt-Ausrichtung${typeof (nw('align') as MassAlign).dl === 'number' ? `, Längenabweichung ${String(Math.round((nw('align') as MassAlign).dl! * 100) / 100).replace('.', ',')} %` : ''})` : `Ausrichtung von Ist-Scan ${label} zurückgesetzt`);
+    for (const k of ['name', 'sample'] as const) if (has(k)) lines.push(`Ist-Scan ${k === 'name' ? 'umbenannt' : 'Stichprobe'}: ${show(ch[k].old)} → ${show(ch[k].new)}`);
+    return lines.length ? { ...e, text: lines.join(' · ') } : null;
+  }
   if (r.entity_type === 'mass') {
     const ln = look.line(r.entity_id);
     if (ln || has('protocol_id')) {
       const pid = ln?.protocolId ?? String(nw('protocol_id') ?? '');
       const nr = ln?.nr ?? Number(nw('nr') ?? 0);
       const e = { ...base, entityType: 'mass' as const, entityId: pid, ref: look.protocolNr(pid) || 'Maßprotokoll' };
-      if (isNew) return { ...e, text: `Maß Nr. ${nr} ${nw('ai') && !nw('confirmed') ? 'als KI-ENTWURF eingefügt' : 'hinzugefügt'}${nw('feature') ? `: ${show(nw('feature'))}` : ''}` };
+      if (isNew) return { ...e, text: `Maß Nr. ${nr} ${nw('ai') && !nw('confirmed') ? 'als KI-ENTWURF eingefügt' : 'hinzugefügt'}${nw('feature') ? `: ${show(nw('feature'))}` : ''}${nw('balloon') ? ' (mit Ballon)' : ''}` };
       if (has('removed') && nw('removed')) return { ...e, text: `Maß Nr. ${nr} ${show(ln?.feature || '–')} entfernt` };
       if (has('confirmed') && nw('confirmed') && Object.keys(ch).length === 1) return { ...e, text: `KI-Vorschlag geprüft und übernommen: Maß Nr. ${nr}` };
       const parts = fields(ch, LINE_LABEL);
+      if (has('balloon')) parts.unshift(nw('balloon') ? (ch.balloon.old ? 'Ballon verschoben' : 'Ballon gesetzt') : 'Ballon entfernt');
+      if (has('ist_meta') && nw('ist_meta')) {
+        const m = nw('ist_meta') as MassIstMeta;
+        parts.push(`IST aus Ist-Scan gemessen (${MASS_TOOL_LABEL[m.tool as MassTool] ?? m.tool}, ${m.pts.length} Punkte${m.snaps?.length ? `, Fang ${m.snaps.join('/')}` : ''})`);
+      } else if (has('ist_meta') && ch.ist_meta.old) parts.push('Messweg aus Ist-Scan nicht mehr gültig (IST von Hand geändert)');
       return parts.length ? { ...e, text: `Maß Nr. ${has('nr') ? String(ch.nr.old) : nr}: ${parts.join(', ')}` } : null;
     }
     const e = { ...base, entityType: 'mass' as const, entityId: r.entity_id, ref: look.protocolNr(r.entity_id) || r.ref || 'Maßprotokoll' };

@@ -583,13 +583,34 @@ export interface MassRow {
   id: string; nr: number; feature: string; kind: DimKind; nominal: number | null; plus: number | null; minus: number | null;
   tolSource: 'zeichnung' | 'norm' | 'manuell' | ''; normRef: string; fit: string; leg: number | null; special: '' | 'sicherheit' | 'gesetz' | 'kunde';
   ai: boolean; confirmed: boolean; confidence?: number; ist: number | null; gauge: string; remark: string; release: '' | 'io' | 'nio' | 'sonder';
+  /** Ballon auf der Zeichnung (AP 2); Nummer = nr. Fehlt bei Zeilen ohne Ballon (nie leer setzen – sonst ändert sich das lokale Siegel) */
+  balloon?: MassBalloon;
+  /** Messweg des übernommenen IST-Werts (AP 2); gilt nur, solange ist === istMeta.value */
+  istMeta?: MassIstMeta;
+}
+/** Ballon: src 'dxf' = Zeichnungskoordinaten in mm, 'bild' = Anteil 0..1 der Bildbreite/-höhe; lx/ly = Lage des Kreises, x/y = Spitze am Maß */
+export interface MassBalloon { x: number; y: number; lx?: number; ly?: number; src: 'dxf' | 'bild'; handle?: string }
+export type MassTool = 'dist' | 'perp' | 'dia' | 'rad' | 'angle';
+export const MASS_TOOL_LABEL: Record<MassTool, string> = { dist: 'Abstand Punkt–Punkt', perp: 'Abstand Punkt–Linie', dia: 'Durchmesser', rad: 'Radius', angle: 'Winkel' };
+/** pts in Koordinaten des Ist-Scans (mm, vor der Ausrichtung) */
+export interface MassIstMeta { scan: string; tool: MassTool; pts: [number, number][]; snaps?: string[]; value: number }
+export type DxfUnits = 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'um';
+/** Ausrichtung Ist → Soll: m = [a, b, c, d, e, f] mit x' = a·x + c·y + e, y' = b·x + d·y + f; dl = Längenabweichung der Bezugsstrecke in % */
+export interface MassAlign { m: [number, number, number, number, number, number]; soll: [[number, number], [number, number]]; ist: [[number, number], [number, number]]; mirror?: boolean; dl?: number }
+export interface MassFile { id: string; name: string; mime: string; size: number; sha256?: string; units?: DxfUnits }
+/** Ist-Scan (DXF aus der Messmaschine) je Maßprotokoll – mehrere möglich (Stichproben/Ansichten); entfernt = nicht mehr im Bestand */
+export interface MassScan {
+  id: string; name: string; sample: string; file: MassFile & { sha256: string }; units: DxfUnits;
+  align: MassAlign | null; alignedBy: string; alignedAt: string; createdAt: string;
 }
 export interface MassProtokoll {
   id: string; nr: string; createdAt: string; orderId: string | null; status: Status;
   artBez: string; artNr: string; abteilung: string; ersteller: string; pruefling: string; lieferant: string; datum: string; detail: string;
   drawingNo: string; drawingRev: string; articleRef?: ArticleRef; generalTol: string; crit2: number | null;
-  file: { id: string; name: string; mime: string; size: number } | null;
+  file: MassFile | null;
   rows: MassRow[]; signedBy: string; signedAt: string; hash: string;
+  /** Ist-Scans (AP 2); fehlt, solange es keine gibt (nie leeres Array – sonst ändert sich das lokale Siegel) */
+  scans?: MassScan[];
 }
 
 
