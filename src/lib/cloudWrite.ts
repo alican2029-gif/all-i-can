@@ -13,6 +13,7 @@ import type { PkSlices } from './pkDb';
 import type { FmeaSlices } from './fmeaDb';
 import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
+import type { Dokument } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -317,5 +318,25 @@ export interface ProjekteWriter {
 let projekte: ProjekteWriter | null = null;
 export const registerProjekteWriter = (w: ProjekteWriter) => { projekte = w; };
 export const projekteCloud = (): ProjekteWriter | null => (projekte?.active() ? projekte : null);
+
+// ---------- Dokumentenlenkung (AP 1i) ----------
+export interface DokumenteWriter {
+  /** true, wenn der Bereich „dokumente“ gerade über Supabase läuft */
+  active(): boolean;
+  /** Neue Dokumente, Stammdaten, neue Revisionen und Inhalt des Entwurfs: Unterschiede zwischen zwei Ständen speichern */
+  sync(prev: Dokument[], next: Dokument[]): Promise<void>;
+  submit(docId: string): Promise<void>;
+  reject(docId: string, reason: string): Promise<void>;
+  /** Freigabe: body = revBody(d, r) – Name, Zeitpunkt, Gültig-ab und Siegel vom Server */
+  approve(docId: string, body: string, selfOk: boolean): Promise<void>;
+  withdraw(docId: string, reason: string): Promise<void>;
+  confirmReview(docId: string, note: string): Promise<void>;
+  confirmRead(docId: string): Promise<void>;
+  discard(docId: string): Promise<void>;
+  logDownload(docId: string, rev: number): Promise<void>;
+}
+let dokumente: DokumenteWriter | null = null;
+export const registerDokumenteWriter = (w: DokumenteWriter) => { dokumente = w; };
+export const dokumenteCloud = (): DokumenteWriter | null => (dokumente?.active() ? dokumente : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };

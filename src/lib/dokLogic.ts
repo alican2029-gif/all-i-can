@@ -120,12 +120,19 @@ export function releaseBlockers(d: Dokument, r: DokRevision): string[] {
 }
 
 /** Prüfsumme über alles, was die freigegebene Fassung ausmacht */
+/** Inhalt des Siegels ohne Freigabedaten (JSON-Text) – Supabase hängt approvedBy, approvedAt und validFrom an (RPC dok_approve) */
+export function revBody(d: Dokument, r: DokRevision): string {
+  return JSON.stringify(revContent(d, r));
+}
 export function revHash(d: Dokument, r: DokRevision, approvedBy: string, approvedAt: string, validFrom: string): string {
-  return sha256(JSON.stringify({
+  return sha256(JSON.stringify({ ...revContent(d, r), approvedBy, approvedAt, validFrom }));
+}
+function revContent(d: Dokument, r: DokRevision) {
+  return ({
     nr: d.nr, kind: d.kind, title: d.title, rev: r.rev, purpose: r.purpose, scope: r.scope, steps: r.steps.map((s) => [s.text, s.who, s.note]), body: r.body, related: r.related, flow: r.flow ? { roles: r.flow.roles.map((x) => [x.name, x.short]), nodes: r.flow.nodes.map((n) => [n.id, n.kind, n.title, n.text, n.input, n.output, r.flow!.roles.map((x) => n.raci[x.id] ?? '')]), edges: r.flow.edges.map((e) => [e.from, e.to, e.label]) } : null,
     ...(r.card ? { card: cardHashPart(r.card) } : {}),
-    extVersion: r.extVersion, file: r.file ? { name: r.file.name, size: r.file.size, sha256: r.file.sha256 } : null, changeReason: r.changeReason, createdBy: r.createdBy, approvedBy, approvedAt, validFrom,
-  }));
+    extVersion: r.extVersion, file: r.file ? { name: r.file.name, size: r.file.size, sha256: r.file.sha256 } : null, changeReason: r.changeReason, createdBy: r.createdBy,
+  });
 }
 
 export const emptyRev = (rev: number, by: string): DokRevision => ({

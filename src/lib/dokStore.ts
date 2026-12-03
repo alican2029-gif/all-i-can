@@ -6,10 +6,10 @@ import { cloneFlow, emptyFlow } from './procLogic';
 import { MAX_MERKMALE, PK_INTERVALL_LABEL, PK_MITTEL_LABEL, PK_PSA_LABEL, mittelLabel, mittelUsage, PK_REAKTION_LABEL, cloneCard, emptyCard, emptyMerkmal, fehlerortFor, fmtAbmass, fmtZahl, grenzen, inTol, stellen, teamsOf, wpKey } from './pkLogic';
 import { act, commit, getState } from './store';
 import { me } from './pruefStore';
-import { addMonths, audienceLabel, downloadName, emptyRev, fmtSize, nextNr, nrTaken, openRev, personKey, releaseBlockers, revHash, revOf, validRev } from './dokLogic';
+import { addMonths, audienceLabel, downloadName, emptyRev, fmtSize, nextNr, nrTaken, openRev, personKey, releaseBlockers, revBody, revHash, revOf, validRev } from './dokLogic';
 import { delFile, getFile, putFile } from './fileStore';
 import { clip, sha256, todayISO, uid, uuid } from './util';
-import { background, pruefkartenCloud as pkCloud } from './cloudWrite';
+import { background, dokumenteCloud, pruefkartenCloud as pkCloud } from './cloudWrite';
 import { toast } from './toast';
 import { seedBlob } from './dokSeed';
 
@@ -382,6 +382,9 @@ export const actD = {
     const b = releaseBlockers(d, o);
     if (b.length) { toast('Noch nicht einreichbar: ' + b[0], 'warn'); return false; }
     commit(setDoc(id, (x) => setRev(x, o.rev, (r) => ({ ...r, status: 'in_pruefung', submittedAt: now(), submittedBy: me() }))), log(d, `Rev. ${o.rev} zur Prüfung eingereicht`));
+    // Supabase (AP 1i): Status, Zeitpunkt und Name setzt dok_submit
+    const w = dokumenteCloud();
+    if (w) background(w.submit(id));
     return true;
   },
 
@@ -391,6 +394,8 @@ export const actD = {
     const o = d && openRev(d);
     if (!d || !o || o.status !== 'in_pruefung' || reason.trim().length < 5) return;
     commit(setDoc(id, (x) => setRev(x, o.rev, (r) => ({ ...r, status: 'entwurf', submittedAt: null, submittedBy: null }))), log(d, `Rev. ${o.rev} zurück an den Ersteller – Korrektur nötig: ${show(reason)}`));
+    const w = dokumenteCloud();
+    if (w) background(w.reject(id, reason.trim()));
   },
 
   /** Freigabe: neue Fassung wird gültig, die bisherige wandert ins Archiv. selfOk = bewusste Freigabe des eigenen Dokuments. */
@@ -406,6 +411,9 @@ export const actD = {
     const at = now();
     const from = todayISO();
     const hash = revHash(d, o, who, at, from);
+    // Supabase (AP 1i): Inhalt aus der App, Name, Zeitpunkt, Gültig-ab und Siegel vom Server (dok_approve, gleiche Formel)
+    const w = dokumenteCloud();
+    if (w) background(w.approve(id, revBody(d, o), self));
     const old = validRev(d);
     commit(setDoc(id, (x) => ({
       ...x, nextReview: addMonths(from, x.reviewMonths), lastReviewAt: null, lastReviewBy: null, withdrawnAt: null, withdrawnBy: null, withdrawReason: '',
@@ -439,6 +447,9 @@ export const actD = {
     if (orphan) void delFile(`dok:${orphan.id}`).catch(() => undefined);
     const photo = o.card?.photo;
     if (photo && !photoUsed(photo.id, d.id, o.rev)) void delFile(`dok:${photo.id}`).catch(() => undefined);
+    // Supabase (AP 1i): nie löschen – dok_discard markiert den Entwurf als entfernt (bzw. das nie freigegebene Dokument als inaktiv)
+    const w = dokumenteCloud();
+    if (w) background(w.discard(id));
     if (only) commit((s) => ({ ...s, dokumente: s.dokumente.filter((x) => x.id !== id) }), log(d, `Entwurf verworfen – ${d.nr} ${show(d.title)} wurde nie freigegeben und ist entfernt`));
     else commit(setDoc(id, (x) => ({ ...x, revisions: x.revisions.filter((r) => r.rev !== o.rev) })), log(d, `Entwurf Rev. ${o.rev} verworfen – gültig bleibt Rev. ${validRev(d)?.rev ?? '–'}`));
     return only ? 'doc' : 'rev';
@@ -454,6 +465,8 @@ export const actD = {
     const day = todayISO();
     commit(setDoc(id, (x) => ({ ...setRev(x, v.rev, (r) => ({ ...r, status: 'zurueckgezogen', validUntil: day })), nextReview: null, withdrawnAt: now(), withdrawnBy: me(), withdrawReason: reason.trim() })),
       log(d, `Dokument zurückgezogen – Rev. ${v.rev} ungültig ab ${day} und im Archiv. Grund: ${show(reason)}`));
+    const w = dokumenteCloud();
+    if (w) background(w.withdraw(id, reason.trim()));
     return true;
   },
 
@@ -463,6 +476,8 @@ export const actD = {
     if (!d || !validRev(d)) return;
     const next = addMonths(todayISO(), d.reviewMonths);
     commit(setDoc(id, (x) => ({ ...x, nextReview: next, lastReviewAt: now(), lastReviewBy: me() })), log(d, `Überprüft: Rev. ${validRev(d)!.rev} ist unverändert gültig${note.trim() ? ` – ${show(note)}` : ''} · nächste Überprüfung ${next}`));
+    const w = dokumenteCloud();
+    if (w) background(w.confirmReview(id, note.trim()));
   },
 
   /** Lesebestätigung der angemeldeten Person für die gültige Fassung */
@@ -472,6 +487,8 @@ export const actD = {
     const who = me();
     if (!d || !v || d.reads.some((r) => r.rev === v.rev && personKey(r.user) === personKey(who))) return false;
     commit((s) => ({ ...s, dokumente: s.dokumente.map((x) => (x.id === id ? { ...x, reads: [...x.reads, { rev: v.rev, user: who, at: now() }] } : x)) }), log(d, `Gelesen und verstanden: Rev. ${v.rev}`));
+    const w = dokumenteCloud();
+    if (w) background(w.confirmRead(id));
     return true;
   },
 
@@ -488,6 +505,8 @@ export const actD = {
       a.href = url; a.download = downloadName(d, r);
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const w = dokumenteCloud();
+      if (w) { background(w.logDownload(d.id, r.rev)); return true; }
       commit((s) => s, log(d, `Datei heruntergeladen: Rev. ${r.rev}${r.status === 'gueltig' ? '' : r.status === 'entwurf' || r.status === 'in_pruefung' ? ' (Entwurf)' : ' (ungültige Fassung aus dem Archiv)'}`));
       return true;
     } catch {

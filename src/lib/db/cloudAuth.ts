@@ -28,6 +28,7 @@ import './pruefkarten';
 import './fmea';
 import './audits';
 import './projekte';
+import './dokumente';
 import './pareto';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';

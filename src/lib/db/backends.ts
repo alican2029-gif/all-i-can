@@ -24,6 +24,7 @@ export const DATA_AREAS = {
   pareto: { label: 'Produkt-Pareto (Liefermengen, Bewertung, Abschlüsse)', step: '1g' },
   audits: { label: 'Audits, Feststellungen & Termine', step: '1h' },
   projekte: { label: 'Projekte (Lasten-/Pflichtenheft, Plan, Gates)', step: '1h' },
+  dokumente: { label: 'Dokumentenlenkung (Register, Revisionen, Freigaben, Lesebestätigungen)', step: '1i' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.
@@ -36,8 +37,9 @@ export type DataArea = keyof typeof DATA_AREAS;
  *  fmea → fehler, massnahmen: Verweise auf 8D-Reports, Maßnahmen der Fehlerketten im Bestand measures.
  *  pareto → fehler, massnahmen, fehlerbilder: Auswertung über Meldungen und Katalog, Maßnahmen im Bestand measures.
  *  audits → massnahmen, struktur: Maßnahmen der Feststellungen im Bestand measures, Prozess der Landkarte als echter Verweis.
- *  projekte → fmea: Verknüpfung mit FMEA-Projekt und FMEA-Dokumenten. */
-export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'] };
+ *  projekte → fmea: Verknüpfung mit FMEA-Projekt und FMEA-Dokumenten.
+ *  dokumente → stammdaten: Nummernformat und Kürzel der Dokumentarten (org_settings.doc_kinds) rechnet der Server. */
+export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'], dokumente: ['stammdaten'] };
 export type Backend = 'local' | 'supabase';
 
 const parse = (v: string | undefined): Backend | null => (v === 'supabase' ? 'supabase' : v === 'local' ? 'local' : null);

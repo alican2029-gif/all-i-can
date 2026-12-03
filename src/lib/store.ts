@@ -11,7 +11,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { auditsCloud, background, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
+import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -144,9 +144,13 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
   const jw = projekteCloud();
   const projectsChanged = next.projects !== prev.projects;
   if (jw && projectsChanged) background(jw.sync(prev.projects, next.projects));
+  // Bereich „dokumente“ (AP 1i): neue Dokumente, Stammdaten, Revisionen, Entwurfsinhalt (Abläufe über RPCs in dokStore)
+  const dw = dokumenteCloud();
+  const doksChanged = next.dokumente !== prev.dokumente;
+  if (dw && doksChanged) background(dw.sync(prev.dokumente, next.dokumente));
   // Den Audit-Eintrag geänderter Supabase-Daten schreibt die Datenbank – lokal nur noch Einträge ohne Datenänderung (z. B. KI-Hinweis)
   const serverLogged = (t: string) => (fw && fmeaChanged && (t === 'fmea' || t === 'fmeadoc')) || (pw && paretoChanged && t === 'pareto')
-    || (aw && auditsChanged && t === 'qaudit') || (jw && projectsChanged && t === 'projekt');
+    || (aw && auditsChanged && t === 'qaudit') || (jw && projectsChanged && t === 'projekt') || (dw && doksChanged && t === 'dok');
   const who = userName();
   for (const a of (Array.isArray(audit) ? audit : [audit]).filter((x) => !skipAudit?.has(x.entityType) && !serverLogged(x.entityType))) {
     next = { ...next, audit: appendAudit(next.audit, { ...a, role: next.role, ...(who ? { user: who } : {}) }) };
