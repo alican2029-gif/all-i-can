@@ -9,8 +9,9 @@
 import type { AppState } from '../../types';
 import { registerLieferantenWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
-import { setSupplierCloud, supplierAuditEntry, supplierFromRow, supplierToInsert, supplierToRow, type SupplierRow } from '../supplierDb';
+import { scorecardFromRow, setSupplierCloud, type ScorecardRow, supplierAuditEntry, supplierFromRow, supplierToInsert, supplierToRow, type SupplierRow } from '../supplierDb';
 import { rulesFromRow } from '../supplierKpi';
+import { ratingFromRow } from '../supplierRating';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
 
@@ -20,18 +21,20 @@ const AUDIT_COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_t
 
 async function loadLieferanten(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [rows, audit, settings] = await Promise.all([
+  const [rows, audit, settings, cards] = await Promise.all([
     c.from('suppliers').select('*').eq('org_id', orgId).order('name'),
     c.from('audit_trail_v').select(AUDIT_COLS).eq('org_id', orgId).eq('entity_type', 'lieferant').order('at', { ascending: false }).limit(AUDIT_LIMIT),
     c.from('org_settings').select('supplier_rules').eq('org_id', orgId).maybeSingle(),
+    c.from('supplier_scorecards').select('*').eq('org_id', orgId).order('year').order('version'),
   ]);
-  for (const r of [rows, audit, settings]) if (r.error) throw r.error;
+  for (const r of [rows, audit, settings, cards]) if (r.error) throw r.error;
+  const sr = (settings.data as { supplier_rules?: unknown } | null)?.supplier_rules;
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map(supplierAuditEntry)
     .filter((e): e is NonNullable<typeof e> => !!e).sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
-  return { suppliers: ((rows.data ?? []) as SupplierRow[]).map(supplierFromRow), supplierRules: rulesFromRow((settings.data as { supplier_rules?: unknown } | null)?.supplier_rules), serverAudit: { [AREA]: entries } };
+  return { suppliers: ((rows.data ?? []) as SupplierRow[]).map(supplierFromRow), supplierRules: { ...rulesFromRow(sr), rating: ratingFromRow(sr) }, supplierScorecards: ((cards.data ?? []) as ScorecardRow[]).map(scorecardFromRow), serverAudit: { [AREA]: entries } };
 }
 
-registerAdapter({ area: AREA, slices: ['suppliers', 'supplierRules', 'serverAudit'], load: loadLieferanten });
+registerAdapter({ area: AREA, slices: ['suppliers', 'supplierRules', 'supplierScorecards', 'serverAudit'], load: loadLieferanten });
 setSupplierCloud(() => backendOf(AREA) === 'supabase');
 
 const org = (): string => {
@@ -56,4 +59,9 @@ registerLieferantenWriter({
   assign: (text, supplierId) => runQueued(AREA, () => rpc('supplier_assign', { p_org: org(), p_text: text, p_supplier: supplierId })),
   merge: (fromId, intoId) => runQueued(AREA, () => rpc('supplier_merge', { p_org: org(), p_from: fromId, p_into: intoId })),
   saveRules: (key, value, text) => runQueued(AREA, () => rpc('supplier_rules_save', { p_org: org(), p_key: key, p_value: value, p_text: text })),
+  releaseScorecard: (supplierId, year, reason, snap) => runQueued(AREA, async () => {
+    const { data, error } = await sb().rpc('supplier_scorecard_release', { p_org: org(), p_supplier: supplierId, p_year: year, p_reason: reason, p_snap: snap });
+    if (error) throw error;
+    return scorecardFromRow(data as ScorecardRow);
+  }),
 });

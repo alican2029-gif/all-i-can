@@ -333,6 +333,8 @@ export interface AppState {
   suppliers?: Supplier[];
   /** Lieferanten-Regeln je Firma (AP 3b; fehlt = Standard) */
   supplierRules?: SupplierRules;
+  /** Freigegebene Jahres-Scorecards (AP 3c) */
+  supplierScorecards?: SupplierScorecard[];
   deliveries: Delivery[];
   paretoSheets: ParetoSheet[];
   faultCatalog: FaultEntry[];
@@ -1130,4 +1132,27 @@ export interface Supplier {
  *  bei kritischen Fehlern (Fehlerart in der Liste oder – wenn eingeschaltet – mit Sofort-Sperre) schon `criticalCount`× */
 export interface RepeatRule { days: number; count: number; criticalCount: number; criticalTypes: string[]; blockedCritical: boolean }
 /** Lieferanten-Regeln je Firma (org_settings.supplier_rules); 3c/3f ergänzen Gewichtung und Kosten */
-export interface SupplierRules { repeat: RepeatRule }
+export interface SupplierRules { repeat: RepeatRule; rating?: RatingRule }
+/** A/B/C-Bewertung je Firma (AP 3c): Gewichte in % (Summe 100), PPM bis ppmGood = 100 Punkte, ab ppmBad = 0 Punkte,
+ *  Klasse A ab aMin, B ab bMin Punkten. Fehlt ein Kriterium, verteilt sich sein Gewicht auf die vorhandenen. */
+export interface RatingRule { wQuality: number; wAudit: number; wDelivery: number; ppmGood: number; ppmBad: number; aMin: number; bMin: number }
+/** Freigegebene Jahres-Scorecard eines Lieferanten (AP 3c) – unveränderlich, SHA-256 über den Stand */
+export interface SupplierScorecard {
+  id: string; supplierId: string; year: number; version: number; releasedAt: string; by: string; reason: string;
+  cls: 'A' | 'B' | 'C' | null; score: number | null; snap: ScorecardSnap; hash: string;
+}
+export interface ScorecardSnap {
+  supplier: { id: string; nr: string; name: string }; year: number; from: string; to: string;
+  rule: RatingRule;
+  kpi: { deliveries: number; deliveredQty: number; otherUnits: number; nioQty: number; ppm: number | null; complaints: number; openComplaints: number;
+    reports: number; openReports: number; onTimeKnown: number; onTimeYes: number; onTimeRate: number | null; level: number;
+    repeats: { errorType: string; n: number; level: number }[] };
+  rating: RatingResult;
+  defects: { id: string; nr: string; date: string; errorType: string; qty: number | null; status: string }[];
+}
+export interface RatingResult {
+  quality: number | null; audit: number | null; delivery: number | null;
+  /** tatsächlich verwendete Gewichte (normalisiert auf 100) */
+  weights: { quality: number; audit: number; delivery: number };
+  total: number | null; class: 'A' | 'B' | 'C' | null; missing: ('quality' | 'audit' | 'delivery')[];
+}

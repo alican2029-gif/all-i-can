@@ -15,7 +15,8 @@ select id as org_a from public.organizations where slug = 'muster-fertigung' \gs
 alter table public.inspection_orders disable trigger user;
 update public.inspection_orders set received_at = null where stage <> 'bestellt';
 alter table public.inspection_orders enable trigger user;
-\i migrations/20261205100000_lieferanten_controlling.sql
+select public.inspection_orders_backfill_received() > 0 as nachgetragen \gset
+select public.t_ok(:'nachgetragen'::boolean, 'Nachtrag hat Altdaten gefunden');
 select public.t_ok((select count(*) = 0 from public.inspection_orders where stage <> 'bestellt' and received_at is null), 'Altdaten: Eingang aus dem Anlagedatum');
 select id as s1 from public.suppliers where org_id = :ORG_A and nr = '70001' \gset
 select coalesce((select l.test_prefix || r.suffix from public.storage_locations l join public.routing_rules r on r.org_id = l.org_id and r.cat = 'A'

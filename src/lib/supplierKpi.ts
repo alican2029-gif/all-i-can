@@ -46,6 +46,8 @@ export interface SupplierKpi {
   deliveries: number; deliveredQty: number; otherUnits: number;
   onTimeKnown: number; onTimeYes: number; onTimeRate: number | null;
   complaints: number; nioQty: number; withoutQty: number; openComplaints: number;
+  /** Meldungen des Lieferanten im Zeitraum */
+  defectIds: string[];
   reports: number; openReports: number;
   ppm: number | null;
   repeats: RepeatHit[]; level: 0 | 1 | 2 | 3;
@@ -69,7 +71,7 @@ export function supplierKpis(inp: KpiInput): SupplierKpi[] {
   const out = new Map<string, SupplierKpi>();
   const get = (x: Supplier) => {
     let k = out.get(x.id);
-    if (!k) { k = { supplier: x, deliveries: 0, deliveredQty: 0, otherUnits: 0, onTimeKnown: 0, onTimeYes: 0, onTimeRate: null, complaints: 0, nioQty: 0, withoutQty: 0, openComplaints: 0, reports: 0, openReports: 0, ppm: null, repeats: [], level: 0 }; out.set(x.id, k); }
+    if (!k) { k = { supplier: x, deliveries: 0, deliveredQty: 0, otherUnits: 0, onTimeKnown: 0, onTimeYes: 0, onTimeRate: null, complaints: 0, nioQty: 0, withoutQty: 0, openComplaints: 0, defectIds: [], reports: 0, openReports: 0, ppm: null, repeats: [], level: 0 }; out.set(x.id, k); }
     return k;
   };
   for (const x of inp.suppliers) if (x.active) get(x);
@@ -85,7 +87,7 @@ export function supplierKpis(inp: KpiInput): SupplierKpi[] {
     const x = who(d.supplier, d.supplierId); if (!x) continue;
     defOf.set(d.id, x);
     if (!inRange(d.createdAt, inp.from, inp.to)) continue;
-    const k = get(x); k.complaints++;
+    const k = get(x); k.complaints++; k.defectIds.push(d.id);
     if (d.qty !== null && d.qty > 0) k.nioQty += d.qty; else k.withoutQty++;
     if (d.status !== 'freigegeben') k.openComplaints++;
   }

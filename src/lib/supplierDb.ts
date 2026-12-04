@@ -2,7 +2,7 @@
 // Lesen: alle Mitglieder (RLS). Pflegen per insert/update (Host, Administrator, QM-Leitung), CSV-Import, Zuordnung und
 // Zusammenführen über die RPCs suppliers_import, supplier_assign, supplier_merge. Löschen gibt es nicht.
 // Name/Zeit der Änderung setzt die Datenbank (fach_actor), den Audit-Eintrag schreibt audit_row('lieferant').
-import type { AuditEntry, Supplier } from '../types';
+import type { AuditEntry, ScorecardSnap, Supplier, SupplierScorecard } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 
 export interface SupplierRow {
@@ -65,3 +65,13 @@ export function supplierAuditEntry(r: AuditTrailRow): AuditEntry | null {
   const parts = Object.keys(ch).filter((k) => LABEL[k]).map((k) => LABEL[k]);
   return parts.length ? { ...base, text: `Lieferant ${ref} geändert: ${parts.join(', ')}` } : null;
 }
+
+// ---------- Jahres-Scorecards (AP 3c) ----------
+export interface ScorecardRow {
+  id: string; org_id: string; supplier_id: string; year: number; version: number; released_at: string; by_name: string; reason: string;
+  class: 'A' | 'B' | 'C' | null; score: number | string | null; snap: string; hash: string; created_at: string;
+}
+export const scorecardFromRow = (r: ScorecardRow): SupplierScorecard => ({
+  id: r.id, supplierId: r.supplier_id, year: r.year, version: r.version, releasedAt: r.released_at, by: r.by_name, reason: r.reason,
+  cls: r.class, score: r.score === null ? null : Number(r.score), snap: JSON.parse(r.snap) as ScorecardSnap, hash: r.hash,
+});

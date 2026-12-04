@@ -32,15 +32,20 @@ drop trigger if exists ad_receipt on public.inspection_orders;
 create trigger ad_receipt before insert or update on public.inspection_orders for each row execute function public.inspection_orders_receipt();
 
 -- Altdaten: Eingang aus dem Anlagedatum (als Ablauf-Schritt, sonst sperrt der Schutz eingegangener Prüfaufträge)
-do $$
-declare v_prev text;
+create or replace function public.inspection_orders_backfill_received() returns integer
+language plpgsql security definer set search_path = public as $$
+declare v_prev text; n int := 0;
 begin
   if exists (select 1 from public.inspection_orders where received_at is null and stage <> 'bestellt') then
     v_prev := public.qual_begin();
     update public.inspection_orders set received_at = created_at where received_at is null and stage <> 'bestellt';
+    get diagnostics n = row_count;
     perform public.qual_end(v_prev);
   end if;
+  return n;
 end $$;
+revoke all on function public.inspection_orders_backfill_received() from public;
+select public.inspection_orders_backfill_received();
 
 -- Liefertreue erfassen (Wareneingang beim Buchen, später nachtragen oder korrigieren); Audit über audit_row der Tabelle
 create or replace function public.order_set_on_time(p_order uuid, p_on_time boolean)

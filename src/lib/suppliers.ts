@@ -6,12 +6,14 @@
 //  · Unterschriebene Maßprotokolle und freigegebene 8D bekommen nachträglich keinen Verweis (Siegel) – sie zählen über Name/Alias.
 //  · Mit Supabase (Bereich „lieferanten“): gleiche Prüfungen, Store sofort ändern, im Hintergrund speichern bzw. RPC
 //    (suppliers_import, supplier_assign, supplier_merge); den Audit-Eintrag schreibt die Datenbank.
-import type { AppState, RepeatRule, Supplier, SupplierRules } from '../types';
-import { DEFAULT_RULES, repeatRuleError, repeatToRow } from './supplierKpi';
+import type { AppState, RatingRule, RepeatRule, Supplier, SupplierRules, SupplierScorecard } from '../types';
+import { DEFAULT_RULES, repeatRuleError, repeatToRow, supplierKpis } from './supplierKpi';
+import { buildScorecardSnap, DEFAULT_RATING, rate, ratingRuleError, ratingToRow, scorecardSealInput } from './supplierRating';
+import { currentName } from './auth';
 import { importRow, type SupplierImportRow } from './supplierDb';
 import { background, lieferantenCloud, type LieferantenWriter } from './cloudWrite';
 import { commit, getState, setSlices } from './store';
-import { uuid } from './util';
+import { sha256, todayISO, uuid } from './util';
 import { checkSupplier as check, cleanSupplier, emptySupplier, matchSupplier, normNr, supplierNorm, SUPPLIER_LABEL as LBL, type SupplierInput } from './supplierMatch';
 export { cleanSupplier, emptySupplier, supplierNorm, type SupplierInput };
 /** Prüfungen wie in der Datenbank; null = in Ordnung */
@@ -101,6 +103,17 @@ const RIGHTS = 'Den Lieferantenstamm pflegen dürfen Host, Administrator und QM-
 const AUDIT = { entityType: 'system' as const, entityId: 'lieferanten', ref: 'Lieferanten' };
 type Slices = Partial<Pick<AppState, 'suppliers' | 'orders' | 'protocols' | 'reports' | 'risks' | 'defects' | 'supplierRules'>>;
 /** Lieferanten-Regeln der Firma (Standard, solange nichts gespeichert ist) */
+export const ratingRuleOf = (): RatingRule => rulesOf().rating ?? DEFAULT_RATING;
+export const scorecardsOf = (supplierId: string, year?: number) => (st() as Partial<AppState>).supplierScorecards?.filter((c) => c.supplierId === supplierId && (year === undefined || c.year === year)).sort((a, b) => a.year - b.year || a.version - b.version) ?? [];
+/** Siegel einer Scorecard nachrechnen (gleiche Formel wie die Datenbank) */
+export const scorecardSealOk = (c: SupplierScorecard) => sha256(scorecardSealInput(c)) === c.hash;
+/** Live-Stand einer Jahres-Scorecard (vor der Freigabe) */
+export function scorecardSnapFor(x: Supplier, year: number, s: AppState = getState()) {
+  const from = `${year}-01-01`, to = `${year}-12-31`;
+  const rule = s.supplierRules?.rating ?? DEFAULT_RATING;
+  const k = supplierKpis({ suppliers: (s.suppliers ?? []).map((y) => (y.id === x.id ? { ...y, active: true } : y)), orders: s.orders, defects: s.defects, reports: s.reports, from, to, today: todayISO() < to ? todayISO() : to, rules: s.supplierRules ?? DEFAULT_RULES }).find((y) => y.supplier.id === x.id)!;
+  return buildScorecardSnap(x, year, k, rate(k, null, rule), rule, s.defects, from, to);
+}
 export const rulesOf = (): SupplierRules => { try { return getState().supplierRules ?? DEFAULT_RULES; } catch { return DEFAULT_RULES; } };
 function save(fn: (x: AppState) => Slices, text: string, cloud: (w: LieferantenWriter) => Promise<void>) {
   const w = lieferantenCloud();
@@ -218,6 +231,35 @@ export const actSuppliers = {
     const text = `Wiederholfehler-Regel: ${rule.count}× gleiche Fehlerart in ${rule.days} Tagen, kritisch ${rule.criticalCount}×${rule.criticalTypes.length ? ` (kritisch: ${rule.criticalTypes.join(', ')})` : ''}${rule.blockedCritical ? ', Sofort-Sperre gilt als kritisch' : ''}`;
     save((y) => ({ supplierRules: { ...(y.supplierRules ?? DEFAULT_RULES), repeat: rule } }), text, (w) => w.saveRules('repeat', repeatToRow(rule), text));
     return OK('Regel gespeichert.');
+  },
+  /** A/B/C-Bewertung je Firma (AP 3c) */
+  saveRatingRule(r: RatingRule): Res {
+    if (!canEditSuppliers()) return NO('Die Regeln ändern dürfen Host, Administrator und QM-Leitung.');
+    const err = ratingRuleError(r); if (err) return NO(err);
+    if (JSON.stringify(ratingRuleOf()) === JSON.stringify(r)) return OK('');
+    const text = `Bewertungsregel: Qualität ${r.wQuality} %, Audit ${r.wAudit} %, Liefertreue ${r.wDelivery} % · PPM bis ${r.ppmGood} = 100 Punkte, ab ${r.ppmBad} = 0 · A ab ${r.aMin}, B ab ${r.bMin} Punkten`;
+    save((y) => ({ supplierRules: { ...(y.supplierRules ?? DEFAULT_RULES), rating: r } }), text, (w) => w.saveRules('rating', ratingToRow(r), text));
+    return OK('Bewertungsregel gespeichert.');
+  },
+  /** Jahres-Scorecard freigeben (AP 3c): Stand einfrieren und versiegeln; neue Version nur mit Begründung */
+  async releaseScorecard(supplierId: string, year: number, reason: string): Promise<Res> {
+    if (!canEditSuppliers()) return NO('Scorecards freigeben dürfen Host, Administrator und QM-Leitung.');
+    const x = supplierById(supplierId); if (!x) return NO('Lieferant nicht gefunden.');
+    if (year > Number(todayISO().slice(0, 4))) return NO('Jahr liegt in der Zukunft.');
+    const prev = scorecardsOf(supplierId, year);
+    const why = reason.trim();
+    if (prev.length && !why) return NO('Für eine neue Version ist eine Begründung Pflicht.');
+    if (why.length > 1000) return NO('Begründung: höchstens 1000 Zeichen.');
+    const snap = scorecardSnapFor(x, year);
+    const w = lieferantenCloud();
+    if (w) {
+      try { const c = await w.releaseScorecard(x.id, year, why, JSON.stringify(snap)); setSlices({ supplierScorecards: [...(getState().supplierScorecards ?? []).filter((y) => y.id !== c.id), c] }); return OK(`Scorecard ${year} freigegeben (Version ${c.version}).`); }
+      catch { return NO(''); }
+    }
+    const c: SupplierScorecard = { id: uuid(), supplierId: x.id, year, version: prev.length + 1, releasedAt: new Date().toISOString(), by: currentName() ?? 'QM-Leitung', reason: why, cls: snap.rating.class, score: snap.rating.total, snap, hash: '' };
+    c.hash = sha256(scorecardSealInput(c));
+    commit((y) => ({ ...y, supplierScorecards: [...(y.supplierScorecards ?? []), c] }), { ...AUDIT, text: `Scorecard ${year} ${x.name} freigegeben – Version ${c.version}, Klasse ${c.cls ?? 'nicht bewertbar'}${c.score !== null ? ` (${String(c.score).replace('.', ',')} Punkte)` : ''}${why ? `, Grund: „${why.slice(0, 60)}“` : ''}, SHA-256 ${c.hash.slice(0, 16)}…` });
+    return OK(`Scorecard ${year} freigegeben (Version ${c.version}).`);
   },
   applyImport(plan: SupplierImportPlan): Res {
     if (!canEditSuppliers()) return NO(RIGHTS);

@@ -14,7 +14,7 @@ import type { PkSlices } from './pkDb';
 import type { FmeaSlices } from './fmeaDb';
 import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
-import type { Dokument , Supplier } from '../types';
+import type { Dokument , Supplier, SupplierScorecard } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -78,7 +78,9 @@ export interface LieferantenWriter {
   assign(text: string, supplierId: string): Promise<void>;
   merge(fromId: string, intoId: string): Promise<void>;
   /** Regeln je Firma (supplier_rules_save), key = Teilbereich, value = Zeile in snake_case */
-  saveRules(key: 'repeat', value: Record<string, unknown>, text: string): Promise<void>;
+  saveRules(key: 'repeat' | 'rating', value: Record<string, unknown>, text: string): Promise<void>;
+  /** Jahres-Scorecard freigeben (supplier_scorecard_release) – Version, Zeit, Name und Siegel vom Server */
+  releaseScorecard(supplierId: string, year: number, reason: string, snap: string): Promise<SupplierScorecard>;
 }
 let lieferanten: LieferantenWriter | null = null;
 export const registerLieferantenWriter = (w: LieferantenWriter) => { lieferanten = w; };

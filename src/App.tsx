@@ -22,7 +22,7 @@ import { ProjektePage, ProjectPrint } from './modules/Projekte';
 import { VerwaltungPage, ProfilPage } from './modules/Verwaltung';
 import { AuswahllistenPage } from './modules/Auswahllisten';
 import { ArtikelstammPage } from './modules/Artikelstamm';
-import { LieferantenPage } from './modules/Lieferanten';
+import { LieferantenPage, ScorecardPrint } from './modules/Lieferanten';
 import { StartPage } from './modules/Start';
 import { DokumentePage, DokPrint } from './modules/Dokumente';
 import { PkCardPrint, WerkerKarten } from './modules/Pruefkarte';
@@ -101,6 +101,7 @@ function Routed() {
 
   if (area === 'fmea' && parts[2] === 'bericht' && param) return <FmeaPrint id={param} />;
   if (area === 'audit' && parts[2] === 'bericht' && param) return <AuditReport id={param} />;
+  if (area === 'lieferanten' && parts[2] === 'scorecard' && param) return <ScorecardPrint id={param} />;
   if (area === 'projekte' && param && parts[2] === 'druck' && ['lastenheft', 'pflichtenheft', 'steckbrief'].includes(parts[3] ?? '')) return <ProjectPrint id={param} doc={parts[3] as 'lastenheft' | 'pflichtenheft' | 'steckbrief'} />;
 
   if (area === 'dokumente' && param && parts[2] === 'druck') return <DokPrint id={param} rev={parts[3]} />;

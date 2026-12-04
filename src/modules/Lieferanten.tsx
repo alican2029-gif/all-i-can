@@ -2,12 +2,14 @@
 // Zuordnungshilfe für bestehende Freitexte und Zusammenführen doppelter Lieferanten. Nichts wird gelöscht.
 'use client';
 import { useMemo, useState } from 'react';
-import { LuChartColumn, LuCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSettings, LuSiren, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
+import { LuAward, LuChartColumn, LuCheck, LuFileDown, LuShieldCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSettings, LuSiren, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
 import { kpiTotals, LEVEL_TEXT, supplierKpis, type RepeatRule, type SupplierKpi } from '../lib/supplierKpi';
+import { DEFAULT_RATING, rate, type RatingResult, type RatingRule } from '../lib/supplierRating';
+import { PrintDoc, DocSection } from '../components/PrintDoc';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
 import {
-  actSuppliers, canEditSuppliers, rulesOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
+  actSuppliers, canEditSuppliers, rulesOf, scorecardSealOk, scorecardSnapFor, scorecardsOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
   supplierLabel, supplierNorm, usageOf, type Res, type SupplierImportPlan, type SupplierInput, type SupplierModule,
 } from '../lib/suppliers';
 import { erpName } from '../lib/masterData';
@@ -16,7 +18,7 @@ import { go, Link } from '../lib/router';
 import { useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { cx, fmtDate, todayISO } from '../lib/util';
-import type { AppState, Supplier } from '../types';
+import type { AppState, Supplier, SupplierScorecard } from '../types';
 
 const STEPS: [string, string, string] = [
   'Ein Lieferantenstamm für die ganze App: Nummer aus dem ERP, Name, Anschrift, Ansprechperson und frühere Namen (Aliase). Wareneingang, Maßprotokoll, 8D, Risiken und Fehleraufnahme wählen aus dieser Liste.',
@@ -114,7 +116,8 @@ function Detail({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean }) {
         {row('Anschrift', [x.street, [x.zip, x.city].filter(Boolean).join(' '), x.country].filter(Boolean).join(', '))}
         {row('Ansprechperson', [x.contactName, x.contactEmail, x.contactPhone].filter(Boolean).join(' · '))}
         {row('Verwendet in', usageText(u))}
-        <SupplierYear x={x} s={s} />{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
+        <SupplierYear x={x} s={s} />
+        <ScorecardBox x={x} s={s} edit={edit} />{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
         {x.note && <div className="mt-2 whitespace-pre-line rounded-xl bg-slate-50 p-2 text-xs text-slate-700">{x.note}</div>}
       </div>
       <div className="mt-3"><Link to="/lieferanten" className="text-xs font-semibold text-brand-700">← Zur Liste</Link></div>
@@ -317,6 +320,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
   const list = useMemo(() => kpisFor(s, r), [s, r]);
   const tot = kpiTotals(list);
   const rule = s.supplierRules?.repeat ?? rulesOf().repeat;
+  const rating = s.supplierRules?.rating ?? DEFAULT_RATING;
   const hits = list.flatMap((k) => k.repeats.map((h) => ({ k, h })));
   const defNr = new Map(s.defects.map((d) => [d.id, d.nr]));
   return (
@@ -332,7 +336,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
         {!list.length ? <div className="mt-3"><Empty>Noch keine Lieferanten im Stamm.</Empty></div> : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="sup-kpi-table">
-              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th>Eskalation</th></tr></thead>
+              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th className="pr-2">Eskalation</th><th>Bewertung</th></tr></thead>
               <tbody>
                 {list.map((k) => (
                   <tr key={k.supplier.id} className="border-t border-slate-100" data-kpi={k.supplier.name}>
@@ -344,7 +348,8 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
                     <td className="pr-2 text-right font-bold" data-ppm>{fmtPpm(k.ppm)}</td>
                     <td className="pr-2 text-right">{fmtPct(k.onTimeRate)}{k.onTimeKnown ? <span className="text-[10px] text-slate-500"> ({k.onTimeYes}/{k.onTimeKnown})</span> : ''}</td>
                     <td className="pr-2 text-right">{k.reports} ({k.openReports})</td>
-                    <td><LevelBadge l={k.level} /></td>
+                    <td className="pr-2"><LevelBadge l={k.level} /></td>
+                    <td><ClassBadge r={rate(k, null, rating)} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -365,6 +370,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
         )}
       </Card>
       <RuleCard rule={rule} edit={edit} />
+      <RatingCard rule={rating} edit={edit} />
     </div>
   );
 }
@@ -401,5 +407,113 @@ function SupplierYear({ x, s }: { x: Supplier; s: AppState }) {
       </div>
       {k.repeats.map((h) => <div key={h.errorType} className="mt-1 text-xs text-red-800">Wiederholfehler {h.errorType}: {h.n}× – {LEVEL_TEXT[h.level as 1 | 2 | 3]}</div>)}
     </div>
+  );
+}
+
+// ---------- A/B/C-Bewertung und Jahres-Scorecard (AP 3c) ----------
+const CLASS_CLS: Record<string, string> = { A: 'bg-emerald-600 text-white', B: 'bg-amber-400 text-amber-950', C: 'bg-red-600 text-white' };
+function ClassBadge({ r }: { r: Pick<RatingResult, 'class' | 'total' | 'missing'> }) {
+  if (!r.class) return <span className="text-xs text-slate-400" title="Keine Kennzahlen im Zeitraum">nicht bewertbar</span>;
+  return <span className="inline-flex items-center gap-1" title={r.missing.length ? `Ohne ${r.missing.map((m) => ({ quality: 'Qualität', audit: 'Audit', delivery: 'Liefertreue' })[m]).join(', ')} – Gewicht verteilt` : undefined}>
+    <span className={cx('rounded px-1.5 py-0.5 text-[11px] font-extrabold', CLASS_CLS[r.class])} data-class={r.class}>{r.class}</span><span className="text-xs text-slate-600">{String(r.total).replace('.', ',')}</span></span>;
+}
+
+function RatingCard({ rule, edit }: { rule: RatingRule; edit: boolean }) {
+  const [d, setD] = useState<Record<keyof RatingRule, string>>(() => Object.fromEntries(Object.entries(rule).map(([k, v]) => [k, String(v)])) as Record<keyof RatingRule, string>);
+  const set = (k: keyof RatingRule) => (v: string) => setD({ ...d, [k]: v });
+  const sum = Number(d.wQuality) + Number(d.wAudit) + Number(d.wDelivery);
+  const save = () => res(actSuppliers.saveRatingRule(Object.fromEntries(Object.entries(d).map(([k, v]) => [k, Number(v)])) as unknown as RatingRule));
+  return (
+    <Card title="A/B/C-Bewertung (je Firma)" icon={<LuAward />}>
+      <p className="text-xs text-slate-600">Gesamtpunkte = gewichteter Mittelwert aus Qualität (PPM), Audit und Liefertreue. Fehlt ein Kriterium (z. B. noch kein Audit), verteilt sich sein Gewicht anteilig auf die übrigen.</p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-3" data-testid="sup-rating">
+        <TextField label="Gewicht Qualität/PPM (%)" type="number" value={d.wQuality} onChange={set('wQuality')} disabled={!edit} />
+        <TextField label="Gewicht Audit (%)" type="number" value={d.wAudit} onChange={set('wAudit')} disabled={!edit} />
+        <TextField label="Gewicht Liefertreue (%)" type="number" value={d.wDelivery} onChange={set('wDelivery')} disabled={!edit} hint={sum === 100 ? 'Summe 100 %' : `Summe ${sum} % – muss 100 % sein`} />
+        <TextField label="PPM bis … = 100 Punkte" type="number" value={d.ppmGood} onChange={set('ppmGood')} disabled={!edit} />
+        <TextField label="PPM ab … = 0 Punkte" type="number" value={d.ppmBad} onChange={set('ppmBad')} disabled={!edit} />
+        <div className="grid grid-cols-2 gap-2"><TextField label="A ab Punkten" type="number" value={d.aMin} onChange={set('aMin')} disabled={!edit} /><TextField label="B ab Punkten" type="number" value={d.bMin} onChange={set('bMin')} disabled={!edit} /></div>
+      </div>
+      <div className="mt-3"><Btn icon={<LuCheck />} disabled={!edit} onClick={save} data-testid="sup-rating-save">Bewertung speichern</Btn></div>
+    </Card>
+  );
+}
+
+/** Lieferanten-Akte: Bewertung je Jahr, Freigabe der Scorecard, frühere Versionen mit Siegel */
+function ScorecardBox({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean }) {
+  const now = Number(todayISO().slice(0, 4));
+  const [year, setYear] = useState(now - (todayISO().slice(5) < '03-01' ? 1 : 0));
+  const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const live = useMemo(() => scorecardSnapFor(x, year, s), [x, year, s]);
+  const cards = scorecardsOf(x.id).filter((c) => c.year === year);
+  const release = async () => { setBusy(true); const r = await actSuppliers.releaseScorecard(x.id, year, reason); setBusy(false); if (res(r)) setReason(''); };
+  return (
+    <div className="mt-3 rounded-xl border border-slate-200 p-3" data-testid="sup-scorecard">
+      <div className="flex flex-wrap items-center gap-2">
+        <b className="text-sm">Jahres-Scorecard</b>
+        <select aria-label="Jahr" value={year} onChange={(e) => setYear(Number(e.target.value))} className="rounded-lg border border-slate-200 px-2 py-1 text-sm" data-testid="sup-sc-year">{[now, now - 1, now - 2].map((y) => <option key={y} value={y}>{y}</option>)}</select>
+        <span className="text-xs text-slate-500">Live-Stand:</span><ClassBadge r={live.rating} />
+        <span className="text-xs text-slate-500">Qualität {live.rating.quality ?? '–'} · Audit {live.rating.audit ?? '–'} · Liefertreue {live.rating.delivery ?? '–'}</span>
+      </div>
+      {cards.length > 0 && (
+        <ul className="mt-2 space-y-1 text-xs" data-testid="sup-sc-list">
+          {cards.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold">Version {c.version}</span><ClassBadge r={{ class: c.cls, total: c.score, missing: c.snap.rating.missing }} />
+              <span className="text-slate-500">{fmtDate(c.releasedAt)} · {c.by}{c.reason ? ` · Grund: ${c.reason}` : ''}</span>
+              <span className={cx('inline-flex items-center gap-1 font-semibold', scorecardSealOk(c) ? 'text-emerald-700' : 'text-red-700')} data-testid="sup-sc-seal"><LuShieldCheck /> {scorecardSealOk(c) ? 'Siegel gültig' : 'Siegel ungültig'}</span>
+              <Link to={`/lieferanten/${c.id}/scorecard`} className="inline-flex items-center gap-1 font-semibold text-brand-700"><LuFileDown /> Scorecard (PDF)</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {edit && (
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          {cards.length > 0 && <div className="min-w-[260px] flex-1"><TextField label="Begründung für neue Version" required value={reason} onChange={setReason} /></div>}
+          <Btn small icon={<LuShieldCheck />} disabled={busy || (cards.length > 0 && !reason.trim())} onClick={release} data-testid="sup-sc-release">Scorecard {year} prüfen &amp; freigeben</Btn>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Druckansicht einer freigegebenen Scorecard (über Browser „Als PDF speichern“) */
+export function ScorecardPrint({ id }: { id: string }) {
+  const s = useStore((x) => x);
+  const c: SupplierScorecard | undefined = (s.supplierScorecards ?? []).find((y) => y.id === id);
+  if (!c) return <Empty>Scorecard nicht gefunden.</Empty>;
+  const d = c.snap; const k = d.kpi; const r = d.rating;
+  const T = 'border border-slate-300 px-2 py-1 align-top';
+  const row = (t: string, v: string) => <tr key={t}><td className={T + ' w-64 font-semibold'}>{t}</td><td className={T}>{v}</td></tr>;
+  const pts = (v: number | null) => (v === null ? 'keine Daten – Gewicht verteilt' : `${String(v).replace('.', ',')} Punkte`);
+  return (
+    <PrintDoc docType="Lieferanten-Scorecard" docNo={`${d.supplier.nr || d.supplier.name}-${c.year}-V${c.version}`} title={`Scorecard ${c.year} · ${d.supplier.name}`} subtitle={`Zeitraum ${fmtDate(d.from)} – ${fmtDate(d.to)}`}
+      status="freigegeben" rev={c.version} created={{ by: c.by, at: c.releasedAt }} released={{ by: c.by, at: c.releasedAt, hash: c.hash }} validFrom={new Date(c.releasedAt).toLocaleDateString('sv-SE')} classification="vertraulich – an den Lieferanten"
+      back={{ to: `/lieferanten/${c.supplierId}`, label: 'Zurück zum Lieferanten' }}
+      signatures={[{ role: 'Freigegeben (QM-Leitung)', name: c.by, at: c.releasedAt, electronic: true }]}
+      meta={[['Lieferant', `${d.supplier.nr ? d.supplier.nr + ' – ' : ''}${d.supplier.name}`], ['Siegel', scorecardSealOk(c) ? `gültig · SHA-256 ${c.hash.slice(0, 16)}…` : 'UNGÜLTIG'], ...(c.reason ? [['Grund der Version', c.reason] as [string, string]] : [])]}>
+      <DocSection k="1" title={`Ergebnis: Klasse ${r.class ?? '–'}${r.total !== null ? ` (${String(r.total).replace('.', ',')} Punkte)` : ' – nicht bewertbar'}`}>
+        <table className="w-full border-collapse text-[11px]"><tbody>
+          {row(`Qualität / PPM (Gewicht ${r.weights.quality} %)`, pts(r.quality))}
+          {row(`Audit (Gewicht ${r.weights.audit} %)`, pts(r.audit))}
+          {row(`Liefertreue (Gewicht ${r.weights.delivery} %)`, pts(r.delivery))}
+          {row('Regel', `Vorgabe ${d.rule.wQuality}/${d.rule.wAudit}/${d.rule.wDelivery} % · PPM bis ${d.rule.ppmGood} = 100, ab ${d.rule.ppmBad} = 0 Punkte · A ab ${d.rule.aMin}, B ab ${d.rule.bMin}`)}
+        </tbody></table>
+      </DocSection>
+      <DocSection k="2" title="Kennzahlen">
+        <table className="w-full border-collapse text-[11px]"><tbody>
+          {row('Lieferungen / gelieferte Teile', `${k.deliveries} / ${k.deliveredQty.toLocaleString('de-AT')}${k.otherUnits ? ` (+${k.otherUnits} in anderen Einheiten)` : ''}`)}
+          {row('n.i.O.-Teile / PPM', `${k.nioQty.toLocaleString('de-AT')} / ${k.ppm === null ? '–' : k.ppm.toLocaleString('de-AT')}`)}
+          {row('Reklamationen (offen)', `${k.complaints} (${k.openComplaints})`)}
+          {row('8D-Reports (offen)', `${k.reports} (${k.openReports})`)}
+          {row('Liefertreue', k.onTimeRate === null ? 'nicht erfasst' : `${Math.round(k.onTimeRate * 100)} % (${k.onTimeYes} von ${k.onTimeKnown} termingerecht)`)}
+          {row('Wiederholfehler', k.repeats.length ? k.repeats.map((h) => `${h.errorType} ${h.n}× (Stufe ${h.level})`).join(', ') : 'keine')}
+        </tbody></table>
+      </DocSection>
+      <DocSection k="3" title="Reklamationen im Zeitraum">
+        {d.defects.length ? <table className="w-full border-collapse text-[11px]"><thead><tr><th className={T + ' text-left'}>Nr.</th><th className={T + ' text-left'}>Datum</th><th className={T + ' text-left'}>Fehlerart</th><th className={T + ' text-right'}>Menge</th><th className={T + ' text-left'}>Status</th></tr></thead>
+          <tbody>{d.defects.map((x) => <tr key={x.id}><td className={T}>{x.nr}</td><td className={T}>{fmtDate(x.date)}</td><td className={T}>{x.errorType}</td><td className={T + ' text-right'}>{x.qty ?? '–'}</td><td className={T}>{x.status === 'freigegeben' ? 'abgeschlossen' : 'offen'}</td></tr>)}</tbody></table> : <p className="text-[12px]">Keine.</p>}
+      </DocSection>
+    </PrintDoc>
   );
 }
