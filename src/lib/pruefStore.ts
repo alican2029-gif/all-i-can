@@ -2,7 +2,7 @@
 // Jede Änderung läuft über commit() → LocalStorage + unveränderbarer Audit-Trail.
 // Bereich „pruefen“ auf Supabase (AP 1f): commit speichert die Feldänderungen; jeder Schritt eines Prüfauftrags und Status/Siegel eines
 // Maßprotokolls laufen zusätzlich über die RPCs (unten). Den Audit-Trail schreibt dann die Datenbank.
-import { STAGE_LABEL, type Dept, type MassProtokoll, type MassRow, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
+import { STAGE_LABEL, type Dept, type MassBalloon, type MassProtokoll, type MassRow, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
 import { refForText } from './articles';
 import { currentName } from './auth';
 import { background, pruefenCloud, type PruefenWriter } from './cloudWrite';
@@ -250,6 +250,32 @@ export const actP = {
     const nrs = p.rows.filter((r) => rowIds.includes(r.id)).map((r) => r.nr);
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: y.rows.map((z) => (rowIds.includes(z.id) ? { ...z, confirmed: true } : z)) })) }),
       { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `KI-Vorschlag geprüft und übernommen: Maß Nr. ${nrs.join(', ')}` });
+  },
+  /**
+   * Ballon gesetzt (AP 2d): neue Maßzeile mit Ballon – aus einer Bemaßung vorbelegt oder leer. Vom Menschen angeklickt, daher gleich übernommen;
+   * draft = viele auf einmal („Alle Bemaßungen übernehmen“) → Entwurf, jede Zeile einzeln prüfen wie KI-Vorschläge.
+   */
+  addBalloonRows(id: string, items: { row: Partial<MassRow>; balloon: MassBalloon }[], draft = false): MassRow[] {
+    const s = getState(); const p = s.protocols.find((x) => x.id === id);
+    if (!p || !items.length) return [];
+    let nr = Math.max(0, ...p.rows.map((x) => x.nr));
+    const add = items.map(({ row, balloon }) => {
+      const tolSource: MassRow['tolSource'] = row.plus != null && row.minus != null ? 'zeichnung' : '';
+      return applyFallback(emptyRow(++nr, { ...row, tolSource, normRef: tolSource ? 'Toleranz an der Bemaßung' : '', balloon, ...(draft ? { ai: true, confirmed: false, confidence: 1 } : {}) }), s.norms, p.generalTol, p.crit2);
+    });
+    const one = add.length === 1 ? add[0] : null;
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: [...y.rows, ...add] })) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (one ? `Ballon ${one.nr} gesetzt – Maß Nr. ${one.nr}${one.feature ? ` „${clip(one.feature, 30)}“` : ''}${one.nominal != null ? `, SOLL ${fmtNum(one.nominal)}` : ''}${one.balloon?.handle ? ' aus DXF-Bemaßung' : ''}` : `${add.length} Bemaßungen aus der DXF als ${draft ? 'ENTWURF' : 'Maße'} mit Ballon eingefügt (Nr. ${add[0].nr}–${add[add.length - 1].nr})${draft ? ' – noch nicht übernommen' : ''}`) });
+    return add;
+  },
+  /** Ballon verschieben oder entfernen (die Maßzeile bleibt) */
+  setBalloon(id: string, rowId: string, balloon: MassBalloon | null) {
+    const p = getState().protocols.find((x) => x.id === id);
+    const r = p?.rows.find((x) => x.id === rowId);
+    if (!p || !r) return;
+    const next: MassRow = balloon ? { ...r, balloon } : (({ balloon: _b, ...rest }) => rest)(r);
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: y.rows.map((z) => (z.id === rowId ? next : z)) })) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Maß Nr. ${r.nr}: Ballon ${balloon ? (r.balloon ? 'verschoben' : 'gesetzt') : 'entfernt'}` });
   },
   recalcAll(id: string) {
     const s = getState(); const p = s.protocols.find((x) => x.id === id);

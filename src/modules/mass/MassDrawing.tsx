@@ -1,7 +1,8 @@
 'use client';
 // Maßprotokoll · Karte „Zeichnung“ (AP 2): PDF/Bild wie bisher, DXF mit eigener Ansicht (Zoom, Verschieben, Ebenen, Vollbild).
 import { useEffect, useMemo, useState } from 'react';
-import { LuFileCode2, LuImage, LuLayers, LuTriangleAlert, LuUpload } from 'react-icons/lu';
+import { LuCircleDot, LuFileCode2, LuImage, LuLayers, LuListPlus, LuTriangleAlert, LuUpload } from 'react-icons/lu';
+import { ImageBalloons, addAllDims, dxfBalloonClick, dxfBalloonOverlay, freeDims } from './MassBalloons';
 import type { DxfUnits, MassProtokoll } from '../../types';
 import { actP } from '../../lib/pruefStore';
 import { getFile, putFile } from '../../lib/fileStore';
@@ -95,13 +96,23 @@ export interface DxfStageProps {
   sollColor?: string;
 }
 
-export function Drawing({ p, disabled, stage }: { p: MassProtokoll; disabled: boolean; stage?: DxfStageProps }) {
+export function Drawing({ p, disabled, stage, sel, onSel }: { p: MassProtokoll; disabled: boolean; stage?: DxfStageProps; sel: string | null; onSel: (id: string) => void }) {
   const dxf = isDxf(p.file);
   const url = useFileUrl(dxf ? undefined : p.file?.id);
   const { doc, error } = useDxf(dxf ? p.file : null);
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [balloonMode, setBalloonMode] = useState(false);
+  const ballooning = balloonMode && !disabled;
+  const free = doc ? freeDims(p, doc) : [];
+  const balloonTools = !disabled && (
+    <>
+      <Btn small variant={ballooning ? 'primary' : 'ghost'} icon={<LuCircleDot />} onClick={() => setBalloonMode(!balloonMode)} aria-pressed={ballooning} data-testid="balloon-mode">{ballooning ? 'Ballon setzen: an' : 'Ballon setzen'}</Btn>
+      {doc && free.length > 0 && <Btn small variant="ghost" icon={<LuListPlus />} onClick={() => addAllDims(p, doc)} data-testid="all-dims">Alle Bemaßungen übernehmen ({free.length})</Btn>}
+      {ballooning && <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>}
+    </>
+  );
   const layers = useMemo<ViewLayer[]>(() => (doc ? [{ key: 'soll', doc, color: stage?.sollColor ?? SOLL_COLOR, hidden }, ...(stage?.extra ?? [])] : []), [doc, hidden, stage?.extra, stage?.sollColor]);
   const upload = async (f: File) => {
     if (f.size > MAX_FILE) { toast('Datei größer als 25 MB.', 'err'); return; }
@@ -131,20 +142,22 @@ export function Drawing({ p, disabled, stage }: { p: MassProtokoll; disabled: bo
             error ? <p className="text-xs text-red-700">{error}</p> : !doc ? <p className="text-xs text-slate-500">DXF wird gelesen …</p> : (
               <>
                 {doc.warnings.length > 0 && <p className="mb-2 flex items-start gap-1.5 text-[11px] text-amber-800"><LuTriangleAlert className="mt-0.5 shrink-0" />{doc.warnings.join(' · ')}</p>}
-                <DxfViewer layers={layers} fitKey={p.file.id + (stage?.extra?.map((l) => l.key).join(',') ?? '')} overlay={stage?.overlay} onClick={stage?.onClick} onMove={stage?.onMove}
-                  cursor={stage?.cursor} testId="dxf-view"
+                <DxfViewer layers={layers} fitKey={p.file.id + (stage?.extra?.map((l) => l.key).join(',') ?? '')}
+                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning)}</>}
+                  onClick={(e, api) => (ballooning ? dxfBalloonClick(p, doc, e.world, api, onSel) : stage?.onClick?.(e, api))} onMove={ballooning ? undefined : stage?.onMove}
+                  cursor={ballooning ? 'crosshair' : stage?.cursor} testId="dxf-view"
                   toolbar={<><LayerPicker doc={doc} hidden={hidden} setHidden={setHidden} />
                     {!doc.units && <label className="flex items-center gap-1.5 text-xs text-amber-900">Einheit der Datei
                       <select className="rounded-lg border border-amber-300 bg-amber-50 px-1.5 py-1 text-xs" value={p.file.units ?? 'mm'} disabled={disabled} data-testid="dxf-units"
                         onChange={(e) => p.file && actP.updateProtocol(p.id, { file: { ...p.file, units: e.target.value as DxfUnits } }, `Einheit der Zeichnung: ${UNIT_LABEL[e.target.value as DxfUnits]}`)}>
                         {(Object.keys(UNIT_LABEL) as DxfUnits[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
                       </select></label>}
-                    {stage?.tools}</>} />
+                    {balloonTools}{stage?.tools}</>} />
               </>
             )
           ) : url ? (p.file.mime === 'application/pdf'
             ? <iframe title="Zeichnung" src={url} className="h-[520px] w-full rounded-2xl border border-slate-200" />
-            : <img src={url} alt="Zeichnung" className="max-h-[560px] w-full rounded-2xl border border-slate-200 bg-white object-contain" />)
+            : <>{balloonTools && <div className="no-print mb-2 flex flex-wrap items-center gap-2">{balloonTools}</div>}<ImageBalloons url={url} p={p} sel={sel} onSel={onSel} mode={ballooning} alt="Zeichnung" /></>)
             : <p className="text-xs text-slate-500">Datei wird geladen …</p>)}
         </>
       )}

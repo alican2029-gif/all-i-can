@@ -169,3 +169,19 @@ test('Große Scans: 50 000 Segmente lesen und Fang-Index bauen in unter 3 s', ()
   assert.ok(doc.shapes.length === 25001 && idx.points.length > 50000, `${doc.shapes.length} Formen`);
   assert.ok(ms < 3000, `${Math.round(ms)} ms`);
 });
+
+test('Ballons: Bemaßungen der Demo-Zeichnung → Maßzeilen', async () => {
+  const { dimToRow, balloonFor, dimAt } = await import('./balloon.ts');
+  const doc = parseDxf(demoSollDxf());
+  const rows = doc.dims.map(dimToRow);
+  assert.deepEqual(rows.map((r) => r.feature), ['Längenmaß 80', 'Längenmaß 50', 'Längenmaß 50', 'Ø8 H7', 'Ø12', 'R5', 'Winkel 45°']);
+  assert.deepEqual(rows.map((r) => r.kind), ['linear', 'linear', 'linear', 'linear', 'linear', 'radius', 'winkel']);
+  assert.equal(rows[2].plus, 0.1); assert.equal(rows[2].minus, -0.1); assert.equal(rows[2].fromDrawing, true);
+  assert.equal(rows[0].plus, null, 'ohne Toleranz am Maß → Allgemeintoleranz aus dem Normen-Cockpit');
+  assert.equal(rows[3].fit, 'H7'); assert.equal(rows[3].nominal, 8);
+  near(rows[6].nominal!, 45, 1e-3); near(rows[6].leg!, 10, 1e-6, 'kürzerer Schenkel der Fase');
+  const b = balloonFor(doc.dims[3], 100);
+  assert.equal(b.handle, doc.dims[3].h); assert.ok(b.lx > b.x && b.ly > b.y);
+  assert.equal(dimAt(doc.dims, [doc.dims[5].at[0] + 0.5, doc.dims[5].at[1]], 2)?.h, doc.dims[5].h);
+  assert.equal(dimAt(doc.dims, [500, 500], 2), null);
+});

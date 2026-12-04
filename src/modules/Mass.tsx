@@ -108,6 +108,7 @@ function Editor({ id }: { id: string }) {
   const [checked, setChecked] = useState(false);
   const [reason, setReason] = useState('');
   const [verify, setVerify] = useState<boolean | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
   if (!p) return <Empty>Maßprotokoll nicht gefunden. <Link to="/mass" className="font-semibold text-brand-700 underline">Zur Übersicht</Link></Empty>;
   if (role === 'leser' && p.status !== 'freigegeben') return <Empty>Nur abgeschlossene Protokolle sind für Leser sichtbar.</Empty>;
   const canEdit = role === 'bearbeiter' || role === 'leitung';
@@ -156,7 +157,7 @@ function Editor({ id }: { id: string }) {
         </div>
       </Card>
 
-      <Drawing p={p} disabled={!vorgabe} />
+      <Drawing p={p} disabled={!vorgabe} sel={sel} onSel={setSel} />
 
       <Card title={<>Prüfmaße <span className="ml-1 text-xs font-normal text-slate-500">{sm.total} Maße · {sm.measured} gemessen</span></>} icon={<LuListOrdered />}
         right={<div className="no-print flex flex-wrap gap-1.5">
@@ -176,7 +177,7 @@ function Editor({ id }: { id: string }) {
             )}
           </div>
         )}
-        {p.rows.length === 0 ? <Empty>Noch keine Maße. Zeichnung hochladen und rechts „Zeichnung analysieren“ – oder Maße manuell hinzufügen.</Empty> : <RowsTable p={p} vorgabe={vorgabe} messung={messung && p.status === 'in_arbeit'} role={role} />}
+        {p.rows.length === 0 ? <Empty>Noch keine Maße. Zeichnung hochladen und rechts „Zeichnung analysieren“ – oder Maße manuell hinzufügen.</Empty> : <RowsTable p={p} vorgabe={vorgabe} messung={messung && p.status === 'in_arbeit'} role={role} sel={sel} onSel={setSel} />}
         {messung && p.status === 'in_arbeit' && sm.measured > 0 && (
           <div className="no-print mt-3"><Btn small variant="soft" icon={<LuCheck />} data-testid="prefill-release" onClick={() => p.rows.forEach((r) => { const v = evalRow(r).verdict; if (!r.release && v) actP.updateRow(p.id, r.id, { release: v === 'CONFORM' ? 'io' : 'nio' }); })}>Freigabe vorbelegen (CONFORM → JA, NON-CONFORM → NEIN)</Btn></div>
         )}
@@ -212,8 +213,10 @@ function SourceBadge({ r }: { r: MassRow }) {
   return <span className={cx('whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-bold', c[1])} title={r.normRef}>{c[0]}</span>;
 }
 
-function RowsTable({ p, vorgabe, messung, role }: { p: MassProtokoll; vorgabe: boolean; messung: boolean; role: string }) {
+function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll; vorgabe: boolean; messung: boolean; role: string; sel: string | null; onSel: (id: string) => void }) {
   const rows = useMemo(() => p.rows.slice().sort((a, b) => a.nr - b.nr), [p.rows]);
+  // Ballon angeklickt → Zeile in den Blick holen
+  useEffect(() => { if (sel) document.querySelector(`[data-row-id="${sel}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [sel]);
   const up = (r: MassRow, patch: Partial<MassRow>) => actP.updateRow(p.id, r.id, patch);
   return (
     <div className="-mx-2 overflow-x-auto px-2">
@@ -228,8 +231,10 @@ function RowsTable({ p, vorgabe, messung, role }: { p: MassProtokoll; vorgabe: b
             const draft = r.ai && !r.confirmed;
             const unsure = draft && (r.confidence ?? 1) < 0.8;
             return (
-              <tr key={r.id} data-row={r.nr} data-draft={draft || undefined} className={cx('border-b border-slate-100 align-top', draft && (unsure ? 'bg-red-50/70 outline-dashed outline-1 outline-red-300' : 'bg-amber-50/70 outline-dashed outline-1 outline-amber-300'), ev.verdict === 'NON-CONFORM' && 'bg-red-50')}>
-                <td className="py-1.5 pr-1 font-semibold">{r.nr}{r.special && <span className="ml-1 rounded bg-red-600 px-1 text-[9px] font-bold text-white" title={`Besonderes Merkmal: ${r.special}`}>BM</span>}</td>
+              <tr key={r.id} data-row={r.nr} data-row-id={r.id} data-draft={draft || undefined} className={cx('border-b border-slate-100 align-top', draft && (unsure ? 'bg-red-50/70 outline-dashed outline-1 outline-red-300' : 'bg-amber-50/70 outline-dashed outline-1 outline-amber-300'), ev.verdict === 'NON-CONFORM' && 'bg-red-50', sel === r.id && 'bg-cyan-50 outline outline-2 outline-cyan-600')}>
+                <td className="py-1.5 pr-1 font-semibold">{r.balloon
+                  ? <button type="button" onClick={() => onSel(r.id)} aria-label={`Ballon ${r.nr} in der Zeichnung zeigen`} title="Ballon in der Zeichnung" className={cx('grid h-6 w-6 place-items-center rounded-full border-2 border-cyan-700 text-[11px] font-bold', sel === r.id ? 'bg-cyan-700 text-white' : 'text-cyan-800')}>{r.nr}</button>
+                  : r.nr}{r.special && <span className="ml-1 rounded bg-red-600 px-1 text-[9px] font-bold text-white" title={`Besonderes Merkmal: ${r.special}`}>BM</span>}</td>
                 <td className="pr-1">
                   <Txt label={`Merkmal ${r.nr}`} value={r.feature} onCommit={(v) => up(r, { feature: v })} disabled={!vorgabe} className="w-40" placeholder="Merkmal" />
                   <div className="mt-0.5 flex flex-wrap items-center gap-1">
@@ -237,7 +242,9 @@ function RowsTable({ p, vorgabe, messung, role }: { p: MassProtokoll; vorgabe: b
                     {(vorgabe || r.fit) && <Txt label={`Passung ${r.nr}`} value={r.fit} onCommit={(v) => up(r, { fit: v.trim() })} disabled={!vorgabe} className="w-14 !py-0.5 text-[11px]" placeholder="Passung" />}
                     {r.kind === 'winkel' && <span className="flex items-center gap-0.5 text-[11px] text-slate-500">Schenkel <Num label={`Schenkel ${r.nr}`} value={r.leg} onCommit={(v) => up(r, { leg: v })} disabled={!vorgabe} className="!w-12 !py-0.5" /></span>}
                   </div>
-                  {draft && <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">KI-Vorschlag (ungeprüft){r.confidence != null && ` · Sicherheit ${Math.round(r.confidence * 100)} %`}</div>}
+                  {draft && (r.balloon?.handle
+                    ? <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">Vorschlag aus DXF-Bemaßung (ungeprüft)</div>
+                    : <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">KI-Vorschlag (ungeprüft){r.confidence != null && ` · Sicherheit ${Math.round(r.confidence * 100)} %`}</div>)}
                 </td>
                 <td className="pr-1 text-right"><Num label={`SOLL ${r.nr}`} value={r.nominal} onCommit={(v) => up(r, { nominal: v })} disabled={!vorgabe} /></td>
                 <td className="pr-1 text-right"><Num label={`Tol plus ${r.nr}`} value={r.plus} onCommit={(v) => up(r, { plus: v })} disabled={!vorgabe} signed /></td>
