@@ -4,6 +4,7 @@
 // Ablauf in der Cloud: Prüfungen wie lokal → Store sofort ändern (setSlices, ohne lokalen Audit-Eintrag – den schreibt die
 // Datenbank) → im Hintergrund speichern. Lehnt der Server ab, erscheint „Nicht gespeichert: …“ und der Bereich wird neu geladen.
 import type { ListPlan, TemplatePlan } from './industryTemplates';
+import type { SupplierImportRow } from './supplierDb';
 import type { ImportOpPayload } from './articleDb';
 import type { AssetPatch } from './assetDb';
 import type { ReviewPatch, RiskPatch } from './riskDb';
@@ -13,7 +14,7 @@ import type { PkSlices } from './pkDb';
 import type { FmeaSlices } from './fmeaDb';
 import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
-import type { Dokument } from '../types';
+import type { Dokument , Supplier } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -66,6 +67,20 @@ export interface ArtikelWriter {
   /** CSV-Import in einer Transaktion (articles_import) – scheitert ein Schritt, wird nichts übernommen */
   importArticles(ops: ImportOpPayload[], summary: string): Promise<void>;
 }
+
+// ---------- Lieferantenstamm (AP 3a) ----------
+export interface LieferantenWriter {
+  active(): boolean;
+  /** isNew = anlegen, sonst nur die übergebenen Felder ändern */
+  saveSupplier(x: Supplier, isNew: boolean, patch?: Partial<Supplier>): Promise<void>;
+  importSuppliers(rows: SupplierImportRow[], summary: string): Promise<void>;
+  /** Freitext → Lieferant für alle offenen Datensätze (supplier_assign); Ergebnis Anzahl je Tabelle */
+  assign(text: string, supplierId: string): Promise<void>;
+  merge(fromId: string, intoId: string): Promise<void>;
+}
+let lieferanten: LieferantenWriter | null = null;
+export const registerLieferantenWriter = (w: LieferantenWriter) => { lieferanten = w; };
+export const lieferantenCloud = (): LieferantenWriter | null => (lieferanten?.active() ? lieferanten : null);
 
 let artikel: ArtikelWriter | null = null;
 export const registerArtikelWriter = (w: ArtikelWriter) => { artikel = w; };

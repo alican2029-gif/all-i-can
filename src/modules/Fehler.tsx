@@ -4,6 +4,7 @@ import { LuArrowRight, LuCamera, LuCheck, LuClipboardList, LuLoader, LuPackageX,
 import type { ArticleRef, Defect } from '../types';
 import { hitLabel, hitOfRef, refForText } from '../lib/articles';
 import { ArticlePicker } from '../components/ArticlePicker';
+import { SupplierPicker } from '../components/SupplierPicker';
 import { isRestType, pickOptions, pickLabels, restTypeLabel } from '../lib/picklists';
 import { classify, entriesFor, resolve } from '../lib/faultCatalog';
 import { classifyErrorType, triage, type TriagePath } from '../lib/quality';
@@ -96,8 +97,8 @@ export function FehlerList() {
 }
 
 // ---- Erfassen / Bearbeiten ------------------------------------------------------------------
-interface Draft { article: string; articleRef?: ArticleRef; batch: string; errorType: string; location: string; blocked: boolean | null; qty: string; description: string; photos: string[]; origin: 'intern' | 'reklamation'; productGroup: string; deliveryDate: string; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbildProposal: string }
-const EMPTY: Draft = { article: '', batch: '', errorType: '', location: '', blocked: null, qty: '', description: '', photos: [], origin: 'intern', productGroup: '', deliveryDate: '', fehlerbild: '', settlement: '', fehlerbildProposal: '' };
+interface Draft { article: string; articleRef?: ArticleRef; batch: string; errorType: string; location: string; blocked: boolean | null; qty: string; description: string; photos: string[]; origin: 'intern' | 'reklamation'; productGroup: string; deliveryDate: string; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbildProposal: string; supplier: string; supplierId?: string }
+const EMPTY: Draft = { article: '', batch: '', errorType: '', location: '', blocked: null, qty: '', description: '', photos: [], origin: 'intern', productGroup: '', deliveryDate: '', fehlerbild: '', settlement: '', fehlerbildProposal: '', supplier: '' };
 
 /** Spracheingabe (Web Speech API – Chrome/Edge/Safari; ohne Unterstützung wird der Knopf ausgeblendet) */
 type SR = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void; onend: () => void; onerror: (e: { error: string }) => void };
@@ -227,7 +228,7 @@ export function FehlerEditor({ id }: { id?: string }) {
   const own = defect?.reporterRole === 'melder' && perm.role === 'melder';
   const canEdit = isNew ? perm.createDefect : !!defect && (perm.editDefect || (own && defect.status === 'offen'));
   const locked = !canEdit;
-  const v: Draft = isNew ? draft : defect ? { ...EMPTY, ...defect, description: defect.description ?? '', article: defect.article ?? '', batch: defect.batch ?? '', photos: defect.photos ?? [], origin: defect.origin ?? 'intern', productGroup: defect.productGroup ?? '', deliveryDate: defect.deliveryDate ?? '', fehlerbild: defect.fehlerbild ?? '', settlement: defect.settlement ?? '', fehlerbildProposal: defect.fehlerbildProposal ?? '', qty: defect.qty === null ? '' : String(defect.qty) } : EMPTY;
+  const v: Draft = isNew ? draft : defect ? { ...EMPTY, ...defect, description: defect.description ?? '', article: defect.article ?? '', batch: defect.batch ?? '', photos: defect.photos ?? [], origin: defect.origin ?? 'intern', productGroup: defect.productGroup ?? '', deliveryDate: defect.deliveryDate ?? '', fehlerbild: defect.fehlerbild ?? '', settlement: defect.settlement ?? '', fehlerbildProposal: defect.fehlerbildProposal ?? '', supplier: defect.supplier ?? '', qty: defect.qty === null ? '' : String(defect.qty) } : EMPTY;
 
   const setField = <K extends keyof Draft>(k: K, val: Draft[K]) => {
     if (isNew) setDraft((d) => ({ ...d, [k]: val }));
@@ -294,7 +295,7 @@ export function FehlerEditor({ id }: { id?: string }) {
       toast(`Bitte ${errCount} Pflichtangabe${errCount === 1 ? '' : 'n'} ergänzen.`, 'warn');
       return;
     }
-    const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: v.origin, productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal });
+    const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: v.origin, productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal, ...(v.supplier.trim() ? { supplier: v.supplier.trim() } : {}), ...(v.supplierId ? { supplierId: v.supplierId } : {}) });
     toast(`Meldung ${rec.nr} gespeichert.`);
     go(`/fehler/${rec.id}`);
   };
@@ -355,6 +356,8 @@ export function FehlerEditor({ id }: { id?: string }) {
           <SelectField label="Fehlerort (wo entdeckt?)" required options={pickOptions('fehlerorte', v.location)} error={eff('location')} {...bindSel('location')} />
           <YesNo label="Sofort-Sperre der Ware?" required value={v.blocked} onChange={(x) => setField('blocked', x)} disabled={locked} error={eff('blocked')} />
           <TextField label="Betroffene Menge (Stück)" type="number" min="1" placeholder="optional" error={eff('qty')} {...bindText('qty')} />
+          <SupplierPicker label="Lieferant (bei Zukaufteilen)" value={v.supplier} supplierId={v.supplierId} disabled={locked} live={isNew} testId="defect-supplier" hint="Optional – zählt für PPM und Lieferantenbewertung."
+            onChange={(name, supplierId) => { if (isNew) setDraft((d) => ({ ...d, supplier: name, supplierId })); else act.updateDefect(defect!.id, { supplier: name, supplierId }); }} />
         </div>
       </Card>
 

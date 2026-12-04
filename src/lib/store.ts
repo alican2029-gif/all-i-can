@@ -207,7 +207,7 @@ export const isCloudSession = () => KEY !== BASE_KEY;
 
 // ---- Feldbezeichnungen für den Audit-Trail ------------------------------------------
 const L = {
-  defect: { article: 'Artikel / Bauteil', batch: 'Charge / Auftrag', errorType: 'Fehlerart', location: 'Fehlerort', blocked: 'Sofort-Sperre', qty: 'Betroffene Menge', description: 'Fehlerbeschreibung', origin: 'Herkunft', productGroup: 'Produktgruppe', deliveryDate: 'Lieferdatum', fehlerbild: 'Fehlerbild (Pareto)', settlement: 'Abrechnung (Kulanz / verrechnet)' },
+  defect: { article: 'Artikel / Bauteil', batch: 'Charge / Auftrag', errorType: 'Fehlerart', location: 'Fehlerort', blocked: 'Sofort-Sperre', qty: 'Betroffene Menge', description: 'Fehlerbeschreibung', origin: 'Herkunft', productGroup: 'Produktgruppe', deliveryDate: 'Lieferdatum', fehlerbild: 'Fehlerbild (Pareto)', settlement: 'Abrechnung (Kulanz / verrechnet)', supplier: 'Lieferant' },
   analysis: { problem: 'Problemstellung', rootCause: 'Grundursache' },
   report: {
     d1Leader: 'D1 Teamleiter', d1Team: 'D1 Teammitglieder', d1Partner: 'D1 Kunde / Ansprechpartner', d2Problem: 'D2 Problembeschreibung',
@@ -337,6 +337,7 @@ export const act = {
     if (!old) return;
     patch = withDefectIds(patch);
     const lines = diff(old, patch, L.defect);
+    if ('supplierId' in patch && (patch.supplierId ?? '') !== (old.supplierId ?? '') && !('supplier' in patch && patch.supplier !== old.supplier)) lines.push(patch.supplierId ? `Lieferantenstamm verknüpft: ${(state.suppliers ?? []).find((x) => x.id === patch.supplierId)?.name ?? ''}` : 'Lieferant als Freitext (nicht im Lieferantenstamm)');
     if (patch.photos && patch.photos.length !== old.photos.length) lines.push(`Fotos: ${old.photos.length} → ${patch.photos.length}`);
     if (!lines.length) return;
     commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => ({ ...x, ...patch })) }),
@@ -482,6 +483,7 @@ export const act = {
     const old = state.reports.find((x) => x.id === id);
     if (!old) return;
     const lines = diff(old, patch, L.report);
+    if ('supplierId' in patch && (patch.supplierId ?? '') !== (old.supplierId ?? '')) lines.push(patch.supplierId ? `Lieferantenstamm verknüpft: ${(state.suppliers ?? []).find((x) => x.id === patch.supplierId)?.name ?? ''}` : 'Lieferant als Freitext (nicht im Lieferantenstamm)');
     if (!lines.length) return;
     commit((s) => ({ ...s, reports: setIn(s.reports, id, (x) => ({ ...x, ...patch, status: x.status === 'offen' ? 'in_arbeit' : x.status })) }),
       lines.map((text) => ({ entityType: '8d' as const, entityId: id, ref: old.nr, text })));

@@ -10,6 +10,7 @@ export const DATA_AREAS = {
   stammdaten: { label: 'Stammdaten (Abteilungen, Lagerorte, Schichten, Dokumentarten)', step: '1c' },
   auswahllisten: { label: 'Auswahllisten', step: '1c' },
   artikel: { label: 'Artikelstamm', step: '1c' },
+  lieferanten: { label: 'Lieferantenstamm', step: '3a' },
   struktur: { label: 'Prozesslandkarte & Organigramm', step: '1d' },
   schulungen: { label: 'Schulungen & Qualifikationen', step: '1d' },
   anlagen: { label: 'Anlagen & Prüfmittel', step: '1d' },

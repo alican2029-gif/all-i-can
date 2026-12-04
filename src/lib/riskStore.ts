@@ -33,7 +33,7 @@ function save(fn: (x: AppState, cloud: boolean) => Partial<RiskSlices>, entry: E
 }
 
 // ---------- Risiken ----------
-export type RiskDraft = Pick<Risk, 'kind' | 'title' | 'description' | 'category' | 'processId' | 'assetId' | 'supplier' | 'impact' | 'likelihood' | 'target' | 'strategy' | 'owner' | 'reviewDate' | 'source'>;
+export type RiskDraft = Pick<Risk, 'kind' | 'title' | 'description' | 'category' | 'processId' | 'assetId' | 'supplier' | 'supplierId' | 'impact' | 'likelihood' | 'target' | 'strategy' | 'owner' | 'reviewDate' | 'source'>;
 const inYear = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toISOString().slice(0, 10); };
 export const emptyRisk = (kind: Risk['kind'] = 'risiko'): RiskDraft => ({ kind, title: '', description: '', category: catFor('risikoKategorien', 'process', getState()), processId: null, assetId: null, supplier: '', impact: 3, likelihood: 3, target: null, strategy: kind === 'chance' ? 'nutzen' : 'vermindern', owner: '', reviewDate: inYear(), source: 'manuell' });
 const ok15 = (n: number) => Number.isInteger(n) && n >= 1 && n <= 5;
@@ -79,7 +79,7 @@ export const actR = {
     if (bl.length) { toast(`Bitte prüfen: ${bl[0]}`, 'warn'); return false; }
     const keys = (Object.keys(patch) as (keyof RiskDraft)[]).filter((k) => JSON.stringify(r[k]) !== JSON.stringify(next[k]));
     if (!keys.length) return true;
-    const txt = keys.map((k) => (k === 'target' ? `Ziel: ${rt(r.target)} → ${rt(next.target)}` : k === 'category' ? `Kategorie: ${show(catLabel('risikoKategorien', r.category))} → ${show(catLabel('risikoKategorien', next.category))}` : `${FIELD[k] ?? k}: ${show(r[k])} → ${show(next[k])}`)).join(' · ');
+    const txt = keys.map((k) => (k === 'supplierId' ? (next.supplierId ? `Lieferantenstamm verknüpft: ${(getState().suppliers ?? []).find((x) => x.id === next.supplierId)?.name ?? ''}` : 'Lieferant als Freitext') : k === 'target' ? `Ziel: ${rt(r.target)} → ${rt(next.target)}` : k === 'category' ? `Kategorie: ${show(catLabel('risikoKategorien', r.category))} → ${show(catLabel('risikoKategorien', next.category))}` : `${FIELD[k] ?? k}: ${show(r[k])} → ${show(next[k])}`)).join(' · ');
     const changedPatch = Object.fromEntries(keys.filter((k) => k !== 'kind' && k !== 'source').map((k) => [k, next[k]]));
     save((x) => ({ risks: (x.risks ?? []).map((y) => (y.id === id ? next : y)) }), logR(r, `Geändert: ${txt}`), (w) => w.updateRisk(id, changedPatch));
     return true;

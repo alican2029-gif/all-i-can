@@ -10,12 +10,13 @@
 import type { AuditEntry, ManagementReview, Measure, ReviewDecision, Risk, RiskCategory, RiskKind, RiskStrategy } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip, sha256 } from './util';
+import { supplierIdFromRow, withSupplierCol } from './supplierDb';
 
 interface Stamp { created_at: string; created_by: string; updated_at: string; updated_by: string }
 export interface RiskRow extends Stamp {
   id: string; org_id: string; nr: string; kind: RiskKind; title: string; description: string; category: RiskCategory;
   /** Prozess bzw. Anlage als Text (Bereiche einzeln umschaltbar, ohne Fremdschlüssel) */
-  process_id: string | null; asset_id: string | null; supplier: string;
+  process_id: string | null; asset_id: string | null; supplier: string; supplier_id?: string | null;
   impact: number; likelihood: number; score: number; target_impact: number | null; target_likelihood: number | null;
   strategy: RiskStrategy; owner: string; review_date: string;
   accepted_by: string | null; accepted_at: string | null; accepted_reason: string | null;
@@ -65,7 +66,7 @@ const day = (ts: string | null) => (ts ? ts.slice(0, 10) : null);
 
 export const riskFromRow = (r: RiskRow): Risk => ({
   id: r.id, nr: r.nr, kind: r.kind, title: r.title, description: r.description, category: r.category,
-  processId: r.process_id, assetId: r.asset_id, supplier: r.supplier, impact: r.impact, likelihood: r.likelihood,
+  processId: r.process_id, assetId: r.asset_id, supplier: r.supplier, ...supplierIdFromRow(r), impact: r.impact, likelihood: r.likelihood,
   target: pair(r.target_impact, r.target_likelihood), strategy: r.strategy, owner: r.owner, reviewDate: r.review_date,
   acceptance: r.accepted_at ? { by: r.accepted_by ?? '', at: r.accepted_at, reason: r.accepted_reason ?? '' } : null,
   effectiveness: r.eff_at && r.eff_impact != null && r.eff_likelihood != null ? { impact: r.eff_impact, likelihood: r.eff_likelihood, by: r.eff_by ?? '', at: r.eff_at, note: r.eff_note ?? '' } : null,
@@ -88,7 +89,7 @@ export const reviewFromRows = (r: ManagementReviewRow, decisions: ReviewDecision
 
 // ---------- App → Zeile ----------
 /** Felder, die beim Bearbeiten eines Risikos geändert werden (RiskDraft ohne kind/source) */
-export type RiskPatch = Partial<Pick<Risk, 'title' | 'description' | 'category' | 'processId' | 'assetId' | 'supplier' | 'impact' | 'likelihood' | 'target' | 'strategy' | 'owner' | 'reviewDate'>>;
+export type RiskPatch = Partial<Pick<Risk, 'title' | 'description' | 'category' | 'processId' | 'assetId' | 'supplier' | 'supplierId' | 'impact' | 'likelihood' | 'target' | 'strategy' | 'owner' | 'reviewDate'>>;
 export function riskToUpdate(p: RiskPatch): T['risks']['Update'] {
   const u: T['risks']['Update'] = {};
   if (p.title !== undefined) u.title = p.title.trim();
@@ -97,20 +98,22 @@ export function riskToUpdate(p: RiskPatch): T['risks']['Update'] {
   if (p.processId !== undefined) u.process_id = p.processId;
   if (p.assetId !== undefined) u.asset_id = p.assetId;
   if (p.supplier !== undefined) u.supplier = p.supplier.trim();
+  if (p.supplierId !== undefined || p.supplier !== undefined) (u as Record<string, unknown>).supplier_id = p.supplierId ?? null;
   if (p.impact !== undefined) u.impact = p.impact;
   if (p.likelihood !== undefined) u.likelihood = p.likelihood;
   if (p.target !== undefined) { u.target_impact = p.target?.impact ?? null; u.target_likelihood = p.target?.likelihood ?? null; }
   if (p.strategy !== undefined) u.strategy = p.strategy;
   if (p.owner !== undefined) u.owner = p.owner.trim();
   if (p.reviewDate !== undefined) u.review_date = p.reviewDate;
-  return u;
+  return withSupplierCol(u as Record<string, unknown>) as T['risks']['Update'];
 }
 /** Neues Risiko: Nummer leer → der Server vergibt R-/C-Nummer */
 export const riskToInsert = (x: Risk, orgId: string): T['risks']['Insert'] => ({
   id: x.id, org_id: orgId, nr: '', kind: x.kind, title: x.title.trim(), description: x.description.trim(), category: x.category,
   process_id: x.processId, asset_id: x.assetId, supplier: x.supplier.trim(), impact: x.impact, likelihood: x.likelihood,
   target_impact: x.target?.impact ?? null, target_likelihood: x.target?.likelihood ?? null, strategy: x.strategy, owner: x.owner.trim(), review_date: x.reviewDate, source: x.source,
-});
+  ...withSupplierCol({ supplier_id: x.supplierId ?? null }),
+} as T['risks']['Insert']);
 export const measureToInsert = (m: Measure, orgId: string): T['risk_measures']['Insert'] => ({ id: m.id, org_id: orgId, risk_id: m.refId, title: m.title.trim(), owner: m.owner.trim(), due: m.due });
 export const reviewToInsert = (r: ManagementReview, orgId: string): T['management_reviews']['Insert'] => ({
   id: r.id, org_id: orgId, nr: '', year: r.year, period_from: r.from, period_to: r.to, created_by: '',

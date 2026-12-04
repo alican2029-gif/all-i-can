@@ -4,6 +4,7 @@
 // Maßprotokolls laufen zusätzlich über die RPCs (unten). Den Audit-Trail schreibt dann die Datenbank.
 import { STAGE_LABEL, type Dept, type MassBalloon, type MassMarkup, type MassModel, type MassProtokoll, type MassRow, type MassScan, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
 import { refForText } from './articles';
+import { supplierById, supplierIdForText } from './suppliers';
 import { currentName } from './auth';
 import { background, pruefenCloud, type PruefenWriter } from './cloudWrite';
 import { act, commit, getState, withoutLocalAudit } from './store';
@@ -40,7 +41,7 @@ function moveOrder(id: string, patch: Partial<PruefAuftrag>, text: string, event
   emit(event, next);
 }
 
-export type NewOrder = Pick<PruefAuftrag, 'cat' | 'orderNo' | 'articleNo' | 'article' | 'supplier' | 'qty' | 'unit' | 'expected' | 'lagerort' | 'note' | 'reportId'> & { source?: PruefAuftrag['source']; articleRef?: ArticleRef };
+export type NewOrder = Pick<PruefAuftrag, 'cat' | 'orderNo' | 'articleNo' | 'article' | 'supplier' | 'qty' | 'unit' | 'expected' | 'lagerort' | 'note' | 'reportId'> & { source?: PruefAuftrag['source']; articleRef?: ArticleRef; supplierId?: string };
 
 export const actP = {
   setDept(d: Dept) {
@@ -60,7 +61,7 @@ export const actP = {
       const none = rule.flow === 'keine';
       return {
         id: uuid(), nr: `PA-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), source: p.source ?? 'manuell', cat: p.cat, orderNo: p.orderNo, articleNo: p.articleNo, article: p.article, ...((p.articleRef ?? refForText(p.articleNo)) ? { articleRef: p.articleRef ?? refForText(p.articleNo) } : {}),
-        supplier: p.supplier, qty: p.qty, unit: p.unit || 'Stk', expected: p.expected, lagerort: p.lagerort, requester: me(), note: p.note, reportId: p.cat === 'S' ? p.reportId : null,
+        supplier: p.supplier, ...((p.supplierId ?? supplierIdForText(p.supplier)) ? { supplierId: p.supplierId ?? supplierIdForText(p.supplier) } : {}), qty: p.qty, unit: p.unit || 'Stk', expected: p.expected, lagerort: p.lagerort, requester: me(), note: p.note, reportId: p.cat === 'S' ? p.reportId : null,
         stage: none ? 'keine_pruefung' : 'bestellt', stageAt: new Date().toISOString(), due: '', bookedPlace: '', request: null, handoverQty: '', result: '', resultNote: '',
         protocolId: null, defectId: null, finalPlace: '',
       };
@@ -132,7 +133,7 @@ export const actP = {
       const nokRows = p ? p.rows.filter((r) => evalRow(r).verdict === 'NON-CONFORM') : [];
       const d = act.addDefect({
         article: `${o.article}${o.articleNo ? ` (${o.articleNo})` : ''}`, batch: `Bestellung ${o.orderNo} · ${o.nr}`, errorType: nokRows.length ? (activeLabelFor('fehlerarten', 'Maßabweichung') || restTypeLabel()) : restTypeLabel(), location: activeLabelFor('fehlerorte', 'Wareneingang') || 'Wareneingang',
-        blocked: true, qty: o.qty, photos: [],
+        blocked: true, qty: o.qty, photos: [], supplier: o.supplier, ...(o.supplierId ? { supplierId: o.supplierId } : {}),
         description: `Wareneingangsprüfung n.i.O. (Kategorie ${o.cat}, Lieferant ${o.supplier}). ${note.trim()}${nokRows.length ? `\nAbweichende Maße lt. ${p!.nr}: ` + nokRows.map((r) => `Nr. ${r.nr} ${r.feature} Soll ${fmtNum(r.nominal)} ${fmtTol(r.plus, r.minus)}, Ist ${fmtNum(r.ist)}`).join('; ') : ''}`,
       });
       defectId = d.id;
@@ -175,7 +176,7 @@ export const actP = {
     const rule = o ? ruleOf(s.routingRules, o.cat) : null;
     const p: MassProtokoll = {
       id: uuid(), nr: `MP-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), orderId: o?.id ?? null, status: 'offen',
-      artBez: o?.article ?? '', artNr: o?.articleNo ?? '', abteilung: rule?.dept ?? (s.dept === 'TE' ? 'TE' : 'QS'), ersteller: me(), pruefling: o?.handoverQty ?? '', lieferant: o?.supplier ?? '',
+      artBez: o?.article ?? '', artNr: o?.articleNo ?? '', abteilung: rule?.dept ?? (s.dept === 'TE' ? 'TE' : 'QS'), ersteller: me(), pruefling: o?.handoverQty ?? '', lieferant: o?.supplier ?? '', ...(o?.supplierId ? { supplierId: o.supplierId } : {}),
       datum: todayISO(), detail: o ? `${o.nr} · Kategorie ${o.cat} · Bestellung ${o.orderNo}` : '', drawingNo: '', drawingRev: '', generalTol: '', crit2: null, file: null, rows: [], signedBy: '', signedAt: '', hash: '',
     };
     commit((x) => ({ ...x, protocols: [p, ...x.protocols], counters: { ...x.counters, protocol: n }, orders: o ? setIn(x.orders, o.id, (y) => ({ ...y, protocolId: p.id })) : x.orders }),
@@ -191,7 +192,9 @@ export const actP = {
     if (recalc) next.rows = next.rows.map((r) => applyFallback(r, s.norms, next.generalTol, next.crit2));
     const LBL: Record<string, string> = { artBez: 'Art. Bezeichnung', artNr: 'Art.Nr.', abteilung: 'Abteilung', ersteller: 'Ersteller', pruefling: 'Prüfling', lieferant: 'Lieferant', datum: 'Datum', detail: 'Detail', drawingNo: 'Zeichnungsnr.', drawingRev: 'Zeichnungsindex', generalTol: 'Allgemeintoleranz', crit2: 'Zusatzkriterium' };
     const parts = text ? [text] : Object.keys(patch).filter((k) => LBL[k] && (p as unknown as Record<string, unknown>)[k] !== (patch as Record<string, unknown>)[k]).map((k) => `${LBL[k]}: „${clip(String((patch as Record<string, unknown>)[k] ?? ''), 40)}“`);
+    if ('supplierId' in patch && (patch.supplierId ?? '') !== (p.supplierId ?? '') && !text) parts.push(patch.supplierId ? `Lieferantenstamm verknüpft: ${supplierById(patch.supplierId)?.name ?? ''}` : 'Lieferant als Freitext (nicht im Lieferantenstamm)');
     if (!parts.length && !patch.file) return;
+    if ('supplierId' in patch && !patch.supplierId) delete next.supplierId;
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, () => next) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (parts.join(', ') || 'Zeichnung hinterlegt') + (recalc ? ' – Toleranzen aus Normen-Cockpit neu nachgeschlagen' : '') });
   },
 
@@ -431,7 +434,8 @@ export const actP = {
 
 /** Inhalts-Prüfsumme eines Maßprotokolls (für Siegel und spätere Nachprüfung) */
 export function protocolHash(p: MassProtokoll, by: string, at: string): string {
-  const { hash: _h, signedAt: _a, signedBy: _b, status: _st, ...core } = p;
+  // supplierId (AP 3a) ist ein Verweis, kein Inhalt: der Lieferantenname steht als Text im Siegel
+  const { hash: _h, signedAt: _a, signedBy: _b, status: _st, supplierId: _sid, ...core } = p;
   return sha256(JSON.stringify({ core, by, at }));
 }
 

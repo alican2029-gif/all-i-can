@@ -1,3 +1,4 @@
+import { SupplierPicker } from '../components/SupplierPicker';
 import { useState } from 'react';
 import { PersonField } from '../components/PersonField';
 import { LuArrowRight, LuCheck, LuCircle, LuFileText, LuLink, LuPlus, LuSend, LuSparkles, LuStamp, LuTrash2, LuUndo2 } from 'react-icons/lu';
@@ -333,7 +334,8 @@ export function ReportEditor({ id }: { id: string }) {
             <TextField label="Problem / Titel" value={r.title} disabled={locked} onCommit={(v) => set({ title: v })} placeholder="z. B. Oberflächenkratzer am Profil" />
             <TextField label="Gemeldet von" auto disabled value={`${d.reporter}`} />
             <TextField label="Startdatum" type="date" value={r.startDate} disabled={locked} onCommit={(v) => set({ startDate: v })} />
-            <TextField label="Lieferant" value={r.supplier} disabled={locked} onCommit={(v) => set({ supplier: v })} placeholder="Eigenfertigung oder Lieferant" />
+            <SupplierPicker label="Lieferant" value={r.supplier} supplierId={r.supplierId} disabled={locked} testId="8d-supplier" placeholder="Eigenfertigung oder Lieferant"
+              onChange={(name, supplierId) => set({ supplier: name, supplierId })} />
             <PersonField label="8D-Leiter" value={r.d1Leader} disabled={locked} onCommit={(v) => set({ d1Leader: v })} />
             <TextField label="8D-Nummer" auto disabled value={r.nr} />
           </div>

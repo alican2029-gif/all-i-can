@@ -14,6 +14,7 @@ import { Redirect } from '../components/Redirect';
 import { ToolFrame } from '../components/ToolFrame';
 import { Ampel, Btn, Card, Empty, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
 import { ArticlePicker } from '../components/ArticlePicker';
+import { SupplierPicker } from '../components/SupplierPicker';
 import { refForText } from '../lib/articles';
 
 
@@ -220,7 +221,7 @@ function NewOrderPage() {
   const { role, rules } = useCtx();
   const reports = useStore((s) => s.reports);
   const openReports = reports.filter((r) => r.status !== 'freigegeben');
-  const [f, setF] = useState<{ cat: PruefKat | ''; orderNo: string; articleNo: string; article: string; articleRef?: ArticleRef; supplier: string; qty: string; unit: string; expected: string; lagerort: Lagerort | ''; reportId: string; note: string }>({ cat: '', orderNo: '', articleNo: '', article: '', supplier: '', qty: '', unit: 'Stk', expected: '', lagerort: '', reportId: '', note: '' });
+  const [f, setF] = useState<{ cat: PruefKat | ''; orderNo: string; articleNo: string; article: string; articleRef?: ArticleRef; supplier: string; supplierId?: string; qty: string; unit: string; expected: string; lagerort: Lagerort | ''; reportId: string; note: string }>({ cat: '', orderNo: '', articleNo: '', article: '', supplier: '', qty: '', unit: 'Stk', expected: '', lagerort: '', reportId: '', note: '' });
   const [tried, setTried] = useState(false);
   const allowed = role === 'bearbeiter' || role === 'leitung';
   const rule = f.cat ? ruleOf(rules, f.cat) : null;
@@ -234,7 +235,7 @@ function NewOrderPage() {
   const save = () => {
     setTried(true);
     if (!ok) { toast('Bitte Pflichtfelder ergänzen.', 'warn'); return; }
-    const [o] = actP.addOrders([{ cat: f.cat as PruefKat, orderNo: f.orderNo.trim(), articleNo: f.articleNo.trim(), article: f.article.trim(), articleRef: f.articleRef, supplier: f.supplier.trim(), qty: f.qty ? Number(f.qty.replace(',', '.')) : null, unit: f.unit, expected: f.expected, lagerort: f.lagerort as Lagerort, reportId: f.reportId || null, note: f.note.trim() }]);
+    const [o] = actP.addOrders([{ cat: f.cat as PruefKat, orderNo: f.orderNo.trim(), articleNo: f.articleNo.trim(), article: f.article.trim(), articleRef: f.articleRef, supplier: f.supplier.trim(), supplierId: f.supplierId, qty: f.qty ? Number(f.qty.replace(',', '.')) : null, unit: f.unit, expected: f.expected, lagerort: f.lagerort as Lagerort, reportId: f.reportId || null, note: f.note.trim() }]);
     toast(rule?.flow === 'keine' ? 'Angelegt – keine Prüfung nötig.' : `Angelegt – Wareneingang bucht auf ${placeFor(rule!, locOf(allLocations(), f.lagerort))}.`);
     go(`/pruef/${o.id}`);
   };
@@ -250,7 +251,8 @@ function NewOrderPage() {
           <ArticlePicker label="Artikelnummer" required show="nr" live value={f.articleNo} articleRef={f.articleRef} error={e('articleNo')} disabled={!allowed} testId="po-article"
             onPick={(h) => setF({ ...f, articleNo: h.articleNo, article: h.name, articleRef: h.ref })} onText={(t) => setF({ ...f, articleNo: t, articleRef: refForText(t) })} />
           <TextField label="Bezeichnung" required value={f.article} onChange={(v) => setF({ ...f, article: v })} error={e('article')} disabled={!allowed} placeholder="z. B. Präzisionsstahlrohr R-40, 6000 mm" />
-          <TextField label="Lieferant" required value={f.supplier} onChange={(v) => setF({ ...f, supplier: v })} error={e('supplier')} disabled={!allowed} />
+          <SupplierPicker label="Lieferant" required live value={f.supplier} supplierId={f.supplierId} error={e('supplier')} disabled={!allowed} testId="po-supplier"
+            onChange={(name, supplierId) => setF((x) => ({ ...x, supplier: name, supplierId }))} />
           <div className="grid grid-cols-[1fr_90px] gap-2"><TextField label="Menge" value={f.qty} onChange={(v) => setF({ ...f, qty: v })} disabled={!allowed} /><TextField label="Einheit" value={f.unit} onChange={(v) => setF({ ...f, unit: v })} disabled={!allowed} /></div>
           <TextField label="Liefertermin" type="date" value={f.expected} onChange={(v) => setF({ ...f, expected: v })} disabled={!allowed} />
           <SelectField label="Lagerort" required value={f.lagerort} options={locations().map((l) => ({ value: l.code, label: `${l.name} (${l.code})` }))} onChange={(v) => setF({ ...f, lagerort: v as Lagerort })} error={e('lagerort')} disabled={!allowed} />

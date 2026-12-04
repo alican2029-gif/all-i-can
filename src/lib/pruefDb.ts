@@ -8,6 +8,7 @@ import { alignText, markupText } from './pruefLogic';
 import { MARK_KIND_LABEL, MASS_TOOL_LABEL, STAGE_LABEL, type AuditEntry, type MassMarkup, type MassModel, type DxfUnits, type MassAlign, type MassBalloon, type MassIstMeta, type MassProtokoll, type MassRow, type MassScan, type MassTool, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
+import { supplierIdFromRow, withSupplierCol } from './supplierDb';
 
 type Meta = { created_at: string; created_by: string; updated_at: string; updated_by: string };
 export interface RuleRow extends Meta {
@@ -20,13 +21,13 @@ export interface NormTableRow extends Meta {
 }
 export interface OrderRow extends Meta {
   id: string; org_id: string; nr: string; source: PruefAuftrag['source']; cat: PruefAuftrag['cat']; order_no: string; article_no: string; article: string;
-  article_ref: PruefAuftrag['articleRef'] | null; supplier: string; qty: number | null; unit: string; expected: string | null; lagerort: string; requester: string;
+  article_ref: PruefAuftrag['articleRef'] | null; supplier: string; supplier_id?: string | null; qty: number | null; unit: string; expected: string | null; lagerort: string; requester: string;
   note: string; report_id: string | null; stage: PruefStage; stage_at: string; due: string | null; booked_place: string; request: PruefAuftrag['request'];
   handover_qty: string; result: PruefAuftrag['result']; result_note: string; protocol_id: string | null; defect_id: string | null; final_place: string; skip_lot: boolean;
 }
 export interface ProtocolRow extends Meta {
   id: string; org_id: string; nr: string; order_id: string | null; status: MassProtokoll['status']; status_note: string; art_bez: string; art_nr: string;
-  abteilung: string; ersteller: string; pruefling: string; lieferant: string; datum: string | null; detail: string; drawing_no: string; drawing_rev: string;
+  abteilung: string; ersteller: string; pruefling: string; lieferant: string; supplier_id?: string | null; datum: string | null; detail: string; drawing_no: string; drawing_rev: string;
   article_ref: MassProtokoll['articleRef'] | null; general_tol: string; crit2: number | null;
   file: { id: string; name: string; mime?: string; size?: number; path: string; sha256?: string; units?: DxfUnits } | null; signed_by: string | null; signed_at: string | null; hash: string | null;
   model?: { id: string; name: string; mime?: string; size?: number; path: string; sha256: string; format: MassModel['format'] } | null;
@@ -62,12 +63,12 @@ const changed = (cols: Record<string, string>, a: object, b: object): Record<str
     const x = (a as Record<string, unknown>)[k], y = (b as Record<string, unknown>)[k];
     if (!same(x, y)) out[col] = toCol(col, y);
   }
-  return out;
+  return withSupplierCol(out);
 };
 const pick = (cols: Record<string, string>, o: object): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
   for (const [k, col] of Object.entries(cols)) out[col] = toCol(col, (o as Record<string, unknown>)[k]);
-  return out;
+  return withSupplierCol(out);
 };
 
 // ---------- Prüfregeln ----------
@@ -91,12 +92,12 @@ export const normSeed = (n: NormTable) => ({ seedKey: n.id, code: n.code, cls: n
 // ---------- Prüfaufträge ----------
 /** Kopfdaten, die die App direkt schreibt (Ablauf, Frist, Plätze, Ergebnis nur über order_advance) */
 const ORDER_COLS = {
-  cat: 'cat', orderNo: 'order_no', articleNo: 'article_no', article: 'article', articleRef: 'article_ref', supplier: 'supplier', qty: 'qty', unit: 'unit',
+  cat: 'cat', orderNo: 'order_no', articleNo: 'article_no', article: 'article', articleRef: 'article_ref', supplier: 'supplier', supplierId: 'supplier_id', qty: 'qty', unit: 'unit',
   expected: 'expected', lagerort: 'lagerort', note: 'note', reportId: 'report_id', protocolId: 'protocol_id',
 } as const;
 export const orderFromRow = (r: OrderRow): PruefAuftrag => ({
   id: r.id, nr: r.nr, createdAt: r.created_at, source: r.source, cat: r.cat, orderNo: r.order_no, articleNo: r.article_no, article: r.article,
-  ...(r.article_ref ? { articleRef: r.article_ref } : {}), supplier: r.supplier, qty: num(r.qty), unit: r.unit, expected: s(r.expected), lagerort: r.lagerort,
+  ...(r.article_ref ? { articleRef: r.article_ref } : {}), supplier: r.supplier, ...supplierIdFromRow(r), qty: num(r.qty), unit: r.unit, expected: s(r.expected), lagerort: r.lagerort,
   requester: r.requester, note: r.note, reportId: r.report_id, stage: r.stage, stageAt: r.stage_at, due: s(r.due), bookedPlace: r.booked_place,
   request: r.request ?? null, handoverQty: r.handover_qty, result: r.result, resultNote: r.result_note, protocolId: r.protocol_id, defectId: r.defect_id,
   finalPlace: r.final_place, ...(r.skip_lot ? { skipLot: true } : {}),
@@ -108,7 +109,7 @@ export const orderToInsert = (o: PruefAuftrag, orgId: string) => {
 
 // ---------- Maßprotokolle und Maßzeilen ----------
 const PROTO_COLS = {
-  artBez: 'art_bez', artNr: 'art_nr', abteilung: 'abteilung', pruefling: 'pruefling', lieferant: 'lieferant', datum: 'datum', detail: 'detail',
+  artBez: 'art_bez', artNr: 'art_nr', abteilung: 'abteilung', pruefling: 'pruefling', lieferant: 'lieferant', supplierId: 'supplier_id', datum: 'datum', detail: 'detail',
   drawingNo: 'drawing_no', drawingRev: 'drawing_rev', articleRef: 'article_ref', generalTol: 'general_tol', crit2: 'crit2',
 } as const;
 const LINE_COLS = {
@@ -145,7 +146,7 @@ export const markupToInsert = (x: MassMarkup, protocolId: string, orgId: string)
 });
 export const protocolFromRow = (r: ProtocolRow, rows: MassRow[], scans: MassScan[] = [], markups: MassMarkup[] = []): MassProtokoll => ({
   id: r.id, nr: r.nr, createdAt: r.created_at, orderId: r.order_id, status: r.status, artBez: r.art_bez, artNr: r.art_nr, abteilung: r.abteilung, ersteller: r.ersteller,
-  pruefling: r.pruefling, lieferant: r.lieferant, datum: s(r.datum), detail: r.detail, drawingNo: r.drawing_no, drawingRev: r.drawing_rev,
+  pruefling: r.pruefling, lieferant: r.lieferant, ...supplierIdFromRow(r), datum: s(r.datum), detail: r.detail, drawingNo: r.drawing_no, drawingRev: r.drawing_rev,
   ...(r.article_ref ? { articleRef: r.article_ref } : {}), generalTol: r.general_tol, crit2: num(r.crit2),
   file: r.file ? { id: r.file.id, name: r.file.name, mime: r.file.mime ?? '', size: r.file.size ?? 0, ...(r.file.sha256 ? { sha256: r.file.sha256 } : {}), ...(r.file.units ? { units: r.file.units } : {}) } : null,
   rows: rows.slice().sort((a, b) => a.nr - b.nr), signedBy: s(r.signed_by), signedAt: s(r.signed_at), hash: s(r.hash),

@@ -1,6 +1,7 @@
 // Risiken & Chancen (ISO 9001:2026 6.1): 5×5-Matrix (X = Auswirkung, Y = Wahrscheinlichkeit),
 // Klick → Seitenleiste „Wie mindern wir das Risiko?“. Die Managementbewertung (9.3) ist ein eigenes Werkzeug
 // (Managementbewertung.tsx) und liest die Risiken von hier aus (9.3.2 e).
+import { SupplierPicker } from '../components/SupplierPicker';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   LuArrowUpRight, LuCheck, LuCircleCheck, LuClipboardList, LuPencil, LuPlus, LuShieldAlert, LuSparkles, LuTarget, LuTriangleAlert, LuWandSparkles,
@@ -66,7 +67,7 @@ export function RisikenPage({ param, sub }: { param?: string; sub?: string }) {
       ai={<RiskAi s={s} onTake={(x) => setRiskDlg({ draft: { ...emptyRisk(x.draft.kind), ...x.draft, source: x.key } })} />}
       >
       <MatrixTab s={s} onNew={(k) => setRiskDlg({ draft: emptyRisk(k) })} />
-      {risk && <RiskDrawer s={s} r={risk} onClose={() => go('/risiken')} onEdit={() => setRiskDlg({ id: risk.id, draft: { kind: risk.kind, title: risk.title, description: risk.description, category: risk.category, processId: risk.processId, assetId: risk.assetId, supplier: risk.supplier, impact: risk.impact, likelihood: risk.likelihood, target: risk.target, strategy: risk.strategy, owner: risk.owner, reviewDate: risk.reviewDate, source: risk.source } })} />}
+      {risk && <RiskDrawer s={s} r={risk} onClose={() => go('/risiken')} onEdit={() => setRiskDlg({ id: risk.id, draft: { kind: risk.kind, title: risk.title, description: risk.description, category: risk.category, processId: risk.processId, assetId: risk.assetId, supplier: risk.supplier, supplierId: risk.supplierId, impact: risk.impact, likelihood: risk.likelihood, target: risk.target, strategy: risk.strategy, owner: risk.owner, reviewDate: risk.reviewDate, source: risk.source } })} />}
       {riskDlg && <RiskDialog s={s} init={riskDlg} onClose={() => setRiskDlg(null)} />}
     </ToolFrame>
   );
@@ -316,7 +317,6 @@ function RiskDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
   const [d, setD] = useState<RiskDraft>(init.draft);
   const set = <K extends keyof RiskDraft>(k: K, v: RiskDraft[K]) => setD((x) => ({ ...x, [k]: v }));
   const bl = riskBlockers(d);
-  const suppliers = useMemo(() => [...new Set((s.orders ?? []).map((o) => o.supplier.trim()).filter(Boolean))].sort(), [s]);
   const chance = d.kind === 'chance';
   const save = () => {
     if (init.id) { if (actR.updateRisk(init.id, d)) { toast('Gespeichert.'); onClose(); } }
@@ -343,7 +343,7 @@ function RiskDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
           <label><span className={lbl}>Nächste Überprüfung *</span><input type="date" value={d.reviewDate} onChange={(e) => set('reviewDate', e.target.value)} className={inp} /></label>
           <label><span className={lbl}>Prozess (Prozesslandkarte)</span><select value={d.processId ?? ''} onChange={(e) => set('processId', e.target.value || null)} className={inp}><option value="">– keiner –</option>{activeProcs(s).map((p) => <option key={p.id} value={p.id}>{procNr(s, p)} {p.name}</option>)}</select></label>
           <label><span className={lbl}>Anlage / Prüfmittel</span><select value={d.assetId ?? ''} onChange={(e) => set('assetId', e.target.value || null)} className={inp}><option value="">– keine –</option>{(s.assets ?? []).filter((a) => a.active).map((a) => <option key={a.id} value={a.id}>{a.nr} {a.name}</option>)}</select></label>
-          <label className="sm:col-span-2"><span className={lbl}>Lieferant</span><input value={d.supplier} onChange={(e) => set('supplier', e.target.value)} list="rk-d-sup" className={inp} /><datalist id="rk-d-sup">{suppliers.map((x) => <option key={x} value={x} />)}</datalist></label>
+          <div className="sm:col-span-2"><SupplierPicker label="Lieferant" live value={d.supplier} supplierId={d.supplierId} testId="rk-supplier" onChange={(name, supplierId) => setD((x) => ({ ...x, supplier: name, supplierId }))} /></div>
         </div>
         {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
         <div className="mt-4 flex gap-2"><Btn disabled={bl.length > 0} onClick={save} data-testid="rk-d-save">{init.id ? 'Speichern' : d.source !== 'manuell' ? 'Prüfen & übernehmen' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>

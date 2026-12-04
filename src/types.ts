@@ -63,6 +63,9 @@ export interface Defect {
   article: string;
   /** Verweis in den Artikelstamm (fehlt bei Freitext und Altdaten) – article behält den damaligen Text */
   articleRef?: ArticleRef;
+  /** Lieferant (Zukaufteil, Wareneingang) – Text als Snapshot plus Verweis (AP 3a) */
+  supplier?: string;
+  supplierId?: string;
   batch: string;
   errorType: string;
   location: string;
@@ -191,6 +194,8 @@ export interface Report8D {
   // --- erweitert nach VDA-8D / TÜV-Schulung ---
   title: string;
   supplier: string;
+  /** Verweis in den Lieferantenstamm (AP 3a; fehlt bei Freitext und Altdaten) – der Text bleibt als Snapshot */
+  supplierId?: string;
   sponsor: string;
   startDate: string;
   effort: EffortRow[];
@@ -324,6 +329,8 @@ export interface AppState {
   /** Artikelstamm: Produktgruppe → Produkt → Variante (Pflege im Werkzeug „Artikelstamm“) */
   products?: Product[];
   productVariants?: ProductVariant[];
+  /** Lieferantenstamm (AP 3a; Pflege im Werkzeug „Lieferanten“) */
+  suppliers?: Supplier[];
   deliveries: Delivery[];
   paretoSheets: ParetoSheet[];
   faultCatalog: FaultEntry[];
@@ -562,7 +569,7 @@ export const STAGE_LABEL: Record<PruefStage, string> = {
 };
 export interface PruefAuftrag {
   id: string; nr: string; createdAt: string; source: 'manuell' | 'erp';
-  cat: PruefKat; orderNo: string; articleNo: string; article: string; articleRef?: ArticleRef; supplier: string; qty: number | null; unit: string;
+  cat: PruefKat; orderNo: string; articleNo: string; article: string; articleRef?: ArticleRef; supplier: string; supplierId?: string; qty: number | null; unit: string;
   expected: string; lagerort: Lagerort; requester: string; note: string;
   reportId: string | null; stage: PruefStage; stageAt: string; due: string;
   bookedPlace: string; request: { length: string; count: string } | null; handoverQty: string;
@@ -620,7 +627,7 @@ export interface MassMarkup {
 }
 export interface MassProtokoll {
   id: string; nr: string; createdAt: string; orderId: string | null; status: Status;
-  artBez: string; artNr: string; abteilung: string; ersteller: string; pruefling: string; lieferant: string; datum: string; detail: string;
+  artBez: string; artNr: string; abteilung: string; ersteller: string; pruefling: string; lieferant: string; supplierId?: string; datum: string; detail: string;
   drawingNo: string; drawingRev: string; articleRef?: ArticleRef; generalTol: string; crit2: number | null;
   file: MassFile | null;
   rows: MassRow[]; signedBy: string; signedAt: string; hash: string;
@@ -1061,7 +1068,7 @@ export interface RiskRating { impact: number; likelihood: number }
 export interface Risk {
   id: string; nr: string; kind: RiskKind; title: string; description: string; category: RiskCategory;
   /** Bezug für Drill-down und Vorschläge: Prozess der Landkarte, Anlage, Lieferant */
-  processId: string | null; assetId: string | null; supplier: string;
+  processId: string | null; assetId: string | null; supplier: string; supplierId?: string;
   /** Bewertung vor (neuen) Maßnahmen: Auswirkung × Wahrscheinlichkeit, je 1–5 */
   impact: number; likelihood: number;
   /** Ziel nach den Maßnahmen (Netto) */
@@ -1104,3 +1111,11 @@ export interface Shift { code: string; name: string; start: number; end: number;
 /** Einstellbar je Firma: Bezeichnung, Kürzel (fest, sobald ein Dokument der Art existiert) und Nummernformat.
  *  Verhalten (Pflichtfelder, Inhaltsart, Erklärung) hängt am festen Schlüssel DokKind und bleibt gleich. */
 export interface DokKindCfg { label: string; short: string; prefix: string; digits: number }
+
+/** Lieferant (AP 3a): Nummer aus dem ERP, Name, frühere Namen/Aliase; deaktivieren statt löschen */
+export interface Supplier {
+  id: string; nr: string; name: string; aliases: string[];
+  street: string; zip: string; city: string; country: string;
+  contactName: string; contactEmail: string; contactPhone: string; note: string;
+  active: boolean; source: 'manuell' | 'csv'; createdAt: string; updatedAt: string;
+}

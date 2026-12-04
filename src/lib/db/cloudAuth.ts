@@ -15,6 +15,7 @@ import { setOrgTimeZone } from '../orgTime';
 import './stammdaten';
 import './auswahllisten';
 import './artikel';
+import './lieferanten';
 import './struktur';
 import './schulungen';
 import './anlagen';

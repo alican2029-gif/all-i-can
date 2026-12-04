@@ -1,3 +1,4 @@
+import { SupplierPicker } from '../components/SupplierPicker';
 import { AI_LABEL, aiMode } from '../lib/aiBackend';
 import { useEffect, useMemo, useState } from 'react';
 import { LuBookOpen, LuCheck, LuFileCheck, LuFileSpreadsheet, LuImage, LuListOrdered, LuLoader, LuPlus, LuRefreshCw, LuRotateCcw, LuRuler, LuScale, LuShieldCheck, LuSparkles, LuTrash2, LuTriangleAlert, LuX } from 'react-icons/lu';
@@ -148,7 +149,8 @@ function Editor({ id }: { id: string }) {
           <SelectField label="Abteilung" required value={p.abteilung} options={['TE', 'QS']} onCommit={head('abteilung')} disabled={!vorgabe} />
           <SelectField label="Prüfling" required value={p.pruefling} options={pickOptions('pruefling', p.pruefling)} onCommit={head('pruefling')} disabled={!vorgabe} error={vorgabe && !p.pruefling ? 'Auswahl wie in der Vorlage' : false} />
           <TextField label="Ersteller" value={p.ersteller} onCommit={head('ersteller')} disabled={!vorgabe} />
-          <TextField label="Lieferant" value={p.lieferant} onCommit={head('lieferant')} disabled={!vorgabe} />
+          <SupplierPicker label="Lieferant" value={p.lieferant} supplierId={p.supplierId} disabled={!vorgabe} testId="mp-supplier"
+            onChange={(name, supplierId) => actP.updateProtocol(p.id, { lieferant: name, supplierId })} />
           <TextField label="Datum" type="date" value={p.datum} onCommit={head('datum')} disabled={!messung} />
           <TextField label="Detail" value={p.detail} onCommit={head('detail')} disabled={!messung} />
           <TextField label="Zeichnungsnummer" value={p.drawingNo} onCommit={head('drawingNo')} disabled={!vorgabe} />

@@ -10,6 +10,7 @@
 import { EVAL_LABEL, type Analysis, type AuditEntry, type Defect, type IshikawaCause, type M7Cat, type Report8D, type Status } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
+import { supplierIdFromRow, withSupplierCol } from './supplierDb';
 
 type Json = string | number | boolean | null | { [k: string]: Json } | Json[];
 interface Stamp { created_at: string; created_by: string; updated_at: string; updated_by: string }
@@ -18,6 +19,7 @@ export interface DefectRow extends Stamp {
   article: string; article_ref: Json | null; batch: string; error_type: string; error_type_id: string | null; location: string; location_id: string | null;
   blocked: boolean | null; qty: number | null; description: string; status: Status; closure: Json | null; status_note: string;
   origin: 'intern' | 'reklamation'; product_group: string; delivery_date: string | null; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbild_proposal: string;
+  supplier: string; supplier_id?: string | null;
 }
 /** Foto einer Meldung: seit 1k im Datei-Speicher (file_key → file_objects); data_url nur noch Altbestand bis zum Umzug */
 export interface DefectPhotoRow extends Stamp { id: string; org_id: string; defect_id: string; data_url: string | null; file_key: string | null; mime: string; size_bytes: number; sha256: string; sort_order: number; active: boolean }
@@ -30,7 +32,7 @@ export interface AnalysisRow extends Stamp {
 }
 export interface Report8DRow extends Stamp {
   id: string; org_id: string; nr: string; defect_id: string; analysis_id: string; status: Status; status_note: string;
-  title: string; supplier: string; sponsor: string; start_date: string | null; d1_leader: string; d1_team: string; d1_partner: string;
+  title: string; supplier: string; supplier_id?: string | null; sponsor: string; start_date: string | null; d1_leader: string; d1_team: string; d1_partner: string;
   d2_problem: string; d2_gap: string; is_not: Json; d3_containment: string; d3_customer: string; d3_effect: string; d3_risk: string;
   d4_root_cause: string; d4_tun: string; d4_sua: string; d4_sun: string; decision: Json; d6_method: string; d6_result: Report8D['d6Result'];
   d6_date: string | null; d6_lifted: boolean; d7_text: string; d7_checks: Json; d8_text: string; d8_date: string | null; d8_understood: boolean;
@@ -42,10 +44,10 @@ export interface Report8DRow extends Stamp {
 const DEFECT_COLS = {
   article: 'article', articleRef: 'article_ref', batch: 'batch', errorType: 'error_type', errorTypeId: 'error_type_id', location: 'location', locationId: 'location_id',
   blocked: 'blocked', qty: 'qty', description: 'description', origin: 'origin', productGroup: 'product_group', deliveryDate: 'delivery_date',
-  fehlerbild: 'fehlerbild', settlement: 'settlement', fehlerbildProposal: 'fehlerbild_proposal',
+  fehlerbild: 'fehlerbild', settlement: 'settlement', fehlerbildProposal: 'fehlerbild_proposal', supplier: 'supplier', supplierId: 'supplier_id',
 } as const satisfies Partial<Record<keyof Defect, keyof DefectRow>>;
 const REPORT_COLS = {
-  title: 'title', supplier: 'supplier', sponsor: 'sponsor', startDate: 'start_date', d1Leader: 'd1_leader', d1Team: 'd1_team', d1Partner: 'd1_partner',
+  title: 'title', supplier: 'supplier', supplierId: 'supplier_id', sponsor: 'sponsor', startDate: 'start_date', d1Leader: 'd1_leader', d1Team: 'd1_team', d1Partner: 'd1_partner',
   d2Problem: 'd2_problem', d2Gap: 'd2_gap', isNot: 'is_not', d3Containment: 'd3_containment', d3Customer: 'd3_customer', d3Effect: 'd3_effect', d3Risk: 'd3_risk',
   d4RootCause: 'd4_root_cause', d4Tun: 'd4_tun', d4Sua: 'd4_sua', d4Sun: 'd4_sun', decision: 'decision', d6Method: 'd6_method', d6Result: 'd6_result',
   d6Date: 'd6_date', d6Lifted: 'd6_lifted', d7Text: 'd7_text', d7Checks: 'd7_checks', d8Text: 'd8_text', d8Date: 'd8_date', d8Understood: 'd8_understood',
@@ -65,6 +67,7 @@ export const defectFromRow = (r: DefectRow, photos: string[]): Defect => ({
   ...(r.closure && (r.closure as { kind?: string }).kind ? { closure: r.closure as unknown as NonNullable<Defect['closure']> } : {}),
   origin: r.origin, productGroup: opt(r.product_group), deliveryDate: opt(r.delivery_date), fehlerbild: opt(r.fehlerbild),
   settlement: r.settlement || undefined, fehlerbildProposal: opt(r.fehlerbild_proposal),
+  ...(r.supplier ? { supplier: r.supplier } : {}), ...supplierIdFromRow(r),
 });
 const CATS: M7Cat[] = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'];
 /** Analyse für die App: entfernte Ursachen ausgeblendet (hidden = die entfernten, für das nächste Speichern) */
@@ -102,13 +105,14 @@ export function defectToInsert(d: Defect, orgId: string): Partial<DefectRow> {
   for (const [k, col] of Object.entries(DEFECT_COLS)) out[col] = toCol(col, (d as unknown as Record<string, unknown>)[k]);
   out.origin = d.origin ?? 'intern'; out.settlement = d.settlement ?? ''; out.product_group = d.productGroup ?? ''; out.fehlerbild = d.fehlerbild ?? '';
   out.fehlerbild_proposal = d.fehlerbildProposal ?? ''; out.article = d.article ?? ''; out.batch = d.batch ?? ''; out.location = d.location ?? ''; out.description = d.description ?? '';
-  return out as Partial<DefectRow>;
+  out.supplier = d.supplier ?? '';
+  return withSupplierCol(out) as Partial<DefectRow>;
 }
 /** Vorbefüllter 8D für report_create (Spalten wie die Zeile) */
 export function reportToRow(r: Report8D): Record<string, unknown> {
   const out: Record<string, unknown> = { id: r.id };
   for (const [k, col] of Object.entries(REPORT_COLS)) out[col] = toCol(col, (r as unknown as Record<string, unknown>)[k]);
-  return out;
+  return withSupplierCol(out);
 }
 const changedCols = <T extends object>(cols: Record<string, string>, o: T, n: T): Record<string, unknown> => {
   const patch: Record<string, unknown> = {};
@@ -116,7 +120,7 @@ const changedCols = <T extends object>(cols: Record<string, string>, o: T, n: T)
     const a = (o as Record<string, unknown>)[k], b = (n as Record<string, unknown>)[k];
     if (JSON.stringify(a ?? null) !== JSON.stringify(b ?? null)) patch[col] = toCol(col, b);
   }
-  return patch;
+  return withSupplierCol(patch);
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

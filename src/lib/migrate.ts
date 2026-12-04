@@ -13,13 +13,14 @@ import { withSkills } from './skillSeed';
 import { withMap } from './mapSeed';
 import { withRisks } from './riskSeed';
 import { withArticles } from './articleSeed';
+import { withSuppliers } from './supplierSeed';
 import { catId } from './picklistDefs';
 import { areasForLegacyProcess } from './auditCatalog';
 import type { MapProcess } from '../types';
 
 /** Aufgeteilte Werkzeuge: Wer auf den alten gemeinsamen Bereich beschränkt war, behält auch den abgetrennten Teil. */
 const SPLIT_AREAS: [from: string, to: string][] = [
-  ['risiken', 'managementbewertung'], ['anlagen', 'pruefmittel'], ['audit', 'termine'], ['mass', 'normen'], ['pareto', 'fehlerbilder'], ['pruef', 'pruefregeln'], ['pareto', 'artikel'],
+  ['risiken', 'managementbewertung'], ['anlagen', 'pruefmittel'], ['audit', 'termine'], ['mass', 'normen'], ['pareto', 'fehlerbilder'], ['pruef', 'pruefregeln'], ['pareto', 'artikel'], ['artikel', 'lieferanten'],
 ];
 const splitAreas = <T extends string[] | null | undefined>(a: T): T => {
   if (!Array.isArray(a)) return a;
@@ -81,12 +82,12 @@ type Report8DCore = Pick<Report8D, 'id' | 'nr' | 'defectId' | 'analysisId' | 'cr
 /** Füllt fehlende Felder älterer Speicherstände auf. */
 export function migrate(s: AppState): AppState {
   const ex = reportExtras();
-  return withAuditProcesses(withCategories(withArticles(withRisks(withMap(withSkills(withAssets(withDok(withAuth(withProjects(withAudit(withSfm(withPareto(withPruef(withFmea({
+  return withSuppliers(withAuditProcesses(withCategories(withArticles(withRisks(withMap(withSkills(withAssets(withDok(withAuth(withProjects(withAudit(withSfm(withPareto(withPruef(withFmea({
     ...s,
     // Altbestand reparieren: Pflicht-Textfelder dürfen nie fehlen (sonst stürzt die Detailansicht ab)
     defects: s.defects.map((d) => ({ ...d, description: d.description ?? '', article: d.article ?? '', batch: d.batch ?? '', photos: d.photos ?? [] })),
     reports: s.reports.map((r) => ({ ...ex, ...r, startDate: (r as Partial<Report8D>).startDate ?? (r.createdAt || '').slice(0, 10), isNot: { ...ex.isNot, ...(r as Partial<Report8D>).isNot }, d7Checks: { ...ex.d7Checks, ...(r as Partial<Report8D>).d7Checks }, decision: (r as Partial<Report8D>).decision ?? ex.decision, effort: (r as Partial<Report8D>).effort ?? [] })),
-  })))))))))))))));
+  }))))))))))))))));
 }
 
 export { uid };

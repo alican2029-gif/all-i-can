@@ -2,7 +2,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { cloudEnabled } from '../lib/db/env';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LuBoxes, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable } from 'react-icons/lu';
+import { LuBoxes, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL } from '../types';
 import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
@@ -48,6 +48,7 @@ const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNo
   { group: 'System', area: 'fehlerbilder', to: '/fehlerbilder', label: 'Fehlerbild-Katalog', short: 'Fehlerb.', icon: <LuBookOpen /> },
   { group: 'System', area: 'pruefregeln', to: '/pruefregeln', label: 'Prüfregeln & Lagerplätze', short: 'Regeln', icon: <LuTable /> },
   { group: 'System', area: 'artikel', to: '/artikel', label: 'Artikelstamm', short: 'Artikel', icon: <LuBoxes /> },
+  { group: 'System', area: 'lieferanten', to: '/lieferanten', label: 'Lieferanten', short: 'Liefer.', icon: <LuTruck /> },
   { group: 'System', area: 'auswahllisten', to: '/auswahllisten', label: 'Auswahllisten', short: 'Listen', icon: <LuListChecks /> },
   { group: 'System', area: 'verwaltung', to: '/verwaltung', label: 'Verwaltung', short: 'Verwalt.', icon: <LuSettings /> },
 ];
