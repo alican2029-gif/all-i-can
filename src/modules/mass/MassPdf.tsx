@@ -8,17 +8,20 @@ import { mul, type Box, type Mat } from '../../lib/dxf/geom';
 import { loadPage, loadPdf, renderPage, renderQuality, type PdfFile, type PdfPage } from '../../lib/pdf/pdf';
 import { Btn } from '../../components/ui';
 import { DxfViewer, type View, type ViewLayer } from '../../components/DxfViewer';
+import { useMarkup } from './MassMarkup';
 import { addAllPdfDims, freePdfDims, pdfBalloonClick, pdfBalloonOverlay } from './MassBalloons';
 
 const NO_LAYERS: ViewLayer[] = [];
 
-export function PdfDrawing({ p, disabled, sel, onSel, ballooning, balloonTools }: { p: MassProtokoll; disabled: boolean; sel: string | null; onSel: (id: string) => void; ballooning: boolean; balloonTools: ReactNode }) {
+export function PdfDrawing({ p, disabled, sel, onSel, balloonMode, balloonTools, canMark }: { p: MassProtokoll; disabled: boolean; sel: string | null; onSel: (id: string) => void; balloonMode: boolean; balloonTools: ReactNode; canMark: boolean }) {
   const fileId = p.file?.id;
   const [file, setFile] = useState<{ id: string; f: PdfFile | null; error: string | null } | null>(null);
   const [page, setPage] = useState(1);
   const [pg, setPg] = useState<PdfPage | null>(null);
   const [q, setQ] = useState(0);
   const [bmp, setBmp] = useState<{ c: HTMLCanvasElement; q: number; n: number } | null>(null);
+  const mk = useMarkup(p, 'pdf', pg?.n ?? page, canMark);
+  const ballooning = balloonMode && !mk.active;
 
   useEffect(() => {
     if (!fileId) return;
@@ -80,8 +83,10 @@ export function PdfDrawing({ p, disabled, sel, onSel, ballooning, balloonTools }
   if (file?.id === fileId && file?.error) return <p className="text-xs text-red-700">{file.error}</p>;
   if (!f || !pg) return <p className="text-xs text-slate-500" data-testid="pdf-loading">PDF wird gelesen …</p>;
   return (
+    <>
     <DxfViewer layers={NO_LAYERS} under={under} extraBox={extraBox} onView={onView} fitKey={`${fileId}|${pg.n}`} testId="pdf-view" unit="pt"
-      overlay={(api) => pdfBalloonOverlay(api, p, pg.n, pg.groups, sel, onSel, ballooning, !disabled)}
+      overlay={(api) => <>{mk.overlay(api.toScreen)}{pdfBalloonOverlay(api, p, pg.n, pg.groups, sel, onSel, ballooning, !disabled && !mk.active)}</>}
+      onDraw={mk.viewerDraw}
       onClick={(e, api) => { if (ballooning) pdfBalloonClick(p, pg.n, pg.groups, diag, e.world, api, onSel); }}
       cursor={ballooning ? 'crosshair' : undefined}
       toolbar={<>
@@ -95,8 +100,11 @@ export function PdfDrawing({ p, disabled, sel, onSel, ballooning, balloonTools }
           </span>
         )}
         {balloonTools}
+        {mk.tools}
         {free.length > 0 && <Btn small variant="ghost" icon={<LuListPlus />} onClick={() => addAllPdfDims(p, pg.n, pg.groups, diag)} data-testid="all-pdf-dims">Alle Maßtexte dieser Seite übernehmen ({free.length})</Btn>}
         {pg.groups.length === 0 && <span className="text-[11px] text-amber-800">Seite enthält keinen Text (gescannt?) – Ballons nur an freien Stellen.</span>}
       </>} />
+    {mk.panel}
+    </>
   );
 }

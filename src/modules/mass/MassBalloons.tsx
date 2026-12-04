@@ -1,7 +1,8 @@
 'use client';
 // Maßprotokoll · Ballons (AP 2d): auf der DXF-Zeichnung Bemaßung anklicken → nummerierter Ballon + Maßzeile; auf Bildern Stelle anklicken.
 // Ballon-Nummer = Nr. der Maßzeile (Neu-Nummerieren ändert die Ballons mit), entfernte Zeile = kein Ballon.
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { MarkupStage } from './MassMarkup';
 import type { MassBalloon, MassProtokoll, MassRow } from '../../types';
 import type { ViewApi } from '../../components/DxfViewer';
 import type { Pt } from '../../lib/dxf/geom';
@@ -169,7 +170,7 @@ const round = (v: number) => Math.round(v * 1e4) / 1e4;
 
 /** Bild-Zeichnung mit Ballons (Koordinaten 0..1 der Bildfläche); editable: Ballon und (ausgewählt) Spitze ziehen */
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-export function ImageBalloons({ url, p, sel, onSel, mode, alt, editable = false }: { url: string; p: MassProtokoll; sel: string | null; onSel: (id: string) => void; mode: boolean; alt: string; editable?: boolean }) {
+export function ImageBalloons({ url, p, sel, onSel, mode, alt, editable = false, marks }: { url: string; p: MassProtokoll; sel: string | null; onSel: (id: string) => void; mode: boolean; alt: string; editable?: boolean; marks?: MarkupStage }) {
   const rows = p.rows.filter((r) => r.balloon?.src === 'bild');
   const box = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState<{ id: string; b: MassBalloon } | null>(null);
@@ -203,6 +204,16 @@ export function ImageBalloons({ url, p, sel, onSel, mode, alt, editable = false 
     onPointerCancel: () => { drag.current = null; setLive(null); },
   });
   const bOf = (r: MassRow) => (live?.id === r.id ? live.b : r.balloon!);
+  // Markierungen (AP 2k): Bildschirmpunkte aus 0..1
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el); setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  const frac = (e: React.PointerEvent): [number, number] => { const r = box.current!.getBoundingClientRect(); return [clamp01((e.clientX - r.left) / r.width), clamp01((e.clientY - r.top) / r.height)]; };
+  const md = marks?.draw;
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-1" data-testid="image-balloons">
       <div ref={box} className="relative mx-auto max-w-[900px] select-none">
@@ -220,6 +231,16 @@ export function ImageBalloons({ url, p, sel, onSel, mode, alt, editable = false 
           {rows.map((r) => { const b = bOf(r); return <line key={r.id} x1={b.x * 100} y1={b.y * 100} x2={(b.lx ?? b.x) * 100} y2={(b.ly ?? b.y) * 100}
             stroke={isDraft(r) ? '#b45309' : BALLOON} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />; })}
         </svg>
+        {marks && size.w > 0 && (
+          <svg className="pointer-events-none absolute inset-0" width={size.w} height={size.h} aria-hidden>{marks.overlay((q) => [q[0] * size.w, q[1] * size.h])}</svg>
+        )}
+        {md && (
+          <div className="absolute inset-0 z-10 cursor-crosshair touch-none" data-testid="markup-surface"
+            onPointerDown={(e) => { if (e.button !== 0 && e.pointerType === 'mouse') return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetisch */ } md.down(frac(e)); }}
+            onPointerMove={(e) => { if (e.buttons || e.pointerType !== 'mouse') md.move(frac(e)); }}
+            onPointerUp={(e) => md.up(frac(e), 1 / Math.max(size.w, 1))}
+            onPointerCancel={() => md.cancel()} />
+        )}
         {rows.map((r) => {
           const b = bOf(r); const on = sel === r.id; const col = isDraft(r) ? '#b45309' : BALLOON;
           return (

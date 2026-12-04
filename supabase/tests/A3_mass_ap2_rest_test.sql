@@ -69,6 +69,46 @@ update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[8
 select public.t_ok((select align->'method' is null and jsonb_array_length(align->'soll') = 2 from public.protocol_scans where id = :'sj'), '2-Punkt-Ausrichtung weiter möglich');
 update public.protocol_scans set align = :FIT where id = :'sj';
 
+-- =====================================================================================================
+-- 2k. Redlining
+-- =====================================================================================================
+:AS_LES
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, page, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'pdf', 1, 'arrow', '[[0,0],[10,10]]', '#dc2626')$$,
+  'row-level|policy|permission', 'Leser setzt keine Markierung');
+:AS_BEAR
+insert into public.protocol_markups (org_id, protocol_id, src, page, kind, pts, color, created_by)
+  values (:ORG_A, :'pp', 'pdf', 1, 'cloud', '[[100,100],[220,180]]', '#dc2626', 'Gefälscht') returning id as m1 \gset
+insert into public.protocol_markups (org_id, protocol_id, src, page, kind, pts, text, color)
+  values (:ORG_A, :'pp', 'pdf', 2, 'text', '[[300,250]]', '  Fase prüfen – Zeichnung Index C  ', '#2563eb') returning id as m2 \gset
+insert into public.protocol_markups (org_id, protocol_id, src, page, kind, pts, color)
+  values (:ORG_A, :'pp', 'pdf', 1, 'pen', '[[10,10],[12,14],[18,15],[25,9]]', '#16a34a') returning id as m3 \gset
+select public.t_ok((select created_by = :'bear' and text = '' from public.protocol_markups where id = :'m1'), 'Name vom Server');
+select public.t_ok((select text = 'Fase prüfen – Zeichnung Index C' from public.protocol_markups where id = :'m2'), 'Text getrimmt');
+select public.t_ok((select entity_type = 'mass' and entity_id = :'pp' and changes->>'_t' = 'protocol_markups' from public.t_last_audit), 'Markierung im Audit-Trail am Maßprotokoll');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'pdf', 'arrow', '[[0,0],[10,10]]', '#dc2626')$$, 'markups_ok|check', 'PDF ohne Seite abgelehnt');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, page, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 1, 'arrow', '[[0,0],[10,10]]', '#dc2626')$$, 'markups_ok|check', 'Seite nur bei PDF');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 'arrow', '[[0,0],[10,10]]', '#ff00ff')$$, 'markups_ok|check', 'fremde Farbe abgelehnt');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 'rect', '[[0,0]]', '#dc2626')$$, 'markups_ok|check', 'Rechteck braucht 2 Punkte');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 'rect', '[[5,5],[5,5]]', '#dc2626')$$, 'markups_ok|check', 'zusammenfallende Punkte abgelehnt');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, text, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 'text', '[[5,5]]', '   ', '#dc2626')$$, 'markups_ok|check', 'leerer Text abgelehnt');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, text, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 'arrow', '[[0,0],[1,1]]', 'Notiz', '#dc2626')$$, 'markups_ok|check', 'Text nur bei Text-Markierung');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'bild', 'arrow', '[[0,0],[1.5,0.5]]', '#dc2626')$$, 'markups_ok|check', 'Bild-Punkt außerhalb 0..1 abgelehnt');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 'pen', (select jsonb_agg(jsonb_build_array(g, 0)) from generate_series(1, 2001) g), '#dc2626')$$, 'markups_ok|check', 'mehr als 2000 Punkte abgelehnt');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color) values ('$$ || :'org_b' || $$', '$$ || :'pp' || $$', 'dxf', 'arrow', '[[0,0],[1,1]]', '#dc2626')$$, 'Firma|row-level|policy', 'Markierung nicht in fremde Firma');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, kind, pts, color, removed) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'dxf', 'arrow', '[[0,0],[1,1]]', '#dc2626', true)$$, 'entfernt', 'neue Markierung nicht entfernt');
+select public.t_err($$update public.protocol_markups set pts = '[[0,0],[1,1]]' where id = '$$ || :'m1' || $$'$$, 'unveränderlich', 'Geometrie unveränderlich');
+select public.t_err($$update public.protocol_markups set color = '#2563eb' where id = '$$ || :'m1' || $$'$$, 'unveränderlich', 'Farbe unveränderlich');
+select public.t_err($$update public.protocol_markups set text = 'anders' where id = '$$ || :'m2' || $$'$$, 'unveränderlich', 'Text unveränderlich');
+select public.t_err($$delete from public.protocol_markups where id = '$$ || :'m3' || $$'$$, 'permission|Löschen', 'Markierung nicht löschbar');
+update public.protocol_markups set removed = true where id = :'m3';
+select public.t_ok((select removed from public.protocol_markups where id = :'m3'), 'Markierung entfernt (markiert)');
+select public.t_ok((select changes ? 'removed' from public.t_last_audit), 'Entfernen im Audit-Trail');
+select public.t_err($$update public.protocol_markups set removed = false where id = '$$ || :'m3' || $$'$$, 'unveränderlich', 'entfernte Markierung bleibt entfernt');
+:AS_BEGR
+select public.t_ok((select count(*) = 0 from public.protocol_markups where protocol_id = :'pp'), 'Melder sieht keine Markierungen (wie Maßprotokolle)');
+:AS_LES
+select public.t_ok((select count(*) = 3 from public.protocol_markups where protocol_id = :'pp'), 'Leser sieht Markierungen');
+
 :OP
 select public.t_ok(not exists (select 1 from public.protocols p join t_seals s using (id) where p.hash <> s.hash or p.hash <> public.protocol_digest(p.id, p.signed_by, p.signed_at)),
   'bestehende Siegel bleiben gültig');

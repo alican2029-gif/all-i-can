@@ -1,11 +1,14 @@
 'use client';
 // Maßprotokoll · Karte „Zeichnung“ (AP 2): PDF/Bild wie bisher, DXF mit eigener Ansicht (Zoom, Verschieben, Ebenen, Vollbild).
 import { useEffect, useMemo, useState } from 'react';
-import { LuCircleDot, LuFileCode2, LuFileText, LuImage, LuLayers, LuListPlus, LuTriangleAlert, LuUpload } from 'react-icons/lu';
+import { LuCircleDot, LuDraftingCompass, LuFileCode2, LuFileText, LuImage, LuLayers, LuListPlus, LuTriangleAlert, LuUpload } from 'react-icons/lu';
 import { ImageBalloons, addAllDims, dxfBalloonClick, dxfBalloonOverlay, freeDims } from './MassBalloons';
 import { useScanStage } from './MassScans';
 import { useMeasureStage } from './MassMeasure';
 import { PdfDrawing } from './MassPdf';
+import { useMarkup } from './MassMarkup';
+import { SketchEditor } from './MassSketch';
+import { sketchFromDoc, type SketchEnt } from '../../lib/dxf/sketch';
 import { isPdf, openPdf } from '../../lib/pdf/pdf';
 import type { DxfUnits, MassProtokoll } from '../../types';
 import { actP } from '../../lib/pruefStore';
@@ -115,7 +118,10 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [balloonMode, setBalloonMode] = useState(false);
-  const ballooning = balloonMode && !disabled;
+  const [sketch, setSketch] = useState<SketchEnt[] | null>(null);
+  // Redlining (AP 2k): DXF und Bild hier, PDF je Seite in PdfDrawing
+  const mk = useMarkup(p, dxf ? 'dxf' : 'bild', undefined, canScan && !pdf);
+  const ballooning = balloonMode && !disabled && !mk.active;
   const free = doc ? freeDims(p, doc) : [];
   const balloonTools = !disabled && (
     <>
@@ -136,6 +142,8 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
     finally { setBusy(false); }
   };
   return (
+    <>
+    {sketch && <SketchEditor p={p} start={sketch} editable={!disabled} onClose={() => setSketch(null)} />}
     <Card title="Zeichnung" icon={<LuImage />} right={p.file ? <button type="button" className="text-xs font-semibold text-brand-700" onClick={() => setOpen(!open)}>{open ? 'einklappen' : 'anzeigen'}</button> : undefined}>
       {!disabled && (
         <div className="no-print mb-3 flex flex-wrap gap-2">
@@ -144,6 +152,8 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
             <input type="file" accept=".dxf,image/vnd.dxf,application/dxf,application/pdf,image/*" className="hidden" data-testid="drawing-file" disabled={busy}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
           </label>
+          <Btn variant="ghost" icon={<LuDraftingCompass />} onClick={() => setSketch([])} data-testid="sketch-open">Skizze zeichnen</Btn>
+          {doc && doc.shapes.length <= 3000 && <Btn variant="ghost" icon={<LuDraftingCompass />} onClick={() => setSketch(sketchFromDoc(doc))} data-testid="sketch-edit" title="Linien, Rechtecke, Kreise, Texte und Längenmaße der DXF in die Skizze übernehmen">Als Skizze bearbeiten</Btn>}
           <Btn variant="ghost" icon={<LuFileCode2 />} onClick={() => void loadDemoDxf(p)} data-testid="demo-dxf">Demo-DXF laden</Btn>
           <Btn variant="ghost" icon={<LuFileText />} onClick={() => void loadDemoPdf(p).catch((e: Error) => toast(e.message, 'err'))} data-testid="demo-pdf">Demo-PDF laden</Btn>
           <Btn variant="ghost" icon={<LuImage />} onClick={() => void loadDemo(p)} data-testid="demo-drawing">Demo-Bild laden</Btn>
@@ -158,7 +168,8 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
               <>
                 {doc.warnings.length > 0 && <p className="mb-2 flex items-start gap-1.5 text-[11px] text-amber-800"><LuTriangleAlert className="mt-0.5 shrink-0" />{doc.warnings.join(' · ')}</p>}
                 <DxfViewer layers={layers} fitKey={p.file.id + scan.layers.map((l) => l.key).join(',') + (stage?.extra?.map((l) => l.key).join(',') ?? '')}
-                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning, !disabled)}{scan.overlay(api)}{meas.overlay(api)}</>}
+                  overlay={(api) => <>{stage?.overlay?.(api)}{mk.overlay(api.toScreen)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning, !disabled && !mk.active)}{scan.overlay(api)}{meas.overlay(api)}</>}
+                  onDraw={mk.viewerDraw}
                   onClick={(e, api) => (ballooning ? dxfBalloonClick(p, doc, e.world, api, onSel) : scan.onClick ? scan.onClick(e, api) : meas.onClick ? meas.onClick(e, api) : stage?.onClick?.(e, api))}
                   onMove={ballooning ? undefined : scan.onMove ?? meas.onMove ?? stage?.onMove}
                   cursor={ballooning || meas.active ? 'crosshair' : scan.cursor ?? stage?.cursor} testId="dxf-view"
@@ -168,16 +179,18 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
                         onChange={(e) => p.file && actP.updateProtocol(p.id, { file: { ...p.file, units: e.target.value as DxfUnits } }, `Einheit der Zeichnung: ${UNIT_LABEL[e.target.value as DxfUnits]}`)}>
                         {(Object.keys(UNIT_LABEL) as DxfUnits[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
                       </select></label>}
-                    {balloonTools}{scan.tools}{meas.tools}{stage?.tools}</>} />
+                    {balloonTools}{mk.tools}{scan.tools}{meas.tools}{stage?.tools}</>} />
+                {mk.panel}
                 {meas.panel}
                 {scan.panel}
               </>
             )
-          ) : pdf ? <PdfDrawing p={p} disabled={disabled} sel={sel} onSel={onSel} ballooning={ballooning} balloonTools={balloonTools} />
-          : url ? (<>{balloonTools && <div className="no-print mb-2 flex flex-wrap items-center gap-2">{balloonTools}</div>}<ImageBalloons url={url} p={p} sel={sel} onSel={onSel} mode={ballooning} alt="Zeichnung" editable={!disabled} /></>)
+          ) : pdf ? <PdfDrawing p={p} disabled={disabled} sel={sel} onSel={onSel} balloonMode={balloonMode && !disabled} balloonTools={balloonTools} canMark={canScan} />
+          : url ? (<>{(balloonTools || mk.tools) && <div className="no-print mb-2 flex flex-wrap items-center gap-2">{balloonTools}{mk.tools}</div>}<ImageBalloons url={url} p={p} sel={sel} onSel={onSel} mode={ballooning} alt="Zeichnung" editable={!disabled && !mk.active} marks={mk} />{mk.panel}</>)
             : <p className="text-xs text-slate-500">Datei wird geladen …</p>)}
         </>
       )}
     </Card>
+    </>
   );
 }

@@ -2,15 +2,16 @@
 // Jede Änderung läuft über commit() → LocalStorage + unveränderbarer Audit-Trail.
 // Bereich „pruefen“ auf Supabase (AP 1f): commit speichert die Feldänderungen; jeder Schritt eines Prüfauftrags und Status/Siegel eines
 // Maßprotokolls laufen zusätzlich über die RPCs (unten). Den Audit-Trail schreibt dann die Datenbank.
-import { STAGE_LABEL, type Dept, type MassBalloon, type MassProtokoll, type MassRow, type MassScan, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
+import { STAGE_LABEL, type Dept, type MassBalloon, type MassMarkup, type MassProtokoll, type MassRow, type MassScan, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
 import { refForText } from './articles';
 import { currentName } from './auth';
 import { background, pruefenCloud, type PruefenWriter } from './cloudWrite';
 import { act, commit, getState, withoutLocalAudit } from './store';
-import { alignText, applyFallback, emptyRow, evalRow, fmtNum, fmtTol, nextStep, normPlace, placeFor, protocolSummary, ruleOf, targetFor } from './pruefLogic';
+import { alignText, applyFallback, markupText, emptyRow, evalRow, fmtNum, fmtTol, nextStep, normPlace, placeFor, protocolSummary, ruleOf, targetFor } from './pruefLogic';
 import { addDays, clip, sha256, todayISO, uid, uuid } from './util';
 import { deptLabel, erpName, locFor, locLabel } from './masterData';
 import { toast } from './toast';
+import { markupProblem } from './markup';
 import { activeLabelFor, restTypeLabel } from './picklists';
 
 const year = () => new Date().getFullYear();
@@ -267,6 +268,29 @@ export const actP = {
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: [...y.rows, ...add] })) }),
       { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (one ? `Ballon ${one.nr} gesetzt – Maß Nr. ${one.nr}${one.feature ? ` „${clip(one.feature, 30)}“` : ''}${one.nominal != null ? `, SOLL ${fmtNum(one.nominal)}` : ''}${one.balloon?.handle ? (one.balloon.src === 'pdf' ? ` aus PDF-Text (Seite ${one.balloon.page ?? 1})` : ' aus DXF-Bemaßung') : one.balloon?.src === 'pdf' ? ` auf PDF-Seite ${one.balloon.page ?? 1}` : ''}` : `${add.length} ${add[0].balloon?.src === 'pdf' ? `Maßtexte aus der PDF (Seite ${add[0].balloon.page ?? 1})` : 'Bemaßungen aus der DXF'} als ${draft ? 'ENTWURF' : 'Maße'} mit Ballon eingefügt (Nr. ${add[0].nr}–${add[add.length - 1].nr})${draft ? ' – noch nicht übernommen' : ''}`) });
     return add;
+  },
+  // ---------- Redlining (AP 2k) ----------
+  /** Markierung auf der Zeichnung setzen (nach dem Anlegen unveränderlich); nicht nach der Unterschrift */
+  addMarkup(id: string, m: Omit<MassMarkup, 'id' | 'createdBy' | 'createdAt'>): { ok: boolean; msg: string; markup?: MassMarkup } {
+    const p = getState().protocols.find((x) => x.id === id);
+    if (!p) return { ok: false, msg: 'Maßprotokoll nicht gefunden.' };
+    if (p.status === 'freigegeben') return { ok: false, msg: 'Unterschriebenes Maßprotokoll – zuerst mit Grund wieder öffnen.' };
+    const bad = markupProblem(m);
+    if (bad) return { ok: false, msg: bad };
+    const x: MassMarkup = { id: uuid(), ...m, ...(m.kind === 'text' ? { text: m.text.trim() } : {}), createdBy: me(), createdAt: new Date().toISOString() };
+    commit((s) => ({ ...s, protocols: setIn(s.protocols, id, (y) => ({ ...y, markups: [...(y.markups ?? []), x] })) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Markierung gesetzt: ${markupText(x)}` });
+    return { ok: true, msg: 'Markierung gesetzt.', markup: x };
+  },
+  /** Markierung entfernen (bleibt im Audit-Trail; am Server nur als entfernt markiert) */
+  removeMarkup(id: string, markupId: string): { ok: boolean; msg: string } {
+    const p = getState().protocols.find((x) => x.id === id);
+    const mk = p?.markups?.find((x) => x.id === markupId);
+    if (!p || !mk) return { ok: false, msg: 'Markierung nicht gefunden.' };
+    if (p.status === 'freigegeben') return { ok: false, msg: 'Unterschriebenes Maßprotokoll – zuerst mit Grund wieder öffnen.' };
+    commit((s) => ({ ...s, protocols: setIn(s.protocols, id, (y) => { const rest = (y.markups ?? []).filter((z) => z.id !== markupId); const { markups: _m, ...base } = y; return rest.length ? { ...base, markups: rest } : base; }) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Markierung entfernt: ${markupText(mk)}` });
+    return { ok: true, msg: 'Markierung entfernt.' };
   },
   // ---------- Ist-Scans (AP 2e) ----------
   /** Ist-Scan hinzufügen (Datei liegt schon im Datei-Speicher); nicht nach der Unterschrift */

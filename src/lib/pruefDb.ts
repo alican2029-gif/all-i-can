@@ -4,8 +4,8 @@
 // (diffPruefen) und schreibt nur Feldänderungen. Ablauf, Frist, Lagerplätze und Ergebnis eines Prüfauftrags sowie Status und
 // Siegel eines Maßprotokolls werden dabei NIE geschrieben – die laufen über order_advance / protocol_generate / _sign / _reopen.
 // Maßzeilen sind eigene Zeilen (protocol_rows): jede Änderung wird einzeln gespeichert, entfernte Zeilen nur markiert.
-import { alignText } from './pruefLogic';
-import { MASS_TOOL_LABEL, STAGE_LABEL, type AuditEntry, type DxfUnits, type MassAlign, type MassBalloon, type MassIstMeta, type MassProtokoll, type MassRow, type MassScan, type MassTool, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
+import { alignText, markupText } from './pruefLogic';
+import { MARK_KIND_LABEL, MASS_TOOL_LABEL, STAGE_LABEL, type AuditEntry, type MassMarkup, type DxfUnits, type MassAlign, type MassBalloon, type MassIstMeta, type MassProtokoll, type MassRow, type MassScan, type MassTool, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
 
@@ -40,6 +40,11 @@ export interface ProtocolScanRow extends Meta {
   id: string; org_id: string; protocol_id: string; name: string; sample: string;
   file: { id: string; name: string; mime?: string; size?: number; path: string; sha256: string }; units: DxfUnits;
   align: MassAlign | null; aligned_by: string | null; aligned_at: string | null; removed: boolean;
+}
+
+export interface ProtocolMarkupRow extends Meta {
+  id: string; org_id: string; protocol_id: string; src: MassMarkup['src']; page: number | null; kind: MassMarkup['kind'];
+  pts: [number, number][]; text: string; color: MassMarkup['color']; removed: boolean;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -130,13 +135,20 @@ export const scanToInsert = (x: MassScan, protocolId: string, orgId: string) => 
   id: x.id, org_id: orgId, protocol_id: protocolId, name: x.name, sample: x.sample, units: x.units, align: x.align,
   file: { id: x.file.id, name: x.file.name, mime: x.file.mime, size: x.file.size, path: `local/${x.file.id}`, sha256: x.file.sha256 },
 });
-export const protocolFromRow = (r: ProtocolRow, rows: MassRow[], scans: MassScan[] = []): MassProtokoll => ({
+export const markupFromRow = (r: ProtocolMarkupRow): MassMarkup => ({
+  id: r.id, src: r.src, ...(r.page != null ? { page: r.page } : {}), kind: r.kind, pts: r.pts, text: r.text, color: r.color, createdBy: r.created_by, createdAt: r.created_at,
+});
+export const markupToInsert = (x: MassMarkup, protocolId: string, orgId: string) => ({
+  id: x.id, org_id: orgId, protocol_id: protocolId, src: x.src, page: x.page ?? null, kind: x.kind, pts: x.pts, text: x.text, color: x.color,
+});
+export const protocolFromRow = (r: ProtocolRow, rows: MassRow[], scans: MassScan[] = [], markups: MassMarkup[] = []): MassProtokoll => ({
   id: r.id, nr: r.nr, createdAt: r.created_at, orderId: r.order_id, status: r.status, artBez: r.art_bez, artNr: r.art_nr, abteilung: r.abteilung, ersteller: r.ersteller,
   pruefling: r.pruefling, lieferant: r.lieferant, datum: s(r.datum), detail: r.detail, drawingNo: r.drawing_no, drawingRev: r.drawing_rev,
   ...(r.article_ref ? { articleRef: r.article_ref } : {}), generalTol: r.general_tol, crit2: num(r.crit2),
   file: r.file ? { id: r.file.id, name: r.file.name, mime: r.file.mime ?? '', size: r.file.size ?? 0, ...(r.file.sha256 ? { sha256: r.file.sha256 } : {}), ...(r.file.units ? { units: r.file.units } : {}) } : null,
   rows: rows.slice().sort((a, b) => a.nr - b.nr), signedBy: s(r.signed_by), signedAt: s(r.signed_at), hash: s(r.hash),
   ...(scans.length ? { scans: scans.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : {}),
+  ...(markups.length ? { markups: markups.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)) } : {}),
 });
 export const protocolToInsert = (p: MassProtokoll, orgId: string) => ({ id: p.id, org_id: orgId, nr: '', order_id: p.orderId, ...pick(PROTO_COLS, p), file: fileToRow(p.file) });
 export const lineToInsert = (r: MassRow, protocolId: string, orgId: string) => ({ id: r.id, org_id: orgId, protocol_id: protocolId, ...pick(LINE_COLS, r) });
@@ -151,6 +163,8 @@ export type PruefOp =
   | { kind: 'line_update'; id: string; patch: Record<string, unknown> }
   | { kind: 'scan_insert'; x: MassScan; protocolId: string }
   | { kind: 'scan_update'; id: string; patch: Record<string, unknown> }
+  | { kind: 'markup_insert'; x: MassMarkup; protocolId: string }
+  | { kind: 'markup_remove'; id: string }
   | { kind: 'order_update'; id: string; patch: Record<string, unknown> }
   | { kind: 'rule_update'; cat: RoutingRule['cat']; patch: Record<string, unknown> }
   | { kind: 'norm_insert'; n: NormTable }
@@ -200,6 +214,13 @@ export function diffPruefen(prev: PruefSlices, next: PruefSlices): PruefOp[] {
           if (Object.keys(sp).length) protos.push({ kind: 'scan_update', id: x.id, patch: sp });
         }
         for (const x of a.scans ?? []) if (!now.has(x.id) && isUuid(x.id)) protos.push({ kind: 'scan_update', id: x.id, patch: { removed: true } });
+      }
+      // Markierungen (AP 2k): nur anlegen oder entfernen – nie ändern
+      if (a.markups !== p.markups) {
+        const before = new Set((a.markups ?? []).map((x) => x.id));
+        const now = new Set((p.markups ?? []).map((x) => x.id));
+        for (const x of p.markups ?? []) if (isUuid(x.id) && !before.has(x.id)) protos.push({ kind: 'markup_insert', x, protocolId: p.id });
+        for (const x of a.markups ?? []) if (isUuid(x.id) && !now.has(x.id)) protos.push({ kind: 'markup_remove', id: x.id });
       }
       if (a.rows !== p.rows) {
         const before = new Map(a.rows.map((r) => [r.id, r]));
@@ -300,6 +321,14 @@ export function pruefAuditEntry(r: AuditTrailRow, look: PruefLookup): AuditEntry
     if (has('protocol_id') && nw('protocol_id')) lines.push(`Maßprotokoll ${look.protocolNr(String(nw('protocol_id'))) || ''} verknüpft`.replace('  ', ' '));
     if (!has('stage')) lines.push(...fields(ch, ORDER_LABEL).map((t) => `Geändert – ${t}`));
     return lines.length ? { ...e, text: lines.join(' · ') } : null;
+  }
+  if (r.entity_type === 'mass' && (r.changes as Record<string, unknown> | null)?._t === 'protocol_markups') {
+    const e = { ...base, entityType: 'mass' as const, entityId: r.entity_id, ref: look.protocolNr(r.entity_id) || r.ref || 'Maßprotokoll' };
+    const mk = { kind: (nw('kind') ?? 'pen') as MassMarkup['kind'], text: String(nw('text') ?? ''), src: (nw('src') ?? 'dxf') as MassMarkup['src'], page: (nw('page') as number | null) ?? undefined };
+    if (isNew) return { ...e, text: `Markierung gesetzt: ${markupText(mk)}` };
+    const lbl = String((r.changes as Record<string, unknown>)._label ?? '') as MassMarkup['kind'];
+    if (has('removed') && nw('removed')) return { ...e, text: `Markierung entfernt: ${MARK_KIND_LABEL[lbl] ?? 'Markierung'}` };
+    return null;
   }
   if (r.entity_type === 'mass' && (r.changes as Record<string, unknown> | null)?._t === 'protocol_scans') {
     const label = show(String((r.changes as Record<string, unknown>)._label ?? ''));

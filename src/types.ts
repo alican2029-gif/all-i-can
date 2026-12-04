@@ -606,6 +606,16 @@ export interface MassScan {
   id: string; name: string; sample: string; file: MassFile & { sha256: string }; units: DxfUnits;
   align: MassAlign | null; alignedBy: string; alignedAt: string; createdAt: string;
 }
+/** Redlining (AP 2k): Markierung auf der Zeichnung – Koordinaten wie die Ballons (dxf mm, pdf Punkte + Seite, bild 0..1).
+ *  pen = Freihand (2–2000 Punkte), arrow/rect/cloud = 2 Punkte (Anfang/Ende bzw. Ecken), text = 1 Punkt + Text. Nach dem Anlegen unveränderlich. */
+export type MarkKind = 'pen' | 'arrow' | 'rect' | 'cloud' | 'text';
+export const MARK_KIND_LABEL: Record<MarkKind, string> = { pen: 'Freihand', arrow: 'Pfeil', rect: 'Rechteck', cloud: 'Wolke', text: 'Text' };
+export const MARK_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#0f172a'] as const;
+export type MarkColor = (typeof MARK_COLORS)[number];
+export interface MassMarkup {
+  id: string; src: 'dxf' | 'pdf' | 'bild'; page?: number; kind: MarkKind; pts: [number, number][]; text: string; color: MarkColor;
+  createdBy: string; createdAt: string;
+}
 export interface MassProtokoll {
   id: string; nr: string; createdAt: string; orderId: string | null; status: Status;
   artBez: string; artNr: string; abteilung: string; ersteller: string; pruefling: string; lieferant: string; datum: string; detail: string;
@@ -614,6 +624,8 @@ export interface MassProtokoll {
   rows: MassRow[]; signedBy: string; signedAt: string; hash: string;
   /** Ist-Scans (AP 2); fehlt, solange es keine gibt (nie leeres Array – sonst ändert sich das lokale Siegel) */
   scans?: MassScan[];
+  /** Redlining (AP 2k); fehlt, solange es keine gibt (wie scans) */
+  markups?: MassMarkup[];
 }
 
 

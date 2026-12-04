@@ -1,6 +1,7 @@
 // Fachlogik Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Normen-Cockpit).
 // Bewusst als feste, nachvollziehbare Regeln – die KI liest nur Zeichnungen, gerechnet wird hier.
-import type { Dept, Lagerort, MassAlign, StorageLocation, MassProtokoll, MassRow, NormRow, NormTable, PruefAuftrag, PruefKat, PruefStage, Role, RoutingRule, DimKind } from '../types';
+import type { Dept, Lagerort, MassAlign, MassMarkup, StorageLocation, MassProtokoll, MassRow, NormRow, NormTable, PruefAuftrag, PruefKat, PruefStage, Role, RoutingRule, DimKind } from '../types';
+import { MARK_KIND_LABEL } from '../types';
 import { uid, uuid } from './util';
 
 // ---------------------------------------------------------------------------------------
@@ -235,4 +236,9 @@ export function alignText(a: MassAlign): string {
   const mir = a.mirror ? ', gespiegelt' : '';
   if (a.method === 'fit') return `Best-Fit aus ${a.soll.length} Punktpaaren, Rest RMS ${fmtNum(a.rms ?? 0, 4)} mm / max ${fmtNum(a.max ?? 0, 4)} mm${mir}`;
   return `2-Punkt-Ausrichtung${typeof a.dl === 'number' ? `, Längenabweichung ${fmtNum(a.dl, 3)} %` : ''}${mir}`;
+}
+/** Kurzbeschreibung einer Markierung (Audit-Trail, Liste) */
+export function markupText(m: Pick<MassMarkup, 'kind' | 'text' | 'src' | 'page'>): string {
+  const what = m.kind === 'text' ? `Text „${m.text.length > 60 ? `${m.text.slice(0, 59)}…` : m.text}“` : MARK_KIND_LABEL[m.kind];
+  return `${what}${m.src === 'pdf' ? ` (Seite ${m.page ?? 1})` : ''}`;
 }

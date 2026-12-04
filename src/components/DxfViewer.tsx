@@ -55,6 +55,16 @@ interface Props {
   onView?: (v: View, dpr: number) => void;
   /** Welteinheit: mm (DXF) oder PDF-Punkte (Maßstab dann als mm auf dem Papier) */
   unit?: 'mm' | 'pt';
+  /** Zeichnen (Redlining, Skizze): ein Finger/Maus zeichnet statt zu verschieben; zwei Finger zoomen weiter */
+  onDraw?: DrawHandlers;
+  /** füllt den Elternbereich (flex) statt fester Höhe */
+  fill?: boolean;
+}
+export interface DrawHandlers {
+  down: (p: ViewerPointer, api: ViewApi) => void;
+  move: (p: ViewerPointer, api: ViewApi) => void;
+  up: (p: ViewerPointer, api: ViewApi) => void;
+  cancel?: () => void;
 }
 
 /** Path2D je DXF-Ebene (einmal je Datei), Texte gesondert */
@@ -85,7 +95,7 @@ function build(doc: DxfDoc): Built {
 
 export const layerBox = (l: ViewLayer): Box => boxTransform(l.doc.box, l.m ?? IDENT);
 
-export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 520, cursor, toolbar, className, testId, under, extraBox, onView, unit = 'mm' }: Props) {
+export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 520, cursor, toolbar, className, testId, under, extraBox, onView, unit = 'mm', onDraw, fill }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: height });
@@ -167,7 +177,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
 
   // Zeigen, Ziehen, Pinch
   const ptrs = useRef(new Map<number, Pt>());
-  const drag = useRef<{ start: Pt; view: View; moved: boolean; pinch?: { d: number; mid: Pt; view: View } } | null>(null);
+  const drag = useRef<{ start: Pt; view: View; moved: boolean; pinch?: { d: number; mid: Pt; view: View }; draw?: boolean } | null>(null);
   const local = (e: { clientX: number; clientY: number }): Pt => { const r = wrap.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -175,8 +185,12 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
     const p = local(e);
     ptrs.current.set(e.pointerId, p);
     if (ptrs.current.size === 2) {
+      if (drag.current?.draw) onDraw?.cancel?.();
       const [a, b] = Array.from(ptrs.current.values());
       drag.current = { start: p, view, moved: true, pinch: { d: Math.hypot(a[0] - b[0], a[1] - b[1]), mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], view } };
+    } else if (onDraw && ptrs.current.size === 1) {
+      drag.current = { start: p, view, moved: true, draw: true };
+      onDraw.down({ world: api.toWorld(p), screen: p, event: e }, api);
     } else drag.current = { start: p, view, moved: false };
   };
   const onMoveEv = (e: React.PointerEvent) => {
@@ -193,6 +207,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
       setView({ s, tx: m1[0] - (m0[0] - v.tx) * (s / v.s), ty: m1[1] - (m0[1] - v.ty) * (s / v.s) });
       return;
     }
+    if (d?.draw && ptrs.current.has(e.pointerId)) { onDraw?.move({ world: api.toWorld(p), screen: p, event: e }, api); return; }
     if (d && ptrs.current.has(e.pointerId)) {
       const dx = p[0] - d.start[0], dy = p[1] - d.start[1];
       if (!d.moved && Math.hypot(dx, dy) > (e.pointerType === 'mouse' ? 4 : 10)) d.moved = true;
@@ -206,6 +221,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
     ptrs.current.delete(e.pointerId);
     if (ptrs.current.size === 0) {
       drag.current = null;
+      if (d?.draw) { if (e.type === 'pointercancel') onDraw?.cancel?.(); else onDraw?.up({ world: api.toWorld(p), screen: p, event: e }, api); return; }
       if (d && !d.moved && !d.pinch) onClick?.({ world: api.toWorld(p), screen: p, event: e }, api);
     }
   };
@@ -229,10 +245,10 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
 
   const btn = 'grid h-11 w-11 place-items-center rounded-xl bg-white/95 text-slate-700 shadow ring-1 ring-slate-200 hover:bg-slate-50 active:bg-slate-100';
   const body = (
-    <div className={cx(full ? 'fixed inset-0 z-[100] flex flex-col bg-slate-100 p-2' : 'relative', className)} data-testid={testId}>
+    <div className={cx(full ? 'fixed inset-0 z-[100] flex flex-col bg-slate-100 p-2' : fill ? 'relative flex min-h-0 flex-1 flex-col' : 'relative', className)} data-testid={testId}>
       {toolbar && <div className={cx('no-print mb-2 flex flex-wrap items-center gap-2', full && 'shrink-0')}>{toolbar}</div>}
-      <div ref={wrap} className={cx('relative touch-none select-none overflow-hidden rounded-2xl border border-slate-200 bg-white', full && 'flex-1')}
-        style={full ? undefined : { height }} data-view={JSON.stringify(view)} data-layers={JSON.stringify(layers.map((l) => ({ key: l.key, m: l.m ?? IDENT })))} onPointerDown={onDown} onPointerMove={onMoveEv} onPointerUp={onUp} onPointerCancel={onUp}
+      <div ref={wrap} className={cx('relative touch-none select-none overflow-hidden rounded-2xl border border-slate-200 bg-white', (full || fill) && 'min-h-0 flex-1')}
+        style={full || fill ? undefined : { height }} data-view={JSON.stringify(view)} data-layers={JSON.stringify(layers.map((l) => ({ key: l.key, m: l.m ?? IDENT })))} onPointerDown={onDown} onPointerMove={onMoveEv} onPointerUp={onUp} onPointerCancel={onUp}
         onPointerLeave={() => onMove?.(null, api)}>
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" style={{ cursor: cursor ?? 'grab' }} aria-hidden />
         <svg className="pointer-events-none absolute inset-0 h-full w-full" width={size.w} height={size.h} role="img" aria-label="Zeichnung">

@@ -7,13 +7,13 @@
 //   Startwerte: Hat die Firma noch keine Prüfregeln, legt pruef_init beim Laden die 11 Kategorien und die Normtabellen an
 //              (Werte aus pruefLogic.ts; klappt ab Bearbeiter – sonst gelten bis dahin die eingebauten Prüfregeln).
 // Setzt „fehler“ (n.i.O. legt eine Fehlermeldung an, Verweis auf 8D) und „stammdaten“ (Lagerorte für Prüf- und Zielplätze) auf Supabase voraus.
-import type { AppState, MassRow, MassScan } from '../../types';
+import type { AppState, MassMarkup, MassRow, MassScan } from '../../types';
 import { registerPruefenWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
 import { SEED_RULES, seedNorms } from '../pruefLogic';
 import {
   diffPruefen, lineFromRow, lineToInsert, normFromRow, normSeed, normToInsert, orderFromRow, orderToInsert, protocolFromRow, protocolToInsert, pruefAuditEntry,
-  ruleFromRow, ruleSeed, scanFromRow, scanToInsert, type NormTableRow, type OrderRow, type ProtocolLineRow, type ProtocolRow, type ProtocolScanRow, type RuleRow,
+  ruleFromRow, ruleSeed, scanFromRow, scanToInsert, type NormTableRow, type OrderRow, type ProtocolLineRow, type ProtocolRow, type ProtocolScanRow, type RuleRow, markupFromRow, markupToInsert, type ProtocolMarkupRow
 } from '../pruefDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
@@ -40,22 +40,25 @@ async function loadPruefen(orgId: string): Promise<Partial<AppState>> {
     const { error } = await c.rpc('pruef_init', { p_org: orgId, p_rules: SEED_RULES.map(ruleSeed), p_norms: seedNorms(new Date().toISOString()).map(normSeed) });
     if (!error) base = await loadRules(orgId);
   }
-  const [orders, protocols, lines, scans, audit] = await Promise.all([
+  const [orders, protocols, lines, scans, marks, audit] = await Promise.all([
     c.from('inspection_orders').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
     c.from('protocols').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
     c.from('protocol_rows').select('*').eq('org_id', orgId).order('nr'),
     c.from('protocol_scans').select('*').eq('org_id', orgId).eq('removed', false).order('created_at'),
+    c.from('protocol_markups').select('*').eq('org_id', orgId).eq('removed', false).order('created_at'),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
       .eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['pruef', 'mass', 'norm', 'rule']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
-  for (const r of [orders, protocols, lines, scans, audit]) if (r.error) throw r.error;
+  for (const r of [orders, protocols, lines, scans, marks, audit]) if (r.error) throw r.error;
   const lineRows = (lines.data ?? []) as ProtocolLineRow[];
   const byProtocol = new Map<string, MassRow[]>();
   for (const l of lineRows) if (!l.removed) byProtocol.set(l.protocol_id, [...(byProtocol.get(l.protocol_id) ?? []), lineFromRow(l)]);
   const scansBy = new Map<string, MassScan[]>();
   for (const x of (scans.data ?? []) as ProtocolScanRow[]) scansBy.set(x.protocol_id, [...(scansBy.get(x.protocol_id) ?? []), scanFromRow(x)]);
+  const marksBy = new Map<string, MassMarkup[]>();
+  for (const x of (marks.data ?? []) as ProtocolMarkupRow[]) marksBy.set(x.protocol_id, [...(marksBy.get(x.protocol_id) ?? []), markupFromRow(x)]);
   const orderList = ((orders.data ?? []) as OrderRow[]).map(orderFromRow);
-  const protoList = ((protocols.data ?? []) as ProtocolRow[]).map((p) => protocolFromRow(p, byProtocol.get(p.id) ?? [], scansBy.get(p.id) ?? []));
+  const protoList = ((protocols.data ?? []) as ProtocolRow[]).map((p) => protocolFromRow(p, byProtocol.get(p.id) ?? [], scansBy.get(p.id) ?? [], marksBy.get(p.id) ?? []));
   const normList = base.norms.map(normFromRow);
   const nr = <X extends { id: string }>(l: X[], f: (x: X) => string) => { const m = new Map(l.map((x) => [x.id, f(x)])); return (id: string) => m.get(id) ?? ''; };
   const lineMap = new Map(lineRows.map((l) => [l.id, { protocolId: l.protocol_id, nr: l.nr, feature: l.feature }]));
@@ -102,6 +105,8 @@ registerPruefenWriter({
           case 'line_update': await update('protocol_rows', op.id, op.patch); break;
           case 'scan_insert': await insert('protocol_scans', scanToInsert(op.x, op.protocolId, o)); break;
           case 'scan_update': await update('protocol_scans', op.id, op.patch); break;
+          case 'markup_insert': await insert('protocol_markups', markupToInsert(op.x, op.protocolId, o)); break;
+          case 'markup_remove': await update('protocol_markups', op.id, { removed: true }); break;
           case 'order_update': await update('inspection_orders', op.id, op.patch); break;
           case 'rule_update': checked(await sb().from('routing_rules').update(op.patch).eq('org_id', o).eq('cat', op.cat).select('id')); break;
           case 'norm_insert': await insert('norm_tables', normToInsert(op.n, o)); break;
