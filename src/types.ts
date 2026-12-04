@@ -134,9 +134,9 @@ export interface Measure {
   due: string; // yyyy-mm-dd
   done: boolean;
   doneAt: string | null;
-  refType: '8d' | 'fmea' | 'pareto' | 'sfm' | 'audit' | 'analysis' | 'risiko' | 'review';
-  refId: string; // reportId | fmeaId | paretoSheetId | sfmPointId | riskId | reviewId
-  phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review';
+  refType: '8d' | 'fmea' | 'pareto' | 'sfm' | 'audit' | 'analysis' | 'risiko' | 'review' | 'lieferant';
+  refId: string; // reportId | fmeaId | paretoSheetId | sfmPointId | riskId | reviewId | supplierId
+  phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review' | 'Lieferant';
   createdAt: string;
 }
 
@@ -266,7 +266,7 @@ export interface AuditEntry {
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review';
+  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant';
   entityId: string;
   ref: string;
   text: string;

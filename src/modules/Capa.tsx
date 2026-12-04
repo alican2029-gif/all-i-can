@@ -26,6 +26,7 @@ export function CapaPage() {
   const audits = useStore((s) => s.audits);
   const risks = useStore((s) => s.risks);
   const reviews = useStore((s) => s.reviews);
+  const suppliers = useStore((s) => s.suppliers);
   const lateOrders = useStore((s) => s.orders.filter((o) => isOverdue(o, todayISO())));
   const [f, setF] = useState<'offen' | 'ueberfaellig' | 'erledigt' | 'alle'>('offen');
   const [owner, setOwner] = useState('');
@@ -46,6 +47,7 @@ export function CapaPage() {
     if (m.refType === '8d') { const r = reports.find((x) => x.id === m.refId); return r ? { label: r.nr, to: `/8d/${r.id}` } : { label: '8D', to: '/8d' }; }
     if (m.refType === 'audit') { const a = audits.find((x) => x.id === m.refId); return { label: a ? a.nr : 'Audit', to: a ? `/audit/${a.id}` : '/audit' }; }
     if (m.refType === 'sfm') { const p = sfm.find((x) => x.id === m.refId); return { label: p ? `Shopfloor ${p.nr}` : 'Shopfloor', to: p ? `/sfm/${p.id}` : '/sfm' }; }
+    if (m.refType === 'lieferant') { const x = (suppliers ?? []).find((y) => y.id === m.refId); return { label: x ? x.name : 'Lieferant', to: x ? `/lieferanten/${x.id}` : '/lieferanten' }; }
     if (m.refType === 'pareto') { const [y, g] = m.refId.split('-'); return { label: `Pareto ${g} ${y}`, to: `/pareto/${m.refId}` }; }
     if (m.refType === 'risiko') { const r = (risks ?? []).find((x) => x.id === m.refId); return { label: r ? r.nr : 'Risiko', to: r ? `/risiken/matrix/${r.id}` : '/risiken' }; }
     if (m.refType === 'review') { const r = (reviews ?? []).find((x) => x.id === m.refId); return { label: r ? r.nr : 'Managementbewertung', to: r ? `/managementbewertung/${r.id}` : '/managementbewertung' }; }
@@ -108,6 +110,7 @@ export function CapaPage() {
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
                       <span className="rounded bg-slate-800 px-1.5 py-0.5 font-bold text-white">{m.phase}</span>
                       <Link to={r.to} className="font-bold text-brand-700 underline">{r.label}</Link>
+                      {m.refType === '8d' && (() => { const rep = reports.find((x) => x.id === m.refId); const x = rep?.supplierId ? (suppliers ?? []).find((y) => y.id === rep.supplierId) : undefined; return x ? <Link to={`/lieferanten/${x.id}`} className="font-semibold text-slate-700 underline" data-testid="capa-supplier">Lieferant {x.name}</Link> : null; })()}
                       {st.overdue && <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold text-white">ÜBERFÄLLIG {st.days} T</span>}
                       {m.done && <span className="rounded bg-emerald-700 px-1.5 py-0.5 font-bold text-white">ERLEDIGT {fmtDate(m.doneAt)}</span>}
                     </div>

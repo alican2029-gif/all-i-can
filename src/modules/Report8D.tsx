@@ -336,6 +336,7 @@ export function ReportEditor({ id }: { id: string }) {
             <TextField label="Startdatum" type="date" value={r.startDate} disabled={locked} onCommit={(v) => set({ startDate: v })} />
             <SupplierPicker label="Lieferant" value={r.supplier} supplierId={r.supplierId} disabled={locked} testId="8d-supplier" placeholder="Eigenfertigung oder Lieferant"
               onChange={(name, supplierId) => set({ supplier: name, supplierId })} />
+            {r.supplierId && <Link to={`/lieferanten/${r.supplierId}`} className="-mt-2 text-xs font-semibold text-brand-700 underline sm:col-span-2" data-testid="8d-supplier-akte">Lieferanten-Akte öffnen</Link>}
             <PersonField label="8D-Leiter" value={r.d1Leader} disabled={locked} onCommit={(v) => set({ d1Leader: v })} />
             <TextField label="8D-Nummer" auto disabled value={r.nr} />
           </div>
