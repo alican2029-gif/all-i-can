@@ -161,7 +161,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
   const local = (e: { clientX: number; clientY: number }): Pt => { const r = wrap.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const onDown = (e: React.PointerEvent) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* synthetischer Zeiger (Tests) */ }
     const p = local(e);
     ptrs.current.set(e.pointerId, p);
     if (ptrs.current.size === 2) {
@@ -222,7 +222,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
     <div className={cx(full ? 'fixed inset-0 z-[100] flex flex-col bg-slate-100 p-2' : 'relative', className)} data-testid={testId}>
       {toolbar && <div className={cx('no-print mb-2 flex flex-wrap items-center gap-2', full && 'shrink-0')}>{toolbar}</div>}
       <div ref={wrap} className={cx('relative touch-none select-none overflow-hidden rounded-2xl border border-slate-200 bg-white', full && 'flex-1')}
-        style={full ? undefined : { height }} onPointerDown={onDown} onPointerMove={onMoveEv} onPointerUp={onUp} onPointerCancel={onUp}
+        style={full ? undefined : { height }} data-view={JSON.stringify(view)} data-layers={JSON.stringify(layers.map((l) => ({ key: l.key, m: l.m ?? IDENT })))} onPointerDown={onDown} onPointerMove={onMoveEv} onPointerUp={onUp} onPointerCancel={onUp}
         onPointerLeave={() => onMove?.(null, api)}>
         <canvas ref={canvas} className="absolute inset-0 h-full w-full" style={{ cursor: cursor ?? 'grab' }} aria-hidden />
         <svg className="pointer-events-none absolute inset-0 h-full w-full" width={size.w} height={size.h} role="img" aria-label="Zeichnung">

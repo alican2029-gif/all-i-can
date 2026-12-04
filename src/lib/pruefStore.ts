@@ -2,7 +2,7 @@
 // Jede Änderung läuft über commit() → LocalStorage + unveränderbarer Audit-Trail.
 // Bereich „pruefen“ auf Supabase (AP 1f): commit speichert die Feldänderungen; jeder Schritt eines Prüfauftrags und Status/Siegel eines
 // Maßprotokolls laufen zusätzlich über die RPCs (unten). Den Audit-Trail schreibt dann die Datenbank.
-import { STAGE_LABEL, type Dept, type MassBalloon, type MassProtokoll, type MassRow, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
+import { STAGE_LABEL, type Dept, type MassBalloon, type MassProtokoll, type MassRow, type MassScan, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
 import { refForText } from './articles';
 import { currentName } from './auth';
 import { background, pruefenCloud, type PruefenWriter } from './cloudWrite';
@@ -267,6 +267,43 @@ export const actP = {
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: [...y.rows, ...add] })) }),
       { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (one ? `Ballon ${one.nr} gesetzt – Maß Nr. ${one.nr}${one.feature ? ` „${clip(one.feature, 30)}“` : ''}${one.nominal != null ? `, SOLL ${fmtNum(one.nominal)}` : ''}${one.balloon?.handle ? ' aus DXF-Bemaßung' : ''}` : `${add.length} Bemaßungen aus der DXF als ${draft ? 'ENTWURF' : 'Maße'} mit Ballon eingefügt (Nr. ${add[0].nr}–${add[add.length - 1].nr})${draft ? ' – noch nicht übernommen' : ''}`) });
     return add;
+  },
+  // ---------- Ist-Scans (AP 2e) ----------
+  /** Ist-Scan hinzufügen (Datei liegt schon im Datei-Speicher); nicht nach der Unterschrift */
+  addScan(id: string, scan: MassScan): { ok: boolean; msg: string } {
+    const p = getState().protocols.find((x) => x.id === id);
+    if (!p) return { ok: false, msg: 'Maßprotokoll nicht gefunden.' };
+    if (p.status === 'freigegeben') return { ok: false, msg: 'Unterschriebenes Maßprotokoll – zuerst mit Grund wieder öffnen.' };
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, scans: [...(y.scans ?? []), scan] })) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Ist-Scan hochgeladen: „${clip(scan.name, 60)}“${scan.sample ? ` (${clip(scan.sample, 40)})` : ''} · SHA-256 ${scan.file.sha256.slice(0, 16)}…` });
+    return { ok: true, msg: 'Ist-Scan gespeichert.' };
+  },
+  /** Stichprobe/Name ändern oder Ausrichtung übernehmen/zurücksetzen */
+  updateScan(id: string, scanId: string, patch: Partial<Pick<MassScan, 'name' | 'sample' | 'align'>>) {
+    const p = getState().protocols.find((x) => x.id === id);
+    const sc = p?.scans?.find((x) => x.id === scanId);
+    if (!p || !sc || p.status === 'freigegeben') return;
+    const at = new Date().toISOString();
+    const next: MassScan = { ...sc, ...patch, ...('align' in patch ? { alignedBy: patch.align ? me() : '', alignedAt: patch.align ? at : '' } : {}) };
+    const parts: string[] = [];
+    if ('align' in patch) parts.push(patch.align ? `ausgerichtet (2-Punkt-Ausrichtung${typeof patch.align.dl === 'number' ? `, Längenabweichung ${fmtNum(patch.align.dl, 3)} %` : ''}${patch.align.mirror ? ', gespiegelt' : ''})` : 'Ausrichtung zurückgesetzt');
+    if ('sample' in patch && patch.sample !== sc.sample) parts.push(`Stichprobe: „${clip(patch.sample ?? '', 40)}“`);
+    if ('name' in patch && patch.name !== sc.name) parts.push(`umbenannt: „${clip(patch.name ?? '', 60)}“`);
+    if (!parts.length) return;
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, scans: (y.scans ?? []).map((z) => (z.id === scanId ? next : z)) })) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Ist-Scan „${clip(sc.name, 40)}“ ${parts.join(', ')}` });
+  },
+  /** Ist-Scan entfernen – nicht, solange ein IST-Wert ihn als Messweg nutzt */
+  removeScan(id: string, scanId: string): { ok: boolean; msg: string } {
+    const p = getState().protocols.find((x) => x.id === id);
+    const sc = p?.scans?.find((x) => x.id === scanId);
+    if (!p || !sc) return { ok: false, msg: 'Ist-Scan nicht gefunden.' };
+    if (p.status === 'freigegeben') return { ok: false, msg: 'Unterschriebenes Maßprotokoll – zuerst mit Grund wieder öffnen.' };
+    const used = p.rows.filter((r) => r.istMeta?.scan === scanId).map((r) => r.nr);
+    if (used.length) return { ok: false, msg: `Ist-Scan ist Messweg von Maß Nr. ${used.join(', ')} – zuerst diese IST-Werte ändern.` };
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => { const rest = (y.scans ?? []).filter((z) => z.id !== scanId); const { scans: _s, ...base } = y; return rest.length ? { ...base, scans: rest } : base; }) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Ist-Scan entfernt: „${clip(sc.name, 60)}“` });
+    return { ok: true, msg: 'Ist-Scan entfernt.' };
   },
   /** Ballon verschieben oder entfernen (die Maßzeile bleibt) */
   setBalloon(id: string, rowId: string, balloon: MassBalloon | null) {

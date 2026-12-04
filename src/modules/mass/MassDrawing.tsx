@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuCircleDot, LuFileCode2, LuImage, LuLayers, LuListPlus, LuTriangleAlert, LuUpload } from 'react-icons/lu';
 import { ImageBalloons, addAllDims, dxfBalloonClick, dxfBalloonOverlay, freeDims } from './MassBalloons';
+import { useScanStage } from './MassScans';
 import type { DxfUnits, MassProtokoll } from '../../types';
 import { actP } from '../../lib/pruefStore';
 import { getFile, putFile } from '../../lib/fileStore';
@@ -96,7 +97,7 @@ export interface DxfStageProps {
   sollColor?: string;
 }
 
-export function Drawing({ p, disabled, stage, sel, onSel }: { p: MassProtokoll; disabled: boolean; stage?: DxfStageProps; sel: string | null; onSel: (id: string) => void }) {
+export function Drawing({ p, disabled, canScan, stage, sel, onSel }: { p: MassProtokoll; disabled: boolean; canScan: boolean; stage?: DxfStageProps; sel: string | null; onSel: (id: string) => void }) {
   const dxf = isDxf(p.file);
   const url = useFileUrl(dxf ? undefined : p.file?.id);
   const { doc, error } = useDxf(dxf ? p.file : null);
@@ -113,7 +114,8 @@ export function Drawing({ p, disabled, stage, sel, onSel }: { p: MassProtokoll; 
       {ballooning && <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>}
     </>
   );
-  const layers = useMemo<ViewLayer[]>(() => (doc ? [{ key: 'soll', doc, color: stage?.sollColor ?? SOLL_COLOR, hidden }, ...(stage?.extra ?? [])] : []), [doc, hidden, stage?.extra, stage?.sollColor]);
+  const scan = useScanStage(p, doc, canScan);
+  const layers = useMemo<ViewLayer[]>(() => (doc ? [{ key: 'soll', doc, color: stage?.sollColor ?? scan.sollColor ?? SOLL_COLOR, hidden }, ...scan.layers, ...(stage?.extra ?? [])] : []), [doc, hidden, stage?.extra, stage?.sollColor, scan.sollColor, scan.layers]);
   const upload = async (f: File) => {
     if (f.size > MAX_FILE) { toast('Datei größer als 25 MB.', 'err'); return; }
     setBusy(true);
@@ -142,17 +144,19 @@ export function Drawing({ p, disabled, stage, sel, onSel }: { p: MassProtokoll; 
             error ? <p className="text-xs text-red-700">{error}</p> : !doc ? <p className="text-xs text-slate-500">DXF wird gelesen …</p> : (
               <>
                 {doc.warnings.length > 0 && <p className="mb-2 flex items-start gap-1.5 text-[11px] text-amber-800"><LuTriangleAlert className="mt-0.5 shrink-0" />{doc.warnings.join(' · ')}</p>}
-                <DxfViewer layers={layers} fitKey={p.file.id + (stage?.extra?.map((l) => l.key).join(',') ?? '')}
-                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning)}</>}
-                  onClick={(e, api) => (ballooning ? dxfBalloonClick(p, doc, e.world, api, onSel) : stage?.onClick?.(e, api))} onMove={ballooning ? undefined : stage?.onMove}
-                  cursor={ballooning ? 'crosshair' : stage?.cursor} testId="dxf-view"
+                <DxfViewer layers={layers} fitKey={p.file.id + scan.layers.map((l) => l.key).join(',') + (stage?.extra?.map((l) => l.key).join(',') ?? '')}
+                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning)}{scan.overlay(api)}</>}
+                  onClick={(e, api) => (ballooning ? dxfBalloonClick(p, doc, e.world, api, onSel) : scan.onClick ? scan.onClick(e, api) : stage?.onClick?.(e, api))}
+                  onMove={ballooning ? undefined : scan.onMove ?? stage?.onMove}
+                  cursor={ballooning ? 'crosshair' : scan.cursor ?? stage?.cursor} testId="dxf-view"
                   toolbar={<><LayerPicker doc={doc} hidden={hidden} setHidden={setHidden} />
                     {!doc.units && <label className="flex items-center gap-1.5 text-xs text-amber-900">Einheit der Datei
                       <select className="rounded-lg border border-amber-300 bg-amber-50 px-1.5 py-1 text-xs" value={p.file.units ?? 'mm'} disabled={disabled} data-testid="dxf-units"
                         onChange={(e) => p.file && actP.updateProtocol(p.id, { file: { ...p.file, units: e.target.value as DxfUnits } }, `Einheit der Zeichnung: ${UNIT_LABEL[e.target.value as DxfUnits]}`)}>
                         {(Object.keys(UNIT_LABEL) as DxfUnits[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
                       </select></label>}
-                    {balloonTools}{stage?.tools}</>} />
+                    {balloonTools}{scan.tools}{stage?.tools}</>} />
+                {scan.panel}
               </>
             )
           ) : url ? (p.file.mime === 'application/pdf'

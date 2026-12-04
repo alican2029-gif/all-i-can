@@ -157,7 +157,7 @@ function Editor({ id }: { id: string }) {
         </div>
       </Card>
 
-      <Drawing p={p} disabled={!vorgabe} sel={sel} onSel={setSel} />
+      <Drawing p={p} disabled={!vorgabe} canScan={canEdit && !sealed} sel={sel} onSel={setSel} />
 
       <Card title={<>Prüfmaße <span className="ml-1 text-xs font-normal text-slate-500">{sm.total} Maße · {sm.measured} gemessen</span></>} icon={<LuListOrdered />}
         right={<div className="no-print flex flex-wrap gap-1.5">
