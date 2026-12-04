@@ -128,6 +128,15 @@
 * **Harte Verknüpfung:** Direkte 1-Klick-Verbindung zwischen **Aufgabe (CAPA) ↔ 8D-Report ↔ Lieferant**.
 * **Lieferantenaudits:** Eigene Checklisten, Auditberichte und automatische Übernahme von Abweichungen ins Maßnahmen-Cockpit.
 * **Kostenrechnung / Einsparungs-Tracker:** Erfassung von Fehlerkosten (Ausschuss, Nacharbeit, Stillstand) und transparente Darstellung eingesparter Kosten durch abgeschlossene Maßnahmen/KVP.
+* **Entscheidungen (04.12.2026):** Lieferantenstamm zuerst (3a) – Lieferantennummer, Name, frühere Namen/Aliase, CSV-Import aus dem ERP, Zuordnungshilfe für vorhandene Freitexte, Zusammenführen doppelter Lieferanten; Datensätze behalten den Text als Snapshot plus `supplier_id`. A/B/C-Bewertung je Firma einstellbar, Standard 60 % Qualität/PPM, 25 % Audit, 15 % Liefertreue; fehlen Audit- oder Liefertreue-Daten, verteilt sich die Gewichtung automatisch auf die vorhandenen Kriterien; Liefertreue über ein einfaches Feld „termingerecht (ja/nein)“ im Wareneingang. Kostenarten (Ausschuss, Nacharbeit, Sortieraufwand, Stillstand, Pauschale) und Stundensätze je Firma einstellbar, Kosten mit Kennzeichnung „weiterbelastbar an Lieferant“. Wiederholfehler: Standard 3× gleiche Fehlerart beim selben Lieferanten in 90 Tagen, 2× bei kritischen Fehlern – je Firma einstellbar. Einstellungen je Firma in `org_settings`.
+* **Aufteilung AP 3 (je Teilschritt einzeln bauen, testen, committen):**
+  * **3a – Lieferantenstamm:** offen.
+  * **3b – Reklamationscontrolling & PPM, Wiederholfehler, „termingerecht“ im Wareneingang:** offen.
+  * **3c – A/B/C-Bewertung & Jahres-Scorecard:** offen.
+  * **3d – Verknüpfung CAPA ↔ 8D ↔ Lieferant, Lieferanten-Akte:** offen.
+  * **3e – Lieferantenaudits mit eigener Checkliste:** offen.
+  * **3f – Fehlerkosten & Einsparungen:** offen.
+  * **3g – Abschluss (Demo-Daten, Gesamttest, Migration eintragen):** offen.
 
 ### AP 4: Live-Interaktion (QR-Join ohne Login + Supabase Realtime)
 Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Account + Realtime-Updates), genutzt in drei Modulen:
