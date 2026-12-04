@@ -109,6 +109,49 @@ select public.t_ok((select count(*) = 0 from public.protocol_markups where proto
 :AS_LES
 select public.t_ok((select count(*) = 3 from public.protocol_markups where protocol_id = :'pp'), 'Leser sieht Markierungen');
 
+-- =====================================================================================================
+-- 2l. 3D-Modell
+-- =====================================================================================================
+:AS_BEAR
+\set MODEL '''{"id": "m0000000-0000-4000-8000-00000000002l", "name": "Halteplatte MH-1.step", "mime": "model/step", "size": 81234, "path": "local/m0000000-0000-4000-8000-00000000002l", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "format": "step"}'''
+select public.t_err($$update public.protocols set model = '{"id": "x1", "name": "a.obj", "path": "local/x1", "sha256": "$$ || repeat('a', 64) || $$", "format": "obj"}' where id = '$$ || :'pp' || $$'$$, 'model_ok|check', 'nur STL/STEP');
+select public.t_err($$update public.protocols set model = '{"id": "x1", "name": "a.stl", "path": "local/x1", "format": "stl"}' where id = '$$ || :'pp' || $$'$$, 'model_ok|check', 'Modell ohne Prüfsumme abgelehnt');
+select public.t_err($$update public.protocols set model = '{"id": "x1", "name": "a.stl", "path": "local/anders", "sha256": "$$ || repeat('a', 64) || $$", "format": "stl"}' where id = '$$ || :'pp' || $$'$$, 'model_ok|check', 'Pfad muss zur Datei passen');
+update public.protocols set model = :MODEL where id = :'pp';
+select public.t_ok((select model->>'format' = 'step' from public.protocols where id = :'pp'), '3D-Modell hinterlegt');
+select public.t_ok((select changes ? 'model' from public.t_last_audit), '3D-Modell im Audit-Trail');
+
+-- =====================================================================================================
+-- Siegel mit Markierungen und 3D-Modell
+-- =====================================================================================================
+select public.t_ok((select status = 'in_arbeit' from public.protocol_generate(:'pp')), 'Vorgabe mit PDF-Ballons freigegeben');
+update public.protocol_rows set ist = 8.006, release = 'io' where id = :'q1';
+update public.protocol_rows set ist = 30.1, release = 'io' where id = :'q2';
+select (public.protocol_sign(:'pp')).hash as hp \gset
+:OP
+select public.t_ok((select hash = :'hp' and hash = public.protocol_digest(id, signed_by, signed_at) from public.protocols where id = :'pp'), 'Siegel = Prüfsumme mit Markierungen und Modell');
+create temp table t_sig as select signed_by, signed_at from public.protocols where id = :'pp';
+alter table public.protocol_markups disable trigger ab_guard;
+update public.protocol_markups set removed = true where id = :'m1';
+select public.t_ok((select public.protocol_digest(:'pp', signed_by, signed_at) <> :'hp' from t_sig), 'Siegel umfasst die Markierungen (entfernte Wolke ändert die Prüfsumme)');
+update public.protocol_markups set removed = false where id = :'m1';
+alter table public.protocol_markups enable trigger ab_guard;
+alter table public.protocols disable trigger ab_guard;
+update public.protocols set model = jsonb_set(model, '{sha256}', to_jsonb(repeat('b', 64))) where id = :'pp';
+select public.t_ok((select public.protocol_digest(:'pp', signed_by, signed_at) <> :'hp' from t_sig), 'Siegel umfasst die Prüfsumme des 3D-Modells');
+update public.protocols set model = :MODEL where id = :'pp';
+alter table public.protocols enable trigger ab_guard;
+select public.t_ok((select public.protocol_digest(:'pp', signed_by, signed_at) = :'hp' from t_sig), 'nach Rücknahme wieder gleich');
+:AS_BEAR
+select public.t_ok(public.protocol_verify(:'pp'), 'protocol_verify: Siegel mit Markierungen und Modell gültig');
+select public.t_err($$insert into public.protocol_markups (org_id, protocol_id, src, page, kind, pts, color) values ('$$ || :'org_a' || $$', '$$ || :'pp' || $$', 'pdf', 1, 'arrow', '[[0,0],[10,10]]', '#dc2626')$$, 'unveränderlich', 'unterschrieben: keine neue Markierung');
+select public.t_err($$update public.protocol_markups set removed = true where id = '$$ || :'m1' || $$'$$, 'unveränderlich', 'unterschrieben: Markierung nicht entfernbar');
+select public.t_err($$update public.protocols set model = null where id = '$$ || :'pp' || $$'$$, 'unveränderlich', 'unterschrieben: Modell gesperrt');
+select public.t_err($$update public.protocol_rows set balloon = '{"x": 1, "y": 1, "src": "pdf", "page": 1}' where id = '$$ || :'q1' || $$'$$, 'unveränderlich', 'unterschrieben: PDF-Ballon gesperrt');
+select public.protocol_reopen(:'pp', 'Markierung nachtragen');
+insert into public.protocol_markups (org_id, protocol_id, src, page, kind, pts, text, color) values (:ORG_A, :'pp', 'pdf', 1, 'text', '[[50,50]]', 'nach Wiederöffnen', '#0f172a');
+select public.t_ok((select count(*) = 3 from public.protocol_markups where protocol_id = :'pp' and not removed), 'nach dem Wiederöffnen wieder Markierungen möglich');
+
 :OP
 select public.t_ok(not exists (select 1 from public.protocols p join t_seals s using (id) where p.hash <> s.hash or p.hash <> public.protocol_digest(p.id, p.signed_by, p.signed_at)),
   'bestehende Siegel bleiben gültig');

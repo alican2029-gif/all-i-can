@@ -5,7 +5,7 @@
 // Siegel eines Maßprotokolls werden dabei NIE geschrieben – die laufen über order_advance / protocol_generate / _sign / _reopen.
 // Maßzeilen sind eigene Zeilen (protocol_rows): jede Änderung wird einzeln gespeichert, entfernte Zeilen nur markiert.
 import { alignText, markupText } from './pruefLogic';
-import { MARK_KIND_LABEL, MASS_TOOL_LABEL, STAGE_LABEL, type AuditEntry, type MassMarkup, type DxfUnits, type MassAlign, type MassBalloon, type MassIstMeta, type MassProtokoll, type MassRow, type MassScan, type MassTool, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
+import { MARK_KIND_LABEL, MASS_TOOL_LABEL, STAGE_LABEL, type AuditEntry, type MassMarkup, type MassModel, type DxfUnits, type MassAlign, type MassBalloon, type MassIstMeta, type MassProtokoll, type MassRow, type MassScan, type MassTool, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
 
@@ -29,6 +29,7 @@ export interface ProtocolRow extends Meta {
   abteilung: string; ersteller: string; pruefling: string; lieferant: string; datum: string | null; detail: string; drawing_no: string; drawing_rev: string;
   article_ref: MassProtokoll['articleRef'] | null; general_tol: string; crit2: number | null;
   file: { id: string; name: string; mime?: string; size?: number; path: string; sha256?: string; units?: DxfUnits } | null; signed_by: string | null; signed_at: string | null; hash: string | null;
+  model?: { id: string; name: string; mime?: string; size?: number; path: string; sha256: string; format: MassModel['format'] } | null;
 }
 export interface ProtocolLineRow extends Meta {
   id: string; org_id: string; protocol_id: string; nr: number; feature: string; kind: MassRow['kind']; nominal: number | null; plus: number | null; minus: number | null;
@@ -118,6 +119,7 @@ const LINE_COLS = {
 /** Ist-Scans: änderbar sind nur Name, Stichprobe und Ausrichtung (Datei und Einheit fest) */
 const SCAN_COLS = { name: 'name', sample: 'sample', align: 'align' } as const;
 /** Verweis auf die Datei im Datei-Speicher (Schlüssel = id); SHA-256 ist Teil des Siegels (AP 2a) */
+const modelToRow = (m: MassProtokoll['model']) => (m ? { id: m.id, name: m.name, mime: m.mime, size: m.size, path: `local/${m.id}`, sha256: m.sha256, format: m.format } : null);
 const fileToRow = (f: MassProtokoll['file']) => (f ? { id: f.id, name: f.name, mime: f.mime, size: f.size, path: `local/${f.id}`, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...(f.units ? { units: f.units } : {}) } : null);
 
 export const lineFromRow = (r: ProtocolLineRow): MassRow => ({
@@ -148,9 +150,10 @@ export const protocolFromRow = (r: ProtocolRow, rows: MassRow[], scans: MassScan
   file: r.file ? { id: r.file.id, name: r.file.name, mime: r.file.mime ?? '', size: r.file.size ?? 0, ...(r.file.sha256 ? { sha256: r.file.sha256 } : {}), ...(r.file.units ? { units: r.file.units } : {}) } : null,
   rows: rows.slice().sort((a, b) => a.nr - b.nr), signedBy: s(r.signed_by), signedAt: s(r.signed_at), hash: s(r.hash),
   ...(scans.length ? { scans: scans.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : {}),
+  ...(r.model ? { model: { id: r.model.id, name: r.model.name, mime: r.model.mime ?? '', size: r.model.size ?? 0, sha256: r.model.sha256, format: r.model.format } } : {}),
   ...(markups.length ? { markups: markups.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)) } : {}),
 });
-export const protocolToInsert = (p: MassProtokoll, orgId: string) => ({ id: p.id, org_id: orgId, nr: '', order_id: p.orderId, ...pick(PROTO_COLS, p), file: fileToRow(p.file) });
+export const protocolToInsert = (p: MassProtokoll, orgId: string) => ({ id: p.id, org_id: orgId, nr: '', order_id: p.orderId, ...pick(PROTO_COLS, p), file: fileToRow(p.file), ...(p.model ? { model: modelToRow(p.model) } : {}) });
 export const lineToInsert = (r: MassRow, protocolId: string, orgId: string) => ({ id: r.id, org_id: orgId, protocol_id: protocolId, ...pick(LINE_COLS, r) });
 
 // ---------- Unterschiede zwischen zwei Ständen ----------
@@ -201,6 +204,7 @@ export function diffPruefen(prev: PruefSlices, next: PruefSlices): PruefOp[] {
       if (a === p) continue;
       const patch = changed(PROTO_COLS, a, p);
       if (!same(a.file, p.file)) patch.file = fileToRow(p.file);
+      if (!same(a.model, p.model)) patch.model = modelToRow(p.model);
       if (Object.keys(patch).length) protos.push({ kind: 'protocol_update', id: p.id, patch });
       if (a.scans !== p.scans) {
         const before = new Map((a.scans ?? []).map((x) => [x.id, x]));
@@ -366,6 +370,7 @@ export function pruefAuditEntry(r: AuditTrailRow, look: PruefLookup): AuditEntry
       else lines.push('Protokoll in Arbeit – Prüfmaße zur Messung freigegeben');
     }
     if (has('file')) lines.push(nw('file') ? `Zeichnung hinterlegt: ${show((nw('file') as { name?: string }).name)}` : 'Zeichnung entfernt');
+    if (has('model')) lines.push(nw('model') ? `3D-Modell hinterlegt: ${show((nw('model') as { name?: string }).name)} (${String((nw('model') as { format?: string }).format ?? '').toUpperCase()}, SHA-256 ${String((nw('model') as { sha256?: string }).sha256 ?? '').slice(0, 16)}…)` : '3D-Modell entfernt');
     lines.push(...fields(ch, PROTO_LABEL));
     return lines.length ? { ...e, text: lines.join(' · ') } : null;
   }

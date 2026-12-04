@@ -4,6 +4,7 @@
 --   2i · protocol_rows.balloon kennt src 'pdf' mit Seite (PDF-Punkte, y nach oben)
 --   2j · protocol_scans.align kennt Best-Fit (method 'fit') aus 3–50 Punktpaaren mit Restabstand rms/max in mm
 --   2k · Tabelle protocol_markups (Redlining: Freihand, Pfeil, Rechteck, Wolke, Text) – unveränderlich, im Siegel
+--   2l · protocols.model (3D-Modell STL/STEP, SHA-256) – im Siegel
 -- =====================================================================================================
 
 -- =====================================================================================================
@@ -154,6 +155,21 @@ begin
 end $$;
 
 -- =====================================================================================================
+-- 2l. 3D-Modell am Maßprotokoll (STL / STEP)
+-- =====================================================================================================
+-- Verweis wie die Zeichnung (Datei im Bucket „files“ über file_register), Prüfsumme Pflicht, Format stl|step.
+-- Nach der Unterschrift gesperrt (protocols_guard sperrt den ganzen Kopf).
+alter table public.protocols add column if not exists model jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'protocols_model_ok') then
+    alter table public.protocols add constraint protocols_model_ok check (model is null or (
+      public.local_file_ok(model) and coalesce(model->>'sha256', '') ~ '^[0-9a-f]{64}$' and model->>'format' in ('stl', 'step')
+      and octet_length(model::text) <= 2000));
+  end if;
+end $$;
+comment on column public.protocols.model is '3D-Modell (AP 2l): {id, name, mime, size, path, sha256, format: stl|step}; SHA-256 ist Teil des Siegels';
+
+-- =====================================================================================================
 -- Siegel (2k/2l): zusätzlich Markierungen und 3D-Modell – jeweils nur, wenn vorhanden (bestehende Siegel bleiben gültig)
 -- =====================================================================================================
 create or replace function public.protocol_digest(p_protocol uuid, p_by text, p_at timestamptz) returns text
@@ -173,7 +189,9 @@ language sql stable security definer set search_path = public as $$
             from public.protocol_scans s where s.protocol_id = p.id and not s.removed having count(*) > 0), '{}'::jsonb)
     || coalesce((select jsonb_build_object('markups', jsonb_agg(jsonb_build_object('id', m.id, 'src', m.src, 'page', m.page, 'kind', m.kind, 'pts', m.pts,
               'text', m.text, 'color', m.color, 'by', m.created_by, 'at', to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) order by m.created_at, m.id))
-            from public.protocol_markups m where m.protocol_id = p.id and not m.removed having count(*) > 0), '{}'::jsonb))::text, 'UTF8')), 'hex')
+            from public.protocol_markups m where m.protocol_id = p.id and not m.removed having count(*) > 0), '{}'::jsonb)
+    || case when p.model is not null then jsonb_build_object('model', jsonb_build_object('sha256', p.model->>'sha256', 'format', p.model->>'format')) else '{}'::jsonb end
+    )::text, 'UTF8')), 'hex')
   from public.protocols p where p.id = p_protocol
 $$;
 do $$

@@ -601,6 +601,8 @@ export type DxfUnits = 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'um';
  *  rms/max = Restabstand der Paare in mm. Punkte in mm (Soll) bzw. Scan-Koordinaten (Ist). */
 export interface MassAlign { m: [number, number, number, number, number, number]; soll: [number, number][]; ist: [number, number][]; mirror?: boolean; dl?: number; method?: 'fit'; rms?: number; max?: number }
 export interface MassFile { id: string; name: string; mime: string; size: number; sha256?: string; units?: DxfUnits }
+/** 3D-Modell (AP 2l) am Maßprotokoll: STL oder STEP, SHA-256 im Siegel */
+export interface MassModel { id: string; name: string; mime: string; size: number; sha256: string; format: 'stl' | 'step' }
 /** Ist-Scan (DXF aus der Messmaschine) je Maßprotokoll – mehrere möglich (Stichproben/Ansichten); entfernt = nicht mehr im Bestand */
 export interface MassScan {
   id: string; name: string; sample: string; file: MassFile & { sha256: string }; units: DxfUnits;
@@ -626,6 +628,8 @@ export interface MassProtokoll {
   scans?: MassScan[];
   /** Redlining (AP 2k); fehlt, solange es keine gibt (wie scans) */
   markups?: MassMarkup[];
+  /** 3D-Modell (AP 2l); fehlt ohne Modell (nie null – sonst ändert sich das lokale Siegel) */
+  model?: MassModel;
 }
 
 

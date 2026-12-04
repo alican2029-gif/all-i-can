@@ -8,6 +8,7 @@ import { pruefenCloud } from '../lib/cloudWrite';
 import { GENERAL_TOL_OPTIONS, download, evalRow, fmtNum, fmtTol, lookupTol, parseNum, protocolSummary } from '../lib/pruefLogic';
 import { DEMO_NAME, DRAWING_CONTRACT, runDrawingAi } from '../lib/drawingAi';
 import { blobToBase64, getFile } from '../lib/fileStore';
+import { ModelCard } from './mass/MassModel';
 import { Drawing, loadDemo } from './mass/MassDrawing';
 import { isDxf } from '../lib/dxf/load';
 import { exportFormMp01 } from '../lib/xlsxExport';
@@ -158,6 +159,7 @@ function Editor({ id }: { id: string }) {
       </Card>
 
       <Drawing p={p} disabled={!vorgabe} canScan={canEdit && !sealed} measuring={canEdit && p.status === 'in_arbeit'} sel={sel} onSel={setSel} />
+      <ModelCard p={p} editable={vorgabe} />
 
       <Card title={<>Prüfmaße <span className="ml-1 text-xs font-normal text-slate-500">{sm.total} Maße · {sm.measured} gemessen</span></>} icon={<LuListOrdered />}
         right={<div className="no-print flex flex-wrap gap-1.5">

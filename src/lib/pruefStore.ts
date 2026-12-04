@@ -2,7 +2,7 @@
 // Jede Änderung läuft über commit() → LocalStorage + unveränderbarer Audit-Trail.
 // Bereich „pruefen“ auf Supabase (AP 1f): commit speichert die Feldänderungen; jeder Schritt eines Prüfauftrags und Status/Siegel eines
 // Maßprotokolls laufen zusätzlich über die RPCs (unten). Den Audit-Trail schreibt dann die Datenbank.
-import { STAGE_LABEL, type Dept, type MassBalloon, type MassMarkup, type MassProtokoll, type MassRow, type MassScan, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
+import { STAGE_LABEL, type Dept, type MassBalloon, type MassMarkup, type MassModel, type MassProtokoll, type MassRow, type MassScan, type NormRow, type NormTable, type PruefAuftrag, type PruefKat, type RoutingRule, type ArticleRef } from '../types';
 import { refForText } from './articles';
 import { currentName } from './auth';
 import { background, pruefenCloud, type PruefenWriter } from './cloudWrite';
@@ -193,6 +193,16 @@ export const actP = {
     const parts = text ? [text] : Object.keys(patch).filter((k) => LBL[k] && (p as unknown as Record<string, unknown>)[k] !== (patch as Record<string, unknown>)[k]).map((k) => `${LBL[k]}: „${clip(String((patch as Record<string, unknown>)[k] ?? ''), 40)}“`);
     if (!parts.length && !patch.file) return;
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, () => next) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (parts.join(', ') || 'Zeichnung hinterlegt') + (recalc ? ' – Toleranzen aus Normen-Cockpit neu nachgeschlagen' : '') });
+  },
+
+  /** 3D-Modell (AP 2l) hinterlegen oder entfernen; nicht nach der Unterschrift */
+  setModel(id: string, model: MassModel | null): { ok: boolean; msg: string } {
+    const p = getState().protocols.find((x) => x.id === id);
+    if (!p) return { ok: false, msg: 'Maßprotokoll nicht gefunden.' };
+    if (p.status === 'freigegeben') return { ok: false, msg: 'Unterschriebenes Maßprotokoll – zuerst mit Grund wieder öffnen.' };
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => { const { model: _m, ...base } = y; return model ? { ...base, model } : base; }) }),
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (model ? `3D-Modell hinterlegt: „${clip(model.name, 60)}“ (${model.format.toUpperCase()}, ${Math.round(model.size / 1024)} KB, SHA-256 ${model.sha256.slice(0, 16)}…)` : `3D-Modell entfernt: „${clip(p.model?.name ?? '', 60)}“`) });
+    return { ok: true, msg: model ? '3D-Modell gespeichert.' : '3D-Modell entfernt.' };
   },
 
   updateRow(id: string, rowId: string, patch: Partial<MassRow>) {
