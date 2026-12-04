@@ -62,7 +62,7 @@ export const actP = {
       return {
         id: uuid(), nr: `PA-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), source: p.source ?? 'manuell', cat: p.cat, orderNo: p.orderNo, articleNo: p.articleNo, article: p.article, ...((p.articleRef ?? refForText(p.articleNo)) ? { articleRef: p.articleRef ?? refForText(p.articleNo) } : {}),
         supplier: p.supplier, ...((p.supplierId ?? supplierIdForText(p.supplier)) ? { supplierId: p.supplierId ?? supplierIdForText(p.supplier) } : {}), qty: p.qty, unit: p.unit || 'Stk', expected: p.expected, lagerort: p.lagerort, requester: me(), note: p.note, reportId: p.cat === 'S' ? p.reportId : null,
-        stage: none ? 'keine_pruefung' : 'bestellt', stageAt: new Date().toISOString(), due: '', bookedPlace: '', request: null, handoverQty: '', result: '', resultNote: '',
+        stage: none ? 'keine_pruefung' : 'bestellt', ...(none ? { receivedAt: new Date().toISOString() } : {}), stageAt: new Date().toISOString(), due: '', bookedPlace: '', request: null, handoverQty: '', result: '', resultNote: '',
         protocolId: null, defectId: null, finalPlace: '',
       };
     });
@@ -88,7 +88,7 @@ export const actP = {
   },
 
   /** Wareneingang: Buchung auf Prüfplatz – Poka-Yoke: gescannter Platz muss zum Soll-Platz passen. */
-  bookIn(id: string, scanned: string): { ok: boolean; msg: string } {
+  bookIn(id: string, scanned: string, onTime: boolean | null = null): { ok: boolean; msg: string } {
     const s = getState(); const o = s.orders.find((x) => x.id === id);
     if (!o || o.stage !== 'bestellt') return { ok: false, msg: 'Auftrag ist nicht im Status „Bestellt“.' };
     const rule = ruleOf(s.routingRules, o.cat);
@@ -97,8 +97,19 @@ export const actP = {
       commit((x) => x, { entityType: 'pruef', entityId: id, ref: o.nr, text: tag() + `Fehlbuchung verhindert: gescannt „${clip(scanned, 20)}“, Soll-Platz ${soll}` });
       return { ok: false, msg: `Falscher Lagerplatz! Bitte auf ${soll} legen und diesen Platz scannen.` };
     }
-    moveOrder(id, { stage: 'eingegangen', bookedPlace: soll, due: addDays(rule.dueDays) }, `Ware eingegangen und auf Prüfplatz ${soll} gebucht → Aufgabe an ${rule.flow === 'qs_bestellt' ? rule.dept : rule.flow === 'hochregal' ? locFor(o.lagerort).dept : 'WE (Anlieferung Prüfstelle)'}; Prüffrist ${addDays(rule.dueDays)}`, 'pruefauftrag.eingegangen');
+    moveOrder(id, { stage: 'eingegangen', bookedPlace: soll, due: addDays(rule.dueDays), receivedAt: new Date().toISOString(), ...(onTime === null ? {} : { onTime }) }, `${onTime === null ? '' : `Termingerecht: ${onTime ? 'Ja' : 'Nein'} · `}Ware eingegangen und auf Prüfplatz ${soll} gebucht → Aufgabe an ${rule.flow === 'qs_bestellt' ? rule.dept : rule.flow === 'hochregal' ? locFor(o.lagerort).dept : 'WE (Anlieferung Prüfstelle)'}; Prüffrist ${addDays(rule.dueDays)}`, 'pruefauftrag.eingegangen');
     return { ok: true, msg: `Gebucht auf ${soll}.` };
+  },
+
+  /** Liefertreue (AP 3b): nach dem Eingang erfassen; korrigieren ab Bearbeiter */
+  setOnTime(id: string, onTime: boolean): { ok: boolean; msg: string } {
+    const s = getState(); const o = s.orders.find((x) => x.id === id);
+    if (!o) return { ok: false, msg: 'Prüfauftrag nicht gefunden.' };
+    if (o.stage === 'bestellt') return { ok: false, msg: 'Termingerecht erst beim Eingang der Ware angeben.' };
+    if (o.onTime === onTime) return { ok: true, msg: '' };
+    if (o.onTime !== undefined && s.role === 'melder') return { ok: false, msg: 'Liefertreue korrigieren ab Bearbeiter.' };
+    commit((x) => ({ ...x, orders: setIn(x.orders, id, (y) => ({ ...y, onTime })) }), { entityType: 'pruef', entityId: id, ref: o.nr, text: tag() + `Termingerecht: ${o.onTime === undefined ? '' : `${o.onTime ? 'Ja' : 'Nein'} → `}${onTime ? 'Ja' : 'Nein'}` });
+    return { ok: true, msg: 'Liefertreue gespeichert.' };
   },
 
   requestSample(id: string, length: string, count: string) {
@@ -455,7 +466,7 @@ type After = (w: PruefenWriter, a: unknown[], res: unknown, changed: boolean) =>
 const orderOf = (id: unknown) => getState().orders.find((o) => o.id === id);
 const sollOf = (id: unknown) => { const o = orderOf(id); return o ? stageInfo(o).place : ''; };
 const PRUEF_RPC: Partial<Record<keyof typeof actP, After>> = {
-  bookIn: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'buchen', { place: orderOf(a[0])?.bookedPlace ?? '' })
+  bookIn: (w, a, res) => ((res as Res)?.ok ? Promise.all([w.advance(a[0] as string, 'buchen', { place: orderOf(a[0])?.bookedPlace ?? '' }), typeof a[2] === 'boolean' ? w.setOnTime(a[0] as string, a[2]) : undefined]).then(() => undefined)
     : orderOf(a[0])?.stage === 'bestellt' && (res as Res)?.msg.startsWith('Falscher') ? w.misbook(a[0] as string, a[1] as string, sollOf(a[0])) : undefined),
   requestSample: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'anfordern', { length: a[1], count: a[2] }) : undefined),
   handover: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'liefern', { qty: a[1] }) : undefined),
@@ -464,6 +475,7 @@ const PRUEF_RPC: Partial<Record<keyof typeof actP, After>> = {
   finish: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'abschliessen', { result: a[1], note: a[2], defectId: (res as Res)?.defectId ?? null, finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
   skipLot: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'skiplot', { reason: a[1], finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
   rebook: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'umbuchen', {}) : undefined),
+  setOnTime: (w, a, res, ch) => ((res as Res)?.ok && ch ? w.setOnTime(a[0] as string, a[1] as boolean) : undefined),
   generate: (w, a, res) => ((res as Res)?.ok ? w.generate(a[0] as string) : undefined),
   sign: (w, a, res) => ((res as Res)?.ok ? w.sign(a[0] as string) : undefined),
   reopen: (w, a, _r, ch) => (ch ? w.reopen(a[0] as string, a[1] as string) : undefined),

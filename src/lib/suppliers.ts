@@ -6,7 +6,8 @@
 //  · Unterschriebene Maßprotokolle und freigegebene 8D bekommen nachträglich keinen Verweis (Siegel) – sie zählen über Name/Alias.
 //  · Mit Supabase (Bereich „lieferanten“): gleiche Prüfungen, Store sofort ändern, im Hintergrund speichern bzw. RPC
 //    (suppliers_import, supplier_assign, supplier_merge); den Audit-Eintrag schreibt die Datenbank.
-import type { AppState, Supplier } from '../types';
+import type { AppState, RepeatRule, Supplier, SupplierRules } from '../types';
+import { DEFAULT_RULES, repeatRuleError, repeatToRow } from './supplierKpi';
 import { importRow, type SupplierImportRow } from './supplierDb';
 import { background, lieferantenCloud, type LieferantenWriter } from './cloudWrite';
 import { commit, getState, setSlices } from './store';
@@ -98,7 +99,9 @@ const OK = (msg: string): Res => ({ ok: true, msg });
 const NO = (msg: string): Res => ({ ok: false, msg });
 const RIGHTS = 'Den Lieferantenstamm pflegen dürfen Host, Administrator und QM-Leitung.';
 const AUDIT = { entityType: 'system' as const, entityId: 'lieferanten', ref: 'Lieferanten' };
-type Slices = Partial<Pick<AppState, 'suppliers' | 'orders' | 'protocols' | 'reports' | 'risks' | 'defects'>>;
+type Slices = Partial<Pick<AppState, 'suppliers' | 'orders' | 'protocols' | 'reports' | 'risks' | 'defects' | 'supplierRules'>>;
+/** Lieferanten-Regeln der Firma (Standard, solange nichts gespeichert ist) */
+export const rulesOf = (): SupplierRules => { try { return getState().supplierRules ?? DEFAULT_RULES; } catch { return DEFAULT_RULES; } };
 function save(fn: (x: AppState) => Slices, text: string, cloud: (w: LieferantenWriter) => Promise<void>) {
   const w = lieferantenCloud();
   if (w) { setSlices(fn(getState())); background(cloud(w)); return; }
@@ -204,6 +207,17 @@ export const actSuppliers = {
         : x.id === i.id ? { ...x, aliases: into.aliases, updatedAt: now() } : x)),
     }), `Lieferant ${f.name} zusammengeführt in ${target} – ${preview}`, (w) => w.merge(f.id, i.id));
     return OK(`${f.name} → ${i.name} zusammengeführt (${preview}).`);
+  },
+  /** Wiederholfehler-Regel je Firma (AP 3b) */
+  saveRepeatRule(r: RepeatRule): Res {
+    if (!canEditSuppliers()) return NO('Die Regeln ändern dürfen Host, Administrator und QM-Leitung.');
+    const rule: RepeatRule = { ...r, criticalTypes: [...new Set(r.criticalTypes.map((t) => t.trim()).filter(Boolean))] };
+    const err = repeatRuleError(rule); if (err) return NO(err);
+    const old = rulesOf().repeat;
+    if (JSON.stringify(old) === JSON.stringify(rule)) return OK('');
+    const text = `Wiederholfehler-Regel: ${rule.count}× gleiche Fehlerart in ${rule.days} Tagen, kritisch ${rule.criticalCount}×${rule.criticalTypes.length ? ` (kritisch: ${rule.criticalTypes.join(', ')})` : ''}${rule.blockedCritical ? ', Sofort-Sperre gilt als kritisch' : ''}`;
+    save((y) => ({ supplierRules: { ...(y.supplierRules ?? DEFAULT_RULES), repeat: rule } }), text, (w) => w.saveRules('repeat', repeatToRow(rule), text));
+    return OK('Regel gespeichert.');
   },
   applyImport(plan: SupplierImportPlan): Res {
     if (!canEditSuppliers()) return NO(RIGHTS);

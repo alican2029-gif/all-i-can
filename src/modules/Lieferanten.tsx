@@ -2,11 +2,12 @@
 // Zuordnungshilfe für bestehende Freitexte und Zusammenführen doppelter Lieferanten. Nichts wird gelöscht.
 'use client';
 import { useMemo, useState } from 'react';
-import { LuCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
+import { LuChartColumn, LuCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSettings, LuSiren, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
+import { kpiTotals, LEVEL_TEXT, supplierKpis, type RepeatRule, type SupplierKpi } from '../lib/supplierKpi';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
 import {
-  actSuppliers, canEditSuppliers, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
+  actSuppliers, canEditSuppliers, rulesOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
   supplierLabel, supplierNorm, usageOf, type Res, type SupplierImportPlan, type SupplierInput, type SupplierModule,
 } from '../lib/suppliers';
 import { erpName } from '../lib/masterData';
@@ -14,7 +15,7 @@ import { download, parseCsv } from '../lib/pruefLogic';
 import { go, Link } from '../lib/router';
 import { useStore } from '../lib/store';
 import { toast } from '../lib/toast';
-import { cx } from '../lib/util';
+import { cx, fmtDate, todayISO } from '../lib/util';
 import type { AppState, Supplier } from '../types';
 
 const STEPS: [string, string, string] = [
@@ -30,7 +31,7 @@ export function LieferantenPage({ param }: { param?: string }) {
   const s = useStore((x) => x);
   const edit = canEditSuppliers();
   const list = s.suppliers ?? [];
-  const tab = param === 'import' ? 'import' : param === 'zuordnung' ? 'zuordnung' : param === 'neu' ? 'neu' : 'liste';
+  const tab = param === 'import' ? 'import' : param === 'zuordnung' ? 'zuordnung' : param === 'neu' ? 'neu' : param === 'controlling' ? 'controlling' : 'liste';
   const sel = list.find((x) => x.id === param);
   const open = useMemo(() => openSupplierTexts(s), [s]);
   const nActive = list.filter((x) => x.active).length;
@@ -43,12 +44,14 @@ export function LieferantenPage({ param }: { param?: string }) {
       {!edit && <Notice kind="info">Nur lesen – den Lieferantenstamm pflegen dürfen Host, Administrator und QM-Leitung.</Notice>}
       <div className="flex flex-wrap items-center gap-2" role="tablist">
         <Link to="/lieferanten" className={pill(tab === 'liste' && !sel)} data-testid="sup-tab-list">Liste ({list.length})</Link>
+        <Link to="/lieferanten/controlling" className={pill(tab === 'controlling')} data-testid="sup-tab-ctrl"><LuChartColumn /> Controlling</Link>
         <Link to="/lieferanten/zuordnung" className={pill(tab === 'zuordnung')} data-testid="sup-tab-assign"><LuLink2 /> Zuordnungshilfe{open.length ? ` (${open.length})` : ''}</Link>
         <Link to="/lieferanten/import" className={pill(tab === 'import')} data-testid="sup-tab-import"><LuUpload /> CSV-Import aus {erpName()}</Link>
         {edit && <Btn small icon={<LuPlus />} onClick={() => go('/lieferanten/neu')} data-testid="sup-new">Neuer Lieferant</Btn>}
       </div>
       {sel ? <Detail key={sel.id} x={sel} s={s} edit={edit} />
         : tab === 'neu' ? <SupplierForm key="neu" edit={edit} />
+        : tab === 'controlling' ? <Controlling s={s} edit={edit} />
         : tab === 'import' ? <ImportCard edit={edit} />
         : tab === 'zuordnung' ? <AssignCard s={s} edit={edit} />
         : <ListCard s={s} />}
@@ -110,7 +113,8 @@ function Detail({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean }) {
         {row('Nummer', x.nr)}{row('Frühere Namen / Aliase', x.aliases.join(', '))}
         {row('Anschrift', [x.street, [x.zip, x.city].filter(Boolean).join(' '), x.country].filter(Boolean).join(', '))}
         {row('Ansprechperson', [x.contactName, x.contactEmail, x.contactPhone].filter(Boolean).join(' · '))}
-        {row('Verwendet in', usageText(u))}{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
+        {row('Verwendet in', usageText(u))}
+        <SupplierYear x={x} s={s} />{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
         {x.note && <div className="mt-2 whitespace-pre-line rounded-xl bg-slate-50 p-2 text-xs text-slate-700">{x.note}</div>}
       </div>
       <div className="mt-3"><Link to="/lieferanten" className="text-xs font-semibold text-brand-700">← Zur Liste</Link></div>
@@ -268,12 +272,19 @@ function ImportCard({ edit }: { edit: boolean }) {
 /** Rechte Spalte: regelbasierte Hinweise – immer als Entwurf, Übernahme nur per Klick */
 function Assistant({ s, open }: { s: AppState; open: number }) {
   const list = s.suppliers ?? [];
+  const esc = useMemo(() => kpisFor(s, yearRange()).filter((k) => k.level > 0), [s]);
   const noNr = list.filter((x) => x.active && !x.nr);
   const noContact = list.filter((x) => x.active && !x.contactEmail);
   return (
     <Card title="Assistent" icon={<LuSparkles className="text-amber-500" />}>
       <div className="space-y-2 text-sm">
-        {!open && !noNr.length && !noContact.length && <p className="text-xs text-slate-600">Keine Auffälligkeiten im Lieferantenstamm.</p>}
+        {esc.length > 0 && (
+          <div data-suggestion className="rounded-xl border-2 border-dashed border-red-300 bg-red-50/60 p-2.5" data-testid="sup-ai-escalation">
+            <span className="rounded bg-red-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-red-900">Hinweis (ungeprüft)</span>
+            <p className="mt-1 text-xs">Wiederholfehler: {esc.map((k) => `${k.supplier.name} (Stufe ${k.level})`).join(', ')}. Vorschlag laut Regel: {LEVEL_TEXT[esc[0].level as 1 | 2 | 3]}. <Link to="/lieferanten/controlling" className="font-semibold text-brand-700">Zum Controlling</Link></p>
+          </div>
+        )}
+        {!esc.length && !open && !noNr.length && !noContact.length && <p className="text-xs text-slate-600">Keine Auffälligkeiten im Lieferantenstamm.</p>}
         {open > 0 && (
           <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5">
             <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">Hinweis (ungeprüft)</span>
@@ -284,5 +295,111 @@ function Assistant({ s, open }: { s: AppState; open: number }) {
         {noContact.length > 0 && <Notice kind="info">Ohne E-Mail der Ansprechperson: {noContact.map((x) => x.name).join(', ')}.</Notice>}
       </div>
     </Card>
+  );
+}
+
+// ---------- Reklamationscontrolling, PPM, Wiederholfehler (AP 3b) ----------
+type Range = { key: string; label: string; from: string; to: string };
+const yearRange = (y = Number(todayISO().slice(0, 4))): Range => ({ key: `j${y}`, label: `Jahr ${y}`, from: `${y}-01-01`, to: `${y}-12-31` });
+function ranges(): Range[] {
+  const t = todayISO(); const y = Number(t.slice(0, 4));
+  const d = new Date(`${t}T12:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1); d.setUTCDate(d.getUTCDate() + 1);
+  return [yearRange(y), { key: 'r12', label: 'Letzte 12 Monate', from: d.toISOString().slice(0, 10), to: t }, yearRange(y - 1)];
+}
+const kpisFor = (s: AppState, r: Range) => supplierKpis({ suppliers: s.suppliers ?? [], orders: s.orders, defects: s.defects, reports: s.reports, from: r.from, to: r.to, today: todayISO(), rules: s.supplierRules ?? rulesOf() });
+const fmtPpm = (n: number | null) => (n === null ? '–' : n.toLocaleString('de-AT'));
+const fmtPct = (n: number | null) => (n === null ? '–' : `${Math.round(n * 100)} %`);
+const LEVEL_CLS = ['', 'bg-amber-100 text-amber-900', 'bg-orange-200 text-orange-900', 'bg-red-600 text-white'];
+const LevelBadge = ({ l }: { l: number }) => (l ? <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-extrabold', LEVEL_CLS[l])}>Stufe {l}</span> : <span className="text-xs text-slate-400">–</span>);
+
+function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
+  const rs = ranges(); const [rk, setRk] = useState(rs[0].key); const r = rs.find((x) => x.key === rk) ?? rs[0];
+  const list = useMemo(() => kpisFor(s, r), [s, r]);
+  const tot = kpiTotals(list);
+  const rule = s.supplierRules?.repeat ?? rulesOf().repeat;
+  const hits = list.flatMap((k) => k.repeats.map((h) => ({ k, h })));
+  const defNr = new Map(s.defects.map((d) => [d.id, d.nr]));
+  return (
+    <div className="space-y-4">
+      <Card title="Reklamationscontrolling & PPM" icon={<LuChartColumn />} right={
+        <select aria-label="Zeitraum" value={rk} onChange={(e) => setRk(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm" data-testid="sup-range">{rs.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>}>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="sup-totals">
+          {([['PPM gesamt', fmtPpm(tot.ppm)], ['Gelieferte Teile', tot.deliveredQty.toLocaleString('de-AT')], ['Reklamationen', `${tot.complaints} (${tot.open} offen)`], ['Liefertreue', fmtPct(tot.onTimeRate)], ['Eskaliert', String(tot.escalated)]] as const).map(([l, v]) => (
+            <div key={l} className="rounded-xl bg-slate-50 p-2.5"><div className="text-[11px] font-semibold text-slate-500">{l}</div><div className="text-lg font-bold text-slate-900">{v}</div></div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-slate-500">PPM = n.i.O.-Teile ÷ gelieferte Teile × 1 000 000 (nur Lieferungen in Stück; Eingang laut Wareneingang). Reklamationen = Fehlermeldungen mit diesem Lieferanten, nach Meldedatum. Liefertreue aus dem Feld „termingerecht“.</p>
+        {!list.length ? <div className="mt-3"><Empty>Noch keine Lieferanten im Stamm.</Empty></div> : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-sm" data-testid="sup-kpi-table">
+              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th>Eskalation</th></tr></thead>
+              <tbody>
+                {list.map((k) => (
+                  <tr key={k.supplier.id} className="border-t border-slate-100" data-kpi={k.supplier.name}>
+                    <td className="py-1.5 pr-2"><Link to={`/lieferanten/${k.supplier.id}`} className="font-semibold text-brand-700 hover:underline">{k.supplier.name}</Link>{!k.supplier.active && <span className="ml-1 text-[10px] text-slate-500">(deaktiviert)</span>}</td>
+                    <td className="pr-2 text-right">{k.deliveries}</td>
+                    <td className="pr-2 text-right">{k.deliveredQty.toLocaleString('de-AT')}{k.otherUnits ? <span className="text-[10px] text-slate-500"> +{k.otherUnits} andere Einh.</span> : ''}</td>
+                    <td className="pr-2 text-right">{k.complaints} ({k.openComplaints})</td>
+                    <td className="pr-2 text-right">{k.nioQty.toLocaleString('de-AT')}{k.withoutQty ? <span className="text-[10px] text-amber-700" title="Meldungen ohne Menge"> +{k.withoutQty} o. Menge</span> : ''}</td>
+                    <td className="pr-2 text-right font-bold" data-ppm>{fmtPpm(k.ppm)}</td>
+                    <td className="pr-2 text-right">{fmtPct(k.onTimeRate)}{k.onTimeKnown ? <span className="text-[10px] text-slate-500"> ({k.onTimeYes}/{k.onTimeKnown})</span> : ''}</td>
+                    <td className="pr-2 text-right">{k.reports} ({k.openReports})</td>
+                    <td><LevelBadge l={k.level} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      <Card title={`Wiederholfehler (letzte ${rule.days} Tage)`} icon={<LuSiren />}>
+        {!hits.length ? <Empty>Keine Wiederholfehler nach der aktuellen Regel.</Empty> : (
+          <ul className="divide-y divide-slate-100" data-testid="sup-repeats">
+            {hits.map(({ k, h }) => (
+              <li key={k.supplier.id + h.errorType} className="py-2" data-repeat={`${k.supplier.name}|${h.errorType}`}>
+                <div className="flex flex-wrap items-center gap-2"><LevelBadge l={h.level} /><b>{k.supplier.name}</b><span>· {h.errorType}: {h.n}× (Schwelle {h.threshold}{h.critical ? ', kritisch' : ''})</span><span className="text-xs text-slate-500">{fmtDate(h.first)} – {fmtDate(h.last)}</span></div>
+                <div className="mt-0.5 text-xs text-slate-700">{LEVEL_TEXT[h.level as 1 | 2 | 3]} · Meldungen: {h.defectIds.map((id, i) => <span key={id}>{i ? ', ' : ''}<Link to={`/fehler/${id}`} className="font-semibold text-brand-700">{defNr.get(id) ?? id.slice(0, 8)}</Link></span>)}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <RuleCard rule={rule} edit={edit} />
+    </div>
+  );
+}
+
+function RuleCard({ rule, edit }: { rule: RepeatRule; edit: boolean }) {
+  const [d, setD] = useState({ days: String(rule.days), count: String(rule.count), criticalCount: String(rule.criticalCount), types: rule.criticalTypes.join(', '), blocked: rule.blockedCritical });
+  const save = () => res(actSuppliers.saveRepeatRule({ days: Number(d.days), count: Number(d.count), criticalCount: Number(d.criticalCount), criticalTypes: d.types.split(',').map((t) => t.trim()).filter(Boolean), blockedCritical: d.blocked }));
+  return (
+    <Card title="Regel für Wiederholfehler (je Firma)" icon={<LuSettings />}>
+      <p className="text-xs text-slate-600">Gleiche Fehlerart beim selben Lieferanten – Stufe 1 bei erreichter Schwelle (8D anfordern), Stufe 2 bei weiteren Fehlern (Eskalationsgespräch/Audit), Stufe 3 ab doppelter Schwelle (Liefersperre prüfen).</p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-4" data-testid="sup-rule">
+        <TextField label="Zeitraum (Tage)" type="number" min="7" max="730" value={d.days} onChange={(v) => setD({ ...d, days: v })} disabled={!edit} />
+        <TextField label="Anzahl" type="number" min="2" max="20" value={d.count} onChange={(v) => setD({ ...d, count: v })} disabled={!edit} />
+        <TextField label="Anzahl bei kritischen Fehlern" type="number" min="1" value={d.criticalCount} onChange={(v) => setD({ ...d, criticalCount: v })} disabled={!edit} />
+        <TextField label="Kritische Fehlerarten (mit Komma)" value={d.types} onChange={(v) => setD({ ...d, types: v })} disabled={!edit} placeholder="z. B. Riss, Maßabweichung" />
+      </div>
+      <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={d.blocked} disabled={!edit} onChange={(e) => setD({ ...d, blocked: e.target.checked })} data-testid="sup-rule-blocked" /> Meldungen mit Sofort-Sperre gelten als kritisch</label>
+      <div className="mt-3"><Btn icon={<LuCheck />} disabled={!edit} onClick={save} data-testid="sup-rule-save">Regel speichern</Btn>{!edit && <span className="ml-2 text-xs text-slate-500">Ändern dürfen Host, Administrator und QM-Leitung.</span>}</div>
+    </Card>
+  );
+}
+
+/** Kennzahlen des laufenden Jahres in der Lieferanten-Akte */
+function SupplierYear({ x, s }: { x: Supplier; s: AppState }) {
+  const r = yearRange();
+  const k: SupplierKpi | undefined = useMemo(() => kpisFor(s, r).find((y) => y.supplier.id === x.id), [s, x.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!k) return null;
+  return (
+    <div className="mt-2 rounded-xl bg-slate-50 p-2.5 text-sm" data-testid="sup-year">
+      <div className="text-[11px] font-bold uppercase text-slate-500">{r.label}</div>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+        <span>PPM <b>{fmtPpm(k.ppm)}</b></span><span>Lieferungen <b>{k.deliveries}</b></span><span>Reklamationen <b>{k.complaints}</b> ({k.openComplaints} offen)</span>
+        <span>Liefertreue <b>{fmtPct(k.onTimeRate)}</b></span><span>8D <b>{k.reports}</b> ({k.openReports} offen)</span><span>Eskalation <LevelBadge l={k.level} /></span>
+      </div>
+      {k.repeats.map((h) => <div key={h.errorType} className="mt-1 text-xs text-red-800">Wiederholfehler {h.errorType}: {h.n}× – {LEVEL_TEXT[h.level as 1 | 2 | 3]}</div>)}
+    </div>
   );
 }

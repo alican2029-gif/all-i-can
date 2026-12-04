@@ -77,6 +77,8 @@ export interface LieferantenWriter {
   /** Freitext → Lieferant für alle offenen Datensätze (supplier_assign); Ergebnis Anzahl je Tabelle */
   assign(text: string, supplierId: string): Promise<void>;
   merge(fromId: string, intoId: string): Promise<void>;
+  /** Regeln je Firma (supplier_rules_save), key = Teilbereich, value = Zeile in snake_case */
+  saveRules(key: 'repeat', value: Record<string, unknown>, text: string): Promise<void>;
 }
 let lieferanten: LieferantenWriter | null = null;
 export const registerLieferantenWriter = (w: LieferantenWriter) => { lieferanten = w; };
@@ -247,6 +249,8 @@ export interface PruefenWriter {
   advance(orderId: string, action: OrderAction, data: Record<string, unknown>): Promise<void>;
   /** verhinderte Fehlbuchung protokollieren; soll = Soll-Platz, den die App angezeigt hat */
   misbook(orderId: string, scanned: string, soll: string): Promise<void>;
+  /** Liefertreue „termingerecht“ (AP 3b) über order_set_on_time */
+  setOnTime(orderId: string, onTime: boolean): Promise<void>;
   generate(protocolId: string): Promise<void>;
   sign(protocolId: string): Promise<void>;
   reopen(protocolId: string, reason: string): Promise<void>;

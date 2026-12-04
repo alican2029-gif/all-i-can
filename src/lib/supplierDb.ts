@@ -59,7 +59,7 @@ export function supplierAuditEntry(r: AuditTrailRow): AuditEntry | null {
   const ch = (r.changes ?? {}) as Record<string, { old?: unknown; new?: unknown } | unknown>;
   const ref = (r as unknown as { ref?: string }).ref ?? '';
   const base = { id: `srv-${r.source}-${r.id}`, ts: r.at, user: r.by_name, role: auditRoleOf(r.by_level), entityType: 'system' as const, entityId: 'lieferanten', ref: 'Lieferanten', hash: r.hash ?? '' };
-  if (r.entity_id === 'csv-import' || 'assign' in ch || 'merge' in ch) return { ...base, text: r.text };
+  if (r.entity_id === 'csv-import' || r.entity_id === 'regeln' || 'assign' in ch || 'merge' in ch) return { ...base, text: r.text };
   if (r.action === 'insert') return { ...base, text: `Lieferant angelegt: ${ref || r.text}` };
   if (r.action === 'status') return { ...base, text: `Lieferant ${ref}: ${r.text}` };
   const parts = Object.keys(ch).filter((k) => LABEL[k]).map((k) => LABEL[k]);

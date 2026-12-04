@@ -24,6 +24,7 @@ export interface OrderRow extends Meta {
   article_ref: PruefAuftrag['articleRef'] | null; supplier: string; supplier_id?: string | null; qty: number | null; unit: string; expected: string | null; lagerort: string; requester: string;
   note: string; report_id: string | null; stage: PruefStage; stage_at: string; due: string | null; booked_place: string; request: PruefAuftrag['request'];
   handover_qty: string; result: PruefAuftrag['result']; result_note: string; protocol_id: string | null; defect_id: string | null; final_place: string; skip_lot: boolean;
+  received_at?: string | null; on_time?: boolean | null;
 }
 export interface ProtocolRow extends Meta {
   id: string; org_id: string; nr: string; order_id: string | null; status: MassProtokoll['status']; status_note: string; art_bez: string; art_nr: string;
@@ -101,6 +102,7 @@ export const orderFromRow = (r: OrderRow): PruefAuftrag => ({
   requester: r.requester, note: r.note, reportId: r.report_id, stage: r.stage, stageAt: r.stage_at, due: s(r.due), bookedPlace: r.booked_place,
   request: r.request ?? null, handoverQty: r.handover_qty, result: r.result, resultNote: r.result_note, protocolId: r.protocol_id, defectId: r.defect_id,
   finalPlace: r.final_place, ...(r.skip_lot ? { skipLot: true } : {}),
+  ...(r.received_at ? { receivedAt: r.received_at } : {}), ...(typeof r.on_time === 'boolean' ? { onTime: r.on_time } : {}),
 });
 export const orderToInsert = (o: PruefAuftrag, orgId: string) => {
   const { protocol_id: _p, ...head } = pick(ORDER_COLS, o);
@@ -280,7 +282,7 @@ const show = (v: unknown) => (v === true ? 'Ja' : v === false ? 'Nein' : v === n
 const RESULT: Record<string, string> = { io: 'i.O.', nio: 'n.i.O. – Ware gesperrt, Fehlermeldung angelegt', sonder: 'Sonderfreigabe durch QM-Leitung' };
 const ORDER_LABEL: Record<string, string> = {
   cat: 'Kategorie', order_no: 'Bestellung', article_no: 'Art.Nr.', article: 'Artikel', supplier: 'Lieferant', qty: 'Menge', unit: 'Einheit', expected: 'Liefertermin',
-  lagerort: 'Lagerort', note: 'Hinweis', report_id: '8D-Verweis',
+  lagerort: 'Lagerort', note: 'Hinweis', report_id: '8D-Verweis', on_time: 'Termingerecht',
 };
 const PROTO_LABEL: Record<string, string> = {
   art_bez: 'Art. Bezeichnung', art_nr: 'Art.Nr.', abteilung: 'Abteilung', pruefling: 'Prüfling', lieferant: 'Lieferant', datum: 'Datum', detail: 'Detail',

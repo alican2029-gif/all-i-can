@@ -331,6 +331,8 @@ export interface AppState {
   productVariants?: ProductVariant[];
   /** Lieferantenstamm (AP 3a; Pflege im Werkzeug „Lieferanten“) */
   suppliers?: Supplier[];
+  /** Lieferanten-Regeln je Firma (AP 3b; fehlt = Standard) */
+  supplierRules?: SupplierRules;
   deliveries: Delivery[];
   paretoSheets: ParetoSheet[];
   faultCatalog: FaultEntry[];
@@ -576,6 +578,10 @@ export interface PruefAuftrag {
   result: '' | 'io' | 'nio' | 'sonder'; resultNote: string; protocolId: string | null; defectId: string | null; finalPlace: string;
   /** Skip-Lot: Lieferung ohne Prüfung freigegeben (dynamisierte Prüfung) */
   skipLot?: boolean;
+  /** Eingang der Lieferung (AP 3b, Basis der PPM je Zeitraum) – setzt der Ablauf beim Buchen */
+  receivedAt?: string;
+  /** Liefertreue „termingerecht“ (AP 3b): beim Buchen erfasst, später korrigierbar; fehlt = nicht erfasst */
+  onTime?: boolean;
 }
 
 // ===== Modul 7: Maßprotokoll (FB-MP-01) & Normen-Cockpit ===================================
@@ -1119,3 +1125,9 @@ export interface Supplier {
   contactName: string; contactEmail: string; contactPhone: string; note: string;
   active: boolean; source: 'manuell' | 'csv'; createdAt: string; updatedAt: string;
 }
+
+/** Wiederholfehler-Regel je Firma (AP 3b): gleiche Fehlerart beim selben Lieferanten `count`× in `days` Tagen,
+ *  bei kritischen Fehlern (Fehlerart in der Liste oder – wenn eingeschaltet – mit Sofort-Sperre) schon `criticalCount`× */
+export interface RepeatRule { days: number; count: number; criticalCount: number; criticalTypes: string[]; blockedCritical: boolean }
+/** Lieferanten-Regeln je Firma (org_settings.supplier_rules); 3c/3f ergänzen Gewichtung und Kosten */
+export interface SupplierRules { repeat: RepeatRule }

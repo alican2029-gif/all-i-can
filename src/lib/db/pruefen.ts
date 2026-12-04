@@ -118,6 +118,7 @@ registerPruefenWriter({
 
   advance: (id, action, data) => runQueued(AREA, async () => { await rpc('order_advance', { p_order: id, p_action: action, p_data: data }); }),
   misbook: (id, scanned, soll) => runQueued(AREA, async () => { await rpc('order_misbook', { p_order: id, p_scanned: scanned, p_soll: soll }); }),
+  setOnTime: (id, onTime) => runQueued(AREA, async () => { await rpc('order_set_on_time', { p_order: id, p_on_time: onTime }); }),
   generate: (id) => runQueued(AREA, async () => { await rpc('protocol_generate', { p_protocol: id }); }),
   sign: (id) => runQueued(AREA, async () => { await rpc('protocol_sign', { p_protocol: id }); }),
   reopen: (id, reason) => runQueued(AREA, async () => { await rpc('protocol_reopen', { p_protocol: id, p_reason: reason.trim() }); }),

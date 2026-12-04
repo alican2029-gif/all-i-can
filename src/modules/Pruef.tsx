@@ -343,6 +343,7 @@ function OrderDetail({ id }: { id: string }) {
             <Row k="Prüflagerplatz" v={<span className="font-mono font-bold">{o.bookedPlace || placeFor(rule, loc) || '–'}</span>} />
             <Row k="Lagerort" v={editable ? <select aria-label="Lagerort" className="rounded-lg border border-slate-200 px-2 py-1 text-sm" value={o.lagerort} onChange={(e) => actP.updateOrder(o.id, { lagerort: e.target.value as Lagerort })}>{locs.filter((l) => l.active || l.code === o.lagerort).map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}</select> : `${loc.name} (${loc.code})`} />
             <Row k="Liefertermin" v={fmtDate(o.expected)} />
+            {o.stage !== 'bestellt' && <Row k="Termingerecht" v={<OnTimeEdit o={o} />} />}
             <Row k="Prüffrist" v={o.due ? fmtDate(o.due) : 'ab Wareneingang'} />
             <Row k="Angelegt" v={`${fmtDateTime(o.createdAt)} · ${o.requester}${o.source === 'erp' ? ` (${erpName()}-Import)` : ''}`} />
             {o.request && <Row k="QS bestellt" v={`${o.request.count} Stk.${o.request.length ? ` · ${o.request.length} mm` : ''}`} />}
@@ -365,6 +366,21 @@ function OrderDetail({ id }: { id: string }) {
   );
 }
 
+/** Liefertreue (AP 3b): anzeigen, nachtragen (alle) oder korrigieren (ab Bearbeiter) */
+function OnTimeEdit({ o }: { o: PruefAuftrag }) {
+  const role = useStore((s) => s.role);
+  const can = o.onTime === undefined || role !== 'melder';
+  const set = (v: boolean) => { const r = actP.setOnTime(o.id, v); if (r.msg) toast(r.msg, r.ok ? 'ok' : 'warn'); };
+  return (
+    <span className="inline-flex items-center gap-2" data-testid="on-time-value">
+      <b className={o.onTime === undefined ? 'text-slate-500' : o.onTime ? 'text-emerald-700' : 'text-red-700'}>{o.onTime === undefined ? 'nicht erfasst' : o.onTime ? 'Ja' : 'Nein'}</b>
+      {can && ([[true, 'Ja'], [false, 'Nein']] as const).filter(([v]) => v !== o.onTime).map(([v, l]) => (
+        <button key={l} type="button" onClick={() => set(v)} className="rounded-lg px-2 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50" data-testid={`on-time-set-${v ? 'ja' : 'nein'}`}>{o.onTime === undefined ? `${l} eintragen` : `auf ${l} ändern`}</button>
+      ))}
+    </span>
+  );
+}
+
 const Row = ({ k, v }: { k: string; v: ReactNode }) => <div className="flex gap-2"><span className="w-28 shrink-0 text-xs font-semibold text-slate-500">{k}</span><span className="min-w-0 flex-1">{v}</span></div>;
 
 function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: PruefAuftrag; step: NonNullable<ReturnType<typeof nextStep>['action']>; place: string; rule: RoutingRule; protocolSummaryText: ReturnType<typeof protocolSummary> | null }) {
@@ -375,14 +391,24 @@ function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: Prue
   const [cnt, setCnt] = useState(o.request?.count ?? '');
   const [qty, setQty] = useState(o.request ? `${o.request.count} Stk.${o.request.length ? ` à ${o.request.length} mm` : ''}` : '');
   const [note, setNote] = useState('');
+  const [onTime, setOnTime] = useState<boolean | null>(null);
   const ref = useRef<HTMLInputElement>(null);
+  const late = !!o.expected && todayISO() > o.expected;
 
   if (step === 'buchen') return (
-    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); const r = actP.bookIn(o.id, scan); setMsg(r); setScan(''); if (r.ok) toast(r.msg); else ref.current?.focus(); }}>
+    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (onTime === null) { setMsg({ ok: false, msg: 'Bitte angeben, ob die Lieferung termingerecht kam.' }); return; } const r = actP.bookIn(o.id, scan, onTime); setMsg(r); setScan(''); if (r.ok) toast(r.msg); else ref.current?.focus(); }}>
       <div className="rounded-2xl bg-slate-900 px-4 py-3 text-center text-white"><div className="text-[11px] uppercase tracking-widest text-slate-400">Soll-Lagerplatz</div><div className="font-mono text-3xl font-bold tracking-wider" data-testid="soll-place">{place}</div></div>
       <div className="flex gap-2">
         <input ref={ref} autoFocus value={scan} onChange={(e) => setScan(e.target.value)} aria-label="Lagerplatz scannen" placeholder="Lagerplatz scannen oder eintippen" className="w-full rounded-xl border border-slate-300 px-3.5 py-3 font-mono text-lg" />
         <Btn type="submit" icon={<LuScanLine />} disabled={!scan.trim()} data-testid="book">Buchen</Btn>
+      </div>
+      <div role="radiogroup" aria-label="Lieferung termingerecht?" className="flex flex-wrap items-center gap-2" data-testid="on-time">
+        <span className="text-sm font-semibold text-slate-700">Termingerecht geliefert? <span className="text-red-600">*</span></span>
+        {([[true, 'Ja'], [false, 'Nein']] as const).map(([v, l]) => (
+          <button key={l} type="button" role="radio" aria-checked={onTime === v} onClick={() => setOnTime(v)} data-testid={`on-time-${v ? 'ja' : 'nein'}`}
+            className={cx('min-w-[88px] rounded-xl px-4 py-3 text-base font-bold ring-1', onTime === v ? (v ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-red-600 text-white ring-red-600') : 'bg-white text-slate-700 ring-slate-300')}>{l}</button>
+        ))}
+        {o.expected && <span className={cx('text-xs', late ? 'font-semibold text-amber-700' : 'text-slate-500')}>Liefertermin {fmtDate(o.expected)}{late ? ' – heute ist später' : ''}</span>}
       </div>
       {msg && <Notice kind={msg.ok ? 'ok' : 'err'}>{msg.msg}</Notice>}
       <p className="text-[11px] text-slate-500">Poka-Yoke: Nur der richtige Prüfplatz wird akzeptiert – Fehlbuchungen werden verhindert und protokolliert.</p>
