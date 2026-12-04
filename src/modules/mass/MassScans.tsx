@@ -10,7 +10,7 @@ import { fileSha256 } from '../../lib/dokStore';
 import { DXF_MIME, inspectDxf, loadDxf } from '../../lib/dxf/load';
 import { IDENT, align2, apply, boxOk, inv, translate, type Mat, type Pt } from '../../lib/dxf/geom';
 import type { DxfDoc } from '../../lib/dxf/parse';
-import { SNAP_LABEL, SnapIndex, gridSize, snapPoints, type SnapKind, type SnapPt } from '../../lib/dxf/snap';
+import { SNAP_LABEL, SnapIndex, gridSize, nearestOnShapes, snapPoints, type SnapKind, type SnapPt } from '../../lib/dxf/snap';
 import { DEMO_SCAN_NAMES, demoScanDxf } from '../../lib/dxf/demo';
 import { fmtNum } from '../../lib/pruefLogic';
 import { uuid } from '../../lib/util';
@@ -39,7 +39,8 @@ export function snapOn(doc: DxfDoc, m: Mat, world: Pt, api: ViewApi, radiusPx = 
   const im = inv(m);
   const local = apply(im, world);
   const k = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
-  const sp = snapIndexOf(doc).nearest(local, api.px(radiusPx) / k);
+  const r = api.px(radiusPx) / k;
+  const sp = snapIndexOf(doc).nearest(local, r) ?? nearestOnShapes(doc.shapes, local, r);
   return sp ? { local: sp.p, world: apply(m, sp.p), kind: sp.kind, snap: sp } : { local, world, kind: 'frei', snap: null };
 }
 
@@ -53,6 +54,7 @@ export function SnapMark({ p, kind, color = '#7c3aed' }: { p: Pt; kind: SnapKind
       {kind === 'mid' && <polygon points={`${x},${y - s} ${x + s},${y + s} ${x - s},${y + s}`} {...common} />}
       {kind === 'center' && <circle cx={x} cy={y} r={s} {...common} />}
       {kind === 'quad' && <polygon points={`${x},${y - s} ${x + s},${y} ${x},${y + s} ${x - s},${y}`} {...common} />}
+      {kind === 'near' && <path d={`M${x - s} ${y - s}L${x + s} ${y - s}L${x - s} ${y + s}L${x + s} ${y + s}Z`} {...common} />}
       {kind === 'node' && <path d={`M${x - s} ${y - s}L${x + s} ${y + s}M${x + s} ${y - s}L${x - s} ${y + s}`} {...common} />}
       {kind === 'frei' && <path d={`M${x - s} ${y}H${x + s}M${x} ${y - s}V${y + s}`} stroke={color} strokeWidth={1} />}
       {kind !== 'frei' && <text x={x + 10} y={y - 9} fontSize={10} fill={color} fontWeight={600}>{SNAP_LABEL[kind]}</text>}

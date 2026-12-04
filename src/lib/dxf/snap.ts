@@ -3,11 +3,11 @@
 import { TAU, angleOnArc, dist, distPL, mid, nearestOnSeg, polar, sweep, type Pt } from './geom.ts';
 import type { Shape } from './parse.ts';
 
-export type SnapKind = 'end' | 'mid' | 'center' | 'quad' | 'node';
-export const SNAP_LABEL: Record<SnapKind, string> = { end: 'Endpunkt', mid: 'Mitte', center: 'Mittelpunkt', quad: 'Quadrant', node: 'Punkt' };
+export type SnapKind = 'end' | 'mid' | 'center' | 'quad' | 'node' | 'near';
+export const SNAP_LABEL: Record<SnapKind, string> = { end: 'Endpunkt', mid: 'Mitte', center: 'Mittelpunkt', quad: 'Quadrant', node: 'Punkt', near: 'Nächster' };
 export interface SnapPt { p: Pt; kind: SnapKind; shape: number }
 /** bei gleichem Abstand gewinnt der wichtigere Fang (Mittelpunkt vor Endpunkt …) */
-const RANK: Record<SnapKind, number> = { center: 0, end: 1, node: 2, mid: 3, quad: 4 };
+const RANK: Record<SnapKind, number> = { center: 0, end: 1, node: 2, mid: 3, quad: 4, near: 5 };
 
 export function snapPoints(shapes: Shape[]): SnapPt[] {
   const out: SnapPt[] = [];
@@ -78,6 +78,23 @@ export function shapeDistance(s: Shape, p: Pt): number {
     }
     case 'text': return dist(p, s.p);
   }
+}
+/** Nächster Punkt auf der Kontur (Linie, Polylinie, Kreis, Bogen) innerhalb r – Fang „Nächster“, wenn kein Fangpunkt in der Nähe ist */
+export function nearestOnShapes(shapes: Shape[], p: Pt, r: number): SnapPt | null {
+  let best: SnapPt | null = null; let bd = r;
+  const take = (q: Pt, i: number) => { const d = dist(p, q); if (d <= bd) { bd = d; best = { p: q, kind: 'near', shape: i }; } };
+  shapes.forEach((s, i) => {
+    if (s.dim || s.t === 'text') return;
+    if (s.t === 'line') take(nearestOnSeg(p, s.a, s.b), i);
+    else if (s.t === 'poly') {
+      const n = s.closed ? s.pts.length : s.pts.length - 1;
+      for (let k = 0; k < n; k++) take(nearestOnSeg(p, s.pts[k], s.pts[(k + 1) % s.pts.length]), i);
+    } else {
+      const a = Math.atan2(p[1] - s.c[1], p[0] - s.c[0]);
+      if (s.t === 'circle' || angleOnArc(a, s.a0, s.a1)) take(polar(s.c, s.r, a), i);
+    }
+  });
+  return best;
 }
 /** Gerade Kante unter dem Zeiger: Linie oder Polylinien-Abschnitt → [a, b] */
 export function pickEdge(shapes: Shape[], p: Pt, r: number): { a: Pt; b: Pt; shape: number } | null {

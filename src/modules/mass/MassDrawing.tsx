@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LuCircleDot, LuFileCode2, LuImage, LuLayers, LuListPlus, LuTriangleAlert, LuUpload } from 'react-icons/lu';
 import { ImageBalloons, addAllDims, dxfBalloonClick, dxfBalloonOverlay, freeDims } from './MassBalloons';
 import { useScanStage } from './MassScans';
+import { useMeasureStage } from './MassMeasure';
 import type { DxfUnits, MassProtokoll } from '../../types';
 import { actP } from '../../lib/pruefStore';
 import { getFile, putFile } from '../../lib/fileStore';
@@ -97,7 +98,7 @@ export interface DxfStageProps {
   sollColor?: string;
 }
 
-export function Drawing({ p, disabled, canScan, stage, sel, onSel }: { p: MassProtokoll; disabled: boolean; canScan: boolean; stage?: DxfStageProps; sel: string | null; onSel: (id: string) => void }) {
+export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: { p: MassProtokoll; disabled: boolean; canScan: boolean; measuring: boolean; stage?: DxfStageProps; sel: string | null; onSel: (id: string) => void }) {
   const dxf = isDxf(p.file);
   const url = useFileUrl(dxf ? undefined : p.file?.id);
   const { doc, error } = useDxf(dxf ? p.file : null);
@@ -115,6 +116,7 @@ export function Drawing({ p, disabled, canScan, stage, sel, onSel }: { p: MassPr
     </>
   );
   const scan = useScanStage(p, doc, canScan);
+  const meas = useMeasureStage(p, scan.visible, measuring && !scan.busy, sel, onSel);
   const layers = useMemo<ViewLayer[]>(() => (doc ? [{ key: 'soll', doc, color: stage?.sollColor ?? scan.sollColor ?? SOLL_COLOR, hidden }, ...scan.layers, ...(stage?.extra ?? [])] : []), [doc, hidden, stage?.extra, stage?.sollColor, scan.sollColor, scan.layers]);
   const upload = async (f: File) => {
     if (f.size > MAX_FILE) { toast('Datei größer als 25 MB.', 'err'); return; }
@@ -145,17 +147,18 @@ export function Drawing({ p, disabled, canScan, stage, sel, onSel }: { p: MassPr
               <>
                 {doc.warnings.length > 0 && <p className="mb-2 flex items-start gap-1.5 text-[11px] text-amber-800"><LuTriangleAlert className="mt-0.5 shrink-0" />{doc.warnings.join(' · ')}</p>}
                 <DxfViewer layers={layers} fitKey={p.file.id + scan.layers.map((l) => l.key).join(',') + (stage?.extra?.map((l) => l.key).join(',') ?? '')}
-                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning)}{scan.overlay(api)}</>}
-                  onClick={(e, api) => (ballooning ? dxfBalloonClick(p, doc, e.world, api, onSel) : scan.onClick ? scan.onClick(e, api) : stage?.onClick?.(e, api))}
-                  onMove={ballooning ? undefined : scan.onMove ?? stage?.onMove}
-                  cursor={ballooning ? 'crosshair' : scan.cursor ?? stage?.cursor} testId="dxf-view"
+                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning)}{scan.overlay(api)}{meas.overlay(api)}</>}
+                  onClick={(e, api) => (ballooning ? dxfBalloonClick(p, doc, e.world, api, onSel) : scan.onClick ? scan.onClick(e, api) : meas.onClick ? meas.onClick(e, api) : stage?.onClick?.(e, api))}
+                  onMove={ballooning ? undefined : scan.onMove ?? meas.onMove ?? stage?.onMove}
+                  cursor={ballooning || meas.active ? 'crosshair' : scan.cursor ?? stage?.cursor} testId="dxf-view"
                   toolbar={<><LayerPicker doc={doc} hidden={hidden} setHidden={setHidden} />
                     {!doc.units && <label className="flex items-center gap-1.5 text-xs text-amber-900">Einheit der Datei
                       <select className="rounded-lg border border-amber-300 bg-amber-50 px-1.5 py-1 text-xs" value={p.file.units ?? 'mm'} disabled={disabled} data-testid="dxf-units"
                         onChange={(e) => p.file && actP.updateProtocol(p.id, { file: { ...p.file, units: e.target.value as DxfUnits } }, `Einheit der Zeichnung: ${UNIT_LABEL[e.target.value as DxfUnits]}`)}>
                         {(Object.keys(UNIT_LABEL) as DxfUnits[]).map((u) => <option key={u} value={u}>{UNIT_LABEL[u]}</option>)}
                       </select></label>}
-                    {balloonTools}{scan.tools}{stage?.tools}</>} />
+                    {balloonTools}{scan.tools}{meas.tools}{stage?.tools}</>} />
+                {meas.panel}
                 {scan.panel}
               </>
             )

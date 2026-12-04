@@ -185,3 +185,38 @@ test('Ballons: Bemaßungen der Demo-Zeichnung → Maßzeilen', async () => {
   assert.equal(dimAt(doc.dims, [doc.dims[5].at[0] + 0.5, doc.dims[5].at[1]], 2)?.h, doc.dims[5].h);
   assert.equal(dimAt(doc.dims, [500, 500], 2), null);
 });
+
+test('Messen auf den Demo-Scans: Ø, Abstand, Punkt–Kante, Winkel gegen die eingebauten Abweichungen', async () => {
+  const { measureAngle, measureCircle, measureCircle3, measureDist, measurePerp, toIstMeta } = await import('./measure.ts');
+  for (const i of [0, 1] as const) {
+    const ist = parseDxf(demoScanDxf(i)); const dev = SCAN_DEV[i]; const pose = SCAN_POSE[i];
+    const at = (x: number, y: number) => apply(pose, [x, y]);
+    const h3 = pickCircle(ist.shapes, polar(at(40, 32), dev.d3 / 2, 0.3), 0.3)!;
+    near(measureCircle('dia', h3.c, h3.r, 'kreis').value, dev.d3, 1e-4, `Ø Bohrung 3, Scan ${i + 1}`);
+    const idx = new SnapIndex(snapPoints(ist.shapes), 1);
+    const c1 = idx.nearest(at(15.3, 15.2), 1)!, c2 = idx.nearest(at(15 + dev.holeDist + 0.2, 14.8), 1)!;
+    near(measureDist(c1.p, c2.p, [c1.kind, c2.kind]).value, dev.holeDist, 1e-4, 'Lochabstand über Mittelpunkt-Fang');
+    const left = pickEdge(ist.shapes, at(0, 25), 0.5)!, right = pickEdge(ist.shapes, at(dev.length, 25), 0.5)!;
+    near(measurePerp(right.a, left.a, left.b).value, dev.length, 1e-4, 'Gesamtlänge Punkt–Kante');
+    const top = pickEdge(ist.shapes, at(30, dev.width), 0.5)!;
+    const ch = pickEdge(ist.shapes, at(dev.length - dev.chamfer / 2, dev.width - dev.chamfer / 2), 0.5)!;
+    const a = measureAngle(top.a, top.b, ch.a, ch.b);
+    near(a.value, 45, 1e-3, 'Fasenwinkel'); near(measureAngle(top.a, top.b, ch.a, ch.b, true).value, 135, 1e-3);
+    const k = measureCircle3('rad', polar(h3.c, h3.r, 0.1), polar(h3.c, h3.r, 2), polar(h3.c, h3.r, 4))!;
+    near(k.value, dev.d3 / 2, 1e-4, 'Radius aus 3 Punkten');
+    const meta = toIstMeta(a, '00000000-0000-4000-8000-000000000001');
+    assert.equal(meta.value, a.value); assert.equal(meta.pts.length, 4); assert.ok(meta.snaps.length <= 8);
+  }
+});
+
+test('Fang „Nächster“: Punkt neben der Kante landet genau auf der Kontur', async () => {
+  const { nearestOnShapes } = await import('./snap.ts');
+  const ist = parseDxf(demoScanDxf(0)); const pose = SCAN_POSE[0];
+  const onTop = apply(pose, [30, SCAN_DEV[0].width]);
+  const sp = nearestOnShapes(ist.shapes, [onTop[0] + 0.3, onTop[1] + 0.4], 2)!;
+  assert.equal(sp.kind, 'near');
+  const bottom = pickEdge(ist.shapes, apply(pose, [30, 0]), 0.5)!;
+  near(distPL(sp.p, bottom.a, bottom.b), SCAN_DEV[0].width, 1e-4, 'Breite über Nächster-Fang');
+  const h3 = apply(pose, [40, 32]);
+  near(dist(nearestOnShapes(ist.shapes, [h3[0] + 6.5, h3[1]], 1)!.p, h3), SCAN_DEV[0].d3 / 2, 1e-4, 'auf dem Kreis');
+});

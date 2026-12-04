@@ -1,7 +1,7 @@
 import { AI_LABEL, aiMode } from '../lib/aiBackend';
 import { useEffect, useMemo, useState } from 'react';
 import { LuBookOpen, LuCheck, LuFileCheck, LuFileSpreadsheet, LuImage, LuListOrdered, LuLoader, LuPlus, LuRefreshCw, LuRotateCcw, LuRuler, LuScale, LuShieldCheck, LuSparkles, LuTrash2, LuTriangleAlert, LuX } from 'react-icons/lu';
-import { DIMKIND_LABEL, type DimKind, type MassProtokoll, type MassRow, type NormTable } from '../types';
+import { DIMKIND_LABEL, MASS_TOOL_LABEL, type DimKind, type MassProtokoll, type MassRow, type NormTable } from '../types';
 import { getState, useStore } from '../lib/store';
 import { actP, protocolHash } from '../lib/pruefStore';
 import { pruefenCloud } from '../lib/cloudWrite';
@@ -157,7 +157,7 @@ function Editor({ id }: { id: string }) {
         </div>
       </Card>
 
-      <Drawing p={p} disabled={!vorgabe} canScan={canEdit && !sealed} sel={sel} onSel={setSel} />
+      <Drawing p={p} disabled={!vorgabe} canScan={canEdit && !sealed} measuring={canEdit && p.status === 'in_arbeit'} sel={sel} onSel={setSel} />
 
       <Card title={<>Prüfmaße <span className="ml-1 text-xs font-normal text-slate-500">{sm.total} Maße · {sm.measured} gemessen</span></>} icon={<LuListOrdered />}
         right={<div className="no-print flex flex-wrap gap-1.5">
@@ -251,7 +251,8 @@ function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll
                 <td className="pr-1 text-right"><Num label={`Tol minus ${r.nr}`} value={r.minus} onCommit={(v) => up(r, { minus: v })} disabled={!vorgabe} /></td>
                 <td className="max-w-[150px] pr-1"><SourceBadge r={r} />{r.tolSource !== 'zeichnung' && <div className={cx('mt-0.5 text-[10px] leading-tight', r.tolSource ? 'text-slate-500' : 'text-red-600')}>{r.normRef}</div>}
                   {vorgabe && r.tolSource === 'manuell' && <button type="button" className="text-[10px] font-semibold text-brand-700 underline" onClick={() => up(r, { tolSource: '' })}>aus Norm</button>}</td>
-                <td className="pr-1 text-right"><Num label={`IST ${r.nr}`} value={r.ist} onCommit={(v) => up(r, { ist: v })} disabled={!messung} className={messung ? 'border-brand-300 bg-brand-50/40' : ''} /></td>
+                <td className="pr-1 text-right"><Num label={`IST ${r.nr}`} value={r.ist} onCommit={(v) => up(r, { ist: v })} disabled={!messung} className={messung ? 'border-brand-300 bg-brand-50/40' : ''} />
+                  {r.istMeta && <div className="mt-0.5 text-[10px] font-semibold text-violet-700" data-ist-meta={r.nr} title={`Gemessen auf Ist-Scan: ${MASS_TOOL_LABEL[r.istMeta.tool]}, ${r.istMeta.pts.length} Punkte`}>aus Scan · {MASS_TOOL_LABEL[r.istMeta.tool]}</div>}</td>
                 <td className="pr-1 text-right font-mono text-[13px]">{ev.dev != null ? (ev.dev > 0 ? '+' : '') + fmtNum(ev.dev) : ''}</td>
                 <td className="pr-1">{ev.verdict && <span data-verdict={ev.verdict} className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold', ev.verdict === 'CONFORM' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-600 text-white')}>{ev.verdict}</span>}{ev.over != null && <div className="mt-0.5 font-mono text-[10px] text-red-700">{ev.over > 0 ? '+' : ''}{fmtNum(ev.over)} über Tol.</div>}</td>
                 <td className="pr-1"><Txt label={`Messmittel ${r.nr}`} value={r.gauge} onCommit={(v) => up(r, { gauge: v })} disabled={!messung} className="w-32" /></td>
