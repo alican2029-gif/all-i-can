@@ -6,7 +6,8 @@ import type { MassBalloon, MassProtokoll, MassRow } from '../../types';
 import type { ViewApi } from '../../components/DxfViewer';
 import type { Pt } from '../../lib/dxf/geom';
 import type { DxfDim, DxfDoc } from '../../lib/dxf/parse';
-import { balloonFor, dimAt, dimToRow } from '../../lib/dxf/balloon';
+import { balloonFor, dimAt, dimToRow, type DimRow } from '../../lib/dxf/balloon';
+import { groupAt, isDimText, pdfDimRow, pdfHandle, type PdfTextGroup } from '../../lib/pdf/text';
 import { actP } from '../../lib/pruefStore';
 import { toast } from '../../lib/toast';
 import { cx } from '../../lib/util';
@@ -78,23 +79,63 @@ export function BalloonMark({ nr, tip: tip0, c: c0, active, draft, onPick, onDra
 
 const isDraft = (r: MassRow) => r.ai && !r.confirmed;
 
+/** Ballon einer Zeile in der Ansicht (DXF/PDF: Weltkoordinaten), mit Ziehen wenn bearbeitbar */
+function markFor(api: ViewApi, p: MassProtokoll, r: MassRow, sel: string | null, onSel: (id: string) => void, editable: boolean) {
+  const b = r.balloon!;
+  const onDrag = editable ? (part: BalloonPart, to: Pt) => {
+    const w = api.toWorld(to);
+    const nb: MassBalloon = part === 'c' ? { ...b, lx: round(w[0]), ly: round(w[1]) } : { ...b, x: round(w[0]), y: round(w[1]), lx: b.lx ?? b.x, ly: b.ly ?? b.y };
+    actP.setBalloon(p.id, r.id, nb);
+  } : undefined;
+  return <BalloonMark key={r.id} nr={r.nr} tip={api.toScreen([b.x, b.y])} c={api.toScreen([b.lx ?? b.x, b.ly ?? b.y])} active={sel === r.id} draft={isDraft(r)} onPick={() => onSel(r.id)} onDrag={onDrag} testId={`balloon-${r.nr}`} />;
+}
+
 /** SVG-Ebene: Ballons der Zeilen und (im Ballon-Modus) noch freie Bemaßungen */
 export function dxfBalloonOverlay(api: ViewApi, p: MassProtokoll, doc: DxfDoc, sel: string | null, onSel: (id: string) => void, mode: boolean, editable = false): ReactNode {
   const used = new Set(p.rows.map((r) => r.balloon?.handle).filter(Boolean));
   return (
     <g>
       {mode && doc.dims.filter((d) => !used.has(d.h)).map((d) => { const s = api.toScreen(d.at); return <circle key={d.h} cx={s[0]} cy={s[1]} r={15} fill="#0ea5e9" fillOpacity={0.08} stroke="#0284c7" strokeDasharray="4 3" strokeWidth={1.2} data-free-dim={d.h} />; })}
-      {p.rows.filter((r) => r.balloon?.src === 'dxf').map((r) => {
-        const b = r.balloon!;
-        const onDrag = editable ? (part: BalloonPart, to: Pt) => {
-          const w = api.toWorld(to);
-          const nb: MassBalloon = part === 'c' ? { ...b, lx: round(w[0]), ly: round(w[1]) } : { ...b, x: round(w[0]), y: round(w[1]), lx: b.lx ?? b.x, ly: b.ly ?? b.y };
-          actP.setBalloon(p.id, r.id, nb);
-        } : undefined;
-        return <BalloonMark key={r.id} nr={r.nr} tip={api.toScreen([b.x, b.y])} c={api.toScreen([b.lx ?? b.x, b.ly ?? b.y])} active={sel === r.id} draft={isDraft(r)} onPick={() => onSel(r.id)} onDrag={onDrag} testId={`balloon-${r.nr}`} />;
-      })}
+      {p.rows.filter((r) => r.balloon?.src === 'dxf').map((r) => markFor(api, p, r, sel, onSel, editable))}
     </g>
   );
+}
+
+// ---------- PDF (AP 2i): Welt = PDF-Punkte der Seite ----------
+const pdfUsed = (p: MassProtokoll) => new Set(p.rows.map((r) => r.balloon?.handle).filter(Boolean));
+/** Maßtexte der Seite, die noch keinen Ballon haben */
+export const freePdfDims = (p: MassProtokoll, page: number, groups: PdfTextGroup[]) => { const used = pdfUsed(p); return groups.filter((g) => isDimText(g.text) && !used.has(pdfHandle(page, g))); };
+export function pdfBalloonOverlay(api: ViewApi, p: MassProtokoll, page: number, groups: PdfTextGroup[], sel: string | null, onSel: (id: string) => void, mode: boolean, editable = false): ReactNode {
+  return (
+    <g>
+      {mode && freePdfDims(p, page, groups).map((g) => <polygon key={g.id} points={g.corners.map((c) => api.toScreen(c).join(',')).join(' ')} fill="#0ea5e9" fillOpacity={0.1} stroke="#0284c7" strokeDasharray="4 3" strokeWidth={1.2} data-free-dim={g.id} />)}
+      {p.rows.filter((r) => r.balloon?.src === 'pdf' && (r.balloon.page ?? 1) === page).map((r) => markFor(api, p, r, sel, onSel, editable))}
+    </g>
+  );
+}
+const pdfBalloon = (at: Pt, page: number, diag: number, handle?: string): MassBalloon => {
+  const k = Math.max(diag * 0.03, 6);
+  return { x: round(at[0]), y: round(at[1]), lx: round(at[0] + k), ly: round(at[1] + k), src: 'pdf', page, ...(handle ? { handle } : {}) };
+};
+/** Klick im Ballon-Modus auf der PDF-Seite: Maßtext → Zeile mit SOLL/Toleranz, anderer Text → Merkmal, freie Stelle → leere Zeile */
+export function pdfBalloonClick(p: MassProtokoll, page: number, groups: PdfTextGroup[], diag: number, world: Pt, api: ViewApi, onSel: (id: string) => void) {
+  const g = groupAt(groups, world, api.px(10));
+  if (g) {
+    const h = pdfHandle(page, g);
+    const have = p.rows.find((r) => r.balloon?.handle === h);
+    if (have) { onSel(have.id); toast(`Text hat schon Ballon ${have.nr}.`); return; }
+    const row: Partial<MassRow> = isDimText(g.text) ? rowFromDimRow(pdfDimRow(g.text)) : { feature: g.text.slice(0, 200) };
+    const [r] = actP.addBalloonRows(p.id, [{ row, balloon: pdfBalloon(g.at, page, diag, h) }]);
+    if (r) { onSel(r.id); if (!isDimText(g.text)) toast(`Ballon ${r.nr} gesetzt – „${g.text.slice(0, 30)}“ ist kein Maß, SOLL in der Tabelle eintragen.`); }
+    return;
+  }
+  const [r] = actP.addBalloonRows(p.id, [{ row: { feature: '' }, balloon: pdfBalloon(world, page, diag) }]);
+  if (r) { onSel(r.id); toast(`Ballon ${r.nr} gesetzt – Merkmal und SOLL in der Tabelle eintragen.`); }
+}
+export function addAllPdfDims(p: MassProtokoll, page: number, groups: PdfTextGroup[], diag: number) {
+  const list = freePdfDims(p, page, groups);
+  const add = actP.addBalloonRows(p.id, list.map((g) => ({ row: rowFromDimRow(pdfDimRow(g.text)), balloon: pdfBalloon(g.at, page, diag, pdfHandle(page, g)) })), true);
+  toast(`${add.length} Maßtexte von Seite ${page} als Entwurf eingefügt – jede Zeile mit der Zeichnung vergleichen und übernehmen (Schriftfeld-Zahlen löschen).`);
 }
 
 const diagOf = (doc: DxfDoc) => Math.hypot(doc.box.max[0] - doc.box.min[0], doc.box.max[1] - doc.box.min[1]);
@@ -120,8 +161,8 @@ export function addAllDims(p: MassProtokoll, doc: DxfDoc) {
   const add = actP.addBalloonRows(p.id, list.map((d) => ({ row: rowFromDim(d), balloon: balloonFor(d, diagOf(doc)) })), true);
   toast(`${add.length} Bemaßungen als Entwurf eingefügt – jede Zeile mit der Zeichnung vergleichen und übernehmen.`);
 }
-function rowFromDim(d: DxfDim): Partial<MassRow> {
-  const r = dimToRow(d);
+const rowFromDim = (d: DxfDim): Partial<MassRow> => rowFromDimRow(dimToRow(d));
+function rowFromDimRow(r: DimRow): Partial<MassRow> {
   return { feature: r.feature, kind: r.kind, nominal: r.nominal, fit: r.fit, leg: r.leg, ...(r.fromDrawing ? { plus: r.plus, minus: r.minus } : {}), remark: '' };
 }
 const round = (v: number) => Math.round(v * 1e4) / 1e4;

@@ -316,7 +316,7 @@ export function pruefAuditEntry(r: AuditTrailRow, look: PruefLookup): AuditEntry
       const pid = ln?.protocolId ?? String(nw('protocol_id') ?? '');
       const nr = ln?.nr ?? Number(nw('nr') ?? 0);
       const e = { ...base, entityType: 'mass' as const, entityId: pid, ref: look.protocolNr(pid) || 'Maßprotokoll' };
-      if (isNew) return { ...e, text: `Maß Nr. ${nr} ${nw('ai') && !nw('confirmed') ? ((nw('balloon') as MassBalloon | null)?.handle ? 'als ENTWURF aus DXF-Bemaßung eingefügt' : 'als KI-ENTWURF eingefügt') : 'hinzugefügt'}${nw('feature') ? `: ${show(nw('feature'))}` : ''}${nw('balloon') ? ' (mit Ballon)' : ''}` };
+      if (isNew) return { ...e, text: `Maß Nr. ${nr} ${nw('ai') && !nw('confirmed') ? ((nw('balloon') as MassBalloon | null)?.handle ? `als ENTWURF aus ${(nw('balloon') as MassBalloon).src === 'pdf' ? 'PDF-Text' : 'DXF-Bemaßung'} eingefügt` : 'als KI-ENTWURF eingefügt') : 'hinzugefügt'}${nw('feature') ? `: ${show(nw('feature'))}` : ''}${nw('balloon') ? ' (mit Ballon)' : ''}` };
       if (has('removed') && nw('removed')) return { ...e, text: `Maß Nr. ${nr} ${show(ln?.feature || '–')} entfernt` };
       if (has('confirmed') && nw('confirmed') && Object.keys(ch).length === 1) return { ...e, text: `KI-Vorschlag geprüft und übernommen: Maß Nr. ${nr}` };
       const parts = fields(ch, LINE_LABEL);

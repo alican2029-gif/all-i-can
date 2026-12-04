@@ -588,8 +588,9 @@ export interface MassRow {
   /** Messweg des übernommenen IST-Werts (AP 2); gilt nur, solange ist === istMeta.value */
   istMeta?: MassIstMeta;
 }
-/** Ballon: src 'dxf' = Zeichnungskoordinaten in mm, 'bild' = Anteil 0..1 der Bildbreite/-höhe; lx/ly = Lage des Kreises, x/y = Spitze am Maß */
-export interface MassBalloon { x: number; y: number; lx?: number; ly?: number; src: 'dxf' | 'bild'; handle?: string }
+/** Ballon: src 'dxf' = Zeichnungskoordinaten in mm, 'bild' = Anteil 0..1 der Bildbreite/-höhe, 'pdf' = PDF-Punkte auf Seite page (y nach oben);
+ *  lx/ly = Lage des Kreises, x/y = Spitze am Maß; handle = DXF-Bemaßung bzw. PDF-Text („pdf:<Seite>:<Index>“) */
+export interface MassBalloon { x: number; y: number; lx?: number; ly?: number; src: 'dxf' | 'bild' | 'pdf'; page?: number; handle?: string }
 export type MassTool = 'dist' | 'perp' | 'dia' | 'rad' | 'angle';
 export const MASS_TOOL_LABEL: Record<MassTool, string> = { dist: 'Abstand Punkt–Punkt', perp: 'Abstand Punkt–Linie', dia: 'Durchmesser', rad: 'Radius', angle: 'Winkel' };
 /** pts in Koordinaten des Ist-Scans (mm, vor der Ausrichtung) */

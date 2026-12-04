@@ -7,3 +7,7 @@ start.log
 .env
 .env.*
 !.env.example
+
+# Laufzeit-Dateien der Bibliotheken (scripts/copy-vendor.mjs)
+public/vendor
+.vendor-defekt

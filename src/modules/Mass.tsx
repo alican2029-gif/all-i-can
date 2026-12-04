@@ -243,7 +243,7 @@ function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll
                     {r.kind === 'winkel' && <span className="flex items-center gap-0.5 text-[11px] text-slate-500">Schenkel <Num label={`Schenkel ${r.nr}`} value={r.leg} onCommit={(v) => up(r, { leg: v })} disabled={!vorgabe} className="!w-12 !py-0.5" /></span>}
                   </div>
                   {draft && (r.balloon?.handle
-                    ? <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">Vorschlag aus DXF-Bemaßung (ungeprüft)</div>
+                    ? <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">{r.balloon.src === 'pdf' ? `Vorschlag aus PDF-Text, Seite ${r.balloon.page ?? 1} (ungeprüft)` : 'Vorschlag aus DXF-Bemaßung (ungeprüft)'}</div>
                     : <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">KI-Vorschlag (ungeprüft){r.confidence != null && ` · Sicherheit ${Math.round(r.confidence * 100)} %`}</div>)}
                 </td>
                 <td className="pr-1 text-right"><Num label={`SOLL ${r.nr}`} value={r.nominal} onCommit={(v) => up(r, { nominal: v })} disabled={!vorgabe} /></td>

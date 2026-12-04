@@ -1,10 +1,12 @@
 'use client';
 // Maßprotokoll · Karte „Zeichnung“ (AP 2): PDF/Bild wie bisher, DXF mit eigener Ansicht (Zoom, Verschieben, Ebenen, Vollbild).
 import { useEffect, useMemo, useState } from 'react';
-import { LuCircleDot, LuFileCode2, LuImage, LuLayers, LuListPlus, LuTriangleAlert, LuUpload } from 'react-icons/lu';
+import { LuCircleDot, LuFileCode2, LuFileText, LuImage, LuLayers, LuListPlus, LuTriangleAlert, LuUpload } from 'react-icons/lu';
 import { ImageBalloons, addAllDims, dxfBalloonClick, dxfBalloonOverlay, freeDims } from './MassBalloons';
 import { useScanStage } from './MassScans';
 import { useMeasureStage } from './MassMeasure';
+import { PdfDrawing } from './MassPdf';
+import { isPdf, openPdf } from '../../lib/pdf/pdf';
 import type { DxfUnits, MassProtokoll } from '../../types';
 import { actP } from '../../lib/pruefStore';
 import { getFile, putFile } from '../../lib/fileStore';
@@ -13,6 +15,7 @@ import { DEMO_NAME, demoDrawingSvg } from '../../lib/drawingAi';
 import { DXF_MIME, inspectDxf, isDxf, loadDxf } from '../../lib/dxf/load';
 import { UNIT_LABEL, type DxfDoc } from '../../lib/dxf/parse';
 import { DEMO_SOLL_NAME, demoSollDxf } from '../../lib/dxf/demo';
+import { DEMO_PDF_NAME, demoPdf } from '../../lib/pdf/demo';
 import { uid } from '../../lib/util';
 import { toast } from '../../lib/toast';
 import { Btn, Card } from '../../components/ui';
@@ -58,6 +61,10 @@ export async function storeFile(p: MassProtokoll, blob: Blob, name: string) {
     if (!doc.shapes.length) throw new Error('Die DXF-Datei enthält keine darstellbare Geometrie.');
     units = doc.units ?? 'mm';
   }
+  if (!dxf && (blob.type === 'application/pdf' || /\.pdf$/i.test(name))) {
+    const f = await openPdf(new Uint8Array(await blob.arrayBuffer()));   // wirft bei unlesbarer/geschützter Datei
+    void f.doc.loadingTask.destroy();
+  }
   const typed = dxf && blob.type !== DXF_MIME ? new Blob([blob], { type: DXF_MIME }) : blob;
   const id = uid();
   const sha256 = await fileSha256(typed);
@@ -67,6 +74,7 @@ export async function storeFile(p: MassProtokoll, blob: Blob, name: string) {
 }
 export const loadDemo = (p: MassProtokoll) => storeFile(p, new Blob([demoDrawingSvg()], { type: 'image/svg+xml' }), DEMO_NAME);
 export const loadDemoDxf = (p: MassProtokoll) => storeFile(p, new Blob([demoSollDxf()], { type: DXF_MIME }), DEMO_SOLL_NAME);
+export const loadDemoPdf = (p: MassProtokoll) => storeFile(p, new Blob([demoPdf() as BlobPart], { type: 'application/pdf' }), DEMO_PDF_NAME);
 
 /** Ebenen der Datei ein-/ausblenden */
 function LayerPicker({ doc, hidden, setHidden }: { doc: DxfDoc; hidden: Set<string>; setHidden: (s: Set<string>) => void }) {
@@ -100,7 +108,8 @@ export interface DxfStageProps {
 
 export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: { p: MassProtokoll; disabled: boolean; canScan: boolean; measuring: boolean; stage?: DxfStageProps; sel: string | null; onSel: (id: string) => void }) {
   const dxf = isDxf(p.file);
-  const url = useFileUrl(dxf ? undefined : p.file?.id);
+  const pdf = !dxf && isPdf(p.file);
+  const url = useFileUrl(dxf || pdf ? undefined : p.file?.id);
   const { doc, error } = useDxf(dxf ? p.file : null);
   const [open, setOpen] = useState(true);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -112,7 +121,7 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
     <>
       <Btn small variant={ballooning ? 'primary' : 'ghost'} icon={<LuCircleDot />} onClick={() => setBalloonMode(!balloonMode)} aria-pressed={ballooning} data-testid="balloon-mode">{ballooning ? 'Ballon setzen: an' : 'Ballon setzen'}</Btn>
       {doc && free.length > 0 && <Btn small variant="ghost" icon={<LuListPlus />} onClick={() => addAllDims(p, doc)} data-testid="all-dims">Alle Bemaßungen übernehmen ({free.length})</Btn>}
-      {ballooning ? <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>
+      {ballooning ? <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : pdf ? 'Maßtext (blau umrandet), anderen Text oder freie Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>
         : p.rows.some((r) => r.balloon) && <span className="text-[11px] text-slate-500">Ballon ziehen = verschieben · ausgewählten Ballon: Spitze ziehen</span>}
     </>
   );
@@ -136,10 +145,11 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
           </label>
           <Btn variant="ghost" icon={<LuFileCode2 />} onClick={() => void loadDemoDxf(p)} data-testid="demo-dxf">Demo-DXF laden</Btn>
+          <Btn variant="ghost" icon={<LuFileText />} onClick={() => void loadDemoPdf(p).catch((e: Error) => toast(e.message, 'err'))} data-testid="demo-pdf">Demo-PDF laden</Btn>
           <Btn variant="ghost" icon={<LuImage />} onClick={() => void loadDemo(p)} data-testid="demo-drawing">Demo-Bild laden</Btn>
         </div>
       )}
-      {!p.file ? <p className="text-sm text-slate-500">Keine Zeichnung hinterlegt. DXF aus dem CAD zeigt Maße und Bemaßungen zum Anklicken; PDF und Bilder werden angezeigt.</p> : (
+      {!p.file ? <p className="text-sm text-slate-500">Keine Zeichnung hinterlegt. DXF aus dem CAD und PDF-Zeichnungen zeigen Maße zum Anklicken; auf Bildern Ballons an beliebiger Stelle.</p> : (
         <>
           <p className="mb-2 text-xs text-slate-600"><b>{p.file.name}</b> · {Math.round(p.file.size / 1024)} KB{p.file.sha256 && <> · SHA-256 <span className="font-mono">{p.file.sha256.slice(0, 12)}…</span></>}
             {doc && <> · {doc.shapes.length.toLocaleString('de-AT')} Elemente · {doc.dims.length} Bemaßungen · Einheit {UNIT_LABEL[(p.file.units ?? doc.units ?? 'mm') as DxfUnits]}</>}</p>
@@ -163,9 +173,8 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
                 {scan.panel}
               </>
             )
-          ) : url ? (p.file.mime === 'application/pdf'
-            ? <iframe title="Zeichnung" src={url} className="h-[520px] w-full rounded-2xl border border-slate-200" />
-            : <>{balloonTools && <div className="no-print mb-2 flex flex-wrap items-center gap-2">{balloonTools}</div>}<ImageBalloons url={url} p={p} sel={sel} onSel={onSel} mode={ballooning} alt="Zeichnung" editable={!disabled} /></>)
+          ) : pdf ? <PdfDrawing p={p} disabled={disabled} sel={sel} onSel={onSel} ballooning={ballooning} balloonTools={balloonTools} />
+          : url ? (<>{balloonTools && <div className="no-print mb-2 flex flex-wrap items-center gap-2">{balloonTools}</div>}<ImageBalloons url={url} p={p} sel={sel} onSel={onSel} mode={ballooning} alt="Zeichnung" editable={!disabled} /></>)
             : <p className="text-xs text-slate-500">Datei wird geladen …</p>)}
         </>
       )}

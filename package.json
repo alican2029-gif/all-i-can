@@ -8,7 +8,11 @@
     "start": "next start -p 3001",
     "handy": "next build && next start -p 3001 -H 0.0.0.0",
     "dev:handy": "next dev -p 3001 -H 0.0.0.0",
-    "test:logic": "node --test \"src/lib/**/*.test.ts\""
+    "test:logic": "node --test \"src/lib/**/*.test.ts\"",
+    "vendor": "node scripts/copy-vendor.mjs",
+    "predev": "node scripts/copy-vendor.mjs",
+    "prebuild": "node scripts/copy-vendor.mjs",
+    "prestart": "node scripts/copy-vendor.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2",

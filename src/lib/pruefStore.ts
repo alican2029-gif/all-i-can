@@ -265,7 +265,7 @@ export const actP = {
     });
     const one = add.length === 1 ? add[0] : null;
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: [...y.rows, ...add] })) }),
-      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (one ? `Ballon ${one.nr} gesetzt – Maß Nr. ${one.nr}${one.feature ? ` „${clip(one.feature, 30)}“` : ''}${one.nominal != null ? `, SOLL ${fmtNum(one.nominal)}` : ''}${one.balloon?.handle ? ' aus DXF-Bemaßung' : ''}` : `${add.length} Bemaßungen aus der DXF als ${draft ? 'ENTWURF' : 'Maße'} mit Ballon eingefügt (Nr. ${add[0].nr}–${add[add.length - 1].nr})${draft ? ' – noch nicht übernommen' : ''}`) });
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (one ? `Ballon ${one.nr} gesetzt – Maß Nr. ${one.nr}${one.feature ? ` „${clip(one.feature, 30)}“` : ''}${one.nominal != null ? `, SOLL ${fmtNum(one.nominal)}` : ''}${one.balloon?.handle ? (one.balloon.src === 'pdf' ? ` aus PDF-Text (Seite ${one.balloon.page ?? 1})` : ' aus DXF-Bemaßung') : one.balloon?.src === 'pdf' ? ` auf PDF-Seite ${one.balloon.page ?? 1}` : ''}` : `${add.length} ${add[0].balloon?.src === 'pdf' ? `Maßtexte aus der PDF (Seite ${add[0].balloon.page ?? 1})` : 'Bemaßungen aus der DXF'} als ${draft ? 'ENTWURF' : 'Maße'} mit Ballon eingefügt (Nr. ${add[0].nr}–${add[add.length - 1].nr})${draft ? ' – noch nicht übernommen' : ''}`) });
     return add;
   },
   // ---------- Ist-Scans (AP 2e) ----------

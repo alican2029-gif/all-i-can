@@ -47,6 +47,14 @@ interface Props {
   toolbar?: ReactNode;
   className?: string;
   testId?: string;
+  /** Hintergrund unter den Ebenen (z. B. PDF-Seite): V = Welt → Gerätepixel */
+  under?: (ctx: CanvasRenderingContext2D, V: Mat) => void;
+  /** zusätzlicher Bereich zum Einpassen (z. B. Seitenrahmen) */
+  extraBox?: Box;
+  /** meldet jede Änderung des Blicks (z. B. für die Auflösung der PDF-Seite) */
+  onView?: (v: View, dpr: number) => void;
+  /** Welteinheit: mm (DXF) oder PDF-Punkte (Maßstab dann als mm auf dem Papier) */
+  unit?: 'mm' | 'pt';
 }
 
 /** Path2D je DXF-Ebene (einmal je Datei), Texte gesondert */
@@ -77,7 +85,7 @@ function build(doc: DxfDoc): Built {
 
 export const layerBox = (l: ViewLayer): Box => boxTransform(l.doc.box, l.m ?? IDENT);
 
-export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 520, cursor, toolbar, className, testId }: Props) {
+export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 520, cursor, toolbar, className, testId, under, extraBox, onView, unit = 'mm' }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, h: height });
@@ -93,7 +101,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
     return () => ro.disconnect();
   }, [full]);
 
-  const box = useMemo(() => layers.reduce<Box>((b, l) => boxUnion(b, layerBox(l)), emptyBox()), [layers]);
+  const box = useMemo(() => layers.reduce<Box>((b, l) => boxUnion(b, layerBox(l)), extraBox ? boxUnion(emptyBox(), extraBox) : emptyBox()), [layers, extraBox]);
   const fit = useCallback(() => {
     if (!boxOk(box) || !size.w || !size.h) return;
     const w = Math.max(box.max[0] - box.min[0], 1e-6), h = Math.max(box.max[1] - box.min[1], 1e-6);
@@ -123,6 +131,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, c.width, c.height);
       const V: Mat = [view.s * dpr, 0, 0, -view.s * dpr, view.tx * dpr, view.ty * dpr];
+      if (under) { ctx.save(); under(ctx, V); ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0); }
       for (const l of layers) {
         const b = build(l.doc);
         const M = mul(V, l.m ?? IDENT);
@@ -153,7 +162,8 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
       }
     });
     return () => cancelAnimationFrame(raf);
-  }, [layers, view, size]);
+  }, [layers, view, size, under]);
+  useEffect(() => { onView?.(view, Math.min(3, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)); }, [view, onView]);
 
   // Zeigen, Ziehen, Pinch
   const ptrs = useRef(new Map<number, Pt>());
@@ -234,7 +244,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
           <button type="button" className={btn} aria-label="Einpassen" data-testid="dxf-fit" onClick={fit}><LuExpand /></button>
           <button type="button" className={btn} aria-label={full ? 'Vollbild beenden' : 'Vollbild'} data-testid="dxf-full" onClick={() => setFull(!full)}>{full ? <LuMinimize2 /> : <LuMaximize2 />}</button>
         </div>
-        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/85 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">{scaleBar(view.s)}</div>
+        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/85 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">{scaleBar(unit === 'pt' ? (view.s * 72) / 25.4 : view.s)}{unit === 'pt' ? ' (Papier)' : ''}</div>
       </div>
     </div>
   );
