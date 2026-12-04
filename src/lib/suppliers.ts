@@ -85,7 +85,8 @@ export function openSupplierTexts(s: AS = st()): OpenText[] {
     m.set(k, e);
   }
   const act = suppliersOf(s).filter((x) => x.active);
-  return [...m.values()].map((e) => ({ ...e, suggestion: supplierOfText(e.text, s)?.active ? supplierOfText(e.text, s) : act.find((x) => {
+  // Nur versiegelte Einträge, die schon über Name/Alias erkannt werden, sind erledigt (zählen über den Alias)
+  return [...m.values()].filter((e) => e.open > 0 || !supplierOfText(e.text, s)).map((e) => ({ ...e, suggestion: supplierOfText(e.text, s)?.active ? supplierOfText(e.text, s) : act.find((x) => {
     const n = supplierNorm(x.name); return n.length >= 4 && (n.includes(e.key) || e.key.includes(n));
   }) })).sort((a, b) => b.total - a.total || a.text.localeCompare(b.text, 'de'));
 }

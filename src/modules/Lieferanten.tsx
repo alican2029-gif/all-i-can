@@ -165,7 +165,7 @@ function AssignCard({ s, edit }: { s: AppState; edit: boolean }) {
   const act = (s.suppliers ?? []).filter((x) => x.active).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const opts = act.map((x) => ({ value: x.id, label: supplierLabel(x) }));
   const [pick, setPick] = useState<Record<string, string>>({});
-  const [from, setFrom] = useState(''); const [into, setInto] = useState('');
+  const [from, setFrom] = useState(''); const [into, setInto] = useState(''); const [ask, setAsk] = useState(false);
   const fromS = act.find((x) => x.id === from);
   return (
     <div className="space-y-4">
@@ -194,11 +194,19 @@ function AssignCard({ s, edit }: { s: AppState; edit: boolean }) {
       <Card title="Doppelte Lieferanten zusammenführen" icon={<LuCombine />}>
         <p className="text-xs text-slate-600">Der erste Lieferant wird deaktiviert; sein Name und seine Aliase wandern zum zweiten, alle offenen Verweise werden umgehängt. Nicht umkehrbar über diesen Knopf – der Audit-Trail hält alles fest.</p>
         <div className="mt-2 grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
-          <SelectField label="Doppelt angelegt (wird deaktiviert)" value={from} options={opts} onChange={setFrom} disabled={!edit} />
-          <SelectField label="Zusammenführen in" value={into} options={opts.filter((o) => o.value !== from)} onChange={setInto} disabled={!edit} />
-          <Btn icon={<LuCombine />} disabled={!edit || !from || !into || from === into} data-testid="sup-merge"
-            onClick={() => { if (fromS && window.confirm(`„${fromS.name}“ deaktivieren und in „${act.find((x) => x.id === into)?.name}“ zusammenführen?`) && res(actSuppliers.merge(from, into))) { setFrom(''); setInto(''); } }}>Zusammenführen</Btn>
+          <SelectField label="Doppelt angelegt (wird deaktiviert)" value={from} options={opts} onChange={(v) => { setFrom(v); setAsk(false); }} disabled={!edit} />
+          <SelectField label="Zusammenführen in" value={into} options={opts.filter((o) => o.value !== from)} onChange={(v) => { setInto(v); setAsk(false); }} disabled={!edit} />
+          <Btn icon={<LuCombine />} disabled={!edit || !from || !into || from === into || ask} data-testid="sup-merge" onClick={() => setAsk(true)}>Zusammenführen</Btn>
         </div>
+        {ask && fromS && (
+          <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm" data-testid="sup-merge-confirm">
+            <p>„<b>{fromS.name}</b>“ wird deaktiviert und in „<b>{act.find((x) => x.id === into)?.name}</b>“ zusammengeführt. Wirklich?</p>
+            <div className="mt-2 flex gap-2">
+              <Btn small icon={<LuCheck />} data-testid="sup-merge-yes" onClick={() => { if (res(actSuppliers.merge(from, into))) { setFrom(''); setInto(''); } setAsk(false); }}>Ja, zusammenführen</Btn>
+              <Btn small variant="ghost" onClick={() => setAsk(false)}>Abbrechen</Btn>
+            </div>
+          </div>
+        )}
       </Card>
     </div>
   );
