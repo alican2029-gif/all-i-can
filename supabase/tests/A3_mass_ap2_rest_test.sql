@@ -44,6 +44,31 @@ update public.protocol_rows set balloon = '{"x": 300, "y": 200, "lx": 330, "ly":
 select public.t_ok((select (balloon->>'lx')::numeric = 330 from public.protocol_rows where id = :'q2'), 'PDF-Ballon verschoben');
 select public.t_ok((select entity_type = 'mass' and changes ? 'balloon' from public.t_last_audit), 'Verschieben im Audit-Trail');
 
+-- =====================================================================================================
+-- 2j. Best-Fit-Ausrichtung
+-- =====================================================================================================
+:AS_BEAR
+insert into public.protocol_scans (org_id, protocol_id, name, sample, file)
+  values (:ORG_A, :'pp', 'Scan 2j.dxf', 'Teil 1', ('{"id":"c0000000-0000-4000-8000-0000000002j1","name":"Scan 2j.dxf","mime":"image/vnd.dxf","size":2048,"path":"local/c0000000-0000-4000-8000-0000000002j1","sha256":"' || repeat('7', 64) || '"}')::jsonb)
+  returning id as sj \gset
+\set FIT '''{"m": [0.99, 0.14, -0.14, 0.99, 2.5, -1], "soll": [[0,0],[80,0],[80,40],[15,15]], "ist": [[2.5,-1],[81.7,10.2],[76,50],[15.1,16.2]], "method": "fit", "rms": 0.012, "max": 0.021}'''
+update public.protocol_scans set align = :FIT, aligned_by = 'Gefälscht' where id = :'sj';
+select public.actor_name(:ORG_A) as bear \gset
+select public.t_ok((select align->>'method' = 'fit' and jsonb_array_length(align->'soll') = 4 and aligned_by = :'bear' from public.protocol_scans where id = :'sj'), 'Best-Fit mit 4 Paaren gespeichert, Name vom Server');
+select public.t_err($$update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[1,0]], "ist": [[0,0],[1,0]], "method": "fit", "rms": 0, "max": 0}' where id = '$$ || :'sj' || $$'$$, 'align_ok|check', 'Best-Fit mit 2 Paaren abgelehnt');
+select public.t_err($$update public.protocol_scans set align = jsonb_build_object('m', '[1,0,0,1,0,0]'::jsonb, 'soll', (select jsonb_agg(jsonb_build_array(g, 0)) from generate_series(1, 51) g), 'ist', (select jsonb_agg(jsonb_build_array(g, 0)) from generate_series(1, 51) g), 'method', 'fit', 'rms', 0, 'max', 0) where id = '$$ || :'sj' || $$'$$, 'align_ok|check', 'mehr als 50 Paare abgelehnt');
+update public.protocol_scans set align = jsonb_build_object('m', '[1,0,0,1,0,0]'::jsonb, 'soll', (select jsonb_agg(jsonb_build_array(g * 1.25, g % 7)) from generate_series(1, 50) g), 'ist', (select jsonb_agg(jsonb_build_array(g * 1.25, g % 7)) from generate_series(1, 50) g), 'method', 'fit', 'rms', 0, 'max', 0) where id = :'sj';
+select public.t_ok((select jsonb_array_length(align->'ist') = 50 from public.protocol_scans where id = :'sj'), '50 Paare erlaubt');
+select public.t_err($$update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[1,0],[2,2]], "ist": [[0,0],[1,0]], "method": "fit", "rms": 0, "max": 0}' where id = '$$ || :'sj' || $$'$$, 'align_ok|check', 'ungleich viele Punkte abgelehnt');
+select public.t_err($$update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[1,0],[2,2]], "ist": [[0,0],[1,0],[2,2]], "method": "fit", "rms": 0}' where id = '$$ || :'sj' || $$'$$, 'align_ok|check', 'Best-Fit ohne max abgelehnt');
+select public.t_err($$update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[1,0],[2,2]], "ist": [[0,0],[1,0],[2,2]], "method": "fit", "rms": 0.5, "max": 0.1}' where id = '$$ || :'sj' || $$'$$, 'align_ok|check', 'max kleiner als rms abgelehnt');
+select public.t_err($$update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[1,0],[2,2]], "ist": [[0,0],[1,0],[2,2]], "method": "fit", "rms": 0, "max": 0, "dl": 0.1}' where id = '$$ || :'sj' || $$'$$, 'align_ok|check', 'Best-Fit mit Längenabweichung abgelehnt');
+select public.t_err($$update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[1,0],[2,2]], "ist": [[0,0],[1,0],[2,2]], "method": "icp", "rms": 0, "max": 0}' where id = '$$ || :'sj' || $$'$$, 'align_ok|check', 'unbekanntes Verfahren abgelehnt');
+select public.t_err($$update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[1,0]], "ist": [[0,0],[1,0]], "rms": 0, "max": 0}' where id = '$$ || :'sj' || $$'$$, 'align_ok|check', '2-Punkt-Ausrichtung ohne Rest-Angaben');
+update public.protocol_scans set align = '{"m": [1,0,0,1,0,0], "soll": [[0,0],[80,0]], "ist": [[0,0],[80.01,0]], "dl": 0.0125}' where id = :'sj';
+select public.t_ok((select align->'method' is null and jsonb_array_length(align->'soll') = 2 from public.protocol_scans where id = :'sj'), '2-Punkt-Ausrichtung weiter möglich');
+update public.protocol_scans set align = :FIT where id = :'sj';
+
 :OP
 select public.t_ok(not exists (select 1 from public.protocols p join t_seals s using (id) where p.hash <> s.hash or p.hash <> public.protocol_digest(p.id, p.signed_by, p.signed_at)),
   'bestehende Siegel bleiben gültig');

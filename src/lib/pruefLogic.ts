@@ -1,6 +1,6 @@
 // Fachlogik Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Normen-Cockpit).
 // Bewusst als feste, nachvollziehbare Regeln – die KI liest nur Zeichnungen, gerechnet wird hier.
-import type { Dept, Lagerort, StorageLocation, MassProtokoll, MassRow, NormRow, NormTable, PruefAuftrag, PruefKat, PruefStage, Role, RoutingRule, DimKind } from '../types';
+import type { Dept, Lagerort, MassAlign, StorageLocation, MassProtokoll, MassRow, NormRow, NormTable, PruefAuftrag, PruefKat, PruefStage, Role, RoutingRule, DimKind } from '../types';
 import { uid, uuid } from './util';
 
 // ---------------------------------------------------------------------------------------
@@ -228,4 +228,11 @@ export function download(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Kurzbeschreibung einer Ausrichtung für Audit-Trail und Anzeige */
+export function alignText(a: MassAlign): string {
+  const mir = a.mirror ? ', gespiegelt' : '';
+  if (a.method === 'fit') return `Best-Fit aus ${a.soll.length} Punktpaaren, Rest RMS ${fmtNum(a.rms ?? 0, 4)} mm / max ${fmtNum(a.max ?? 0, 4)} mm${mir}`;
+  return `2-Punkt-Ausrichtung${typeof a.dl === 'number' ? `, Längenabweichung ${fmtNum(a.dl, 3)} %` : ''}${mir}`;
 }

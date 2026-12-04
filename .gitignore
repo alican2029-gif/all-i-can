@@ -11,3 +11,4 @@ start.log
 # Laufzeit-Dateien der Bibliotheken (scripts/copy-vendor.mjs)
 public/vendor
 .vendor-defekt
+.sb-test.tgz

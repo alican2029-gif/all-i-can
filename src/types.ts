@@ -596,8 +596,10 @@ export const MASS_TOOL_LABEL: Record<MassTool, string> = { dist: 'Abstand Punkt�
 /** pts in Koordinaten des Ist-Scans (mm, vor der Ausrichtung) */
 export interface MassIstMeta { scan: string; tool: MassTool; pts: [number, number][]; snaps?: string[]; value: number }
 export type DxfUnits = 'mm' | 'cm' | 'm' | 'in' | 'ft' | 'um';
-/** Ausrichtung Ist → Soll: m = [a, b, c, d, e, f] mit x' = a·x + c·y + e, y' = b·x + d·y + f; dl = Längenabweichung der Bezugsstrecke in % */
-export interface MassAlign { m: [number, number, number, number, number, number]; soll: [[number, number], [number, number]]; ist: [[number, number], [number, number]]; mirror?: boolean; dl?: number }
+/** Ausrichtung Ist → Soll: m = [a, b, c, d, e, f] mit x' = a·x + c·y + e, y' = b·x + d·y + f.
+ *  2-Punkt (ohne method): je 2 Punkte, dl = Längenabweichung der Bezugsstrecke in %. Best-Fit (method 'fit', AP 2j): 3–50 Punktpaare,
+ *  rms/max = Restabstand der Paare in mm. Punkte in mm (Soll) bzw. Scan-Koordinaten (Ist). */
+export interface MassAlign { m: [number, number, number, number, number, number]; soll: [number, number][]; ist: [number, number][]; mirror?: boolean; dl?: number; method?: 'fit'; rms?: number; max?: number }
 export interface MassFile { id: string; name: string; mime: string; size: number; sha256?: string; units?: DxfUnits }
 /** Ist-Scan (DXF aus der Messmaschine) je Maßprotokoll – mehrere möglich (Stichproben/Ansichten); entfernt = nicht mehr im Bestand */
 export interface MassScan {

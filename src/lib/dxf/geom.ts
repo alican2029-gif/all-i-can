@@ -147,3 +147,48 @@ export function boxTransform(b: Box, m: Mat): Box {
   if (!boxOk(b)) return emptyBox();
   return boxOfPts([apply(m, b.min), apply(m, b.max), apply(m, [b.min[0], b.max[1]]), apply(m, [b.max[0], b.min[1]])]);
 }
+
+// ---------- Best-Fit-Ausrichtung (AP 2j) ----------
+export interface FitResult { m: Mat; res: number[]; rms: number; max: number }
+/**
+ * Starre Ausrichtung Ist → Soll aus n ≥ 2 Punktpaaren nach kleinsten Fehlerquadraten (Kabsch, 2D): nur Drehung und Verschiebung,
+ * optional gespiegelt, nie skaliert. res = Restabstand je Paar in mm, rms = quadratisches Mittel, max = größter Rest.
+ */
+export function alignFit(soll: Pt[], ist: Pt[], mirror = false): FitResult {
+  const n = Math.min(soll.length, ist.length);
+  if (n < 2 || soll.length !== ist.length) throw new Error('Gleich viele SOLL- und IST-Punkte nötig (mindestens 2 Paare)');
+  const pre: Mat = mirror ? scaling(-1, 1) : IDENT;
+  const ia = ist.map((p) => apply(pre, p));
+  const cs: Pt = [0, 0], ci: Pt = [0, 0];
+  for (let i = 0; i < n; i++) { cs[0] += soll[i][0] / n; cs[1] += soll[i][1] / n; ci[0] += ia[i][0] / n; ci[1] += ia[i][1] / n; }
+  let sxx = 0, sxy = 0, spread = 0;
+  for (let i = 0; i < n; i++) {
+    const a = sub(ia[i], ci), b = sub(soll[i], cs);
+    sxx += dot(a, b); sxy += cross(a, b);
+    spread += dot(a, a) + dot(b, b);
+  }
+  if (spread < 1e-12) throw new Error('Punkte fallen zusammen – verschiedene Punkte wählen');
+  const th = Math.atan2(sxy, sxx);
+  const m = mul(translate(cs[0], cs[1]), mul(rotate(th), mul(translate(-ci[0], -ci[1]), pre))).map((x) => (Math.abs(x) < 1e-12 ? 0 : x)) as Mat;
+  const res = soll.slice(0, n).map((s, i) => dist(apply(m, ist[i]), s));
+  const rms = Math.sqrt(res.reduce((a, r) => a + r * r, 0) / n);
+  return { m, res, rms, max: Math.max(...res) };
+}
+/**
+ * Auffällige Paare (Klick daneben, falsches Gegenstück): jedes Paar wird gegen die Ausrichtung aus den übrigen Paaren geprüft
+ * (Leave-one-out) – ein einzelner Fehler verteilt sich so nicht auf alle Reste. Ab 4 Paaren; Index der Paare.
+ */
+export function fitOutliers(soll: Pt[], ist: Pt[], mirror = false, minMm = 0.02): number[] {
+  const n = Math.min(soll.length, ist.length);
+  if (n < 4) return [];
+  const out: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const s = soll.filter((_, j) => j !== i), t = ist.filter((_, j) => j !== i);
+    try {
+      const f = alignFit(s, t, mirror);
+      const r = dist(apply(f.m, ist[i]), soll[i]);
+      if (r > Math.max(3.5 * f.rms, minMm)) out.push(i);
+    } catch { /* Rest fällt zusammen */ }
+  }
+  return out;
+}

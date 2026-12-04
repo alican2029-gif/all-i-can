@@ -220,3 +220,34 @@ test('Fang „Nächster“: Punkt neben der Kante landet genau auf der Kontur', 
   const h3 = apply(pose, [40, 32]);
   near(dist(nearestOnShapes(ist.shapes, [h3[0] + 6.5, h3[1]], 1)!.p, h3), SCAN_DEV[0].d3 / 2, 1e-4, 'auf dem Kreis');
 });
+
+test('Best-Fit-Ausrichtung (2j): exakte Lage, Rauschen, Spiegelung, Ausreißer', async () => {
+  const { alignFit, fitOutliers } = await import('./geom.ts');
+  const soll: Pt[] = [[0, 0], [80, 0], [80, 40], [70, 50], [5, 50], [15, 15], [65, 15]];
+  const pose: Mat = mul(translate(120, -40), rotate(rad(17)));
+  const ist = soll.map((p) => apply(pose, p));
+  const f = alignFit(soll, ist);
+  near(f.rms, 0, 1e-9); near(f.max, 0, 1e-9);
+  for (const p of [[3, 4], [50, 25]] as Pt[]) nearPt(apply(f.m, apply(pose, p)), p, 1e-9, 'zurückgerechnet');
+  near(Math.hypot(f.m[0], f.m[1]), 1, 1e-12, 'nicht skaliert');
+  // gleiches Ergebnis wie 2-Punkt-Ausrichtung bei 2 Paaren
+  const two = alignFit(soll.slice(0, 2), ist.slice(0, 2));
+  const a2 = align2(soll[0], soll[1], ist[0], ist[1]);
+  for (let i = 0; i < 6; i++) near(two.m[i], a2.m[i], 1e-9, `Matrix ${i}`);
+  // Rauschen ±0,01 mm: Rest klein, Lage besser als jedes einzelne Paar
+  const noise = [[0.01, -0.004], [-0.006, 0.01], [0.003, 0.008], [-0.01, -0.002], [0.004, -0.009], [0.007, 0.005], [-0.003, -0.01]];
+  const ist2 = ist.map((p, i) => [p[0] + noise[i][0], p[1] + noise[i][1]] as Pt);
+  const g = alignFit(soll, ist2);
+  assert.ok(g.rms < 0.012 && g.max < 0.02, `Rest ${g.rms} / ${g.max}`);
+  assert.deepEqual(fitOutliers(soll, ist2), []);
+  // ein falsch geklickter Punkt fällt auf
+  const ist3 = ist.slice(); ist3[4] = apply(pose, [5.6, 50]);
+  assert.deepEqual(fitOutliers(soll, ist3), [4]);
+  assert.deepEqual(fitOutliers(soll.slice(0, 3), ist3.slice(0, 3)), [], 'unter 4 Paaren keine Aussage');
+  // gespiegelter Scan (Rückseite)
+  const ist4 = soll.map((p) => apply(pose, [-p[0], p[1]]));   // Messmaschine sieht die Rückseite (gespiegelt)
+  near(alignFit(soll, ist4, true).max, 0, 1e-9, 'gespiegelt');
+  assert.ok(alignFit(soll, ist4, false).max > 10, 'ohne Spiegelung passt es nicht');
+  assert.throws(() => alignFit([[1, 1], [1, 1]], [[2, 2], [2, 2]]), /zusammen/);
+  assert.throws(() => alignFit([[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0]]), /Gleich viele/);
+});

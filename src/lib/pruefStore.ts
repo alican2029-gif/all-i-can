@@ -7,7 +7,7 @@ import { refForText } from './articles';
 import { currentName } from './auth';
 import { background, pruefenCloud, type PruefenWriter } from './cloudWrite';
 import { act, commit, getState, withoutLocalAudit } from './store';
-import { applyFallback, emptyRow, evalRow, fmtNum, fmtTol, nextStep, normPlace, placeFor, protocolSummary, ruleOf, targetFor } from './pruefLogic';
+import { alignText, applyFallback, emptyRow, evalRow, fmtNum, fmtTol, nextStep, normPlace, placeFor, protocolSummary, ruleOf, targetFor } from './pruefLogic';
 import { addDays, clip, sha256, todayISO, uid, uuid } from './util';
 import { deptLabel, erpName, locFor, locLabel } from './masterData';
 import { toast } from './toast';
@@ -286,7 +286,7 @@ export const actP = {
     const at = new Date().toISOString();
     const next: MassScan = { ...sc, ...patch, ...('align' in patch ? { alignedBy: patch.align ? me() : '', alignedAt: patch.align ? at : '' } : {}) };
     const parts: string[] = [];
-    if ('align' in patch) parts.push(patch.align ? `ausgerichtet (2-Punkt-Ausrichtung${typeof patch.align.dl === 'number' ? `, Längenabweichung ${fmtNum(patch.align.dl, 3)} %` : ''}${patch.align.mirror ? ', gespiegelt' : ''})` : 'Ausrichtung zurückgesetzt');
+    if ('align' in patch) parts.push(patch.align ? `ausgerichtet (${alignText(patch.align)})` : 'Ausrichtung zurückgesetzt');
     if ('sample' in patch && patch.sample !== sc.sample) parts.push(`Stichprobe: „${clip(patch.sample ?? '', 40)}“`);
     if ('name' in patch && patch.name !== sc.name) parts.push(`umbenannt: „${clip(patch.name ?? '', 60)}“`);
     if (!parts.length) return;

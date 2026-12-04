@@ -4,6 +4,7 @@
 // (diffPruefen) und schreibt nur Feldänderungen. Ablauf, Frist, Lagerplätze und Ergebnis eines Prüfauftrags sowie Status und
 // Siegel eines Maßprotokolls werden dabei NIE geschrieben – die laufen über order_advance / protocol_generate / _sign / _reopen.
 // Maßzeilen sind eigene Zeilen (protocol_rows): jede Änderung wird einzeln gespeichert, entfernte Zeilen nur markiert.
+import { alignText } from './pruefLogic';
 import { MASS_TOOL_LABEL, STAGE_LABEL, type AuditEntry, type DxfUnits, type MassAlign, type MassBalloon, type MassIstMeta, type MassProtokoll, type MassRow, type MassScan, type MassTool, type NormTable, type PruefAuftrag, type PruefStage, type RoutingRule } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
@@ -306,7 +307,7 @@ export function pruefAuditEntry(r: AuditTrailRow, look: PruefLookup): AuditEntry
     if (isNew) return { ...e, text: `Ist-Scan hochgeladen: ${label}${nw('sample') ? ` (${String(nw('sample'))})` : ''} · SHA-256 ${String((nw('file') as { sha256?: string } | undefined)?.sha256 ?? '').slice(0, 16)}…` };
     if (has('removed') && nw('removed')) return { ...e, text: `Ist-Scan entfernt: ${label}` };
     const lines: string[] = [];
-    if (has('align')) lines.push(nw('align') ? `Ist-Scan ${label} ausgerichtet (2-Punkt-Ausrichtung${typeof (nw('align') as MassAlign).dl === 'number' ? `, Längenabweichung ${String(Math.round((nw('align') as MassAlign).dl! * 100) / 100).replace('.', ',')} %` : ''})` : `Ausrichtung von Ist-Scan ${label} zurückgesetzt`);
+    if (has('align')) lines.push(nw('align') ? `Ist-Scan ${label} ausgerichtet (${alignText(nw('align') as MassAlign)})` : `Ausrichtung von Ist-Scan ${label} zurückgesetzt`);
     for (const k of ['name', 'sample'] as const) if (has(k)) lines.push(`Ist-Scan ${k === 'name' ? 'umbenannt' : 'Stichprobe'}: ${show(ch[k].old)} → ${show(ch[k].new)}`);
     return lines.length ? { ...e, text: lines.join(' · ') } : null;
   }
