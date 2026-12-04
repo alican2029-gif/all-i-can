@@ -15,6 +15,9 @@ import { ToolFrame } from '../components/ToolFrame';
 import { PrintDoc } from '../components/PrintDoc';
 import { PersonField } from '../components/PersonField';
 import { Ampel, Btn, Card, Empty, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
+import { SupplierPicker } from '../components/SupplierPicker';
+import { isSupplierAudit } from '../lib/supplierAudit';
+import { checklistOf, resolveSupplier } from '../lib/suppliers';
 
 const STEPS: [string, string, string] = [
   'Interne Audits nach ISO 9001:2026 (Systemaudit), Prozess- und Produktaudits sowie externe Audits (Zertifizierung, Kunde) planen, durchführen und dokumentieren – mit Mehrjahres-Auditprogramm und allen Terminen (Rezertifizierung, Kundenaudits, Reklamationsfristen).',
@@ -33,6 +36,9 @@ const TERMINE_STEPS: [string, string, string] = [
 
 /** Vorbelegung für „Neues Audit“ aus KI-Vorschlägen (Auditprogramm-Lücken) */
 let draftChapters: string[] | null = null;
+/** Vorbelegung „Lieferantenaudit planen“ aus der Lieferanten-Akte (AP 3e) */
+let draftSupplier: { id: string; name: string } | null = null;
+export function planSupplierAudit(id: string, name: string) { draftSupplier = { id, name }; draftChapters = null; go('/audit/neu'); }
 
 export function AuditPage({ param }: { param?: string }) {
   if (!param) return <Cockpit />;
@@ -314,24 +320,25 @@ function NewAudit() {
   const perm = usePerm();
   const s = useStore((x) => x);
   const Y = new Date().getFullYear();
-  const [kind, setKind] = useState<AuditKind>(draftChapters ? 'system' : 'system');
-  const [f, setF] = useState(() => ({ title: draftChapters ? `Systemaudit Kapitel ${draftChapters.join(', ')}` : '', date: addDays(21), lead: '', team: '', auditee: '', chapters: draftChapters ?? [] as string[], procId: '', productGroup: '', article: '', sample: '5', externType: 'kunde' as ExternType, body: '' }));
+  const [kind, setKind] = useState<AuditKind>(draftSupplier ? 'extern' : 'system');
+  const [f, setF] = useState(() => ({ title: draftChapters ? `Systemaudit Kapitel ${draftChapters.join(', ')}` : '', date: addDays(21), lead: '', team: '', auditee: '', chapters: draftChapters ?? [] as string[], procId: '', productGroup: '', article: '', sample: '5', externType: (draftSupplier ? 'lieferant' : 'kunde') as ExternType, body: draftSupplier?.name ?? '', supplierId: draftSupplier?.id as string | undefined }));
+  const supplierAudit = kind === 'extern' && f.externType === 'lieferant';
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const [tried, setTried] = useState(false);
   const procs = auditableProcs(s.mapProcesses);
   const areaProcs = procs.filter((p) => p.auditAreas.length);
   const proc = procs.find((p) => p.id === f.procId && (kind === 'prozess' || p.auditAreas.length));
   const areas = kind === 'system' && proc ? proc.auditAreas : undefined;
-  const count = kind === 'system' ? systemQuestions(f.chapters, areas).length : kind === 'prozess' ? processQuestions().length : kind === 'produkt' ? productQuestions().length : f.chapters.length ? systemQuestions(f.chapters).length : 0;
+  const count = kind === 'system' ? systemQuestions(f.chapters, areas).length : kind === 'prozess' ? processQuestions().length : kind === 'produkt' ? productQuestions().length : supplierAudit ? checklistOf().filter((x) => x.active).length : f.chapters.length ? systemQuestions(f.chapters).length : 0;
   const scopeName = (kind === 'prozess' || kind === 'system') && proc ? proc.name : '';
   const ownArea = !!f.lead && !!scopeName && f.lead.toLowerCase().includes(`(${scopeName.split(/[ /]/)[0].toLowerCase()}`);
-  const autoTitle = kind === 'prozess' && proc ? `Prozessaudit ${proc.name}` : kind === 'produkt' && f.productGroup ? `Produktaudit ${s.productGroups.find((g) => g.code === f.productGroup)?.name ?? f.productGroup}` : kind === 'extern' ? `${EXTERN_LABEL[f.externType]}${f.body ? ' – ' + f.body : ''}` : f.chapters.length ? `Systemaudit Kapitel ${f.chapters.join(', ')}` : proc ? `Systemaudit ${proc.name}` : '';
+  const autoTitle = kind === 'prozess' && proc ? `Prozessaudit ${proc.name}` : kind === 'produkt' && f.productGroup ? `Produktaudit ${s.productGroups.find((g) => g.code === f.productGroup)?.name ?? f.productGroup}` : supplierAudit ? `Lieferantenaudit${f.body ? ' ' + f.body : ''}` : kind === 'extern' ? `${EXTERN_LABEL[f.externType]}${f.body ? ' – ' + f.body : ''}` : f.chapters.length ? `Systemaudit Kapitel ${f.chapters.join(', ')}` : proc ? `Systemaudit ${proc.name}` : '';
   const err = { title: tried && !(f.title || autoTitle).trim() && 'Titel angeben', lead: tried && !f.lead.trim() && 'Auditor angeben', scope: tried && ((kind === 'system' && !f.chapters.length && !proc) || (kind === 'prozess' && !proc) || (kind === 'produkt' && !f.productGroup) || (kind === 'extern' && !f.body.trim())) && 'Umfang festlegen' };
   const save = () => {
     setTried(true);
     if (!(f.title || autoTitle).trim() || !f.lead.trim() || ((kind === 'system' && !f.chapters.length && !proc) || (kind === 'prozess' && !proc) || (kind === 'produkt' && !f.productGroup) || (kind === 'extern' && !f.body.trim()))) { toast('Bitte die markierten Felder ausfüllen.', 'warn'); return; }
-    const a = actA.create({ kind, title: f.title || autoTitle, date: f.date, lead: f.lead, team: f.team, auditee: f.auditee, chapters: f.chapters, processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, areas, process: (kind === 'prozess' || kind === 'system') && proc ? proc.name : undefined, productGroup: f.productGroup || undefined, article: f.article, sample: kind === 'produkt' ? Number(f.sample) || null : null, externType: kind === 'extern' ? f.externType : undefined, body: kind === 'extern' ? f.body : undefined });
-    draftChapters = null;
+    const a = actA.create({ kind, title: f.title || autoTitle, date: f.date, lead: f.lead, team: f.team, auditee: f.auditee, chapters: f.chapters, processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, areas, process: (kind === 'prozess' || kind === 'system') && proc ? proc.name : undefined, productGroup: f.productGroup || undefined, article: f.article, sample: kind === 'produkt' ? Number(f.sample) || null : null, externType: kind === 'extern' ? f.externType : undefined, body: kind === 'extern' ? f.body : undefined, supplierId: supplierAudit ? f.supplierId : undefined });
+    draftChapters = null; draftSupplier = null;
     toast(`${a.nr} geplant – erscheint im Auditprogramm und in „Meine Aufgaben“ von ${a.lead}.`);
     go(`/audit/${a.id}`);
   };
@@ -354,8 +361,11 @@ function NewAudit() {
         </>}
         {kind === 'prozess' && <div className="max-w-sm"><SelectField label="Prozess (aus der Prozesslandkarte)" required value={proc ? f.procId : ''} options={procs.map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => set('procId', v)} error={err.scope} hint={procs.length ? undefined : 'Noch keine Prozesse – zuerst in der Prozesslandkarte anlegen.'} /></div>}
         {kind === 'produkt' && <div className="grid gap-3 sm:grid-cols-3"><SelectField label="Produktgruppe" required value={f.productGroup} options={s.productGroups.filter((g) => g.active !== false || g.code === f.productGroup).map((g) => ({ value: g.code, label: `${g.code} · ${g.name}${g.active === false ? ' (deaktiviert)' : ''}` }))} onChange={(v) => set('productGroup', v)} error={err.scope} /><TextField label="Artikel / Ausführung" value={f.article} onChange={(v) => set('article', v)} /><TextField label="Stichprobe (Stk.)" type="number" min="1" value={f.sample} onChange={(v) => set('sample', v)} /></div>}
-        {kind === 'extern' && <div className="grid gap-3 sm:grid-cols-2"><SelectField label="Art" required value={f.externType} options={(Object.keys(EXTERN_LABEL) as ExternType[]).map((k) => ({ value: k, label: EXTERN_LABEL[k] }))} onChange={(v) => set('externType', (v || 'kunde') as ExternType)} /><TextField label="Zertifizierer / Kunde / Lieferant" required value={f.body} onChange={(v) => set('body', v)} error={err.scope} /><p className="text-xs text-slate-500 sm:col-span-2">Bei externen Audits erfasst du die Feststellungen aus dem Bericht des Auditors. Optional Kapitel wählen, damit das Audit im Programm mitzählt:</p><div className="flex flex-wrap gap-1.5 sm:col-span-2">{CHAPTERS.map((c) => <button key={c.ch} type="button" onClick={() => toggleCh(c.ch)} className={cx('rounded-full border px-3 py-1 text-xs font-semibold', f.chapters.includes(c.ch) ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600')}>{c.ch}</button>)}</div></div>}
-        <p className="mt-3 text-sm font-semibold text-brand-800" data-testid="q-count">{count} Fragen werden aus dem Katalog übernommen{kind === 'system' && f.chapters.length ? ` (davon ${systemQuestions(f.chapters, areas).filter((q) => q.new2026).length} mit Schwerpunkt ISO 9001:2026)` : ''}.</p>
+        {kind === 'extern' && <div className="grid gap-3 sm:grid-cols-2"><SelectField label="Art" required value={f.externType} options={(Object.keys(EXTERN_LABEL) as ExternType[]).map((k) => ({ value: k, label: EXTERN_LABEL[k] }))} onChange={(v) => set('externType', (v || 'kunde') as ExternType)} />{supplierAudit
+          ? <SupplierPicker label="Lieferant" required value={f.body} supplierId={f.supplierId} onChange={(v, sid) => setF((x) => ({ ...x, body: v, supplierId: sid }))} error={err.scope || undefined} testId="audit-supplier" hint="Aus dem Lieferantenstamm – nur dann zählt das Ergebnis in der A/B/C-Bewertung." />
+          : <TextField label="Zertifizierer / Kunde" required value={f.body} onChange={(v) => set('body', v)} error={err.scope} />}
+          {supplierAudit ? <p className="text-xs text-slate-500 sm:col-span-2">Fragen aus der <Link to="/lieferanten/checkliste" className="font-semibold text-brand-700 underline">Audit-Checkliste der Firma</Link>. Abweichungen gehen beim Einreichen automatisch ins Maßnahmen-Cockpit; der Erfüllungsgrad des freigegebenen Audits fließt in die A/B/C-Bewertung des Lieferanten.</p> : <><p className="text-xs text-slate-500 sm:col-span-2">Bei externen Audits erfasst du die Feststellungen aus dem Bericht des Auditors. Optional Kapitel wählen, damit das Audit im Programm mitzählt:</p><div className="flex flex-wrap gap-1.5 sm:col-span-2">{CHAPTERS.map((c) => <button key={c.ch} type="button" onClick={() => toggleCh(c.ch)} className={cx('rounded-full border px-3 py-1 text-xs font-semibold', f.chapters.includes(c.ch) ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600')}>{c.ch}</button>)}</div></>}</div>}
+        <p className="mt-3 text-sm font-semibold text-brand-800" data-testid="q-count">{count} Fragen werden aus {supplierAudit ? 'der Lieferanten-Checkliste' : 'dem Katalog'} übernommen{kind === 'system' && f.chapters.length ? ` (davon ${systemQuestions(f.chapters, areas).filter((q) => q.new2026).length} mit Schwerpunkt ISO 9001:2026)` : ''}.</p>
       </Card>
       <Card title="3 · Termin & Team" icon={<LuCalendarClock />}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -408,7 +418,9 @@ function AuditDetail({ id }: { id: string }) {
           <TextField label="Auditteam" value={a.team} disabled={!ed} onCommit={(v) => actA.update(a.id, { team: v })} />
           <TextField label="Auditierte / Ansprechpartner" value={a.auditee} disabled={!ed} onCommit={(v) => actA.update(a.id, { auditee: v })} />
           {a.kind === 'produkt' && <TextField label="Stichprobe (Stk.)" type="number" value={String(a.sample ?? '')} disabled={!ed} onCommit={(v) => actA.update(a.id, { sample: Number(v) || null })} />}
-          {a.kind === 'extern' && <TextField label="Zertifizierer / Kunde" value={a.body ?? ''} disabled={!ed} onCommit={(v) => actA.update(a.id, { body: v })} />}
+          {a.kind === 'extern' && !isSupplierAudit(a) && <TextField label="Zertifizierer / Kunde" value={a.body ?? ''} disabled={!ed} onCommit={(v) => actA.update(a.id, { body: v })} />}
+          {isSupplierAudit(a) && <div><SupplierPicker label="Lieferant" value={a.body ?? ''} supplierId={a.supplierId} disabled={!perm.editAudit || a.status !== 'geplant'} onChange={(v, sid) => actA.setSupplier(a.id, v, sid)} testId="audit-supplier" hint={a.status !== 'geplant' ? 'fest ab Start des Audits' : undefined} />
+            {resolveSupplier(a.body, a.supplierId) && <Link to={`/lieferanten/${resolveSupplier(a.body, a.supplierId)!.id}`} className="mt-1 inline-block text-xs font-semibold text-brand-700">Lieferanten-Akte öffnen</Link>}</div>}
         </div>
       </Card>
 
@@ -597,7 +609,8 @@ function AuditAi({ a }: { a: QAudit }) {
   const proc = procOfAudit(a, s.mapProcesses);
   const area = a.process ?? a.scope;
   const sameProc = (x: QAudit) => (a.processId ? x.processId === a.processId : !!a.process && x.process === a.process);
-  const prev = s.audits.filter((x) => x.id !== a.id && x.kind === a.kind && (sameProc(x) || (a.productGroup && x.productGroup === a.productGroup) || (a.kind === 'system' && x.chapters.some((c) => a.chapters.includes(c))))).sort((x, y) => y.date.localeCompare(x.date))[0];
+  const sameSupplier = (x: QAudit) => isSupplierAudit(a) && isSupplierAudit(x) && (a.supplierId ? x.supplierId === a.supplierId : !!a.body && x.body === a.body);
+  const prev = s.audits.filter((x) => x.id !== a.id && x.kind === a.kind && (sameProc(x) || sameSupplier(x) || (a.productGroup && x.productGroup === a.productGroup) || (a.kind === 'system' && x.chapters.some((c) => a.chapters.includes(c))))).sort((x, y) => y.date.localeCompare(x.date))[0];
   const sfm = s.sfmPoints.filter((p) => !p.closedAt && area && (proc?.locations.includes(p.area) || p.area === area || p.area.startsWith(area.split(' ')[0])));
   const rk = a.productGroup ? s.defects.filter((d) => d.origin === 'reklamation' && d.productGroup === a.productGroup) : [];
   const openPrev = prev?.findings.filter((f) => !f.closedAt && f.kind !== 'positiv') ?? [];
@@ -634,7 +647,7 @@ export function AuditReport({ id }: { id: string }) {
       created={{ by: a.lead, at: a.createdAt }} released={a.releasedAt ? { by: a.releasedBy, at: a.releasedAt, hash: a.hash } : null}
       classification="Intern – Weitergabe an Zertifizierer/Kunden nach Freigabe" back={{ to: `/audit/${a.id}`, label: 'Zurück zum Audit' }}
       entity={{ type: 'qaudit', id: a.id }} auditAppendix
-      meta={[['Auditart', a.kind === 'extern' ? `${EXTERN_LABEL[a.externType ?? 'kunde']}${a.body ? ' – ' + a.body : ''}` : AUDIT_KIND_LABEL[a.kind]], ['Auditdatum', fmtDate(a.date)], ['Grundlage', a.kind === 'system' || a.kind === 'extern' ? 'ISO 9001:2026' + (a.chapters.length ? ` – Kapitel ${a.chapters.join(', ')}` : '') : a.kind === 'prozess' ? `Prozess ${a.process}${auditOrphan(a, s.mapProcesses) ? ' – nicht mehr in der Prozesslandkarte' : ''} (Turtle-Leitfragen)` : `Produktgruppe ${a.productGroup}${a.article ? ' – ' + a.article : ''}${a.sample ? `, Stichprobe ${a.sample} Stk.` : ''}`], ['Leitender Auditor', a.lead], ['Auditteam', a.team || '–'], ['Auditierte', a.auditee || '–']]}
+      meta={[['Auditart', a.kind === 'extern' ? `${EXTERN_LABEL[a.externType ?? 'kunde']}${a.body ? ' – ' + a.body : ''}` : AUDIT_KIND_LABEL[a.kind]], ['Auditdatum', fmtDate(a.date)], ['Grundlage', isSupplierAudit(a) ? 'Audit-Checkliste Lieferanten der Firma' : a.kind === 'system' || a.kind === 'extern' ? 'ISO 9001:2026' + (a.chapters.length ? ` – Kapitel ${a.chapters.join(', ')}` : '') : a.kind === 'prozess' ? `Prozess ${a.process}${auditOrphan(a, s.mapProcesses) ? ' – nicht mehr in der Prozesslandkarte' : ''} (Turtle-Leitfragen)` : `Produktgruppe ${a.productGroup}${a.article ? ' – ' + a.article : ''}${a.sample ? `, Stichprobe ${a.sample} Stk.` : ''}`], ['Leitender Auditor', a.lead], ['Auditteam', a.team || '–'], ['Auditierte', a.auditee || '–']]}
       signatures={[{ role: 'Leitender Auditor', name: a.lead, at: a.status === 'geplant' ? null : a.date }, { role: 'Auditierter Bereich (zur Kenntnis)', name: a.auditee || null, at: null }, { role: 'Freigegeben', name: a.releasedBy || null, at: a.releasedAt || null, electronic: !!a.releasedAt }]}>
         <h2 className="mb-1 text-sm font-bold text-brand-900">1 · Ergebnis</h2>
         <p className="mb-1">{sc.pct !== null && <>Erfüllungsgrad <b>{sc.pct} %</b>{a.kind !== 'extern' ? ` – ${GRADE_TEXT[sc.grade]}` : ''} · </>}{sc.haupt} Hauptabweichung(en) · {sc.neben} Nebenabweichung(en) · {sc.vp} Verbesserungspotenzial(e) · {sc.positiv} positive Feststellung(en){a.kind === 'produkt' && sc.defectPointsPerPart !== null ? ` · ${sc.defectPointsPerPart} Fehlerpunkte je Teil` : ''}</p>

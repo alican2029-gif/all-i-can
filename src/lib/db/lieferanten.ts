@@ -12,6 +12,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { scorecardFromRow, setSupplierCloud, type ScorecardRow, supplierAuditEntry, supplierFromRow, supplierToInsert, supplierToRow, type SupplierRow } from '../supplierDb';
 import { rulesFromRow } from '../supplierKpi';
 import { ratingFromRow } from '../supplierRating';
+import { checklistFromRow } from '../supplierAudit';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
 
@@ -31,7 +32,7 @@ async function loadLieferanten(orgId: string): Promise<Partial<AppState>> {
   const sr = (settings.data as { supplier_rules?: unknown } | null)?.supplier_rules;
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map(supplierAuditEntry)
     .filter((e): e is NonNullable<typeof e> => !!e).sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
-  return { suppliers: ((rows.data ?? []) as SupplierRow[]).map(supplierFromRow), supplierRules: { ...rulesFromRow(sr), rating: ratingFromRow(sr) }, supplierScorecards: ((cards.data ?? []) as ScorecardRow[]).map(scorecardFromRow), serverAudit: { [AREA]: entries } };
+  return { suppliers: ((rows.data ?? []) as SupplierRow[]).map(supplierFromRow), supplierRules: { ...rulesFromRow(sr), rating: ratingFromRow(sr), ...(checklistFromRow(sr) ? { checklist: checklistFromRow(sr) } : {}) }, supplierScorecards: ((cards.data ?? []) as ScorecardRow[]).map(scorecardFromRow), serverAudit: { [AREA]: entries } };
 }
 
 registerAdapter({ area: AREA, slices: ['suppliers', 'supplierRules', 'supplierScorecards', 'serverAudit'], load: loadLieferanten });

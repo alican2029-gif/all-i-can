@@ -78,7 +78,7 @@ export interface LieferantenWriter {
   assign(text: string, supplierId: string): Promise<void>;
   merge(fromId: string, intoId: string): Promise<void>;
   /** Regeln je Firma (supplier_rules_save), key = Teilbereich, value = Zeile in snake_case */
-  saveRules(key: 'repeat' | 'rating', value: Record<string, unknown>, text: string): Promise<void>;
+  saveRules(key: 'repeat' | 'rating' | 'checklist', value: Record<string, unknown> | Record<string, unknown>[], text: string): Promise<void>;
   /** Jahres-Scorecard freigeben (supplier_scorecard_release) – Version, Zeit, Name und Siegel vom Server */
   releaseScorecard(supplierId: string, year: number, reason: string, snap: string): Promise<SupplierScorecard>;
 }

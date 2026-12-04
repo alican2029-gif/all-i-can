@@ -2,14 +2,14 @@
 // Zuordnungshilfe für bestehende Freitexte und Zusammenführen doppelter Lieferanten. Nichts wird gelöscht.
 'use client';
 import { useMemo, useState, type ReactNode } from 'react';
-import { LuAward, LuChartColumn, LuCheck, LuFileDown, LuShieldCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSettings, LuSiren, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
+import { LuArrowDown, LuArrowUp, LuAward, LuChartColumn, LuCheck, LuClipboardList, LuFileDown, LuShieldCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSettings, LuSiren, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
 import { kpiTotals, LEVEL_TEXT, supplierKpis, type RepeatRule, type SupplierKpi } from '../lib/supplierKpi';
 import { DEFAULT_RATING, rate, type RatingResult, type RatingRule } from '../lib/supplierRating';
 import { PrintDoc, DocSection } from '../components/PrintDoc';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
 import {
-  actSuppliers, canEditSuppliers, resolveSupplier, rulesOf, scorecardSealOk, scorecardSnapFor, scorecardsOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
+  actSuppliers, auditResultOf, canEditSuppliers, checklistOf, resolveSupplier, rulesOf, scorecardSealOk, scorecardSnapFor, scorecardsOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
   supplierLabel, supplierNorm, usageOf, type Res, type SupplierImportPlan, type SupplierInput, type SupplierModule,
 } from '../lib/suppliers';
 import { erpName } from '../lib/masterData';
@@ -21,7 +21,9 @@ import { usePerm } from '../lib/perm';
 import { currentName } from '../lib/auth';
 import { toast } from '../lib/toast';
 import { addDays, cx, fmtDate, todayISO } from '../lib/util';
-import type { AppState, Supplier, SupplierScorecard } from '../types';
+import { AUDIT_STATUS_LABEL, type AppState, type Supplier, type SupplierAuditItem, type SupplierScorecard } from '../types';
+import { AUDIT_VALID_YEARS, answersPct, auditOfSupplier, isSupplierAudit } from '../lib/supplierAudit';
+import { planSupplierAudit } from './Audit';
 
 const STEPS: [string, string, string] = [
   'Ein Lieferantenstamm für die ganze App: Nummer aus dem ERP, Name, Anschrift, Ansprechperson und frühere Namen (Aliase). Wareneingang, Maßprotokoll, 8D, Risiken und Fehleraufnahme wählen aus dieser Liste.',
@@ -36,7 +38,7 @@ export function LieferantenPage({ param }: { param?: string }) {
   const s = useStore((x) => x);
   const edit = canEditSuppliers();
   const list = s.suppliers ?? [];
-  const tab = param === 'import' ? 'import' : param === 'zuordnung' ? 'zuordnung' : param === 'neu' ? 'neu' : param === 'controlling' ? 'controlling' : 'liste';
+  const tab = param === 'import' ? 'import' : param === 'zuordnung' ? 'zuordnung' : param === 'neu' ? 'neu' : param === 'controlling' ? 'controlling' : param === 'checkliste' ? 'checkliste' : 'liste';
   const sel = list.find((x) => x.id === param);
   const open = useMemo(() => openSupplierTexts(s), [s]);
   const nActive = list.filter((x) => x.active).length;
@@ -50,6 +52,7 @@ export function LieferantenPage({ param }: { param?: string }) {
       <div className="flex flex-wrap items-center gap-2" role="tablist">
         <Link to="/lieferanten" className={pill(tab === 'liste' && !sel)} data-testid="sup-tab-list">Liste ({list.length})</Link>
         <Link to="/lieferanten/controlling" className={pill(tab === 'controlling')} data-testid="sup-tab-ctrl"><LuChartColumn /> Controlling</Link>
+        <Link to="/lieferanten/checkliste" className={pill(tab === 'checkliste')} data-testid="sup-tab-check"><LuClipboardList /> Audit-Checkliste</Link>
         <Link to="/lieferanten/zuordnung" className={pill(tab === 'zuordnung')} data-testid="sup-tab-assign"><LuLink2 /> Zuordnungshilfe{open.length ? ` (${open.length})` : ''}</Link>
         <Link to="/lieferanten/import" className={pill(tab === 'import')} data-testid="sup-tab-import"><LuUpload /> CSV-Import aus {erpName()}</Link>
         {edit && <Btn small icon={<LuPlus />} onClick={() => go('/lieferanten/neu')} data-testid="sup-new">Neuer Lieferant</Btn>}
@@ -57,6 +60,7 @@ export function LieferantenPage({ param }: { param?: string }) {
       {sel ? <Detail key={sel.id} x={sel} s={s} edit={edit} />
         : tab === 'neu' ? <SupplierForm key="neu" edit={edit} />
         : tab === 'controlling' ? <Controlling s={s} edit={edit} />
+        : tab === 'checkliste' ? <ChecklistCard edit={edit} s={s} />
         : tab === 'import' ? <ImportCard edit={edit} />
         : tab === 'zuordnung' ? <AssignCard s={s} edit={edit} />
         : <ListCard s={s} />}
@@ -336,11 +340,11 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
             <div key={l} className="rounded-xl bg-slate-50 p-2.5"><div className="text-[11px] font-semibold text-slate-500">{l}</div><div className="text-lg font-bold text-slate-900">{v}</div></div>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">PPM = n.i.O.-Teile ÷ gelieferte Teile × 1 000 000 (nur Lieferungen in Stück; Eingang laut Wareneingang). Reklamationen = Fehlermeldungen mit diesem Lieferanten, nach Meldedatum. Liefertreue aus dem Feld „termingerecht“.</p>
+        <p className="mt-2 text-[11px] text-slate-500">PPM = n.i.O.-Teile ÷ gelieferte Teile × 1 000 000 (nur Lieferungen in Stück; Eingang laut Wareneingang). Reklamationen = Fehlermeldungen mit diesem Lieferanten, nach Meldedatum. Liefertreue aus dem Feld „termingerecht“. Audit = Erfüllungsgrad des letzten freigegebenen Lieferantenaudits bis Zeitraumende (höchstens {AUDIT_VALID_YEARS} Jahre alt).</p>
         {!list.length ? <div className="mt-3"><Empty>Noch keine Lieferanten im Stamm.</Empty></div> : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="sup-kpi-table">
-              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th className="pr-2">Eskalation</th><th>Bewertung</th></tr></thead>
+              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th className="pr-2">Eskalation</th><th className="pr-2 text-right">Audit</th><th>Bewertung</th></tr></thead>
               <tbody>
                 {list.map((k) => (
                   <tr key={k.supplier.id} className="border-t border-slate-100" data-kpi={k.supplier.name}>
@@ -353,7 +357,9 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
                     <td className="pr-2 text-right">{fmtPct(k.onTimeRate)}{k.onTimeKnown ? <span className="text-[10px] text-slate-500"> ({k.onTimeYes}/{k.onTimeKnown})</span> : ''}</td>
                     <td className="pr-2 text-right">{k.reports} ({k.openReports})</td>
                     <td className="pr-2"><LevelBadge l={k.level} /></td>
-                    <td><ClassBadge r={rate(k, null, rating)} /></td>
+                    {(() => { const au = auditResultOf(k.supplier, r.to, s); return <>
+                      <td className="pr-2 text-right" data-audit>{au ? <Link to={`/audit/${au.id}`} className="text-brand-700 hover:underline" title={`${au.nr} vom ${fmtDate(au.date)}`}>{au.pct} %</Link> : <span className="text-xs text-slate-400">–</span>}</td>
+                      <td><ClassBadge r={rate(k, au?.pct ?? null, rating)} /></td></>; })()}
                   </tr>
                 ))}
               </tbody>
@@ -457,7 +463,7 @@ function ScorecardBox({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean 
         <b className="text-sm">Jahres-Scorecard</b>
         <select aria-label="Jahr" value={year} onChange={(e) => setYear(Number(e.target.value))} className="rounded-lg border border-slate-200 px-2 py-1 text-sm" data-testid="sup-sc-year">{[now, now - 1, now - 2].map((y) => <option key={y} value={y}>{y}</option>)}</select>
         <span className="text-xs text-slate-500">Live-Stand:</span><ClassBadge r={live.rating} />
-        <span className="text-xs text-slate-500">Qualität {live.rating.quality ?? '–'} · Audit {live.rating.audit ?? '–'} · Liefertreue {live.rating.delivery ?? '–'}</span>
+        <span className="text-xs text-slate-500">Qualität {live.rating.quality ?? '–'} · Audit {live.rating.audit ?? '–'}{live.audit ? <> (<Link to={`/audit/${live.audit.id}`} className="text-brand-700">{live.audit.nr}</Link>)</> : ''} · Liefertreue {live.rating.delivery ?? '–'}</span>
       </div>
       {cards.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs" data-testid="sup-sc-list">
@@ -499,7 +505,7 @@ export function ScorecardPrint({ id }: { id: string }) {
       <DocSection k="1" title={`Ergebnis: Klasse ${r.class ?? '–'}${r.total !== null ? ` (${String(r.total).replace('.', ',')} Punkte)` : ' – nicht bewertbar'}`}>
         <table className="w-full border-collapse text-[11px]"><tbody>
           {row(`Qualität / PPM (Gewicht ${r.weights.quality} %)`, pts(r.quality))}
-          {row(`Audit (Gewicht ${r.weights.audit} %)`, pts(r.audit))}
+          {row(`Audit (Gewicht ${r.weights.audit} %)`, pts(r.audit) + (d.audit ? ` – Lieferantenaudit ${d.audit.nr} vom ${fmtDate(d.audit.date)}, Erfüllungsgrad ${d.audit.pct} %` : ''))}
           {row(`Liefertreue (Gewicht ${r.weights.delivery} %)`, pts(r.delivery))}
           {row('Regel', `Vorgabe ${d.rule.wQuality}/${d.rule.wAudit}/${d.rule.wDelivery} % · PPM bis ${d.rule.ppmGood} = 100, ab ${d.rule.ppmBad} = 0 Punkte · A ab ${d.rule.aMin}, B ab ${d.rule.bMin}`)}
         </tbody></table>
@@ -540,7 +546,11 @@ function Akte({ x, s }: { x: Supplier; s: AppState }) {
   const defIds = new Set(defects.map((d) => d.id));
   const reports = s.reports.filter((r) => mine(r.supplier, r.supplierId) || defIds.has(r.defectId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const repIds = new Set(reports.map((r) => r.id));
-  const ms = allMeasures(s).filter((m) => (m.refType === 'lieferant' && m.refId === x.id) || (m.refType === '8d' && repIds.has(m.refId)));
+  const audits = s.audits.filter((a) => isSupplierAudit(a) && auditOfSupplier(a, x, s.suppliers ?? [])).sort((a, b) => b.date.localeCompare(a.date));
+  const audIds = new Set(audits.map((a) => a.id));
+  const ms0 = allMeasures(s).filter((m) => (m.refType === 'lieferant' && m.refId === x.id) || (m.refType === '8d' && repIds.has(m.refId)));
+  const ms = [...ms0, ...allMeasures(s).filter((m) => m.refType === 'audit' && audIds.has(m.refId))];
+  const audNr = new Map(audits.map((a) => [a.id, a.nr]));
   const orders = s.orders.filter((o) => mine(o.supplier, o.supplierId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const protocols = s.protocols.filter((p) => mine(p.lieferant, p.supplierId));
   const risks = (s.risks ?? []).filter((r) => mine(r.supplier, r.supplierId));
@@ -558,7 +568,9 @@ function Akte({ x, s }: { x: Supplier; s: AppState }) {
       <div className="text-[11px] font-bold uppercase text-slate-500">Lieferanten-Akte</div>
       {sec('Reklamationen / Fehlermeldungen', defects.length, <ul>{defects.slice(0, 50).map((d) => <li key={d.id} className={li}><Link to={`/fehler/${d.id}`} className="font-semibold text-brand-700">{d.nr}</Link><span className="text-xs text-slate-500">{fmtDate(d.createdAt)}</span><span>{d.errorType}</span>{d.qty !== null && <span className="text-xs">{d.qty} Stk.</span>}<span className={cx('text-xs font-semibold', d.status === 'freigegeben' ? 'text-emerald-700' : 'text-amber-700')}>{d.status === 'freigegeben' ? 'abgeschlossen' : 'offen'}</span>{!d.supplierId && <span className="text-[10px] text-slate-400">über Namen zugeordnet</span>}</li>)}</ul>, 'defects')}
       {sec('8D-Reports', reports.length, <ul>{reports.map((r) => { const open = ms.filter((y) => y.refType === '8d' && y.refId === r.id && !y.done).length; return <li key={r.id} className={li}><Link to={`/8d/${r.id}`} className="font-semibold text-brand-700">{r.nr}</Link><span>{r.title || '–'}</span><span className={cx('text-xs font-semibold', r.status === 'freigegeben' ? 'text-emerald-700' : 'text-amber-700')}>{r.status === 'freigegeben' ? 'freigegeben' : 'in Arbeit'}</span>{open > 0 && <span className="text-xs text-red-700">{open} Maßnahmen offen</span>}</li>; })}</ul>, '8d')}
-      {sec('Maßnahmen (CAPA)', ms.length, <ul>{ms.map((y) => <li key={y.id} className={li}><span className="rounded bg-slate-800 px-1.5 text-[10px] font-bold text-white">{y.phase}</span>{y.refType === '8d' && <Link to={`/8d/${y.refId}`} className="text-xs font-semibold text-brand-700">{repNr.get(y.refId)}</Link>}<span className={y.done ? 'text-slate-500 line-through' : ''}>{y.title}</span><span className="text-xs text-slate-500">{y.owner} · {fmtDate(y.due)}</span>{!y.done && y.due < todayISO() && <span className="text-[10px] font-bold text-red-700">ÜBERFÄLLIG</span>}</li>)}<li className="pt-1"><Link to="/capa" className="text-xs font-semibold text-brand-700">Zum Maßnahmen-Cockpit</Link></li></ul>, 'capa')}
+      {sec('Maßnahmen (CAPA)', ms.length, <ul>{ms.map((y) => <li key={y.id} className={li}><span className="rounded bg-slate-800 px-1.5 text-[10px] font-bold text-white">{y.phase}</span>{y.refType === '8d' && <Link to={`/8d/${y.refId}`} className="text-xs font-semibold text-brand-700">{repNr.get(y.refId)}</Link>}{y.refType === 'audit' && <Link to={`/audit/${y.refId}`} className="text-xs font-semibold text-brand-700">{audNr.get(y.refId)}</Link>}<span className={y.done ? 'text-slate-500 line-through' : ''}>{y.title}</span><span className="text-xs text-slate-500">{y.owner} · {fmtDate(y.due)}</span>{!y.done && y.due < todayISO() && <span className="text-[10px] font-bold text-red-700">ÜBERFÄLLIG</span>}</li>)}<li className="pt-1"><Link to="/capa" className="text-xs font-semibold text-brand-700">Zum Maßnahmen-Cockpit</Link></li></ul>, 'capa')}
+      {sec('Lieferantenaudits', audits.length, <ul>{audits.map((a) => { const pct = answersPct(a.questions, a.answers); const dev = a.findings.filter((f) => f.kind === 'haupt' || f.kind === 'neben'); return <li key={a.id} className={li}><Link to={`/audit/${a.id}`} className="font-semibold text-brand-700">{a.nr}</Link><span className="text-xs text-slate-500">{fmtDate(a.date)}</span><span className={cx('text-xs font-semibold', a.status === 'abgeschlossen' ? 'text-emerald-700' : 'text-amber-700')}>{AUDIT_STATUS_LABEL[a.status]}</span>{pct !== null && <span className="text-xs">Erfüllungsgrad <b>{pct} %</b></span>}{dev.length > 0 && <span className="text-xs text-red-700">{dev.length} Abweichungen ({dev.filter((f) => !f.closedAt).length} offen)</span>}</li>; })}</ul>, 'audits')}
+      {perm.editAudit && x.active && <div><Btn small variant="ghost" icon={<LuShieldCheck />} onClick={() => planSupplierAudit(x.id, x.name)} data-testid="sup-plan-audit">Lieferantenaudit planen</Btn></div>}
       {perm.editCapa && x.active && (
         <div className="grid items-end gap-2 rounded-xl bg-slate-50 p-2.5 sm:grid-cols-[1fr_180px_150px_auto]" data-testid="sup-measure-new">
           <TextField label="Neue Maßnahme am Lieferanten" value={m.title} onChange={(v) => setM({ ...m, title: v })} placeholder="z. B. 8D-Report anfordern, Eskalationsgespräch" />
@@ -572,5 +584,58 @@ function Akte({ x, s }: { x: Supplier; s: AppState }) {
       {sec('Maßprotokolle', protocols.length, <ul>{protocols.map((p) => <li key={p.id} className={li}><Link to={`/mass/${p.id}`} className="font-semibold text-brand-700">{p.nr}</Link><span>{p.artBez}</span><span className="text-xs">{p.status === 'freigegeben' ? 'unterschrieben' : 'offen'}</span></li>)}</ul>, 'mass')}
       {sec('Risiken', risks.length, <ul>{risks.map((r) => <li key={r.id} className={li}><Link to={`/risiken/matrix/${r.id}`} className="font-semibold text-brand-700">{r.nr}</Link><span>{r.title}</span>{!r.active && <span className="text-xs text-slate-500">geschlossen</span>}</li>)}</ul>, 'risks')}
     </div>
+  );
+}
+
+// ---------- Audit-Checkliste je Firma (AP 3e) ----------
+/** Fragen der Lieferantenaudits: Gruppe, Frage, Hinweis, typische Nachweise; deaktivieren statt löschen, Reihenfolge = Reihenfolge im Audit */
+function ChecklistCard({ edit, s }: { edit: boolean; s: AppState }) {
+  const saved = checklistOf();
+  const [rows, setRows] = useState<SupplierAuditItem[]>(() => saved.map((x) => ({ ...x })));
+  const [showOff, setShowOff] = useState(false);
+  const used = useMemo(() => {
+    const m = new Map<string, number>();
+    s.audits.filter(isSupplierAudit).forEach((a) => a.questions.forEach((q) => { if (q.id.startsWith('l-')) m.set(q.id.slice(2), (m.get(q.id.slice(2)) ?? 0) + 1); }));
+    return m;
+  }, [s.audits]);
+  const dirty = JSON.stringify(rows) !== JSON.stringify(saved);
+  const savedCodes = new Set(saved.map((x) => x.code));
+  const set = (i: number, p: Partial<SupplierAuditItem>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const move = (i: number, d: -1 | 1) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = rows.slice(); [n[i], n[j]] = [n[j], n[i]]; setRows(n); };
+  const groups = Array.from(new Set(rows.map((x) => x.group).filter(Boolean)));
+  const add = () => setRows([...rows, { code: '', group: groups[groups.length - 1] ?? 'Allgemein', text: '', hint: '', evidence: '', active: true }]);
+  const visible = rows.map((x, i) => ({ x, i })).filter(({ x }) => showOff || x.active || !savedCodes.has(x.code));
+  const inp = 'w-full rounded-lg border border-slate-200 px-2 py-1 text-sm disabled:bg-slate-50';
+  return (
+    <Card title="Audit-Checkliste für Lieferantenaudits" icon={<LuClipboardList />} right={<label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} /> deaktivierte zeigen</label>}>
+      <p className="text-xs text-slate-600">Eigene Fragen der Firma. Ein neues Lieferantenaudit übernimmt die aktiven Fragen in dieser Reihenfolge als Stand; spätere Änderungen gelten nur für neu geplante Audits. Fragen werden deaktiviert, nie gelöscht. Bewertung je Frage: konform 10, Verbesserungspotenzial 8, Nebenabweichung 4, Hauptabweichung 0 Punkte – der Erfüllungsgrad des freigegebenen Audits geht in die A/B/C-Bewertung ein.</p>
+      {!rulesOf().checklist && <Notice kind="info">Startwerte – noch nicht für die Firma gespeichert.</Notice>}
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-left text-sm" data-testid="sup-checklist">
+          <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1 pr-2">Gruppe</th><th className="pr-2">Frage</th><th className="pr-2">Worauf achten</th><th className="pr-2">Typische Nachweise</th><th className="pr-2">Aktiv</th><th /></tr></thead>
+          <tbody>
+            {visible.map(({ x, i }) => (
+              <tr key={x.code || `neu-${i}`} className={cx('border-t border-slate-100 align-top', !x.active && 'opacity-60')} data-code={x.code || 'neu'}>
+                <td className="w-40 py-1 pr-2"><input aria-label="Gruppe" list="sup-check-groups" className={inp} value={x.group} disabled={!edit} onChange={(e) => set(i, { group: e.target.value })} /><div className="mt-0.5 text-[10px] text-slate-400">{x.code || 'neu'}{used.get(x.code) ? ` · in ${used.get(x.code)} Audits` : ''}</div></td>
+                <td className="min-w-[260px] pr-2"><textarea aria-label="Frage" rows={2} className={inp} value={x.text} disabled={!edit} onChange={(e) => set(i, { text: e.target.value })} /></td>
+                <td className="min-w-[200px] pr-2"><textarea aria-label="Worauf achten" rows={2} className={inp} value={x.hint} disabled={!edit} onChange={(e) => set(i, { hint: e.target.value })} /></td>
+                <td className="min-w-[160px] pr-2"><textarea aria-label="Typische Nachweise" rows={2} className={inp} value={x.evidence} disabled={!edit} onChange={(e) => set(i, { evidence: e.target.value })} /></td>
+                <td className="pr-2 pt-2"><input type="checkbox" aria-label="Aktiv" checked={x.active} disabled={!edit} onChange={(e) => set(i, { active: e.target.checked })} /></td>
+                <td className="whitespace-nowrap pt-1">{edit && <><button type="button" aria-label="nach oben" className="p-1 text-slate-500" onClick={() => move(i, -1)}><LuArrowUp /></button><button type="button" aria-label="nach unten" className="p-1 text-slate-500" onClick={() => move(i, 1)}><LuArrowDown /></button>
+                  {!savedCodes.has(x.code) && <button type="button" aria-label="Neue Zeile verwerfen" className="p-1 text-red-600" onClick={() => setRows(rows.filter((_, j) => j !== i))}><LuX /></button>}</>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <datalist id="sup-check-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {edit && <Btn small variant="ghost" icon={<LuPlus />} onClick={add} data-testid="sup-check-add">Frage hinzufügen</Btn>}
+        <Btn icon={<LuCheck />} disabled={!edit || !dirty} onClick={() => { if (res(actSuppliers.saveChecklist(rows))) setRows(checklistOf().map((x) => ({ ...x }))); }} data-testid="sup-check-save">Checkliste speichern</Btn>
+        {edit && dirty && <Btn small variant="ghost" onClick={() => setRows(saved.map((x) => ({ ...x })))}>Verwerfen</Btn>}
+        <span className="text-xs text-slate-500">{rows.filter((x) => x.active).length} aktive Fragen in {new Set(rows.filter((x) => x.active).map((x) => x.group)).size} Gruppen</span>
+        {!edit && <span className="text-xs text-slate-500">Ändern dürfen Host, Administrator und QM-Leitung.</span>}
+      </div>
+    </Card>
   );
 }

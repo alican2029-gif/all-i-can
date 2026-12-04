@@ -7,6 +7,7 @@
 import { EVENT_LABEL, FINDING_LABEL, RATING_LABEL, type AuditAnswer, type AuditEntry, type AuditEvent, type AuditFinding, type QAudit } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
+import { supplierIdFromRow, withSupplierCol } from './supplierDb';
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Actor = { created_at: string; created_by: string; updated_at: string; updated_by: string };
@@ -16,6 +17,8 @@ export interface AuditRow extends Actor {
   chapters: string[]; process_id: string | null; process: string; product_group: string; article: string; sample: number | null; audit_date: string;
   lead: string; team: string; auditee: string; status: QAudit['status']; questions: QAudit['questions']; summary: string; strengths: string;
   released_by: string; released_at: string; hash: string; active: boolean;
+  /** Lieferantenaudit (AP 3e) */
+  supplier_id?: string | null;
 }
 export interface AuditAnswerRow extends Actor { id: string; org_id: string; audit_id: string; qid: string; rating: AuditAnswer['rating']; evidence: string; note: string }
 export interface AuditFindingRow extends Actor {
@@ -37,7 +40,7 @@ export const findingFromRow = (r: AuditFindingRow): AuditFinding => ({
 export const auditFromRow = (r: AuditRow, answers: AuditAnswerRow[], findings: AuditFindingRow[]): QAudit => ({
   id: r.id, nr: r.nr, kind: r.kind, ...(r.extern_type ? { externType: r.extern_type } : {}), ...(r.body ? { body: r.body } : {}), title: r.title, scope: r.scope,
   chapters: r.chapters ?? [], processId: r.process_id, ...(r.process ? { process: r.process } : {}), ...(r.product_group ? { productGroup: r.product_group } : {}),
-  ...(r.article ? { article: r.article } : {}), sample: r.sample, date: r.audit_date, lead: r.lead, team: r.team, auditee: r.auditee, createdAt: r.created_at,
+  ...(r.article ? { article: r.article } : {}), ...supplierIdFromRow(r), sample: r.sample, date: r.audit_date, lead: r.lead, team: r.team, auditee: r.auditee, createdAt: r.created_at,
   status: r.status, questions: r.questions ?? [], summary: r.summary, strengths: r.strengths, releasedBy: r.released_by, releasedAt: r.released_at, hash: r.hash,
   answers: Object.fromEntries(answers.map((a) => [a.qid, { rating: a.rating, evidence: a.evidence, note: a.note }])),
   findings: findings.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(findingFromRow),
@@ -48,7 +51,9 @@ export const eventFromRow = (r: AuditEventRow): AuditEvent => ({
 
 // ---------- App → Zeile ----------
 const d = (v: string | undefined | null) => (v ? v.slice(0, 10) : null);
-const auditCols = (a: QAudit) => ({
+// supplier_id nur, solange der Lieferantenstamm über Supabase läuft (withSupplierCol)
+const auditCols = (a: QAudit) => withSupplierCol({
+  supplier_id: a.supplierId ?? null,
   title: a.title, scope: a.scope ?? '', chapters: a.chapters ?? [], process: a.process ?? '', product_group: a.productGroup ?? '', article: a.article ?? '',
   sample: a.sample ?? null, audit_date: d(a.date), lead: a.lead, team: a.team, auditee: a.auditee, body: a.body ?? '', questions: a.questions,
   summary: a.summary, strengths: a.strengths,
@@ -142,7 +147,7 @@ const LABEL: Record<string, string> = {
   strengths: 'Stärken', sample: 'Stichprobe', article: 'Artikel', body: 'Zertifizierer / Kunde', questions: 'Fragen', chapters: 'Kapitel', scope: 'Umfang',
   process: 'Prozess', process_id: 'Prozess', product_group: 'Produktgruppe', rating: 'Bewertung', evidence: 'Nachweis', note: 'Notiz', ref: 'Bezug', kind: 'Art',
   text: 'Feststellung', cause: 'Ursache', measure: 'Maßnahme', owner: 'Verantwortlich', due: 'Frist', measure_id: 'Maßnahme im Cockpit', defect_class: 'Fehlerklasse',
-  effective: 'Wirksamkeit', closed_at: 'geschlossen', event_date: 'Datum', done: 'erledigt', report_id: '8D-Report', audit_id: 'Audit', active: 'aktiv',
+  effective: 'Wirksamkeit', closed_at: 'geschlossen', supplier_id: 'Lieferant (Stamm)', event_date: 'Datum', done: 'erledigt', report_id: '8D-Report', audit_id: 'Audit', active: 'aktiv',
 };
 const q = (v: unknown) => (typeof v === 'boolean' ? (v ? 'ja' : 'nein') : v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
 const SCALAR = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);

@@ -7,6 +7,7 @@ import { findingDraft, reportBlockers, score } from './auditLogic';
 import { clip, sha256, uid, uuid } from './util';
 import { toast } from './toast';
 import { auditsCloud, background } from './cloudWrite';
+import { DEFAULT_CHECKLIST, isSupplierAudit, supplierAuditQuestions } from './supplierAudit';
 
 const year = () => new Date().getFullYear();
 const pad = (n: number) => String(n).padStart(3, '0');
@@ -18,7 +19,9 @@ const fnr = (a: QAudit) => `${a.nr}-F${String(a.findings.length + 1).padStart(2,
 
 export interface NewAudit { kind: AuditKind; title: string; date: string; lead: string; team: string; auditee: string; chapters: string[];
   /** Prozess der Landkarte – beim Prozessaudit Pflicht, beim Systemaudit = Bereichsaudit (Fragen über dessen Fragen-Bereiche) */
-  processId?: string | null; areas?: string[]; process?: string; productGroup?: string; article?: string; sample?: number | null; externType?: ExternType; body?: string }
+  processId?: string | null; areas?: string[]; process?: string; productGroup?: string; article?: string; sample?: number | null; externType?: ExternType; body?: string;
+  /** Lieferantenaudit (AP 3e): Lieferant aus dem Stamm – Fragen aus der Audit-Checkliste der Firma */
+  supplierId?: string }
 
 export const actA = {
   setMe(name: string) { commit((s) => ({ ...s, me: name })); },
@@ -26,13 +29,15 @@ export const actA = {
   create(p: NewAudit): QAudit {
     const s0 = getState();
     const n = (s0.counters.qaudit ?? 0) + 1;
-    const questions = p.kind === 'system' ? systemQuestions(p.chapters, p.areas) : p.kind === 'prozess' ? processQuestions() : p.kind === 'produkt' ? productQuestions() : (p.chapters.length ? systemQuestions(p.chapters) : []);
+    const supplierAudit = p.kind === 'extern' && p.externType === 'lieferant';
+    const questions = p.kind === 'system' ? systemQuestions(p.chapters, p.areas) : p.kind === 'prozess' ? processQuestions() : p.kind === 'produkt' ? productQuestions()
+      : supplierAudit ? supplierAuditQuestions(s0.supplierRules?.checklist ?? DEFAULT_CHECKLIST) : (p.chapters.length ? systemQuestions(p.chapters) : []);
     const a: QAudit = {
       id: uuid(), nr: `AU-${year()}-${pad(n)}`, kind: p.kind, externType: p.externType, body: p.body, title: p.title.trim(), scope: p.process ?? p.productGroup ?? '',
-      chapters: p.chapters, processId: p.processId ?? undefined, process: p.process, productGroup: p.productGroup, article: p.article, sample: p.sample ?? null, date: p.date, lead: p.lead.trim(), team: p.team.trim(), auditee: p.auditee.trim(),
+      chapters: supplierAudit ? [] : p.chapters, ...(supplierAudit && p.supplierId ? { supplierId: p.supplierId } : {}), processId: p.processId ?? undefined, process: p.process, productGroup: p.productGroup, article: p.article, sample: p.sample ?? null, date: p.date, lead: p.lead.trim(), team: p.team.trim(), auditee: p.auditee.trim(),
       createdAt: new Date().toISOString(), status: 'geplant', questions, answers: {}, findings: [], summary: '', strengths: '', releasedBy: '', releasedAt: '', hash: '',
     };
-    commit((s) => ({ ...s, audits: [a, ...s.audits], counters: { ...s.counters, qaudit: n } }), log(a, `${AUDIT_KIND_LABEL[a.kind]} geplant für ${a.date} – Auditor ${a.lead}, ${questions.length} Fragen aus dem Katalog${a.chapters.length ? ` (Kapitel ${a.chapters.join(', ')})` : ''}`));
+    commit((s) => ({ ...s, audits: [a, ...s.audits], counters: { ...s.counters, qaudit: n } }), log(a, `${supplierAudit ? 'Lieferantenaudit' : AUDIT_KIND_LABEL[a.kind]} geplant für ${a.date} – Auditor ${a.lead}, ${questions.length} Fragen aus ${supplierAudit ? 'der Lieferanten-Checkliste' : 'dem Katalog'}${a.chapters.length ? ` (Kapitel ${a.chapters.join(', ')})` : ''}`));
     return a;
   },
 
@@ -43,6 +48,16 @@ export const actA = {
     const lines = (Object.keys(patch) as (keyof typeof patch)[]).filter((k) => (a[k] ?? '') !== (patch[k] ?? '')).map((k) => `${L[k]}: ${show(a[k])} → ${show(patch[k])}`);
     if (!lines.length) return;
     commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => ({ ...x, ...patch })) }), lines.map((t) => log(a, t)));
+  },
+
+  /** Lieferant eines Lieferantenaudits ändern – nur solange geplant (danach fest, auch am Server) */
+  setSupplier(id: string, name: string, supplierId?: string) {
+    const a = get(id);
+    if (!a || a.status !== 'geplant' || !isSupplierAudit(a)) return;
+    const n = name.trim();
+    if (n === (a.body ?? '') && (supplierId ?? '') === (a.supplierId ?? '')) return;
+    commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => { const y: QAudit = { ...x, body: n }; if (supplierId) y.supplierId = supplierId; else delete y.supplierId; return y; }) }),
+      log(a, `Lieferant: ${show(a.body)} → ${show(n)}${supplierId ? '' : ' (nicht im Lieferantenstamm)'}`));
   },
 
   addQuestion(id: string, ref: string, text: string) {
@@ -145,6 +160,19 @@ export const actA = {
     if (!a || (a.status !== 'durchfuehrung' && a.status !== 'geplant')) return false;
     const b = reportBlockers(a);
     if (b.length) { toast('Bericht noch nicht vollständig: ' + b[0] + (b.length > 1 ? ` (+${b.length - 1})` : ''), 'warn'); return false; }
+    // Lieferantenaudit (AP 3e): Abweichungen gehen beim Einreichen automatisch ins Maßnahmen-Cockpit
+    if (isSupplierAudit(a)) {
+      const ms: Measure[] = [];
+      const links: Record<string, string> = {};
+      a.findings.filter((f) => (f.kind === 'haupt' || f.kind === 'neben') && !f.measureId).forEach((f) => {
+        const m: Measure = { id: uuid(), title: `${f.nr}: ${f.measure.trim()}`, owner: f.owner.trim(), due: f.due, done: false, doneAt: null, refType: 'audit', refId: a.id, phase: 'Audit', createdAt: new Date().toISOString() };
+        ms.push(m); links[f.id] = m.id;
+      });
+      if (ms.length) {
+        commit((s) => ({ ...s, measures: [...s.measures, ...ms], audits: setIn(s.audits, id, (x) => ({ ...x, findings: x.findings.map((y) => (links[y.id] ? { ...y, measureId: links[y.id] } : y)) })) }),
+          ms.map((m) => log(a, `${m.title.split(':')[0]}: Maßnahme automatisch ins Maßnahmen-Cockpit – ${show(m.title.slice(m.title.indexOf(':') + 2))}, ${m.owner}, Frist ${m.due}`)));
+      }
+    }
     commit((s) => ({ ...s, audits: setIn(s.audits, id, (x) => ({ ...x, status: 'bericht' })) }), log(a, `Status: ${AUDIT_STATUS_LABEL[a.status]} → ${AUDIT_STATUS_LABEL.bericht} (Bericht zur Freigabe eingereicht)`));
     const w = auditsCloud();
     if (w) background(w.setStatus(id, 'submit'));

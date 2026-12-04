@@ -6,6 +6,7 @@ import { isOpen, isOverdue } from './pruefLogic';
 import { sfmDue } from './sfmLogic';
 import { todayISO } from './util';
 import { allMeasures } from './measureSource';
+import { answersPct, isSupplierAudit } from './supplierAudit';
 
 export const POINTS: Record<string, number> = { ok: 10, vp: 8, neben: 4, haupt: 0 };
 export const AUDIT_AMPEL: Record<QAudit['status'], Status> = { geplant: 'offen', durchfuehrung: 'in_arbeit', bericht: 'in_pruefung', abgeschlossen: 'freigegeben' };
@@ -14,8 +15,8 @@ export const yearOf = (a: Pick<QAudit, 'date'>) => Number(a.date.slice(0, 4));
 export function score(a: QAudit) {
   const total = a.questions.length;
   const rated = a.questions.filter((q) => a.answers[q.id]?.rating).length;
-  const counted = a.questions.map((q) => a.answers[q.id]?.rating).filter((r): r is 'ok' | 'vp' | 'neben' | 'haupt' => !!r && r !== 'na');
-  const pct = counted.length ? Math.round((counted.reduce((s, r) => s + POINTS[r], 0) / (counted.length * 10)) * 100) : null;
+  // gleiche Formel wie supplier_audit_results in der Datenbank (AP 3e)
+  const pct = answersPct(a.questions, a.answers);
   const n = (k: FindingKind) => a.findings.filter((f) => f.kind === k).length;
   const grade = pct === null ? '–' : pct >= 90 ? 'A' : pct >= 80 ? 'B' : 'C';
   const weight = a.findings.reduce((s, f) => s + (f.defectClass === 'A' ? 10 : f.defectClass === 'B' ? 5 : f.defectClass === 'C' ? 1 : 0), 0);
@@ -27,7 +28,7 @@ export const GRADE_TEXT: Record<string, string> = { A: 'A – qualitätsfähig (
 export function reportBlockers(a: QAudit): string[] {
   const out: string[] = [];
   const open = a.questions.filter((q) => !a.answers[q.id]?.rating).length;
-  if (a.kind !== 'extern' && open) out.push(`${open} Frage${open === 1 ? '' : 'n'} noch nicht bewertet`);
+  if ((a.kind !== 'extern' || isSupplierAudit(a)) && open) out.push(`${open} Frage${open === 1 ? '' : 'n'} noch nicht bewertet`);
   const noEvidence = a.questions.filter((q) => ['neben', 'haupt'].includes(a.answers[q.id]?.rating ?? '') && !a.answers[q.id]?.evidence.trim()).length;
   if (noEvidence) out.push(`${noEvidence} Abweichung${noEvidence === 1 ? '' : 'en'} ohne Nachweis (was wurde gesehen?)`);
   a.findings.filter((f) => f.kind === 'haupt' || f.kind === 'neben').forEach((f) => {

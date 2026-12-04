@@ -6,7 +6,8 @@
 //  · Unterschriebene Maßprotokolle und freigegebene 8D bekommen nachträglich keinen Verweis (Siegel) – sie zählen über Name/Alias.
 //  · Mit Supabase (Bereich „lieferanten“): gleiche Prüfungen, Store sofort ändern, im Hintergrund speichern bzw. RPC
 //    (suppliers_import, supplier_assign, supplier_merge); den Audit-Eintrag schreibt die Datenbank.
-import type { AppState, RatingRule, RepeatRule, Supplier, SupplierRules, SupplierScorecard } from '../types';
+import type { AppState, RatingRule, RepeatRule, Supplier, SupplierAuditItem, SupplierRules, SupplierScorecard } from '../types';
+import { checklistError, checklistToRow, cleanChecklist, DEFAULT_CHECKLIST, isSupplierAudit, supplierAuditResult } from './supplierAudit';
 import { DEFAULT_RULES, repeatRuleError, repeatToRow, supplierKpis } from './supplierKpi';
 import { buildScorecardSnap, DEFAULT_RATING, rate, ratingRuleError, ratingToRow, scorecardSealInput } from './supplierRating';
 import { currentName } from './auth';
@@ -19,7 +20,7 @@ export { cleanSupplier, emptySupplier, supplierNorm, type SupplierInput };
 /** Prüfungen wie in der Datenbank; null = in Ordnung */
 export const checkSupplier = (d: SupplierInput, exceptId?: string, s: AS = st()) => check(d, suppliersOf(s), exceptId);
 
-type AS = Pick<AppState, 'suppliers' | 'orders' | 'protocols' | 'reports' | 'risks' | 'defects'>;
+type AS = Pick<AppState, 'suppliers' | 'orders' | 'protocols' | 'reports' | 'risks' | 'defects'> & Partial<Pick<AppState, 'audits'>>;
 const EMPTY = { orders: [], protocols: [], reports: [], defects: [] } as unknown as AS;
 const st = (): AS => { try { return getState() ?? EMPTY; } catch { return EMPTY; } };
 const clean = (t?: string | null) => (t ?? '').trim().replace(/\s+/g, ' ');
@@ -54,8 +55,9 @@ export function searchSuppliers(q: string, s: AS = st(), limit = 12): Supplier[]
 }
 
 // ---------- Verwendung und Zuordnungshilfe ----------
-export type SupplierModule = 'orders' | 'protocols' | 'reports' | 'risks' | 'defects';
-export const MODULE_LABEL: Record<SupplierModule, string> = { orders: 'Prüfaufträge', protocols: 'Maßprotokolle', reports: '8D-Reports', risks: 'Risiken', defects: 'Fehlermeldungen' };
+export type SupplierModule = 'orders' | 'protocols' | 'reports' | 'risks' | 'defects' | 'audits';
+export const MODULE_LABEL: Record<SupplierModule, string> = { orders: 'Prüfaufträge', protocols: 'Maßprotokolle', reports: '8D-Reports', risks: 'Risiken', defects: 'Fehlermeldungen', audits: 'Lieferantenaudits' };
+const ZERO = (): Record<SupplierModule, number> => ({ orders: 0, protocols: 0, reports: 0, risks: 0, defects: 0, audits: 0 });
 interface Use { mod: SupplierModule; id: string; text: string; supplierId?: string; sealed: boolean }
 export function supplierUses(s: AS = st()): Use[] {
   const out: Use[] = [];
@@ -64,6 +66,7 @@ export function supplierUses(s: AS = st()): Use[] {
   for (const r of s.reports ?? []) out.push({ mod: 'reports', id: r.id, text: r.supplier ?? '', supplierId: r.supplierId, sealed: r.status === 'freigegeben' });
   for (const r of s.risks ?? []) out.push({ mod: 'risks', id: r.id, text: r.supplier ?? '', supplierId: r.supplierId, sealed: false });
   for (const d of s.defects ?? []) out.push({ mod: 'defects', id: d.id, text: d.supplier ?? '', supplierId: d.supplierId, sealed: false });
+  for (const a of s.audits ?? []) if (isSupplierAudit(a)) out.push({ mod: 'audits', id: a.id, text: a.body ?? '', supplierId: a.supplierId, sealed: a.status === 'abgeschlossen' });
   return out.filter((u) => clean(u.text) || u.supplierId);
 }
 /** Wie oft ein Lieferant verwendet wird (Verweis oder Name/Alias) – je Modul */
@@ -101,7 +104,7 @@ const OK = (msg: string): Res => ({ ok: true, msg });
 const NO = (msg: string): Res => ({ ok: false, msg });
 const RIGHTS = 'Den Lieferantenstamm pflegen dürfen Host, Administrator und QM-Leitung.';
 const AUDIT = { entityType: 'system' as const, entityId: 'lieferanten', ref: 'Lieferanten' };
-type Slices = Partial<Pick<AppState, 'suppliers' | 'orders' | 'protocols' | 'reports' | 'risks' | 'defects' | 'supplierRules'>>;
+type Slices = Partial<Pick<AppState, 'suppliers' | 'orders' | 'protocols' | 'reports' | 'risks' | 'defects' | 'audits' | 'supplierRules'>>;
 /** Lieferanten-Regeln der Firma (Standard, solange nichts gespeichert ist) */
 export const ratingRuleOf = (): RatingRule => rulesOf().rating ?? DEFAULT_RATING;
 export const scorecardsOf = (supplierId: string, year?: number) => (st() as Partial<AppState>).supplierScorecards?.filter((c) => c.supplierId === supplierId && (year === undefined || c.year === year)).sort((a, b) => a.year - b.year || a.version - b.version) ?? [];
@@ -112,8 +115,13 @@ export function scorecardSnapFor(x: Supplier, year: number, s: AppState = getSta
   const from = `${year}-01-01`, to = `${year}-12-31`;
   const rule = s.supplierRules?.rating ?? DEFAULT_RATING;
   const k = supplierKpis({ suppliers: (s.suppliers ?? []).map((y) => (y.id === x.id ? { ...y, active: true } : y)), orders: s.orders, defects: s.defects, reports: s.reports, from, to, today: todayISO() < to ? todayISO() : to, rules: s.supplierRules ?? DEFAULT_RULES }).find((y) => y.supplier.id === x.id)!;
-  return buildScorecardSnap(x, year, k, rate(k, null, rule), rule, s.defects, from, to);
+  const audit = supplierAuditResult(s.audits ?? [], x, s.suppliers ?? [], to);
+  return buildScorecardSnap(x, year, k, rate(k, audit?.pct ?? null, rule), rule, s.defects, from, to, audit);
 }
+/** Audit-Checkliste der Firma (Startwerte, solange nichts gespeichert ist) */
+export const checklistOf = (): SupplierAuditItem[] => rulesOf().checklist ?? DEFAULT_CHECKLIST;
+/** Ergebnis des letzten freigegebenen Lieferantenaudits bis `to` (Kriterium „Audit“) */
+export const auditResultOf = (x: Supplier, to: string, s: Pick<AppState, 'audits' | 'suppliers'> = getState()) => supplierAuditResult(s.audits ?? [], x, s.suppliers ?? [], to);
 export const rulesOf = (): SupplierRules => { try { return getState().supplierRules ?? DEFAULT_RULES; } catch { return DEFAULT_RULES; } };
 function save(fn: (x: AppState) => Slices, text: string, cloud: (w: LieferantenWriter) => Promise<void>) {
   const w = lieferantenCloud();
@@ -127,7 +135,7 @@ const diffText = (a: Supplier, b: SupplierInput) => (Object.keys(LBL) as (keyof 
 
 /** Verweis auf alle offenen Datensätze mit diesem Text setzen (Siegel bleiben unberührt) */
 function linkTexts(x: AppState, keys: Set<string>, id: string, onlyEmpty = true): Slices & { n: Record<SupplierModule, number> } {
-  const n: Record<SupplierModule, number> = { orders: 0, protocols: 0, reports: 0, risks: 0, defects: 0 };
+  const n = ZERO();
   const hit = (mod: SupplierModule, text: string, cur?: string, sealed = false) => {
     if (sealed || (onlyEmpty ? !!cur : false) || !keys.has(supplierNorm(text))) return false;
     n[mod]++; return true;
@@ -138,6 +146,7 @@ function linkTexts(x: AppState, keys: Set<string>, id: string, onlyEmpty = true)
     reports: x.reports.map((r) => (hit('reports', r.supplier, r.supplierId, r.status === 'freigegeben') ? { ...r, supplierId: id } : r)),
     risks: (x.risks ?? []).map((r) => (hit('risks', r.supplier, r.supplierId) ? { ...r, supplierId: id } : r)),
     defects: x.defects.map((d) => (hit('defects', d.supplier ?? '', d.supplierId) ? { ...d, supplierId: id } : d)),
+    audits: (x.audits ?? []).map((a) => (isSupplierAudit(a) && hit('audits', a.body ?? '', a.supplierId, a.status === 'abgeschlossen') ? { ...a, supplierId: id } : a)),
     n,
   };
 }
@@ -201,14 +210,15 @@ export const actSuppliers = {
     const target = `${i.name}${i.nr ? ` (${i.nr})` : ''}`;
     const into = cleanSupplier({ ...i, aliases: [...i.aliases, f.name, ...f.aliases] });
     into.aliases = into.aliases.slice(0, 50);
-    let moved: Record<SupplierModule, number> = { orders: 0, protocols: 0, reports: 0, risks: 0, defects: 0 };
+    let moved = ZERO();
     const relink = (y: AppState) => {
-      const n: Record<SupplierModule, number> = { orders: 0, protocols: 0, reports: 0, risks: 0, defects: 0 };
+      const n = ZERO();
       const mv = <T extends { supplierId?: string }>(mod: SupplierModule, arr: T[], sealed: (t: T) => boolean) =>
         arr.map((t) => (t.supplierId === f.id && !sealed(t) ? (n[mod]++, { ...t, supplierId: i.id }) : t));
       const out = {
         orders: mv('orders', y.orders, () => false), protocols: mv('protocols', y.protocols, (p) => p.status === 'freigegeben'),
         reports: mv('reports', y.reports, (r) => r.status === 'freigegeben'), risks: mv('risks', y.risks ?? [], () => false), defects: mv('defects', y.defects, () => false),
+        audits: mv('audits', y.audits ?? [], (a) => a.status === 'abgeschlossen'),
       };
       moved = n; return out;
     };
@@ -240,6 +250,25 @@ export const actSuppliers = {
     const text = `Bewertungsregel: Qualität ${r.wQuality} %, Audit ${r.wAudit} %, Liefertreue ${r.wDelivery} % · PPM bis ${r.ppmGood} = 100 Punkte, ab ${r.ppmBad} = 0 · A ab ${r.aMin}, B ab ${r.bMin} Punkten`;
     save((y) => ({ supplierRules: { ...(y.supplierRules ?? DEFAULT_RULES), rating: r } }), text, (w) => w.saveRules('rating', ratingToRow(r), text));
     return OK('Bewertungsregel gespeichert.');
+  },
+  /** Audit-Checkliste je Firma (AP 3e): ganze Liste speichern; Fragen werden deaktiviert, nie gelöscht */
+  saveChecklist(items: SupplierAuditItem[]): Res {
+    if (!canEditSuppliers()) return NO('Die Audit-Checkliste ändern dürfen Host, Administrator und QM-Leitung.');
+    const before = rulesOf().checklist;
+    const list = cleanChecklist(items);
+    const err = checklistError(list, before ?? DEFAULT_CHECKLIST); if (err) return NO(err);
+    const old = before ?? DEFAULT_CHECKLIST;
+    if (before && JSON.stringify(before) === JSON.stringify(list)) return OK('');
+    const oldBy = new Map(old.map((x) => [x.code, x]));
+    const added = list.filter((x) => !oldBy.has(x.code)).length;
+    const changed = list.filter((x) => { const o = oldBy.get(x.code); return o && (o.text !== x.text || o.group !== x.group || o.hint !== x.hint || o.evidence !== x.evidence); }).length;
+    const off = list.filter((x) => !x.active && oldBy.get(x.code)?.active !== false).length;
+    const on = list.filter((x) => x.active && oldBy.get(x.code)?.active === false).length;
+    const moved = list.filter((x) => oldBy.has(x.code)).map((x) => x.code).join() !== old.filter((x) => list.some((y) => y.code === x.code)).map((x) => x.code).join();
+    const parts = [added && `${added} neu`, changed && `${changed} geändert`, off && `${off} deaktiviert`, on && `${on} wieder aktiv`, moved && 'Reihenfolge geändert'].filter(Boolean).join(', ');
+    const text = `Audit-Checkliste gespeichert: ${list.filter((x) => x.active).length} aktive Fragen${parts ? ` (${parts})` : ''} – gilt für neue Lieferantenaudits`;
+    save((y) => ({ supplierRules: { ...(y.supplierRules ?? DEFAULT_RULES), checklist: list } }), text, (w) => w.saveRules('checklist', checklistToRow(list) as unknown as Record<string, unknown>, text));
+    return OK('Audit-Checkliste gespeichert – gilt für neu geplante Lieferantenaudits.');
   },
   /** Jahres-Scorecard freigeben (AP 3c): Stand einfrieren und versiegeln; neue Version nur mit Begründung */
   async releaseScorecard(supplierId: string, year: number, reason: string): Promise<Res> {

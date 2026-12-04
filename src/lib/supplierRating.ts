@@ -1,10 +1,11 @@
 // A/B/C-Lieferantenbewertung (AP 3c). Reine Rechnung – ohne Store und React, auch unter `node --test`.
 //   Qualität   = Punkte aus der PPM: bis ppmGood 100, ab ppmBad 0, dazwischen linear (keine Stück-Lieferung → fehlt)
-//   Audit      = Ergebnis des letzten Lieferantenaudits bis Jahresende in % (ab 3e; fehlt sonst)
+//   Audit      = Erfüllungsgrad des letzten freigegebenen Lieferantenaudits bis Zeitraumende in %, höchstens 3 Jahre alt
+//                (supplierAudit.ts, AP 3e; fehlt sonst)
 //   Liefertreue= termingerechte ÷ erfasste Lieferungen × 100 (keine Angabe → fehlt)
 //   Gesamt     = gewichteter Mittelwert der vorhandenen Kriterien; die Gewichte fehlender Kriterien verteilen sich anteilig.
 //   Klasse     = A ab aMin, B ab bMin, sonst C; ohne jedes Kriterium „nicht bewertbar“.
-import type { Defect, RatingResult, RatingRule, ScorecardSnap, Supplier } from '../types.ts';
+import type { Defect, RatingResult, RatingRule, ScorecardSnap, Supplier, SupplierAuditResult } from '../types.ts';
 import type { SupplierKpi } from './supplierKpi.ts';
 export type { RatingResult, RatingRule };
 
@@ -50,7 +51,7 @@ export function rate(k: Pick<SupplierKpi, 'ppm' | 'onTimeRate'>, audit: number |
 }
 
 /** Stand der Jahres-Scorecard (wird versiegelt) – nur Zahlen und Verweise, keine Personendaten außer Lieferant */
-export function buildScorecardSnap(x: Supplier, year: number, k: SupplierKpi, rating: RatingResult, rule: RatingRule, defects: Defect[], from: string, to: string): ScorecardSnap {
+export function buildScorecardSnap(x: Supplier, year: number, k: SupplierKpi, rating: RatingResult, rule: RatingRule, defects: Defect[], from: string, to: string, audit: SupplierAuditResult | null = null): ScorecardSnap {
   const ids = new Set(k.defectIds);
   const mine = defects.filter((d) => ids.has(d.id)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return {
@@ -59,6 +60,7 @@ export function buildScorecardSnap(x: Supplier, year: number, k: SupplierKpi, ra
       reports: k.reports, openReports: k.openReports, onTimeKnown: k.onTimeKnown, onTimeYes: k.onTimeYes, onTimeRate: k.onTimeRate, level: k.level,
       repeats: k.repeats.map((h) => ({ errorType: h.errorType, n: h.n, level: h.level })) },
     rating,
+    audit,
     defects: mine.map((d) => ({ id: d.id, nr: d.nr, date: d.createdAt.slice(0, 10), errorType: d.errorType, qty: d.qty, status: d.status })),
   };
 }

@@ -423,6 +423,8 @@ export interface QAudit {
   title: string; scope: string; chapters: string[];
   /** Prozess der Landkarte (Paket 3c) – `process` ist der Name als Snapshot zum Planungszeitpunkt; null = nicht (mehr) in der Landkarte */
   processId?: string | null; process?: string; productGroup?: string; article?: string; sample?: number | null;
+  /** Lieferantenaudit (AP 3e, externType 'lieferant'): Verweis auf den Lieferantenstamm – `body` ist der Name als Snapshot */
+  supplierId?: string;
   date: string; lead: string; team: string; auditee: string; createdAt: string; status: AuditStatus;
   questions: AuditQuestion[]; answers: Record<string, AuditAnswer>; findings: AuditFinding[];
   summary: string; strengths: string; releasedBy: string; releasedAt: string; hash: string;
@@ -1132,7 +1134,11 @@ export interface Supplier {
  *  bei kritischen Fehlern (Fehlerart in der Liste oder – wenn eingeschaltet – mit Sofort-Sperre) schon `criticalCount`× */
 export interface RepeatRule { days: number; count: number; criticalCount: number; criticalTypes: string[]; blockedCritical: boolean }
 /** Lieferanten-Regeln je Firma (org_settings.supplier_rules); 3c/3f ergänzen Gewichtung und Kosten */
-export interface SupplierRules { repeat: RepeatRule; rating?: RatingRule }
+export interface SupplierRules { repeat: RepeatRule; rating?: RatingRule; checklist?: SupplierAuditItem[] }
+/** Frage der Lieferantenaudit-Checkliste je Firma (AP 3e) – Code fest, Fragen werden deaktiviert statt gelöscht */
+export interface SupplierAuditItem { code: string; group: string; text: string; hint: string; evidence: string; active: boolean }
+/** Ergebnis eines freigegebenen Lieferantenaudits (Kriterium „Audit“ der A/B/C-Bewertung) */
+export interface SupplierAuditResult { id: string; nr: string; date: string; pct: number }
 /** A/B/C-Bewertung je Firma (AP 3c): Gewichte in % (Summe 100), PPM bis ppmGood = 100 Punkte, ab ppmBad = 0 Punkte,
  *  Klasse A ab aMin, B ab bMin Punkten. Fehlt ein Kriterium, verteilt sich sein Gewicht auf die vorhandenen. */
 export interface RatingRule { wQuality: number; wAudit: number; wDelivery: number; ppmGood: number; ppmBad: number; aMin: number; bMin: number }
@@ -1148,6 +1154,8 @@ export interface ScorecardSnap {
     reports: number; openReports: number; onTimeKnown: number; onTimeYes: number; onTimeRate: number | null; level: number;
     repeats: { errorType: string; n: number; level: number }[] };
   rating: RatingResult;
+  /** Lieferantenaudit, dessen Erfüllungsgrad in die Bewertung eingeht (AP 3e); null/fehlt = kein Audit */
+  audit?: SupplierAuditResult | null;
   defects: { id: string; nr: string; date: string; errorType: string; qty: number | null; status: string }[];
 }
 export interface RatingResult {
