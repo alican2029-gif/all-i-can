@@ -1,7 +1,7 @@
 'use client';
 // Maßprotokoll · Ballons (AP 2d): auf der DXF-Zeichnung Bemaßung anklicken → nummerierter Ballon + Maßzeile; auf Bildern Stelle anklicken.
 // Ballon-Nummer = Nr. der Maßzeile (Neu-Nummerieren ändert die Ballons mit), entfernte Zeile = kein Ballon.
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { MassBalloon, MassProtokoll, MassRow } from '../../types';
 import type { ViewApi } from '../../components/DxfViewer';
 import type { Pt } from '../../lib/dxf/geom';
@@ -9,23 +9,69 @@ import type { DxfDim, DxfDoc } from '../../lib/dxf/parse';
 import { balloonFor, dimAt, dimToRow } from '../../lib/dxf/balloon';
 import { actP } from '../../lib/pruefStore';
 import { toast } from '../../lib/toast';
+import { cx } from '../../lib/util';
 
 export const BALLOON = '#0e7490';
 const R = 12;
 
-/** Ballon an einer Spitze (tip) mit Kreis (c) – Bildschirmkoordinaten */
-export function BalloonMark({ nr, tip, c, active, draft, onPick, testId }: { nr: number; tip: Pt; c: Pt; active?: boolean; draft?: boolean; onPick?: () => void; testId?: string }) {
+/** Ziehen eines Ballon-Teils (Kreis oder Spitze) in Bildschirmpunkten; Klick ohne Bewegung = Auswahl */
+export type BalloonPart = 'c' | 'tip';
+const DRAG_MIN = 3;
+function useBalloonDrag(onDrag: ((part: BalloonPart, delta: Pt) => void) | undefined, onPick: (() => void) | undefined) {
+  const [live, setLive] = useState<{ part: BalloonPart; d: Pt } | null>(null);
+  const ref = useRef<{ part: BalloonPart; start: Pt; moved: boolean; id: number } | null>(null);
+  const handlers = (part: BalloonPart) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.stopPropagation();
+      if (!onDrag || (e.button !== 0 && e.pointerType === 'mouse')) return;
+      try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* synthetischer Zeiger */ }
+      ref.current = { part, start: [e.clientX, e.clientY], moved: false, id: e.pointerId };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const r = ref.current; if (!r || r.id !== e.pointerId) return;
+      e.stopPropagation();
+      const d: Pt = [e.clientX - r.start[0], e.clientY - r.start[1]];
+      if (!r.moved && Math.hypot(d[0], d[1]) > (e.pointerType === 'mouse' ? DRAG_MIN : DRAG_MIN * 2)) r.moved = true;
+      if (r.moved) setLive({ part: r.part, d });
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      e.stopPropagation();
+      const r = ref.current; ref.current = null; setLive(null);
+      if (!r || r.id !== e.pointerId) return;
+      if (r.moved) onDrag?.(r.part, [e.clientX - r.start[0], e.clientY - r.start[1]]);
+      else if (r.part === 'c') onPick?.();
+    },
+    onPointerCancel: (e: React.PointerEvent) => { e.stopPropagation(); ref.current = null; setLive(null); },
+    onClick: (e: React.MouseEvent) => { e.stopPropagation(); if (!onDrag && part === 'c') onPick?.(); },
+  });
+  return { live, handlers };
+}
+
+/** Ballon an einer Spitze (tip) mit Kreis (c) – Bildschirmkoordinaten. Mit onDrag: Kreis ziehen verschiebt den Ballon, Spitze (ausgewählt) die Spitze. */
+export function BalloonMark({ nr, tip: tip0, c: c0, active, draft, onPick, onDrag, testId }: { nr: number; tip: Pt; c: Pt; active?: boolean; draft?: boolean; onPick?: () => void; onDrag?: (part: BalloonPart, to: Pt) => void; testId?: string }) {
+  const { live, handlers } = useBalloonDrag(onDrag ? (part, d) => onDrag(part, part === 'c' ? [c0[0] + d[0], c0[1] + d[1]] : [tip0[0] + d[0], tip0[1] + d[1]]) : undefined, onPick);
+  const c: Pt = live?.part === 'c' ? [c0[0] + live.d[0], c0[1] + live.d[1]] : c0;
+  const tip: Pt = live?.part === 'tip' ? [tip0[0] + live.d[0], tip0[1] + live.d[1]] : tip0;
   const dx = tip[0] - c[0], dy = tip[1] - c[1], l = Math.hypot(dx, dy);
   const edge: Pt = l > R ? [c[0] + (dx / l) * R, c[1] + (dy / l) * R] : c;
   const col = draft ? '#b45309' : BALLOON;
+  const interactive = !!(onPick || onDrag);
   return (
-    <g style={{ pointerEvents: onPick ? 'auto' : 'none', cursor: onPick ? 'pointer' : undefined }} data-balloon={nr} data-testid={testId}
-      onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onPick?.(); }}>
+    <g style={{ pointerEvents: 'none' }} data-balloon={nr} data-testid={testId} data-dragging={live ? live.part : undefined}>
       {l > R && <line x1={edge[0]} y1={edge[1]} x2={tip[0]} y2={tip[1]} stroke={col} strokeWidth={1.5} />}
       <circle cx={tip[0]} cy={tip[1]} r={2.2} fill={col} />
-      {active && <circle cx={c[0]} cy={c[1]} r={R + 5} fill="none" stroke={col} strokeOpacity={0.35} strokeWidth={4} />}
-      <circle cx={c[0]} cy={c[1]} r={R} fill={active ? col : '#fff'} stroke={col} strokeWidth={2} strokeDasharray={draft ? '3 2' : undefined} />
-      <text x={c[0]} y={c[1] + 4.2} textAnchor="middle" fontSize={nr > 99 ? 10 : 12} fontWeight={700} fill={active ? '#fff' : col}>{nr}</text>
+      {onDrag && active && (
+        <circle cx={tip[0]} cy={tip[1]} r={9} fill={col} fillOpacity={0.12} stroke={col} strokeDasharray="3 2" strokeWidth={1.2}
+          style={{ pointerEvents: 'auto', cursor: 'move', touchAction: 'none' }} data-testid={testId ? `${testId}-tip` : undefined} {...handlers('tip')}>
+          <title>Spitze ziehen</title>
+        </circle>
+      )}
+      <g style={{ pointerEvents: interactive ? 'auto' : 'none', cursor: onDrag ? (live ? 'grabbing' : 'grab') : onPick ? 'pointer' : undefined, touchAction: 'none' }} {...handlers('c')}>
+        {active && <circle cx={c[0]} cy={c[1]} r={R + 5} fill="none" stroke={col} strokeOpacity={0.35} strokeWidth={4} />}
+        <circle cx={c[0]} cy={c[1]} r={R} fill={active ? col : '#fff'} stroke={col} strokeWidth={2} strokeDasharray={draft ? '3 2' : undefined} />
+        <text x={c[0]} y={c[1] + 4.2} textAnchor="middle" fontSize={nr > 99 ? 10 : 12} fontWeight={700} fill={active ? '#fff' : col}>{nr}</text>
+        {onDrag && <title>{`Ballon ${nr} – ziehen zum Verschieben`}</title>}
+      </g>
     </g>
   );
 }
@@ -33,14 +79,19 @@ export function BalloonMark({ nr, tip, c, active, draft, onPick, testId }: { nr:
 const isDraft = (r: MassRow) => r.ai && !r.confirmed;
 
 /** SVG-Ebene: Ballons der Zeilen und (im Ballon-Modus) noch freie Bemaßungen */
-export function dxfBalloonOverlay(api: ViewApi, p: MassProtokoll, doc: DxfDoc, sel: string | null, onSel: (id: string) => void, mode: boolean): ReactNode {
+export function dxfBalloonOverlay(api: ViewApi, p: MassProtokoll, doc: DxfDoc, sel: string | null, onSel: (id: string) => void, mode: boolean, editable = false): ReactNode {
   const used = new Set(p.rows.map((r) => r.balloon?.handle).filter(Boolean));
   return (
     <g>
       {mode && doc.dims.filter((d) => !used.has(d.h)).map((d) => { const s = api.toScreen(d.at); return <circle key={d.h} cx={s[0]} cy={s[1]} r={15} fill="#0ea5e9" fillOpacity={0.08} stroke="#0284c7" strokeDasharray="4 3" strokeWidth={1.2} data-free-dim={d.h} />; })}
       {p.rows.filter((r) => r.balloon?.src === 'dxf').map((r) => {
         const b = r.balloon!;
-        return <BalloonMark key={r.id} nr={r.nr} tip={api.toScreen([b.x, b.y])} c={api.toScreen([b.lx ?? b.x, b.ly ?? b.y])} active={sel === r.id} draft={isDraft(r)} onPick={() => onSel(r.id)} testId={`balloon-${r.nr}`} />;
+        const onDrag = editable ? (part: BalloonPart, to: Pt) => {
+          const w = api.toWorld(to);
+          const nb: MassBalloon = part === 'c' ? { ...b, lx: round(w[0]), ly: round(w[1]) } : { ...b, x: round(w[0]), y: round(w[1]), lx: b.lx ?? b.x, ly: b.ly ?? b.y };
+          actP.setBalloon(p.id, r.id, nb);
+        } : undefined;
+        return <BalloonMark key={r.id} nr={r.nr} tip={api.toScreen([b.x, b.y])} c={api.toScreen([b.lx ?? b.x, b.ly ?? b.y])} active={sel === r.id} draft={isDraft(r)} onPick={() => onSel(r.id)} onDrag={onDrag} testId={`balloon-${r.nr}`} />;
       })}
     </g>
   );
@@ -75,12 +126,45 @@ function rowFromDim(d: DxfDim): Partial<MassRow> {
 }
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
 
-/** Bild-Zeichnung mit Ballons (Koordinaten 0..1 der Bildfläche) */
-export function ImageBalloons({ url, p, sel, onSel, mode, alt }: { url: string; p: MassProtokoll; sel: string | null; onSel: (id: string) => void; mode: boolean; alt: string }) {
+/** Bild-Zeichnung mit Ballons (Koordinaten 0..1 der Bildfläche); editable: Ballon und (ausgewählt) Spitze ziehen */
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+export function ImageBalloons({ url, p, sel, onSel, mode, alt, editable = false }: { url: string; p: MassProtokoll; sel: string | null; onSel: (id: string) => void; mode: boolean; alt: string; editable?: boolean }) {
   const rows = p.rows.filter((r) => r.balloon?.src === 'bild');
+  const box = useRef<HTMLDivElement>(null);
+  const [live, setLive] = useState<{ id: string; b: MassBalloon } | null>(null);
+  const drag = useRef<{ id: string; part: BalloonPart; start: Pt; b: MassBalloon; moved: boolean; pid: number } | null>(null);
+  const moved = (e: React.PointerEvent, d: NonNullable<typeof drag.current>): MassBalloon => {
+    const r = box.current!.getBoundingClientRect();
+    const fx = (e.clientX - d.start[0]) / r.width, fy = (e.clientY - d.start[1]) / r.height;
+    const b = d.b;
+    return d.part === 'c'
+      ? { ...b, lx: round(clamp01((b.lx ?? b.x) + fx)), ly: round(clamp01((b.ly ?? b.y) + fy)) }
+      : { ...b, x: round(clamp01(b.x + fx)), y: round(clamp01(b.y + fy)), lx: b.lx ?? b.x, ly: b.ly ?? b.y };
+  };
+  const h = (r: MassRow, part: BalloonPart) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (!editable || (e.button !== 0 && e.pointerType === 'mouse')) return;
+      e.stopPropagation();
+      try { (e.currentTarget as Element).setPointerCapture(e.pointerId); } catch { /* synthetischer Zeiger */ }
+      drag.current = { id: r.id, part, start: [e.clientX, e.clientY], b: r.balloon!, moved: false, pid: e.pointerId };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const d = drag.current; if (!d || d.pid !== e.pointerId) return;
+      if (!d.moved && Math.hypot(e.clientX - d.start[0], e.clientY - d.start[1]) > (e.pointerType === 'mouse' ? DRAG_MIN : DRAG_MIN * 2)) d.moved = true;
+      if (d.moved) setLive({ id: d.id, b: moved(e, d) });
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const d = drag.current; drag.current = null; setLive(null);
+      if (!d || d.pid !== e.pointerId) return;
+      if (d.moved) actP.setBalloon(p.id, d.id, moved(e, d));
+      else if (part === 'c') onSel(r.id);
+    },
+    onPointerCancel: () => { drag.current = null; setLive(null); },
+  });
+  const bOf = (r: MassRow) => (live?.id === r.id ? live.b : r.balloon!);
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-1" data-testid="image-balloons">
-      <div className="relative mx-auto max-w-[900px]">
+      <div ref={box} className="relative mx-auto max-w-[900px] select-none">
         <img src={url} alt={alt} className="block h-auto w-full" draggable={false} style={{ cursor: mode ? 'crosshair' : undefined }}
           onClick={(e) => {
             if (!mode) return;
@@ -92,16 +176,20 @@ export function ImageBalloons({ url, p, sel, onSel, mode, alt }: { url: string; 
             if (row) { onSel(row.id); toast(`Ballon ${row.nr} gesetzt – Merkmal und SOLL in der Tabelle eintragen.`); }
           }} />
         <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
-          {rows.map((r) => <line key={r.id} x1={r.balloon!.x * 100} y1={r.balloon!.y * 100} x2={(r.balloon!.lx ?? r.balloon!.x) * 100} y2={(r.balloon!.ly ?? r.balloon!.y) * 100}
-            stroke={isDraft(r) ? '#b45309' : BALLOON} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />)}
+          {rows.map((r) => { const b = bOf(r); return <line key={r.id} x1={b.x * 100} y1={b.y * 100} x2={(b.lx ?? b.x) * 100} y2={(b.ly ?? b.y) * 100}
+            stroke={isDraft(r) ? '#b45309' : BALLOON} strokeWidth={1.5} vectorEffect="non-scaling-stroke" />; })}
         </svg>
         {rows.map((r) => {
-          const b = r.balloon!; const on = sel === r.id; const col = isDraft(r) ? '#b45309' : BALLOON;
+          const b = bOf(r); const on = sel === r.id; const col = isDraft(r) ? '#b45309' : BALLOON;
           return (
             <span key={r.id}>
-              <span className="pointer-events-none absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, background: col }} />
-              <button type="button" data-balloon={r.nr} data-testid={`balloon-${r.nr}`} onClick={() => onSel(r.id)} aria-label={`Ballon ${r.nr}`}
-                className="absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 text-[12px] font-bold"
+              {editable && on
+                ? <span role="button" aria-label={`Spitze von Ballon ${r.nr} ziehen`} data-testid={`balloon-${r.nr}-tip`} {...h(r, 'tip')}
+                    className="absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none rounded-full border border-dashed" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, borderColor: col, background: `${col}22` }} />
+                : <span className="pointer-events-none absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, background: col }} />}
+              <button type="button" data-balloon={r.nr} data-testid={`balloon-${r.nr}`} onClick={() => { if (!editable) onSel(r.id); }} aria-label={`Ballon ${r.nr}`} {...h(r, 'c')}
+                title={editable ? `Ballon ${r.nr} – ziehen zum Verschieben` : undefined}
+                className={cx('absolute grid h-6 w-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 text-[12px] font-bold', editable && 'cursor-grab touch-none')}
                 style={{ left: `${(b.lx ?? b.x) * 100}%`, top: `${(b.ly ?? b.y) * 100}%`, borderColor: col, background: on ? col : '#fff', color: on ? '#fff' : col, boxShadow: on ? `0 0 0 4px ${col}55` : undefined }}>{r.nr}</button>
             </span>
           );

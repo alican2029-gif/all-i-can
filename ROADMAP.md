@@ -109,7 +109,13 @@
 
 ### AP 2: Zeichnungen, 2D-DXF-Abgleich & 3D-Viewer (Erweiterung Maßprotokoll)
 * **Stand 04.12.2026 – 2D-DXF-Messung erledigt (2a–2g, siehe IST 1.6 „Zeichnungen & DXF-Messung“):** 2a Fundament (Migration, Typen, Siegel-Lücke SHA-256), 2b DXF-Kern + Logik-Tests, 2c Viewer, 2d Ballons (DXF + Bild), 2e Ist-Scans mit Überlagerung und 2-Punkt-Ausrichtung, 2f Messen + Übernahme mit Messweg, 2g Abschluss. Entscheidungen: eigener Canvas-Renderer statt Konva; eigener DXF-Leser statt `dxf-parser` und `node --test` statt `tsx` (npm-Registry in der Arbeitsumgebung gesperrt – bei Bedarf später tauschen); Messen ab „Bearbeiten“ wie die übrigen IST-Werte; mehrere Ist-Scans je Protokoll, je Maßzeile zählt der übernommene Messweg.
-* **Offen in AP 2:** Ballons auf PDF-Zeichnungen (pdf.js), Ballons verschieben per Ziehen, Best-Fit-Ausrichtung über viele Punkte, Redlining & 2D-Skizzentool, 3D-Viewer (STEP/STL).
+* **Rest AP 2 (Entscheidungen 04.12.2026):** `pdfjs-dist`, `three` und `occt-import-js` (STEP direkt mit) als Bibliotheken; 3D-Modell am Maßprotokoll (`protocols.model`) wie die Zeichnung; Redlining wird mitversiegelt, sobald Markierungen da sind; Best-Fit aus 3–50 angeklickten Punktpaaren (ICP später); eine gemeinsame Migration für 2i–2l. Reihenfolge:
+  * **2h – Ballons per Ziehen verschieben: erledigt.** DXF (`BalloonMark` mit `onDrag`) und Bild (`ImageBalloons` mit `editable`): Kreis ziehen verschiebt den Ballon, beim ausgewählten Ballon lässt sich die Spitze ziehen (gestrichelter Griff); Klick ohne Bewegung wählt wie bisher, Ziehen verschiebt nicht die Ansicht und springt nicht zur Tabellenzeile. Gespeichert wird erst beim Loslassen (`actP.setBalloon`, ein Audit-Eintrag „Ballon verschoben“, unverändert = kein Eintrag), nur solange die Ballons bearbeitbar sind (Phase Vorgabe); unterschriebenes Protokoll lehnt ab. Bild-Ballons bleiben in 0..1. Keine DB-Änderung (`protocol_rows.balloon` vorhanden). Im Browser geprüft (Supabase): MP-2026-003 Ballon 11/13 und Spitze, MP-2026-004 Bild-Ballon 5, MP-2026-002 (versiegelt) ohne Griffe.
+  * **2i – Ballons auf PDF-Zeichnungen:** offen.
+  * **2j – Best-Fit-Ausrichtung:** offen.
+  * **2k – Redlining & Skizze:** offen.
+  * **2l – 3D-Viewer (STL/STEP):** offen.
+  * **2m – Abschluss:** offen.
 * **2D-DXF-Viewer & Messen im Browser:** Upload von 2D-DXF-Scans direkt aus der Messmaschine (`dxf-parser` + HTML5 Canvas / `Konva.js`), Zoom/Pan und Mess-Werkzeug mit Fang-Funktion (Endpunkte, Kreismittelpunkte) als AutoCAD-Ersatz am Shopfloor.
 * **Soll-Ist-Überlagerung (Overlay):** Hinterlegte Soll-DXF (Grün) + gemessener Ist-Scan (Rot) mit pragmatischer **2-Punkt-Ausrichtung** (Nullpunkt + Kante anklicken → automatisches Ausrichten).
 * **Direktübergabe ins Maßprotokoll:** Gemessene Werte per Klick in die Zeilen des bestehenden Maßprotokolls übernehmen (inkl. automatischer ISO-2768-Toleranzprüfung).

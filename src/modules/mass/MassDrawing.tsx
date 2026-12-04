@@ -112,7 +112,8 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
     <>
       <Btn small variant={ballooning ? 'primary' : 'ghost'} icon={<LuCircleDot />} onClick={() => setBalloonMode(!balloonMode)} aria-pressed={ballooning} data-testid="balloon-mode">{ballooning ? 'Ballon setzen: an' : 'Ballon setzen'}</Btn>
       {doc && free.length > 0 && <Btn small variant="ghost" icon={<LuListPlus />} onClick={() => addAllDims(p, doc)} data-testid="all-dims">Alle Bemaßungen übernehmen ({free.length})</Btn>}
-      {ballooning && <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>}
+      {ballooning ? <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>
+        : p.rows.some((r) => r.balloon) && <span className="text-[11px] text-slate-500">Ballon ziehen = verschieben · ausgewählten Ballon: Spitze ziehen</span>}
     </>
   );
   const scan = useScanStage(p, doc, canScan);
@@ -147,7 +148,7 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
               <>
                 {doc.warnings.length > 0 && <p className="mb-2 flex items-start gap-1.5 text-[11px] text-amber-800"><LuTriangleAlert className="mt-0.5 shrink-0" />{doc.warnings.join(' · ')}</p>}
                 <DxfViewer layers={layers} fitKey={p.file.id + scan.layers.map((l) => l.key).join(',') + (stage?.extra?.map((l) => l.key).join(',') ?? '')}
-                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning)}{scan.overlay(api)}{meas.overlay(api)}</>}
+                  overlay={(api) => <>{stage?.overlay?.(api)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning, !disabled)}{scan.overlay(api)}{meas.overlay(api)}</>}
                   onClick={(e, api) => (ballooning ? dxfBalloonClick(p, doc, e.world, api, onSel) : scan.onClick ? scan.onClick(e, api) : meas.onClick ? meas.onClick(e, api) : stage?.onClick?.(e, api))}
                   onMove={ballooning ? undefined : scan.onMove ?? meas.onMove ?? stage?.onMove}
                   cursor={ballooning || meas.active ? 'crosshair' : scan.cursor ?? stage?.cursor} testId="dxf-view"
@@ -164,7 +165,7 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
             )
           ) : url ? (p.file.mime === 'application/pdf'
             ? <iframe title="Zeichnung" src={url} className="h-[520px] w-full rounded-2xl border border-slate-200" />
-            : <>{balloonTools && <div className="no-print mb-2 flex flex-wrap items-center gap-2">{balloonTools}</div>}<ImageBalloons url={url} p={p} sel={sel} onSel={onSel} mode={ballooning} alt="Zeichnung" /></>)
+            : <>{balloonTools && <div className="no-print mb-2 flex flex-wrap items-center gap-2">{balloonTools}</div>}<ImageBalloons url={url} p={p} sel={sel} onSel={onSel} mode={ballooning} alt="Zeichnung" editable={!disabled} /></>)
             : <p className="text-xs text-slate-500">Datei wird geladen …</p>)}
         </>
       )}

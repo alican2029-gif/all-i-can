@@ -305,14 +305,19 @@ export const actP = {
       { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Ist-Scan entfernt: „${clip(sc.name, 60)}“` });
     return { ok: true, msg: 'Ist-Scan entfernt.' };
   },
-  /** Ballon verschieben oder entfernen (die Maßzeile bleibt) */
-  setBalloon(id: string, rowId: string, balloon: MassBalloon | null) {
+  /** Ballon verschieben oder entfernen (die Maßzeile bleibt); false = nicht erlaubt bzw. unverändert */
+  setBalloon(id: string, rowId: string, balloon: MassBalloon | null): boolean {
     const p = getState().protocols.find((x) => x.id === id);
     const r = p?.rows.find((x) => x.id === rowId);
-    if (!p || !r) return;
+    if (!p || !r) return false;
+    if (p.status === 'freigegeben') { toast('Unterschriebenes Maßprotokoll – Ballons sind fest.', 'err'); return false; }
+    if (JSON.stringify(r.balloon ?? null) === JSON.stringify(balloon)) return false;
+    const moved = !!(balloon && r.balloon);
+    const what = !moved ? '' : balloon!.x !== r.balloon!.x || balloon!.y !== r.balloon!.y ? ' (Spitze)' : '';
     const next: MassRow = balloon ? { ...r, balloon } : (({ balloon: _b, ...rest }) => rest)(r);
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: y.rows.map((z) => (z.id === rowId ? next : z)) })) }),
-      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Maß Nr. ${r.nr}: Ballon ${balloon ? (r.balloon ? 'verschoben' : 'gesetzt') : 'entfernt'}` });
+      { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Maß Nr. ${r.nr}: Ballon ${balloon ? (moved ? `verschoben${what}` : 'gesetzt') : 'entfernt'}` });
+    return true;
   },
   recalcAll(id: string) {
     const s = getState(); const p = s.protocols.find((x) => x.id === id);
