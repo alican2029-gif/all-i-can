@@ -24,8 +24,8 @@ import { refForText } from '../lib/articles';
 import { pickOptions } from '../lib/picklists';
 
 const STEPS: [string, string, string] = [
-  'Erstellt das Maßprotokoll aus der Zeichnung: Die KI liest die Maße, die App ergänzt fehlende Toleranzen aus dem Normen-Cockpit (z. B. ISO 2768-m) – keine Tabellen mehr nachschlagen.',
-  'Zeichnung hochladen, KI-Entwurf Zeile für Zeile mit der Zeichnung vergleichen und übernehmen, „Protokoll generieren“. Danach nur noch IST, Messmittel und Freigabe (JA/NEIN) eintragen.',
+  'Erstellt das Maßprotokoll aus der Zeichnung: Bei DXF Bemaßungen anklicken (Ballon + Maßzeile), sonst liest die KI die Maße; fehlende Toleranzen ergänzt die App aus dem Normen-Cockpit (z. B. ISO 2768-m).',
+  'Zeichnung hochladen, Ballons setzen bzw. Entwürfe Zeile für Zeile prüfen, „Protokoll generieren“. Dann Ist-Scan (DXF der Messmaschine) hochladen, mit 2 Punkten ausrichten und messen – oder IST von Hand eintragen; Freigabe JA/NEIN.',
   'Abweichung und CONFORM/NON-CONFORM rechnet die App wie eure Excel-Formeln. Abschluss mit Unterschrift + SHA-256-Siegel, Export in die Excel-Vorlage, Ergebnis fließt in den Prüfauftrag; n.i.O. wird zur gesperrten Fehlermeldung.',
 ];
 const REL_LABEL: Record<string, string> = { io: 'JA', nio: 'NEIN', sonder: 'JA (Sonderfreigabe)' };
