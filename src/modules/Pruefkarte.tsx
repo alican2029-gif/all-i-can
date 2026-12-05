@@ -49,7 +49,7 @@ export const REAKTION_ICON: Record<PkReaktion, IconType> = { stopp: LuOctagonX, 
 export const INTERVALL_ICON: Record<PkIntervall, IconType> = { jedes: LuInfinity, erstes: LuBadgeCheck, n: LuRotateCw, schicht: LuClock3, frei: LuRepeat };
 const PSA_BLAU = '#005387'; // ISO 7010 Sicherheitsblau
 const WARN_ROT = '#C8102E';
-const MARK_FARBE: Record<PkFarbe, string> = { gelb: '#FFD400', rot: '#E3001B', gruen: '#00A651', blau: '#0072CE' };
+export const MARK_FARBE: Record<PkFarbe, string> = { gelb: '#FFD400', rot: '#E3001B', gruen: '#00A651', blau: '#0072CE' };
 const MITTEL = Object.keys(PK_MITTEL_LABEL) as PkMittel[];
 /** Feste Piktogramm-Auswahl für eigene Prüfmittel (gleiche Strichstärke wie die eingebauten) */
 export const PM_ICONS: Record<string, { I: IconType; label: string }> = {
@@ -109,7 +109,7 @@ function Balloon({ x, y, nr, W, H }: { x: number; y: number; nr: number; W: numb
   const cx = Math.min(W - r - 2, Math.max(r + 2, x)), cy = Math.min(H - r - 2, Math.max(r + 2, y));
   return <g data-testid="pk-balloon" data-nr={nr}><circle cx={cx} cy={cy} r={r} fill="#111827" stroke="#fff" strokeWidth={r * 0.2} /><text x={cx} y={cy + r * 0.38} textAnchor="middle" fontSize={r * 1.15} fontWeight={800} fontFamily="Arial, Helvetica, sans-serif" fill="#fff">{nr}</text></g>;
 }
-function MarkShapes({ m, W, H, nr }: { m: PkMark; W: number; H: number; nr?: number | null }) {
+export function MarkShapes({ m, W, H, nr }: { m: PkMark; W: number; H: number; nr?: number | null }) {
   const sw = Math.max(W, H) * 0.009;
   const f = MARK_FARBE[m.farbe];
   const k = '#000';
@@ -302,12 +302,12 @@ export function Scaled({ format, contain, children, className }: { format: PkFor
 // =====================================================================================================
 // Editor im Dokument (Inhalt der Prüfanweisung)
 // =====================================================================================================
-const TOOLS: { typ: PkMarkTyp; label: string; icon: ReactNode; farbe: PkFarbe }[] = [
+export const MARK_TOOLS: { typ: PkMarkTyp; label: string; icon: ReactNode; farbe: PkFarbe }[] = [
   { typ: 'pfeil', label: 'Pfeil', icon: <LuMoveUpRight aria-hidden />, farbe: 'gelb' },
   { typ: 'markierung', label: 'Markierung', icon: <LuCircle aria-hidden />, farbe: 'rot' },
   { typ: 'nullpunkt', label: 'Anlagekante (0)', icon: <LuMinus aria-hidden />, farbe: 'blau' },
 ];
-const TYP_LABEL: Record<PkMarkTyp, string> = { pfeil: 'Pfeil', markierung: 'Markierung', nullpunkt: 'Anlagekante (Nullpunkt)' };
+export const TYP_LABEL: Record<PkMarkTyp, string> = { pfeil: 'Pfeil', markierung: 'Markierung', nullpunkt: 'Anlagekante (Nullpunkt)' };
 const tile = (on: boolean) => cx('flex flex-col items-center gap-1.5 rounded-xl border p-2.5 text-center text-xs font-semibold transition disabled:cursor-not-allowed', on ? 'border-brand-700 bg-brand-50 text-brand-900 ring-1 ring-brand-700' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50');
 
 export function PkEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }) {
@@ -484,7 +484,7 @@ function PhotoMarker({ d, c, edit, active }: { d: Dokument; c: Pruefkarte; edit:
           {edit && (
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5" role="radiogroup" aria-label="Zeichenwerkzeug">
-                {TOOLS.map((t) => <button key={t.typ} type="button" role="radio" aria-checked={tool === t.typ} onClick={() => { setTool(t.typ); setFarbe(t.farbe); }} className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold', tool === t.typ ? 'bg-brand-700 text-white' : 'text-slate-700 hover:bg-slate-100')} data-testid={`pk-tool-${t.typ}`}>{t.icon}{t.label}</button>)}
+                {MARK_TOOLS.map((t) => <button key={t.typ} type="button" role="radio" aria-checked={tool === t.typ} onClick={() => { setTool(t.typ); setFarbe(t.farbe); }} className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold', tool === t.typ ? 'bg-brand-700 text-white' : 'text-slate-700 hover:bg-slate-100')} data-testid={`pk-tool-${t.typ}`}>{t.icon}{t.label}</button>)}
               </div>
               <div className="flex items-center gap-1" role="radiogroup" aria-label="Farbe">
                 {(Object.keys(MARK_FARBE) as PkFarbe[]).map((f) => <button key={f} type="button" role="radio" aria-checked={farbe === f} aria-label={`Farbe ${f}`} onClick={() => setFarbe(f)} className={cx('h-7 w-7 rounded-full border-2', farbe === f ? 'border-slate-900 ring-2 ring-slate-300' : 'border-white shadow')} style={{ background: MARK_FARBE[f] }} />)}

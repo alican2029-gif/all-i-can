@@ -1,5 +1,5 @@
 // Aktionen der Dokumentenlenkung. Jede Änderung über commit() → LocalStorage + Audit-Trail.
-import { type Dept, type DokFile, type DokKind, type DokRevision, type DokStep, type Dokument, type PkMark, type PkMerkmal, type PkPruefmittel, type PkRecord, type ProcFlow, type Pruefkarte, type Workplace } from '../types';
+import { type Bildanleitung, type Dept, type DokFile, type GuideStep, type DokKind, type DokRevision, type DokStep, type Dokument, type PkMark, type PkMerkmal, type PkPruefmittel, type PkRecord, type ProcFlow, type Pruefkarte, type Workplace } from '../types';
 import { kindLabel, nrSeq } from './dokKinds';
 import { deptLabel } from './masterData';
 import { cloneFlow, emptyFlow } from './procLogic';
@@ -8,6 +8,7 @@ import { act, commit, getState } from './store';
 import { me } from './pruefStore';
 import { addMonths, audienceLabel, downloadName, emptyRev, fmtSize, nextNr, nrTaken, openRev, pendingInstruction, personKey, releaseBlockers, revBody, revHash, revOf, validRev } from './dokLogic';
 import { permsFor } from './perm';
+import { cloneGuide, emptyGuide, GUIDE_PICTOS, LEVEL_LABEL } from './guideLogic';
 import { delFile, getFile, putFile } from './fileStore';
 import { clip, sha256, todayISO, uid, uuid } from './util';
 import { background, dokumenteCloud, pruefkartenCloud as pkCloud } from './cloudWrite';
@@ -70,7 +71,7 @@ function mVal(k: keyof PkMerkmal, m: PkMerkmal): string {
   }
 }
 /** Wird ein Prüfbild noch irgendwo verwendet (auch von einer Kopie in einem anderen Dokument)? */
-const photoUsed = (fileId: string, exceptDoc: string, exceptRev: number) => getState().dokumente.some((d) => d.revisions.some((r) => !(d.id === exceptDoc && r.rev === exceptRev) && (r.card?.photo?.id === fileId || r.file?.id === fileId)));
+const photoUsed = (fileId: string, exceptDoc: string, exceptRev: number) => getState().dokumente.some((d) => d.revisions.some((r) => !(d.id === exceptDoc && r.rev === exceptRev) && (r.card?.photo?.id === fileId || r.file?.id === fileId || !!r.guide?.steps.some((x) => x.photo?.id === fileId))));
 /** Foto auf höchstens `max` Pixel Kantenlänge verkleinern (Handyfotos haben oft 12 MP) */
 export function shrinkImage(file: Blob, max: number, quality: number): Promise<{ blob: Blob; w: number; h: number }> {
   return new Promise((res, rej) => {
@@ -100,14 +101,14 @@ export const actD = {
     if (nrTaken(s0, nr)) { toast(`Die Dokument-Nr. ${nr} ist schon vergeben.`, 'warn'); return null; }
     const d: Dokument = {
       id: uuid(), nr, kind: p.kind, title: p.title.trim(), mode: p.mode, process: p.process.trim(), owner: p.owner.trim(), issuer: p.issuer.trim(), audience: p.audience,
-      reviewMonths: p.reviewMonths, nextReview: null, lastReviewAt: null, lastReviewBy: null, revisions: [{ ...emptyRev(1, me()), flow: p.mode === 'prozess' ? emptyFlow(p.audience.map((a) => deptLabel(a as Dept))) : null, card: p.mode === 'pruefkarte' ? emptyCard(p.title.trim().replace(/^Prüfkarte\s*/i, ''), '', teamsOf(s0).find((t) => t.toLowerCase() === p.process.trim().toLowerCase()) ?? '') : null }], reads: [], createdAt: now(), updatedAt: now(), withdrawnAt: null, withdrawnBy: null, withdrawReason: '',
+      reviewMonths: p.reviewMonths, nextReview: null, lastReviewAt: null, lastReviewBy: null, revisions: [{ ...emptyRev(1, me()), flow: p.mode === 'prozess' ? emptyFlow(p.audience.map((a) => deptLabel(a as Dept))) : null, card: p.mode === 'pruefkarte' ? emptyCard(p.title.trim().replace(/^Prüfkarte\s*/i, ''), '', teamsOf(s0).find((t) => t.toLowerCase() === p.process.trim().toLowerCase()) ?? '') : null, guide: p.mode === 'anleitung' ? emptyGuide() : null }], reads: [], createdAt: now(), updatedAt: now(), withdrawnAt: null, withdrawnBy: null, withdrawReason: '',
     };
     if (!p.nr.trim()) autoNumbered.add(d.id);
     // Zähler nur weiterdrehen, wenn die Nummer aus dem Nummernkreis stammt
     const q = nrSeq(p.kind, nr, s0);
     const n = q !== null ? Math.max(q, s0.counters.dok?.[p.kind] ?? 0) : s0.counters.dok?.[p.kind] ?? 0;
     commit((s) => ({ ...s, dokumente: [d, ...s.dokumente], counters: { ...s.counters, dok: { ...s.counters.dok, [p.kind]: n } } }),
-      log(d, `Dokument angelegt: ${kindLabel(d.kind)} ${show(d.title)} – Rev. 1 als Entwurf, verantwortlich ${d.owner || '–'}, ${d.mode === 'datei' ? 'als Datei' : d.mode === 'prozess' ? 'als Prozess (Flussdiagramm + RACI)' : d.mode === 'pruefkarte' ? 'als Werker-Prüfkarte' : 'in der App geschrieben'}`));
+      log(d, `Dokument angelegt: ${kindLabel(d.kind)} ${show(d.title)} – Rev. 1 als Entwurf, verantwortlich ${d.owner || '–'}, ${d.mode === 'datei' ? 'als Datei' : d.mode === 'prozess' ? 'als Prozess (Flussdiagramm + RACI)' : d.mode === 'pruefkarte' ? 'als Werker-Prüfkarte' : d.mode === 'anleitung' ? 'als Bildanleitung' : 'in der App geschrieben'}`));
     return d;
   },
 
@@ -162,6 +163,58 @@ export const actD = {
     const next = { ...c, ...patch };
     const texts = what ? [what] : keys.filter((k) => CARD_LBL[k]).map((k) => `${CARD_LBL[k]}: ${show(cardVal(k, c))} → ${show(cardVal(k, next))}`);
     commit(setDoc(id, (x) => setRev(x, o.rev, (r) => ({ ...r, card: next }))), (texts.length ? texts : ['Prüfkarte geändert']).map((t) => log(d, `Rev. ${o.rev} · Prüfkarte · ${t}`)));
+  },
+
+  /** Bildanleitung des Entwurfs ändern (AP 5c) – Kopf, Schritte, Reihenfolge; jede Änderung lesbar im Audit-Trail */
+  setGuide(id: string, next: Bildanleitung, what: string) {
+    const d = find(id);
+    const o = d && openRev(d);
+    if (!d || !o || o.status !== 'entwurf' || !o.guide) return;
+    if (JSON.stringify(o.guide) === JSON.stringify(next)) return;
+    commit(setDoc(id, (x) => setRev(x, o.rev, (r) => ({ ...r, guide: next }))), log(d, `Rev. ${o.rev} · Bildanleitung · ${what}`));
+  },
+  /** Bildanleitung ändern auf Basis des aktuellen Stands (nie einer veralteten Kopie aus der Oberfläche) */
+  updateGuide(id: string, f: (g: Bildanleitung) => Bildanleitung, what: string) {
+    const d = find(id);
+    const o = d && openRev(d);
+    if (!o?.guide) return;
+    actD.setGuide(id, f(o.guide), what);
+  },
+  /** Einen Schritt der Bildanleitung ändern – Feld für Feld im Audit-Trail */
+  setGuideStep(id: string, stepId: string, patch: Partial<GuideStep>, what?: string) {
+    const o = (() => { const d = find(id); return d && openRev(d); })();
+    const g = o?.guide;
+    const i = g ? g.steps.findIndex((x) => x.id === stepId) : -1;
+    if (!g || i < 0) return;
+    const old = g.steps[i];
+    const nx = { ...old, ...patch };
+    const lbl: Record<string, string> = { title: 'Titel', hint: 'Hinweis', level: 'Stufe', pictos: 'Piktogramme', confirm: 'Antippen nötig' };
+    const val = (k: string, st: GuideStep) => (k === 'level' ? LEVEL_LABEL[st.level] : k === 'pictos' ? st.pictos.map((p) => GUIDE_PICTOS[p].label).join(', ') || '(keine)' : k === 'confirm' ? (st.confirm ? 'ja' : 'nein') : (st as unknown as Record<string, unknown>)[k]);
+    const text = what ?? (Object.keys(patch).filter((k) => lbl[k] && JSON.stringify((old as unknown as Record<string, unknown>)[k]) !== JSON.stringify((nx as unknown as Record<string, unknown>)[k])).map((k) => `${lbl[k]}: ${show(val(k, old))} → ${show(val(k, nx))}`).join(' · '));
+    if (!text) return;
+    actD.setGuide(id, { ...g, steps: g.steps.map((x) => (x.id === stepId ? nx : x)) }, `Schritt ${i + 1} · ${text}`);
+  },
+  /** Foto eines Schritts: verkleinert, mit SHA-256 im Datei-Speicher (Markierungen des Schritts werden zurückgesetzt) */
+  async attachGuidePhoto(id: string, stepId: string, file: File): Promise<boolean> {
+    const d = find(id);
+    const o = d && openRev(d);
+    const g = o?.guide;
+    const i = g ? g.steps.findIndex((x) => x.id === stepId) : -1;
+    if (!d || !o || o.status !== 'entwurf' || !g || i < 0) return false;
+    if (!file.type.startsWith('image/')) { toast('Bitte ein Foto (JPG, PNG, HEIC als JPG) wählen.', 'warn'); return false; }
+    try {
+      const { blob, w, h } = await shrinkImage(file, 1600, 0.82);
+      const f: DokFile = { id: uid(), name: file.name.replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', size: blob.size, sha256: await fileSha256(blob) };
+      await putFile(`dok:${f.id}`, blob);
+      const old = g.steps[i].photo;
+      if (old && !photoUsed(old.id, d.id, o.rev) && !g.steps.some((x, j) => j !== i && x.photo?.id === old.id)) void delFile(`dok:${old.id}`).catch(() => undefined);
+      actD.setGuide(id, { ...g, steps: g.steps.map((x) => (x.id === stepId ? { ...x, photo: f, photoW: w, photoH: h, marks: [] } : x)) },
+        `Schritt ${i + 1} · Foto ${old ? 'ersetzt' : 'hochgeladen'}: ${show(f.name)} (${w}×${h} px, ${fmtSize(f.size)}, SHA-256 ${f.sha256.slice(0, 16)}…)${old && g.steps[i].marks.length ? ' – Markierungen zurückgesetzt' : ''}`);
+      return true;
+    } catch {
+      toast('Das Foto konnte nicht gespeichert werden (kein gültiges Bild oder Browser-Speicher voll).', 'err');
+      return false;
+    }
   },
 
   /** Markierungen im Prüfbild (Pfeil, Markierung, Anlagekante) */
@@ -436,7 +489,7 @@ export const actD = {
     if (reason.trim().length < 10) { toast('Bitte den Änderungsgrund angeben (mindestens 10 Zeichen).', 'warn'); return false; }
     const base = validRev(d) ?? d.revisions.reduce((m, r) => (r.rev > m.rev ? r : m), d.revisions[0]);
     const rev = Math.max(...d.revisions.map((r) => r.rev)) + 1;
-    const r: DokRevision = { ...emptyRev(rev, me()), changeReason: reason.trim(), purpose: base.purpose, scope: base.scope, steps: base.steps.map((s) => ({ ...s, id: uid() })), body: base.body, related: base.related, extVersion: base.extVersion, file: base.file, flow: base.flow ? cloneFlow(base.flow) : null, card: base.card ? cloneCard(base.card) : null };
+    const r: DokRevision = { ...emptyRev(rev, me()), changeReason: reason.trim(), purpose: base.purpose, scope: base.scope, steps: base.steps.map((s) => ({ ...s, id: uid() })), body: base.body, related: base.related, extVersion: base.extVersion, file: base.file, flow: base.flow ? cloneFlow(base.flow) : null, card: base.card ? cloneCard(base.card) : null, guide: base.guide ? cloneGuide(base.guide) : null };
     commit(setDoc(id, (x) => ({ ...x, revisions: [...x.revisions, r] })), log(d, `Rev. ${rev} als Entwurf begonnen${d.mode === 'datei' ? ' (ausgecheckt)' : ''} – Änderungsgrund: ${show(reason)}${validRev(d) ? ` · Rev. ${base.rev} bleibt bis zur Freigabe gültig` : ''}`));
     return true;
   },

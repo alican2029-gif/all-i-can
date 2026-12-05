@@ -816,6 +816,8 @@ export interface DokRevision {
   flow?: ProcFlow | null;
   /** Werker-Prüfkarte – nur bei mode 'pruefkarte' (Prüfanweisung als piktogrammgesteuerte Karte für die Maschine) */
   card?: Pruefkarte | null;
+  /** Bildanleitung („IKEA-Anleitung“, AP 5c) – nur bei mode 'anleitung': Schritte mit Foto, Markierungen und Piktogrammen */
+  guide?: Bildanleitung | null;
   submittedAt: string | null; submittedBy: string | null;
   approvedAt: string | null; approvedBy: string | null; selfApproved?: boolean;
   validFrom: string | null; validUntil: string | null;
@@ -827,7 +829,7 @@ export interface DokRead { rev: number; user: string; at: string; method?: 'selb
 export interface Dokument {
   id: string; nr: string; kind: DokKind; title: string;
   /** 'prozess' = im Prozess- & SOP-Generator modelliert (Flussdiagramm, RACI, Dokument aus einer Quelle), 'text' = in der App geschrieben, 'datei' = hochgeladene Datei (Auschecken → bearbeiten → neue Revision hochladen), 'pruefkarte' = Werker-Prüfkarte (Foto mit Markierung, Soll/Toleranz, Prüfmittel, Intervall, PSA, Reaktion) */
-  mode: 'text' | 'datei' | 'prozess' | 'pruefkarte';
+  mode: 'text' | 'datei' | 'prozess' | 'pruefkarte' | 'anleitung';
   process: string; owner: string;
   /** Herausgeber bei externen Dokumenten */
   issuer: string;
@@ -837,6 +839,31 @@ export interface Dokument {
   revisions: DokRevision[]; reads: DokRead[];
   createdAt: string; updatedAt: string;
   withdrawnAt: string | null; withdrawnBy: string | null; withdrawReason: string;
+}
+
+// ---------- Bildanleitung (Inhaltsart 'anleitung', AP 5c) ----------
+/** Stufe eines Schritts: Info (neutral), Achtung (gelb), Gefahr (rot, Hinweis Pflicht) */
+export type GuideLevel = 'info' | 'achtung' | 'gefahr';
+/** Piktogramme: Schutzausrüstung (wie Prüfkarte), Warnungen, Verbot, Tätigkeiten, Ergebnis */
+export type GuidePicto = PkPsa | 'achtung' | 'strom' | 'heiss' | 'quetsch' | 'verboten' | 'drehmoment' | 'werkzeug' | 'messen' | 'sicht' | 'zeit' | 'reinigen' | 'oel' | 'ok' | 'nok';
+/** Ein Schritt: kurzer Titel statt Textwüste, Foto mit Markierungen (wie Prüfkarte), bis zu 3 Piktogramme */
+export interface GuideStep {
+  id: string; title: string; hint: string; level: GuideLevel; pictos: GuidePicto[];
+  photo: DokFile | null; photoW: number; photoH: number; marks: PkMark[];
+  /** Werker muss den Schritt am Tablet antippen, bevor es weitergeht (nur Führung, kein Nachweis) */
+  confirm: boolean;
+}
+export interface Bildanleitung {
+  /** Arbeitsplatz aus den Stammdaten der Prüfkarten (Werker-Ansicht) – Name als Snapshot */
+  workplaceId: string | null; machine: string;
+  article: string; articleRef?: ArticleRef;
+  /** Schutzausrüstung für die ganze Anleitung */
+  psa: PkPsa[];
+  /** Werkzeuge und Hilfsmittel (Text, kurz) */
+  tools: string[];
+  /** Dauer in Minuten (optional) */
+  minutes: number | null;
+  steps: GuideStep[];
 }
 
 // ---------- Werker-Prüfkarte (Inhaltsart 'pruefkarte' einer Prüfanweisung) ----------

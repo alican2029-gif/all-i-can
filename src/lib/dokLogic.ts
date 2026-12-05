@@ -6,6 +6,7 @@ import { daysBetween, sha256, todayISO, uid } from './util';
 import { allDepartments, deptLabel, deptTag } from './masterData';
 import { checkFlow } from './procLogic';
 import { cardBlockers, cardHashPart } from './pkLogic';
+import { guideBlockers, guideHashPart } from './guideLogic';
 
 // Anzeigename wie in auth.ts – hier eigenständig, damit Seed/Migration keinen Import-Zyklus über auth → store auslösen
 const displayName = (u: Pick<User, 'firstName' | 'lastName' | 'position' | 'dept'>) => { const tag = u.position.trim() || (u.dept ? deptTag(u.dept) : ''); return `${u.firstName.trim().charAt(0).toUpperCase()}. ${u.lastName.trim()}${tag ? ` (${tag})` : ''}`; };
@@ -159,6 +160,8 @@ export function releaseBlockers(d: Dokument, r: DokRevision): string[] {
     if (!r.file) b.push('Es wurde noch keine Datei hochgeladen');
   } else if (d.mode === 'pruefkarte') {
     cardBlockers(r.card).forEach((x) => b.push(x));
+  } else if (d.mode === 'anleitung') {
+    guideBlockers(r.guide).forEach((x) => b.push(x));
   } else if (d.mode === 'prozess') {
     if (r.purpose.trim().length < 10) b.push('Zweck fehlt (mindestens 10 Zeichen)');
     if (!r.flow) b.push('Der Prozess ist noch nicht modelliert');
@@ -188,12 +191,14 @@ function revContent(d: Dokument, r: DokRevision) {
   return ({
     nr: d.nr, kind: d.kind, title: d.title, rev: r.rev, purpose: r.purpose, scope: r.scope, steps: r.steps.map((s) => [s.text, s.who, s.note]), body: r.body, related: r.related, flow: r.flow ? { roles: r.flow.roles.map((x) => [x.name, x.short]), nodes: r.flow.nodes.map((n) => [n.id, n.kind, n.title, n.text, n.input, n.output, r.flow!.roles.map((x) => n.raci[x.id] ?? '')]), edges: r.flow.edges.map((e) => [e.from, e.to, e.label]) } : null,
     ...(r.card ? { card: cardHashPart(r.card) } : {}),
+    // Bildanleitung (AP 5c): nur wenn vorhanden – ältere Siegel bleiben gültig; der Server vergleicht diesen Teil mit der gespeicherten Anleitung
+    ...(r.guide ? { guide: guideHashPart(r.guide) } : {}),
     extVersion: r.extVersion, file: r.file ? { name: r.file.name, size: r.file.size, sha256: r.file.sha256 } : null, changeReason: r.changeReason, createdBy: r.createdBy,
   });
 }
 
 export const emptyRev = (rev: number, by: string): DokRevision => ({
-  rev, status: 'entwurf', createdAt: new Date().toISOString(), createdBy: by, changeReason: '', purpose: '', scope: '', steps: [], body: '', related: '', extVersion: '', file: null, flow: null, card: null,
+  rev, status: 'entwurf', createdAt: new Date().toISOString(), createdBy: by, changeReason: '', purpose: '', scope: '', steps: [], body: '', related: '', extVersion: '', file: null, flow: null, card: null, guide: null,
   submittedAt: null, submittedBy: null, approvedAt: null, approvedBy: null, validFrom: null, validUntil: null, hash: '',
 });
 export const newStep = (text = '', who = '', note = ''): DokStep => ({ id: uid(), text, who, note });

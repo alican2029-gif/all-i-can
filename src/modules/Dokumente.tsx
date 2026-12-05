@@ -19,6 +19,7 @@ import {
 } from '../lib/dokLogic';
 import { MAX_FILE, actD } from '../lib/dokStore';
 import { revDiff, type DiffItem } from '../lib/dokDiff';
+import { GuideEditor, GuidePrintBody, GuideSide } from './Anleitung';
 import { ToolFrame } from '../components/ToolFrame';
 import { AuditCompact } from '../components/AuditTrail';
 import { ProcAiCard, ProcEditor } from './Prozess';
@@ -214,7 +215,7 @@ function Register({ tab }: { tab: Tab }) {
                 {valid.map((d) => { const v = validRev(d)!; return (
                   <tr key={d.id} className="border-b border-slate-100 hover:bg-slate-50/70" data-testid="dok-row">
                     <td className={cx(TD, 'whitespace-nowrap font-mono text-[13px] font-bold')}><Link to={`/dokumente/${d.id}`} className="text-brand-700 hover:underline">{d.nr}</Link></td>
-                    <td className={TD}><Link to={`/dokumente/${d.id}`} className="font-semibold text-slate-900 hover:underline">{d.title}</Link><div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500"><KindTag k={d.kind} />{d.process && <span>{d.process}</span>}{d.mode === 'prozess' && <span className="inline-flex items-center gap-0.5"><LuWorkflow aria-hidden />Prozess</span>}{d.mode === 'pruefkarte' && <span className="inline-flex items-center gap-0.5"><LuClipboardCheck aria-hidden />Prüfkarte{v.card?.machine ? ` · ${v.card.machine}` : ''}</span>}{v.file && <span className="inline-flex items-center gap-0.5"><LuPaperclip aria-hidden />{v.file.name.split('.').pop()?.toUpperCase()}</span>}</div><div className="mt-0.5 text-[11px] text-slate-600">Verantwortlich: {d.owner || '–'}</div></td>
+                    <td className={TD}><Link to={`/dokumente/${d.id}`} className="font-semibold text-slate-900 hover:underline">{d.title}</Link><div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500"><KindTag k={d.kind} />{d.process && <span>{d.process}</span>}{d.mode === 'prozess' && <span className="inline-flex items-center gap-0.5"><LuWorkflow aria-hidden />Prozess</span>}{d.mode === 'pruefkarte' && <span className="inline-flex items-center gap-0.5"><LuClipboardCheck aria-hidden />Prüfkarte{v.card?.machine ? ` · ${v.card.machine}` : ''}</span>}{d.mode === 'anleitung' && <span className="inline-flex items-center gap-0.5"><LuBookOpenCheck aria-hidden />Bildanleitung{v.guide?.machine ? ` · ${v.guide.machine}` : ''}{v.guide ? ` · ${v.guide.steps.length} Schritte` : ''}</span>}{v.file && <span className="inline-flex items-center gap-0.5"><LuPaperclip aria-hidden />{v.file.name.split('.').pop()?.toUpperCase()}</span>}</div><div className="mt-0.5 text-[11px] text-slate-600">Verantwortlich: {d.owner || '–'}</div></td>
                     <td className={cx(TD, 'text-center font-semibold')}>{revLabel(d, v)}</td>
                     <td className={TD}><StateChips d={d} me={me} /><div className={cx('mt-1 text-[11px]', reviewDue(d) ? 'font-semibold text-red-700' : 'text-slate-600')}>Überprüfung bis {fmtDate(d.nextReview)}</div></td>
                     <td className={cx(TD, 'whitespace-nowrap')}>{fmtDate(lastChange(d))}</td>
@@ -349,8 +350,8 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
           <TextField label="Dokument-Nr." value={f.nr} onChange={(v) => set('nr', v)} error={e('nr')} placeholder={auto || 'wird vergeben, sobald die Art gewählt ist'} hint={f.kind ? `Leer lassen für die nächste freie Nummer: ${auto}. Eigene Nummer nur eintragen, wenn ein bestehendes Dokument übernommen wird.` : undefined} name="dok-nr" />
           <div className="sm:col-span-2">
             <span className="mb-1 block text-xs font-semibold text-slate-700">Wie entsteht der Inhalt? <span className="text-red-600">*</span></span>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="Wie entsteht der Inhalt?">
-              {([['pruefkarte', 'Prüfkarte für die Maschine', 'Foto mit Pfeil, Soll und Toleranz, Prüfmittel, Intervall, Schutzausrüstung, Reaktion – sprachneutral für den Werker am Tablet oder als A4-Aushang.'], ['prozess', 'Prozess modellieren', 'Flussdiagramm zeichnen, Verantwortliche (RACI) zuweisen – das Dokument entsteht automatisch daraus.'], ['text', 'Als Text schreiben', 'Zweck, Geltungsbereich und Schritte als einfache Liste. Für kurze Anweisungen und Grundsatz-Dokumente.'], ['datei', 'Datei hochladen', 'Bestehende Word-, Excel- oder PDF-Datei. Zum Ändern auschecken, bearbeiten, als neue Revision hochladen.']] as const).map(([k, t, h]) => (
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-label="Wie entsteht der Inhalt?">
+              {([['pruefkarte', 'Prüfkarte für die Maschine', 'Foto mit Pfeil, Soll und Toleranz, Prüfmittel, Intervall, Schutzausrüstung, Reaktion – sprachneutral für den Werker am Tablet oder als A4-Aushang.'], ['prozess', 'Prozess modellieren', 'Flussdiagramm zeichnen, Verantwortliche (RACI) zuweisen – das Dokument entsteht automatisch daraus.'], ['anleitung', 'Bildanleitung (Schritt für Schritt)', 'Fotos mit Pfeilen und Piktogrammen statt Textwüste – für Arbeitsanweisungen am Arbeitsplatz, am Tablet Schritt für Schritt.'], ['text', 'Als Text schreiben', 'Zweck, Geltungsbereich und Schritte als einfache Liste. Für kurze Anweisungen und Grundsatz-Dokumente.'], ['datei', 'Datei hochladen', 'Bestehende Word-, Excel- oder PDF-Datei. Zum Ändern auschecken, bearbeiten, als neue Revision hochladen.']] as const).map(([k, t, h]) => (
                 <label key={k} className={cx('flex cursor-pointer items-start gap-2.5 rounded-xl border p-3', f.mode === k ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white')}>
                   <input type="radio" name="dok-mode" checked={f.mode === k} onChange={() => setF((x) => ({ ...x, mode: k, kind: k === 'pruefkarte' && !x.kind ? 'PA' : x.kind }))} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid={`mode-${k}`} />
                   <span><span className="block text-sm font-semibold text-slate-900">{t}</span><span className="block text-xs text-slate-600">{h}</span></span>
@@ -454,7 +455,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
           </div>
         )}
       </>}
-      ai={d.mode === 'pruefkarte' ? <PkSide d={d} r={r} edit={edit} /> : perm.editDok && d.mode === 'prozess' && (r.status === 'entwurf' || r.status === 'in_pruefung') ? <ProcAiCard d={d} r={r} edit={edit} onPick={setProcSel} /> : perm.editDok && (r.status === 'entwurf' || r.status === 'in_pruefung') ? (
+      ai={d.mode === 'pruefkarte' ? <PkSide d={d} r={r} edit={edit} /> : d.mode === 'anleitung' && perm.editDok ? <GuideSide r={r} /> : perm.editDok && d.mode === 'prozess' && (r.status === 'entwurf' || r.status === 'in_pruefung') ? <ProcAiCard d={d} r={r} edit={edit} onPick={setProcSel} /> : perm.editDok && (r.status === 'entwurf' || r.status === 'in_pruefung') ? (
         <Card tone="ai" title="KI-Assistent: Dokument" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-3 text-xs text-slate-600">Vorschläge sind <b>Entwürfe</b>. Erst mit „Prüfen &amp; übernehmen“ landen sie im Dokument. Lücken sind mit „__“ markiert.</p>
           <div className="flex flex-col gap-2">
@@ -503,7 +504,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
       )}
 
       {/* ---------- Inhalt ---------- */}
-      {d.mode === 'pruefkarte' ? <><PkEditor d={d} r={r} edit={edit} /><PkResults d={d} r={r} /></> : d.mode === 'datei' ? <FileCard d={d} r={r} edit={edit} /> : d.mode === 'prozess' ? <ProcEditor d={d} r={r} edit={edit} sel={procSel} setSel={setProcSel} /> : <TextContent d={d} r={r} edit={edit} whoOptions={Array.from(new Set([...aud.map((a) => a.label), 'QM-Leitung', 'Ersteller', 'Alle Mitarbeitenden']))} />}
+      {d.mode === 'pruefkarte' ? <><PkEditor d={d} r={r} edit={edit} /><PkResults d={d} r={r} /></> : d.mode === 'anleitung' ? <GuideEditor d={d} r={r} edit={edit} /> : d.mode === 'datei' ? <FileCard d={d} r={r} edit={edit} /> : d.mode === 'prozess' ? <ProcEditor d={d} r={r} edit={edit} sel={procSel} setSel={setProcSel} /> : <TextContent d={d} r={r} edit={edit} whoOptions={Array.from(new Set([...aud.map((a) => a.label), 'QM-Leitung', 'Ersteller', 'Alle Mitarbeitenden']))} />}
 
       {/* ---------- Freigabe-Weg ---------- */}
       {perm.editDok && (r.status === 'entwurf' || r.status === 'in_pruefung') && (
@@ -770,6 +771,11 @@ export function DokPrint({ id, rev }: { id: string; rev?: string }) {
             ) : <p className="text-slate-500">Noch keine Datei hochgeladen.</p>}
             <p className="mt-2 text-[10.5px] text-slate-600">Dieses Blatt ist das Deckblatt der Dokumentenlenkung. Der Inhalt steht in der Datei; maßgeblich ist die Fassung mit genau dieser Prüfsumme.</p>
           </DocSection>
+        </>
+      ) : d.mode === 'anleitung' && r.guide ? (
+        <>
+          <DocSection k="1" title="Bildanleitung"><GuidePrintBody g={r.guide} /><p className="mt-1.5 text-[10.5px] text-slate-600">Am Arbeitsplatz Schritt für Schritt auf dem Tablet (Werker-Ansicht). Maßgeblich ist die freigegebene Fassung mit der unten angegebenen Prüfsumme.</p></DocSection>
+          {r.related && <DocSection k="2" title="Mitgeltende Unterlagen"><p className="whitespace-pre-wrap">{r.related}</p></DocSection>}
         </>
       ) : d.mode === 'pruefkarte' && r.card ? (
         <>

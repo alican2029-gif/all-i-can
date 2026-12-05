@@ -18,7 +18,7 @@ export interface DocumentRow extends Actor {
 }
 export interface RevisionRow extends Actor {
   id: string; org_id: string; document_id: string; rev: number; status: DokRevision['status']; change_reason: string; purpose: string; scope: string;
-  steps: DokRevision['steps']; body: string; related: string; ext_version: string; file: DokFile | null; flow: DokRevision['flow']; card: DokRevision['card'];
+  steps: DokRevision['steps']; body: string; related: string; ext_version: string; file: DokFile | null; flow: DokRevision['flow']; card: DokRevision['card']; guide?: DokRevision['guide'];
   submitted_at: string | null; submitted_by: string; approved_at: string; approved_by: string; self_approved: boolean; valid_from: string | null;
   valid_until: string | null; hash: string; removed: boolean;
 }
@@ -35,7 +35,7 @@ const readFromRow = (x: ReadRow): DokRead => ({
 // ---------- Zeile → App ----------
 const revFromRow = (r: RevisionRow): DokRevision => ({
   rev: r.rev, status: r.status, createdAt: r.created_at, createdBy: r.created_by, changeReason: r.change_reason, purpose: r.purpose, scope: r.scope,
-  steps: r.steps ?? [], body: r.body, related: r.related, extVersion: r.ext_version, file: r.file ?? null, flow: r.flow ?? null, card: r.card ?? null,
+  steps: r.steps ?? [], body: r.body, related: r.related, extVersion: r.ext_version, file: r.file ?? null, flow: r.flow ?? null, card: r.card ?? null, guide: r.guide ?? null,
   submittedAt: r.submitted_at, submittedBy: r.submitted_by || null, approvedAt: r.approved_at || null, approvedBy: r.approved_by || null,
   ...(r.self_approved ? { selfApproved: true } : {}), validFrom: r.valid_from, validUntil: r.valid_until, hash: r.hash,
 });
@@ -51,7 +51,7 @@ export const dokFromRow = (d: DocumentRow, revs: RevisionRow[], reads: ReadRow[]
 const metaCols = (d: Dokument) => ({ kind: d.kind, title: d.title, process: d.process, owner: d.owner, issuer: d.issuer, audience: d.audience, review_months: d.reviewMonths });
 const revCols = (r: DokRevision) => ({
   change_reason: r.changeReason, purpose: r.purpose, scope: r.scope, steps: r.steps, body: r.body, related: r.related, ext_version: r.extVersion,
-  file: r.file ?? null, flow: r.flow ?? null, card: r.card ?? null,
+  file: r.file ?? null, flow: r.flow ?? null, card: r.card ?? null, ...(r.guide ? { guide: r.guide } : {}),
 });
 function patchOf<T extends Record<string, unknown>>(a: T, b: T): Partial<T> {
   const p: Partial<T> = {};
@@ -104,7 +104,7 @@ type Change = { old?: unknown; new?: unknown };
 const LABEL: Record<string, string> = {
   title: 'Titel', kind: 'Dokumentart', process: 'Prozess / Bereich', owner: 'Verantwortlich', issuer: 'Herausgeber', audience: 'Zielgruppe',
   review_months: 'Überprüfung alle (Monate)', purpose: 'Zweck', scope: 'Geltungsbereich', body: 'Weitere Festlegungen', related: 'Mitgeltende Unterlagen',
-  change_reason: 'Änderungsgrund', ext_version: 'Ausgabe des Herausgebers', steps: 'Ablauf', flow: 'Prozess', card: 'Prüfkarte', file: 'Datei',
+  change_reason: 'Änderungsgrund', ext_version: 'Ausgabe des Herausgebers', steps: 'Ablauf', flow: 'Prozess', card: 'Prüfkarte', guide: 'Bildanleitung', file: 'Datei',
 };
 const q = (v: unknown) => (v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
 const SCALAR = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);

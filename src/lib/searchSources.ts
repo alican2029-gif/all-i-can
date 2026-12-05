@@ -48,7 +48,7 @@ export function searchItems(s: AppState): SearchItem[] {
   if (can('dokumente')) (s.dokumente ?? []).filter((d) => role === 'bearbeiter' || role === 'leitung' || d.revisions.some((r) => r.status === 'gueltig')).forEach((d) => {
     const v = d.revisions.find((r) => r.status === 'gueltig') ?? d.revisions[d.revisions.length - 1];
     add('Dokument', `${d.nr} · ${d.title}`, `${kindLabel(d.kind)} · Rev. ${v?.rev ?? 1}${d.revisions.some((r) => r.status === 'gueltig') ? '' : d.withdrawnAt ? ' · zurückgezogen' : ' · Entwurf'}`, `/dokumente/${d.id}`,
-      [d.nr, d.title, d.process, d.owner, v?.purpose, ...(v?.steps ?? []).map((x) => x.text), ...(v?.flow?.nodes ?? []).map((x) => x.title), v?.card?.machine, v?.card?.part]);
+      [d.nr, d.title, d.process, d.owner, v?.purpose, ...(v?.steps ?? []).map((x) => x.text), ...(v?.flow?.nodes ?? []).map((x) => x.title), v?.card?.machine, v?.card?.part, v?.guide?.machine, ...(v?.guide?.steps ?? []).map((x) => x.title)]);
   });
   if (can('lieferanten')) (s.suppliers ?? []).forEach((x) => add('Lieferant', `${x.nr ? x.nr + ' · ' : ''}${x.name}`, `${[x.zip, x.city].filter(Boolean).join(' ')}${x.aliases.length ? ' · früher: ' + x.aliases.join(', ') : ''}${x.active ? '' : ' · deaktiviert'}`, `/lieferanten/${x.id}`, [x.name, x.nr, ...x.aliases, x.city, x.contactName]));
   if (can('artikel')) {
