@@ -14,7 +14,8 @@ import type { PkSlices } from './pkDb';
 import type { FmeaSlices } from './fmeaDb';
 import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
-import type { CostType, Dokument, QualityCost, Supplier, SupplierScorecard } from '../types';
+import type { CostType, Dokument, HandoverItem, HandoverScope, HandoverTraffic, QualityCost, ShiftHandover, Supplier, SupplierScorecard } from '../types';
+import type { ItemPatch } from './handoverDb';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -98,6 +99,21 @@ export interface KostenWriter {
 let kosten: KostenWriter | null = null;
 export const registerKostenWriter = (w: KostenWriter) => { kosten = w; };
 export const kostenCloud = (): KostenWriter | null => (kosten?.active() ? kosten : null);
+
+// ---------- Schichtübergabe / Logbuch (AP 5e) ----------
+export interface UebergabeWriter {
+  active(): boolean;
+  /** Übergabe der laufenden Schicht öffnen – Schichttag und Schicht rechnet der Server */
+  open(scope: HandoverScope, refId: string): Promise<ShiftHandover>;
+  submit(id: string, traffic: HandoverTraffic, summary: string): Promise<ShiftHandover>;
+  take(id: string, note: string, alone: boolean, reason: string): Promise<ShiftHandover>;
+  addItem(i: HandoverItem): Promise<HandoverItem>;
+  patchItem(id: string, patch: ItemPatch): Promise<HandoverItem>;
+  closeItem(id: string, note: string): Promise<HandoverItem>;
+}
+let uebergabe: UebergabeWriter | null = null;
+export const registerUebergabeWriter = (w: UebergabeWriter) => { uebergabe = w; };
+export const uebergabeCloud = (): UebergabeWriter | null => (uebergabe?.active() ? uebergabe : null);
 
 let artikel: ArtikelWriter | null = null;
 export const registerArtikelWriter = (w: ArtikelWriter) => { artikel = w; };

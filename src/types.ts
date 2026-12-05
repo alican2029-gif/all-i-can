@@ -278,7 +278,7 @@ export interface AuditEntry {
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant';
+  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe';
   entityId: string;
   ref: string;
   text: string;
@@ -411,6 +411,9 @@ export interface AppState {
   allowedAreas?: string[] | null;
   /** Test-Anmeldung: wessen persönliche OPL („Meine Aufgaben“) angezeigt wird – später aus dem Login */
   me?: string;
+  /** Digitale Schichtübergabe / Logbuch (AP 5e) – nie gelöscht; Punkte nur entfernt (markiert) oder geschlossen */
+  shiftHandovers?: ShiftHandover[];
+  handoverItems?: HandoverItem[];
 }
 
 // ===== Audits ====================================================================================
@@ -1207,4 +1210,47 @@ export interface RatingResult {
   /** tatsächlich verwendete Gewichte (normalisiert auf 100) */
   weights: { quality: number; audit: number; delivery: number };
   total: number | null; class: 'A' | 'B' | 'C' | null; missing: ('quality' | 'audit' | 'delivery')[];
+}
+
+// ---------- Schichtübergabe / Logbuch (AP 5e) ----------
+/** Übergabe je Arbeitsplatz (Stammdaten) oder je Shopfloor-Bereich (Auswahlliste sfmBereiche) */
+export type HandoverScope = 'arbeitsplatz' | 'bereich';
+export type HandoverStatus = 'offen' | 'uebergeben' | 'uebernommen';
+export type HandoverTraffic = 'gruen' | 'gelb' | 'rot';
+export type HandoverKind = 'stoerung' | 'qualitaet' | 'sicherheit' | 'material' | 'info' | 'aufgabe';
+export type HandoverLinkType = 'defect' | 'sfm' | 'asset';
+export interface ShiftHandover {
+  id: string;
+  scope: HandoverScope;
+  /** Arbeitsplatz-ID (scope arbeitsplatz) bzw. Auswahllisten-ID „sfmBereiche:…“ (scope bereich) */
+  refId: string;
+  /** Bezeichnung beim Anlegen (bleibt lesbar, auch wenn der Arbeitsplatz später umbenannt wird) */
+  scopeName: string;
+  /** Schichttag (Tag des Schichtbeginns) und Schicht-Code */
+  day: string;
+  shift: string;
+  shiftName: string;
+  status: HandoverStatus;
+  traffic: HandoverTraffic;
+  summary: string;
+  handedBy: string; handedByUserId?: string; handedAt?: string;
+  takenBy: string; takenByUserId?: string; takenAt?: string;
+  takeNote: string;
+  /** Übernahme durch dieselbe Person (allein in der Schicht) – nur mit Begründung */
+  alone: boolean; aloneReason: string;
+  createdAt: string; createdBy: string;
+}
+export interface HandoverItem {
+  id: string;
+  handoverId: string;
+  kind: HandoverKind;
+  text: string;
+  /** Foto im Datei-Speicher (Schlüssel „ue:<id>“) */
+  photoKey?: string;
+  /** geht an die nächsten Schichten, bis jemand ihn schließt */
+  open: boolean;
+  link?: { type: HandoverLinkType; id: string; label: string };
+  closedAt?: string; closedBy?: string; closeNote?: string;
+  removed: boolean;
+  by: string; createdAt: string;
 }
