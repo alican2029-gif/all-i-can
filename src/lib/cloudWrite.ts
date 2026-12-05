@@ -366,6 +366,8 @@ export interface DokumenteWriter {
   withdraw(docId: string, reason: string): Promise<void>;
   confirmReview(docId: string, note: string): Promise<void>;
   confirmRead(docId: string): Promise<void>;
+  /** Unterweisung (AP 5b): Lesebestätigung für Mitarbeitende ohne Konto durch Bearbeiter – Name, Zeit, „bestätigt durch“ vom Server */
+  confirmReadFor(docId: string, employeeIds: string[], note: string): Promise<void>;
   discard(docId: string): Promise<void>;
   logDownload(docId: string, rev: number): Promise<void>;
 }

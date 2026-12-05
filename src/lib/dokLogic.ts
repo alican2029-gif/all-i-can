@@ -1,5 +1,6 @@
 // Dokumentenlenkung (ISO 9001, 7.5) – reine Logik ohne Seiteneffekte: Zustand, Fristen, Lesebestätigung, Freigabe-Prüfung, Prüfsumme.
-import { type AppState, type Dept, type DokKind, type DokRevision, type DokStep, type Dokument, type User } from '../types';
+import { type AppState, type Dept, type DokKind, type DokRead, type DokRevision, type DokStep, type Dokument, type Employee, type User } from '../types';
+import { itemsIn } from './picklistDefs';
 import { fmtNr as fmtNrDk, kindLabel } from './dokKinds';
 import { daysBetween, sha256, todayISO, uid } from './util';
 import { allDepartments, deptLabel, deptTag } from './masterData';
@@ -61,31 +62,87 @@ export function nextNr(s: AppState, kind: DokKind): { nr: string; n: number } {
 export const nrTaken = (s: AppState, nr: string, exceptId?: string) => s.dokumente.some((d) => d.id !== exceptId && d.nr.trim().toLowerCase() === nr.trim().toLowerCase());
 
 // ---------- Zielgruppe & Lesebestätigung ----------
-/** Auswahl für „Wer muss lesen?“: Abteilungen plus die Funktionen der angelegten Personen */
+// Zielgruppe (Dokument.audience): Abteilungs-Kürzel, Funktionen (Text) und Teams als ID der Auswahlliste „Teams“ ('teams:<code>').
+// Leer = alle. Zu lesen haben aktive Benutzerkonten (außer „Nur lesen“) und – seit AP 5b – aktive Mitarbeitende aus „Schulungen“
+// ohne eigenes Konto; Konto und Mitarbeiter/in werden über die Personalnummer (sonst den Namen) als dieselbe Person erkannt.
+// Mitarbeitende ohne Konto bestätigen über die Unterweisung durch Bearbeiter (actD.confirmReadFor, Server: dok_confirm_read_for).
+const isTeam = (a: string) => a.startsWith('teams:');
+type TS = Pick<AppState, 'picklists'>;
+const teamItem = (id: string, s?: Partial<TS>) => itemsIn('teams', s).find((i) => i.id === id);
+const teamName = (id: string, s?: Partial<TS>) => teamItem(id, s)?.label ?? id.slice(6);
+/** Auswahl für „Wer muss lesen?“: Abteilungen, Teams und die Funktionen der angelegten Personen */
 export function audienceOptions(s: AppState): { value: string; label: string }[] {
   const out: { value: string; label: string }[] = allDepartments(s).filter((d) => d.active).map((d) => ({ value: d.code, label: d.name }));
+  itemsIn('teams', s).filter((t) => t.active).forEach((t) => out.push({ value: t.id, label: `Team ${t.label}` }));
   const seen = new Set(out.map((o) => o.value.toLowerCase()).concat(out.map((o) => o.label.toLowerCase())));
-  (s.users ?? []).filter((u) => u.active && u.position.trim()).forEach((u) => { const p = u.position.trim(); if (!seen.has(p.toLowerCase())) { seen.add(p.toLowerCase()); out.push({ value: p, label: p }); } });
+  [...(s.users ?? []).filter((u) => u.active).map((u) => u.position), ...(s.employees ?? []).filter((e) => e.active).map((e) => e.position)].forEach((pos) => {
+    const p = (pos ?? '').trim(); if (p && !seen.has(p.toLowerCase())) { seen.add(p.toLowerCase()); out.push({ value: p, label: p }); }
+  });
   return out;
 }
-export const audienceLabel = (d: Dokument) => (d.audience.length ? d.audience.map((a) => deptLabel(a as Dept)).join(', ') : 'Alle Mitarbeitenden');
-const inAudience = (d: Dokument, u: User) => !d.audience.length || (!!u.dept && d.audience.includes(u.dept)) || d.audience.some((a) => a.toLowerCase() === u.position.trim().toLowerCase());
-/** Personen, die die gültige Fassung lesen müssen (aktive Konten der Zielgruppe, ohne reine Leser wie externe Auditoren) */
-export const readers = (s: AppState, d: Dokument): User[] => (s.users ?? []).filter((u) => u.active && u.level !== 'lesen' && inAudience(d, u));
-export const hasRead = (d: Dokument, rev: number, name: string) => d.reads.some((r) => r.rev === rev && personKey(r.user) === personKey(name));
-export function readStats(s: AppState, d: Dokument) {
-  const v = validRev(d);
-  const all = v ? readers(s, d) : [];
-  const done = v ? all.filter((u) => hasRead(d, v.rev, displayName(u))) : [];
-  return { total: all.length, done: done.length, missing: all.filter((u) => !done.includes(u)).map((u) => displayName(u)) };
+export const audienceLabel = (d: Pick<Dokument, 'audience'>, s?: Partial<TS>) =>
+  (d.audience.length ? d.audience.map((a) => (isTeam(a) ? `Team ${teamName(a, s)}` : deptLabel(a as Dept))).join(', ') : 'Alle Mitarbeitenden');
+const sameText = (a?: string | null, b?: string | null) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Gehört ein/e Mitarbeiter/in zur Zielgruppe? Team (heutiger oder früherer Name) oder Funktion – wie dok_employee_in_audience */
+export function employeeInAudience(d: Pick<Dokument, 'audience'>, e: Pick<Employee, 'team' | 'position'>, s?: Partial<TS>): boolean {
+  if (!d.audience.length) return true;
+  return d.audience.some((a) => {
+    if (isTeam(a)) { const t = teamItem(a, s); return !!t && (sameText(t.label, e.team) || (t.formerLabels ?? []).some((x) => sameText(x, e.team))); }
+    return sameText(a, e.position);
+  });
 }
-/** Muss diese Person die gültige Fassung noch bestätigen? */
+/** Mitarbeiter/in zu einem Benutzerkonto (Personalnummer, sonst gleicher Name) */
+export function employeeOfUser(s: Pick<AppState, 'employees'>, u: Pick<User, 'personalNr' | 'firstName' | 'lastName'>): Employee | undefined {
+  const list = (s.employees ?? []).filter((e) => e.active);
+  const nr = (u.personalNr ?? '').trim();
+  return (nr ? list.find((e) => e.personalNr.trim() === nr) : undefined)
+    ?? list.find((e) => sameText(e.firstName, u.firstName) && sameText(e.lastName, u.lastName));
+}
+const inAudience = (s: Partial<AppState>, d: Dokument, u: User) => {
+  if (!d.audience.length || (!!u.dept && d.audience.includes(u.dept)) || d.audience.some((a) => sameText(a, u.position))) return true;
+  const e = employeeOfUser(s as AppState, u);
+  return !!e && employeeInAudience(d, e, s);
+};
+/** Benutzerkonten, die die gültige Fassung lesen müssen (aktive Konten der Zielgruppe, ohne reine Leser wie externe Auditoren) */
+export const readers = (s: AppState, d: Dokument): User[] => (s.users ?? []).filter((u) => u.active && u.level !== 'lesen' && inAudience(s, d, u));
+/** Eine Person, die lesen muss: Benutzerkonto (ggf. mit verknüpftem Mitarbeiter-Profil) oder Mitarbeiter/in ohne Konto */
+export interface ReaderRow { key: string; name: string; kind: 'konto' | 'mitarbeiter'; team: string; employeeId: string | null; read: DokRead | null }
+const readOf = (d: Dokument, rev: number, name: string | null, employeeId: string | null): DokRead | null =>
+  d.reads.find((r) => r.rev === rev && ((!!name && !r.employeeId && personKey(r.user) === personKey(name)) || (!!employeeId && r.employeeId === employeeId))) ?? null;
+/** Alle Personen der Zielgruppe für die gültige Fassung – mit ihrer Bestätigung (selbst oder unterwiesen) */
+export function readerRows(s: AppState, d: Dokument): ReaderRow[] {
+  const v = validRev(d);
+  if (!v) return [];
+  const rows: ReaderRow[] = [];
+  const taken = new Set<string>();
+  readers(s, d).forEach((u) => {
+    const e = employeeOfUser(s, u);
+    if (e) taken.add(e.id);
+    const name = displayName(u);
+    rows.push({ key: 'u' + u.id, name, kind: 'konto', team: e?.team ?? (u.dept ? deptLabel(u.dept) : ''), employeeId: e?.id ?? null, read: readOf(d, v.rev, name, e?.id ?? null) });
+  });
+  (s.employees ?? []).filter((e) => e.active && !taken.has(e.id) && employeeInAudience(d, e, s)).forEach((e) => {
+    const name = `${e.firstName.trim().charAt(0).toUpperCase()}. ${e.lastName.trim()} (${e.team})`;
+    rows.push({ key: 'e' + e.id, name, kind: 'mitarbeiter', team: e.team, employeeId: e.id, read: readOf(d, v.rev, null, e.id) });
+  });
+  return rows.sort((a, b) => a.team.localeCompare(b.team, 'de') || a.name.localeCompare(b.name, 'de'));
+}
+export const hasRead = (d: Dokument, rev: number, name: string) => d.reads.some((r) => r.rev === rev && !r.employeeId && personKey(r.user) === personKey(name));
+export function readStats(s: AppState, d: Dokument) {
+  const rows = readerRows(s, d);
+  const done = rows.filter((r) => r.read);
+  return { total: rows.length, done: done.length, missing: rows.filter((r) => !r.read).map((r) => r.name), rows };
+}
+/** Muss diese Person die gültige Fassung noch bestätigen? (eine Unterweisung ihres Mitarbeiter-Profils zählt) */
 export function mustRead(s: AppState, d: Dokument, name: string): boolean {
   const v = validRev(d);
   if (!v) return false;
   const u = (s.users ?? []).find((x) => x.active && personKey(displayName(x)) === personKey(name));
-  return !!u && u.level !== 'lesen' && inAudience(d, u) && !hasRead(d, v.rev, name);
+  if (!u || u.level === 'lesen' || !inAudience(s, d, u)) return false;
+  return !readOf(d, v.rev, name, employeeOfUser(s, u)?.id ?? null);
 }
+/** Mitarbeitende, die für die gültige Fassung noch unterwiesen werden können (aktiv, Zielgruppe, ohne Bestätigung) */
+export const pendingInstruction = (s: AppState, d: Dokument) => readerRows(s, d).filter((r) => !r.read && r.employeeId);
 /** Frist für die Lesebestätigung: 14 Tage nach „gültig ab“ */
 export const readDue = (r: DokRevision) => { const d = new Date((r.validFrom ?? todayISO()) + 'T00:00:00'); d.setDate(d.getDate() + 14); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 

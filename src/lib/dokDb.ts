@@ -22,7 +22,15 @@ export interface RevisionRow extends Actor {
   submitted_at: string | null; submitted_by: string; approved_at: string; approved_by: string; self_approved: boolean; valid_from: string | null;
   valid_until: string | null; hash: string; removed: boolean;
 }
-export interface ReadRow { id: string; org_id: string; document_id: string; rev: number; user_id: string; user_name: string; at: string }
+export interface ReadRow {
+  id: string; org_id: string; document_id: string; rev: number; user_id: string | null; user_name: string; at: string;
+  /** AP 5b: Unterweisung für Mitarbeitende ohne Konto */
+  employee_id?: string | null; method?: 'selbst' | 'unterwiesen'; confirmed_by?: string; note?: string;
+}
+const readFromRow = (x: ReadRow): DokRead => ({
+  rev: x.rev, user: x.user_name, at: x.at,
+  ...(x.method === 'unterwiesen' && x.employee_id ? { method: 'unterwiesen' as const, employeeId: x.employee_id, by: x.confirmed_by ?? '', ...(x.note ? { note: x.note } : {}) } : {}),
+});
 
 // ---------- Zeile → App ----------
 const revFromRow = (r: RevisionRow): DokRevision => ({
@@ -35,7 +43,7 @@ export const dokFromRow = (d: DocumentRow, revs: RevisionRow[], reads: ReadRow[]
   id: d.id, nr: d.nr, kind: d.kind, title: d.title, mode: d.mode, process: d.process, owner: d.owner, issuer: d.issuer, audience: d.audience ?? [],
   reviewMonths: d.review_months, nextReview: d.next_review, lastReviewAt: d.last_review_at, lastReviewBy: d.last_review_by || null,
   revisions: revs.slice().sort((a, b) => a.rev - b.rev).map(revFromRow),
-  reads: reads.map((x): DokRead => ({ rev: x.rev, user: x.user_name, at: x.at })),
+  reads: reads.map(readFromRow),
   createdAt: d.created_at, updatedAt: d.updated_at, withdrawnAt: d.withdrawn_at, withdrawnBy: d.withdrawn_by || null, withdrawReason: d.withdraw_reason,
 });
 

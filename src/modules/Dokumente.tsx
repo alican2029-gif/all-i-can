@@ -1,12 +1,12 @@
 // Dokumentenlenkung (ISO 9001, Kapitel 7.5): Register aller gelenkten Dokumente, Revisionen, Freigabe, Lesebestätigung, Überprüfung, Archiv.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  LuArchive, LuArrowDown, LuArrowUp, LuBan, LuBookOpenCheck, LuCalendarCheck, LuCheck, LuClipboardCheck, LuDownload, LuEye, LuFilePlus, LuFiles, LuHistory, LuMonitor, LuPaperclip, LuPencil, LuPlus,
+  LuArchive, LuArrowDown, LuUsers, LuArrowUp, LuBan, LuBookOpenCheck, LuCalendarCheck, LuCheck, LuClipboardCheck, LuDownload, LuEye, LuFilePlus, LuFiles, LuHistory, LuMonitor, LuPaperclip, LuPencil, LuPlus,
   LuSearch, LuSend, LuSparkles, LuTrash2, LuUndo2, LuUpload, LuWorkflow, LuX,
 } from 'react-icons/lu';
 import { DOK_KIND_HINT, DOK_REV_LABEL, type DokKind, type DokRevision, type DokStep, type Dokument, type Status } from '../types';
 import { DOK_KINDS, kindLabel, kindOption, kindShort } from '../lib/dokKinds';
-import { act, useStore } from '../lib/store';
+import { act, getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { Link, go } from '../lib/router';
 import { cx, fmtDate, fmtDateTime } from '../lib/util';
@@ -15,9 +15,10 @@ import { defaultMe } from '../lib/tasks';
 import { personNames } from '../lib/people';
 import {
   DOK_STATE_LABEL, archivedRevs, audienceLabel, audienceOptions, dokState, downloadName, fmtSize, hasRead, lastChange, latestRev, mustRead, needsSteps, newStep, nextNr, nrTaken, openRev,
-  personKey, readDue, readStats, registerCheck, releaseBlockers, revLabel, revOf, reviewDays, reviewDoc, reviewDue, suggestOutline, validRev, type DokHint,
+  pendingInstruction, personKey, readDue, readStats, registerCheck, releaseBlockers, revLabel, revOf, reviewDays, reviewDoc, reviewDue, suggestOutline, validRev, type DokHint,
 } from '../lib/dokLogic';
 import { MAX_FILE, actD } from '../lib/dokStore';
+import { revDiff, type DiffItem } from '../lib/dokDiff';
 import { ToolFrame } from '../components/ToolFrame';
 import { AuditCompact } from '../components/AuditTrail';
 import { ProcAiCard, ProcEditor } from './Prozess';
@@ -118,14 +119,14 @@ function ReasonDialog({ title, intro, label, min, confirm, danger, onOk, onClose
 // =====================================================================================================
 export function DokumentePage({ param, sub }: { param?: string; sub?: string }) {
   if (param === 'neu') return <NewDok preset={sub === 'prozess' ? 'prozess' : sub === 'pruefkarte' ? 'pruefkarte' : undefined} />;
-  if (!param || param === 'arbeit' || param === 'archiv' || param === 'karten') return <Register tab={(param ?? 'gueltig') as Tab} />;
+  if (!param || param === 'arbeit' || param === 'archiv' || param === 'karten' || param === 'lesestatus') return <Register tab={(param ?? 'gueltig') as Tab} />;
   return <Detail id={param} sub={sub} />;
 }
 
 // =====================================================================================================
 // Register
 // =====================================================================================================
-type Tab = 'gueltig' | 'karten' | 'arbeit' | 'archiv';
+type Tab = 'gueltig' | 'karten' | 'arbeit' | 'archiv' | 'lesestatus';
 
 function Register({ tab }: { tab: Tab }) {
   const s = useStore((x) => x);
@@ -137,7 +138,7 @@ function Register({ tab }: { tab: Tab }) {
   const docs = s.dokumente ?? [];
   const seeWork = perm.editDok;
   const seeArchive = perm.editDok || perm.role === 'leser';
-  const t: Tab = (tab === 'arbeit' && !seeWork) || (tab === 'archiv' && !seeArchive) ? 'gueltig' : tab;
+  const t: Tab = (tab === 'arbeit' && !seeWork) || ((tab === 'archiv' || tab === 'lesestatus') && !seeArchive) ? 'gueltig' : tab;
 
   const match = (d: Dokument) => {
     if (kind && d.kind !== kind) return false;
@@ -149,7 +150,7 @@ function Register({ tab }: { tab: Tab }) {
   const valid = docs.filter((d) => validRev(d)).filter(match).filter((d) => !onlyMine || mustRead(s, d, me)).sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true }));
   const work = docs.filter((d) => openRev(d)).filter(match).sort((a, b) => lastChange(b).localeCompare(lastChange(a)));
   const archive = docs.flatMap((d) => archivedRevs(d).map((r) => ({ d, r }))).filter(({ d }) => match(d)).sort((a, b) => (b.r.validUntil ?? '').localeCompare(a.r.validUntil ?? ''));
-  const counts = { karten: docs.filter((d) => d.mode === 'pruefkarte' && (validRev(d) || (perm.editDok && openRev(d)))).length, gueltig: docs.filter((d) => validRev(d)).length, arbeit: docs.filter((d) => openRev(d)).length, archiv: docs.reduce((n, d) => n + archivedRevs(d).length, 0) };
+  const counts = { karten: docs.filter((d) => d.mode === 'pruefkarte' && (validRev(d) || (perm.editDok && openRev(d)))).length, gueltig: docs.filter((d) => validRev(d)).length, arbeit: docs.filter((d) => openRev(d)).length, archiv: docs.reduce((n, d) => n + archivedRevs(d).length, 0), lesestatus: docs.filter((d) => validRev(d) && readStats(s, d).done < readStats(s, d).total).length };
   const toRead = docs.filter((d) => mustRead(s, d, me));
   const check = useMemo(() => registerCheck(s), [s]);
 
@@ -158,6 +159,7 @@ function Register({ tab }: { tab: Tab }) {
     { k: 'karten', label: 'Prüfkarten nach Arbeitsplatz', show: true, icon: <LuClipboardCheck aria-hidden /> },
     { k: 'arbeit', label: 'In Arbeit', show: seeWork, icon: <LuPencil aria-hidden /> },
     { k: 'archiv', label: 'Archiv', show: seeArchive, icon: <LuArchive aria-hidden /> },
+    { k: 'lesestatus', label: 'Lesestatus', show: seeArchive, icon: <LuBookOpenCheck aria-hidden /> },
   ];
 
   return (
@@ -201,6 +203,7 @@ function Register({ tab }: { tab: Tab }) {
         </div>
 
         {t === 'karten' && <PkRegister q={q} />}
+        {t === 'lesestatus' && <ReadStatus q={q} kind={kind} />}
 
         {t === 'gueltig' && (valid.length === 0 ? <Empty>{docs.some((d) => validRev(d)) ? 'Kein gültiges Dokument passt zur Suche.' : 'Noch kein gültiges Dokument. Lege das erste über „Neues Dokument“ an.'}</Empty> : (
           <><ul className="space-y-2 md:hidden" data-testid="dok-cards">{valid.map((d) => { const v = validRev(d)!; return <MobileCard key={d.id} d={d} r={v} to={`/dokumente/${d.id}`} chips={<StateChips d={d} me={me} />} lines={[`Rev. ${revLabel(d, v)} · geändert ${fmtDate(lastChange(d))}`, `Verantwortlich: ${d.owner || '–'} · Überprüfung bis ${fmtDate(d.nextReview)}`]} />; })}</ul>
@@ -487,7 +490,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
           {d.kind === 'EXT' && <TextField label="Ausgabe des Herausgebers" value={r.extVersion} disabled={!edit} onCommit={(x) => ur({ extVersion: x })} placeholder="z. B. B oder 2026-03" hint="Stand, den der Herausgeber selbst angibt." />}
           <div className="sm:col-span-2">
             <span className="mb-1 block text-xs font-semibold text-slate-700">Wer muss lesen und bestätigen?</span>
-            {metaEdit ? <AudiencePicker value={d.audience} options={aud} onChange={(x) => um({ audience: x })} /> : <p className="text-sm text-slate-800">{audienceLabel(d)}</p>}
+            {metaEdit ? <AudiencePicker value={d.audience} options={aud} onChange={(x) => um({ audience: x })} /> : <p className="text-sm text-slate-800">{audienceLabel(d, getState())}</p>}
           </div>
         </div>
       </Card>
@@ -546,18 +549,11 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
         </Card>
       )}
 
+      {/* ---------- Was ist neu? (AP 5b) ---------- */}
+      {r.status === 'gueltig' && <WhatsNew d={d} r={r} />}
+
       {/* ---------- Lesebestätigungen ---------- */}
-      {r.status === 'gueltig' && (
-        <Card title="Lesebestätigungen" icon={<LuBookOpenCheck />} right={stats.total > 0 ? <Chip tone={stats.done === stats.total ? 'green' : 'amber'}>{stats.done} von {stats.total}</Chip> : undefined}>
-          <p className="text-sm text-slate-700">Zielgruppe: <b>{audienceLabel(d)}</b>. {hasRead(d, r.rev, me) ? <>Du hast Rev. {r.rev} am {fmtDate(d.reads.find((x) => x.rev === r.rev && personKey(x.user) === personKey(me))?.at)} bestätigt.</> : mustRead(s, d, me) ? 'Deine Bestätigung fehlt noch.' : 'Du gehörst nicht zur Zielgruppe.'}</p>
-          {perm.editDok && stats.total > 0 && (
-            <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2" data-testid="read-stats">
-              <div><p className="mb-1 font-semibold text-slate-700">Bestätigt</p>{d.reads.filter((x) => x.rev === r.rev).length ? <ul className="space-y-0.5">{d.reads.filter((x) => x.rev === r.rev).map((x) => <li key={x.user + x.at} className="text-slate-700"><LuCheck className="mr-1 inline text-emerald-700" aria-hidden />{x.user} · {fmtDate(x.at)}</li>)}</ul> : <p className="text-slate-500">Noch niemand.</p>}</div>
-              <div><p className="mb-1 font-semibold text-slate-700">Offen</p>{stats.missing.length ? <ul className="space-y-0.5">{stats.missing.map((n) => <li key={n} className="text-slate-700">{n}</li>)}</ul> : <p className="text-slate-500">Alle haben bestätigt.</p>}</div>
-            </div>
-          )}
-        </Card>
-      )}
+      {r.status === 'gueltig' && <ReadCard d={d} r={r} me={me} />}
 
       {/* ---------- Revisionen ---------- */}
       {(perm.editDok || perm.role === 'leser') && (
@@ -620,7 +616,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
     </ToolFrame>
   );
 }
-const readers_text = (n: number, d: Dokument) => (n > 0 ? `${n} ${n === 1 ? 'Person bekommt' : 'Personen bekommen'} die Lesebestätigung als Aufgabe (${audienceLabel(d)}).` : 'In der Zielgruppe ist noch kein Benutzerkonto angelegt – es entsteht keine Lese-Aufgabe.');
+const readers_text = (n: number, d: Dokument) => (n > 0 ? `${n} ${n === 1 ? 'Person muss' : 'Personen müssen'} die neue Fassung bestätigen – mit Konto als Aufgabe, ohne Konto über die Unterweisung (${audienceLabel(d, getState())}).` : 'In der Zielgruppe ist noch niemand angelegt (Benutzerkonto oder Mitarbeiter/in) – es entsteht keine Lese-Aufgabe.');
 
 function ReviewDialog({ d, onClose }: { d: Dokument; onClose: () => void }) {
   const [note, setNote] = useState('');
@@ -755,7 +751,7 @@ export function DokPrint({ id, rev }: { id: string; rev?: string }) {
       created={{ by: r.createdBy, at: r.createdAt }} released={r.approvedAt ? { by: r.approvedBy, at: r.approvedAt, hash: r.hash } : null} validFrom={r.validFrom}
       back={{ to: archived ? '/dokumente/archiv' : `/dokumente/${d.id}${open ? '/entwurf' : ''}`, label: archived ? 'Zurück zum Archiv' : 'Zurück zum Dokument' }}
       toolbar={r.file ? <Btn variant="ghost" icon={<LuDownload />} onClick={() => void download(d, r)}>Datei herunterladen</Btn> : undefined}
-      meta={[['Dokumentart', `${d.kind} · ${kindLabel(d.kind)}`], ['Prozess / Bereich', d.process || '–'], ['Verantwortlich', d.owner || '–'], ['Gilt für', audienceLabel(d)],
+      meta={[['Dokumentart', `${d.kind} · ${kindLabel(d.kind)}`], ['Prozess / Bereich', d.process || '–'], ['Verantwortlich', d.owner || '–'], ['Gilt für', audienceLabel(d, getState())],
         archived ? ['Gültig bis', fmtDate(r.validUntil)] : ['Nächste Überprüfung', r.status === 'gueltig' ? fmtDate(d.nextReview) : '–'], ['Überprüfung', `alle ${d.reviewMonths} Monate`],
         ...(d.kind === 'EXT' ? [['Herausgeber', d.issuer || '–'], ['Ausgabe des Herausgebers', r.extVersion || '–']] as [string, ReactNode][] : [])]}
       signatures={[{ role: 'Erstellt', name: r.createdBy, at: r.createdAt }, { role: 'Geprüft und freigegeben', name: r.approvedBy, at: r.approvedAt, electronic: !!r.approvedAt }]}>
@@ -822,4 +818,151 @@ function PkPrintCard({ d, r }: { d: Dokument; r: DokRevision }) {
   const url = usePhotoUrl(r.card?.photo);
   if (!r.card) return null;
   return <div className="avoid-break" data-testid="print-pk"><Scaled format="a4"><PkCard d={d} r={r} c={r.card} format="a4" photoUrl={url} /></Scaled></div>;
+}
+
+// =====================================================================================================
+// Lesebestätigung (AP 5b): Was ist neu? · Lesebestätigungen mit Unterweisung · Lesestatus über alle Dokumente
+// =====================================================================================================
+const DIFF_TONE: Record<DiffItem['kind'], { cls: string; label: string }> = {
+  neu: { cls: 'border-emerald-300 bg-emerald-50 text-emerald-900', label: 'neu' },
+  geaendert: { cls: 'border-amber-300 bg-amber-50 text-amber-900', label: 'geändert' },
+  entfernt: { cls: 'border-red-300 bg-red-50 text-red-800 line-through decoration-red-400/70', label: 'entfällt' },
+};
+/** Unterschiede der gültigen Fassung zur vorherigen – damit beim Lesen sofort klar ist, was sich geändert hat */
+function WhatsNew({ d, r }: { d: Dokument; r: DokRevision }) {
+  const prev = d.revisions.filter((x) => x.rev < r.rev && (x.status === 'ersetzt' || x.status === 'zurueckgezogen')).sort((a, b) => b.rev - a.rev)[0];
+  const items = useMemo(() => revDiff(prev, r), [prev, r]);
+  if (!prev) return null;
+  return (
+    <Card title={`Was ist neu in Rev. ${r.rev}?`} icon={<LuSparkles />} right={<span className="text-xs text-slate-500">gegenüber Rev. {prev.rev}</span>}>
+      {r.changeReason && <p className="mb-2 text-sm text-slate-700"><b>Änderungsgrund:</b> {r.changeReason}</p>}
+      {items.length === 0 ? <p className="text-sm text-slate-500">Inhaltlich keine Unterschiede gefunden.</p> : (
+        <ul className="space-y-1.5" data-testid="dok-diff">
+          {items.map((x, i) => (
+            <li key={i} className="flex flex-wrap items-start gap-2 text-sm">
+              <span className={cx('shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold no-underline', DIFF_TONE[x.kind].cls.replace(/line-through.*$/, ''))}>{x.area} · {DIFF_TONE[x.kind].label}</span>
+              <span className={cx('min-w-0 flex-1 rounded-lg border px-2 py-1', DIFF_TONE[x.kind].cls)}>{x.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function ReadCard({ d, r, me }: { d: Dokument; r: DokRevision; me: string }) {
+  const s = useStore((x) => x);
+  const perm = usePerm();
+  const stats = useMemo(() => readStats(s, d), [s, d]);
+  const pending = useMemo(() => pendingInstruction(s, d), [s, d]);
+  const [sel, setSel] = useState<string[]>([]);
+  const [note, setNote] = useState('');
+  const [open, setOpen] = useState(false);
+  const mine = d.reads.find((x) => x.rev === r.rev && !x.employeeId && personKey(x.user) === personKey(me));
+  const teams = Array.from(new Set(pending.map((p) => p.team))).sort((a, b) => a.localeCompare(b, 'de'));
+  const toggle = (id: string) => setSel((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  const submit = () => {
+    const n = actD.confirmReadFor(d.id, sel, note);
+    if (n) { toast(`Unterweisung protokolliert: ${n} ${n === 1 ? 'Person' : 'Personen'}.`); setSel([]); setNote(''); setOpen(false); }
+  };
+  return (
+    <Card title="Lesebestätigungen" icon={<LuBookOpenCheck />} right={stats.total > 0 ? <Chip tone={stats.done === stats.total ? 'green' : 'amber'}>{stats.done} von {stats.total}</Chip> : undefined}>
+      <p className="text-sm text-slate-700">Zielgruppe: <b>{audienceLabel(d, s)}</b> · Frist {fmtDate(readDue(r))}. {mine ? <>Du hast Rev. {r.rev} am {fmtDate(mine.at)} bestätigt.</> : mustRead(s, d, me) ? 'Deine Bestätigung fehlt noch.' : stats.rows.some((x) => x.read && x.kind === 'konto' && personKey(x.name) === personKey(me)) ? 'Du wurdest unterwiesen.' : 'Du gehörst nicht zur Zielgruppe.'}</p>
+      {(perm.editDok || perm.role === 'leser') && stats.total > 0 && (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[520px] border-collapse text-xs" data-testid="read-stats">
+            <thead><tr className="border-b border-slate-200"><th className={TH}>Person</th><th className={TH}>Team / Abteilung</th><th className={TH}>Bestätigung</th></tr></thead>
+            <tbody>
+              {stats.rows.map((x) => (
+                <tr key={x.key} className="border-b border-slate-100">
+                  <td className={cx(TD, 'font-semibold text-slate-800')}>{x.name.split(' (')[0]} {x.kind === 'mitarbeiter' && <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-600" title="Mitarbeiter/in ohne Benutzerkonto">ohne Konto</span>}</td>
+                  <td className={cx(TD, 'text-slate-600')}>{x.team || '–'}</td>
+                  <td className={TD}>{x.read ? (
+                    <span className="text-slate-700"><LuCheck className="mr-1 inline text-emerald-700" aria-hidden />{fmtDate(x.read.at)} · {x.read.method === 'unterwiesen' ? <>unterwiesen durch {x.read.by}{x.read.note ? ` – „${x.read.note}“` : ''}</> : 'selbst gelesen'}</span>
+                  ) : <Chip tone={daysOver(r) > 0 ? 'red' : 'amber'}>{daysOver(r) > 0 ? 'überfällig' : 'offen'}</Chip>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {perm.editDok && pending.length > 0 && (
+        <div className="no-print mt-3 rounded-xl border border-brand-200 bg-brand-50/50 p-3" data-testid="instruct-box">
+          {!open ? (
+            <div className="flex flex-wrap items-center gap-2"><span className="min-w-0 flex-1 text-sm text-slate-700"><b>{pending.length}</b> {pending.length === 1 ? 'Person aus „Schulungen“ hat' : 'Personen aus „Schulungen“ haben'} noch nicht bestätigt. Wer kein Konto hat, wird unterwiesen: Inhalt erklären, dann hier für alle Anwesenden bestätigen.</span><Btn icon={<LuUsers />} onClick={() => setOpen(true)} data-testid="instruct-open">Unterweisung erfassen</Btn></div>
+          ) : (
+            <div className="space-y-3">
+              <p className="text-sm font-semibold text-slate-800">Wer war bei der Unterweisung zu Rev. {r.rev} dabei?</p>
+              {teams.map((t) => { const ids = pending.filter((p) => p.team === t).map((p) => p.employeeId as string); const all = ids.every((i) => sel.includes(i)); return (
+                <fieldset key={t} className="rounded-lg border border-slate-200 bg-white p-2.5">
+                  <legend className="px-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">{t || 'ohne Team'}</legend>
+                  <label className="mb-1 flex items-center gap-2 text-xs font-semibold text-brand-800"><input type="checkbox" checked={all} onChange={() => setSel((l) => (all ? l.filter((x) => !ids.includes(x)) : Array.from(new Set([...l, ...ids]))))} className="h-4 w-4 accent-[#006b78]" /> alle aus {t || 'dieser Gruppe'}</label>
+                  <div className="grid gap-1 sm:grid-cols-2">
+                    {pending.filter((p) => p.team === t).map((p) => (
+                      <label key={p.key} className="flex min-h-[40px] items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50"><input type="checkbox" checked={sel.includes(p.employeeId as string)} onChange={() => toggle(p.employeeId as string)} className="h-5 w-5 accent-[#006b78]" data-testid="instruct-person" />{p.name.split(' (')[0]}{p.kind === 'konto' && <span className="text-[10px] text-slate-500">(hat ein Konto)</span>}</label>
+                    ))}
+                  </div>
+                </fieldset>
+              ); })}
+              <TextField label="Notiz (optional)" value={note} onChange={setNote} placeholder="z. B. Unterweisung Frühschicht am Arbeitsplatz" />
+              <p className="text-xs text-slate-600">Mit dem Bestätigen erklärst du, dass die ausgewählten Personen die gültige Fassung erklärt bekommen und verstanden haben. Das wird mit deinem Namen unveränderlich protokolliert.</p>
+              <div className="flex flex-wrap justify-end gap-2"><Btn variant="ghost" onClick={() => { setOpen(false); setSel([]); }}>Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={!sel.length} onClick={submit} data-testid="instruct-ok">Unterweisung bestätigen ({sel.length})</Btn></div>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+const daysOver = (r: DokRevision) => { const due = readDue(r); const t = new Date().toISOString().slice(0, 10); return due < t ? 1 : 0; };
+
+/** Lesestatus aller gültigen Dokumente – Nachweis für Audits, mit CSV-Export */
+function ReadStatus({ q, kind }: { q: string; kind: string }) {
+  const s = useStore((x) => x);
+  const [team, setTeam] = useState('');
+  const [onlyOpen, setOnlyOpen] = useState(true);
+  const [exp, setExp] = useState<string | null>(null);
+  const list = useMemo(() => (s.dokumente ?? []).filter((d) => validRev(d)).filter((d) => !kind || d.kind === kind)
+    .filter((d) => { const x = q.trim().toLowerCase(); return !x || `${d.nr} ${d.title}`.toLowerCase().includes(x); })
+    .map((d) => ({ d, v: validRev(d)!, st: readStats(s, d) })).sort((a, b) => a.d.nr.localeCompare(b.d.nr, 'de', { numeric: true })), [s, q, kind]);
+  const teams = Array.from(new Set(list.flatMap((x) => x.st.rows.map((r) => r.team)).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'de'));
+  const rowsOf = (x: (typeof list)[number]) => x.st.rows.filter((r) => !team || r.team === team);
+  const shown = list.filter((x) => { const rows = rowsOf(x); return rows.length && (!onlyOpen || rows.some((r) => !r.read)); });
+  const csv = () => {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [['Dok.-Nr.', 'Titel', 'Rev.', 'Gültig ab', 'Frist', 'Person', 'Team / Abteilung', 'Konto', 'Status', 'Bestätigt am', 'Art', 'Bestätigt durch', 'Notiz'].map(esc).join(';')];
+    list.forEach((x) => rowsOf(x).forEach((r) => lines.push([x.d.nr, x.d.title, String(x.v.rev), x.v.validFrom ?? '', readDue(x.v), r.name.split(' (')[0], r.team, r.kind === 'konto' ? 'ja' : 'nein',
+      r.read ? 'bestätigt' : daysOver(x.v) > 0 ? 'überfällig' : 'offen', r.read ? fmtDate(r.read.at) : '', r.read ? (r.read.method === 'unterwiesen' ? 'unterwiesen' : 'selbst gelesen') : '', r.read?.by ?? '', r.read?.note ?? ''].map(esc).join(';'))));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `Lesestatus_${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  return (
+    <div data-testid="read-status">
+      <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+        <label className="text-sm"><span className="sr-only">Team filtern</span><select value={team} onChange={(e) => setTeam(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" data-testid="read-team"><option value="">Alle Teams / Abteilungen</option>{teams.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
+        <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} className="h-4 w-4 accent-[#006b78]" /> Nur mit offenen Bestätigungen</label>
+        <span className="flex-1" />
+        <Btn variant="soft" icon={<LuDownload />} onClick={csv} data-testid="read-csv">CSV für Audit</Btn>
+      </div>
+      {shown.length === 0 ? <Empty>{onlyOpen ? 'Alle Lesebestätigungen sind vollständig.' : 'Kein gültiges Dokument mit Zielgruppe.'}</Empty> : (
+        <ul className="space-y-2">
+          {shown.map((x) => { const rows = rowsOf(x); const done = rows.filter((r) => r.read).length; const over = daysOver(x.v) > 0 && done < rows.length; return (
+            <li key={x.d.id} className="rounded-xl border border-slate-200 bg-white p-3" data-testid="read-status-row">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link to={`/dokumente/${x.d.id}`} className="font-mono text-[13px] font-bold text-brand-700 hover:underline">{x.d.nr}</Link>
+                <span className="min-w-0 flex-1 truncate font-semibold text-slate-900">{x.d.title} <span className="font-normal text-slate-500">· Rev. {x.v.rev} · Frist {fmtDate(readDue(x.v))}</span></span>
+                <Chip tone={done === rows.length ? 'green' : over ? 'red' : 'amber'}>{done} von {rows.length}{over ? ' · überfällig' : ''}</Chip>
+                <button type="button" onClick={() => setExp(exp === x.d.id ? null : x.d.id)} className="text-xs font-semibold text-brand-700 hover:underline" aria-expanded={exp === x.d.id}>{exp === x.d.id ? 'Weniger' : 'Personen'}</button>
+              </div>
+              {exp === x.d.id && (
+                <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-2">
+                  {rows.map((r) => <li key={r.key} className={r.read ? 'text-slate-700' : 'font-semibold text-red-700'}>{r.read ? <LuCheck className="mr-1 inline text-emerald-700" aria-hidden /> : '○ '}{r.name}{r.read ? ` · ${fmtDate(r.read.at)}${r.read.method === 'unterwiesen' ? ` · unterwiesen durch ${r.read.by}` : ''}` : ''}</li>)}
+                </ul>
+              )}
+            </li>
+          ); })}
+        </ul>
+      )}
+    </div>
+  );
 }

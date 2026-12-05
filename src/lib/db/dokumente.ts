@@ -78,6 +78,7 @@ registerDokumenteWriter({
   withdraw: (id, reason) => rpc('dok_withdraw', { p_doc: id, p_reason: reason }).then(() => undefined),
   confirmReview: (id, note) => rpc('dok_confirm_review', { p_doc: id, p_note: note }).then(() => undefined),
   confirmRead: (id) => rpc('dok_confirm_read', { p_doc: id }).then(() => undefined),
+  confirmReadFor: (id, employees, note) => rpc('dok_confirm_read_for', { p_doc: id, p_employees: employees, p_note: note }).then(() => undefined),
   discard: (id) => rpc('dok_discard', { p_doc: id }).then(() => undefined),
   logDownload: (id, rev) => runQueued(AREA, async () => {
     const { error } = await sb().rpc('dok_download', { p_doc: id, p_rev: rev });

@@ -6,7 +6,8 @@ import { cloneFlow, emptyFlow } from './procLogic';
 import { MAX_MERKMALE, PK_INTERVALL_LABEL, PK_MITTEL_LABEL, PK_PSA_LABEL, mittelLabel, mittelUsage, PK_REAKTION_LABEL, cloneCard, emptyCard, emptyMerkmal, fehlerortFor, fmtAbmass, fmtZahl, grenzen, inTol, stellen, teamsOf, wpKey } from './pkLogic';
 import { act, commit, getState } from './store';
 import { me } from './pruefStore';
-import { addMonths, audienceLabel, downloadName, emptyRev, fmtSize, nextNr, nrTaken, openRev, personKey, releaseBlockers, revBody, revHash, revOf, validRev } from './dokLogic';
+import { addMonths, audienceLabel, downloadName, emptyRev, fmtSize, nextNr, nrTaken, openRev, pendingInstruction, personKey, releaseBlockers, revBody, revHash, revOf, validRev } from './dokLogic';
+import { permsFor } from './perm';
 import { delFile, getFile, putFile } from './fileStore';
 import { clip, sha256, todayISO, uid, uuid } from './util';
 import { background, dokumenteCloud, pruefkartenCloud as pkCloud } from './cloudWrite';
@@ -119,7 +120,7 @@ export const actD = {
     if ((p.title !== undefined || p.kind !== undefined) && o?.status !== 'entwurf') { toast('Titel und Art lassen sich nur in einem Entwurf ändern – bitte eine neue Revision beginnen.', 'warn'); delete p.title; delete p.kind; }
     const keys = (Object.keys(p) as (keyof MetaPatch)[]).filter((k) => JSON.stringify(d[k]) !== JSON.stringify(p[k]));
     if (!keys.length) return;
-    const val = (k: keyof MetaPatch, x: Dokument | MetaPatch) => (k === 'audience' ? audienceLabel({ ...d, audience: (x.audience ?? []) as string[] }) : k === 'kind' ? kindLabel(x.kind as DokKind) : x[k]);
+    const val = (k: keyof MetaPatch, x: Dokument | MetaPatch) => (k === 'audience' ? audienceLabel({ ...d, audience: (x.audience ?? []) as string[] }, getState()) : k === 'kind' ? kindLabel(x.kind as DokKind) : x[k]);
     // Geändertes Intervall verschiebt den nächsten Überprüfungstermin der gültigen Fassung
     const v = validRev(d);
     const next = p.reviewMonths !== undefined && v ? addMonths(d.lastReviewAt?.slice(0, 10) ?? v.validFrom ?? todayISO(), p.reviewMonths) : d.nextReview;
@@ -493,6 +494,28 @@ export const actD = {
     const w = dokumenteCloud();
     if (w) background(w.confirmRead(id));
     return true;
+  },
+
+  /** Unterweisung (AP 5b): Bearbeiter bestätigt für anwesende Mitarbeitende (Zielgruppe, ohne eigene Bestätigung) die gültige Fassung */
+  confirmReadFor(id: string, employeeIds: string[], note: string): number {
+    const s = getState();
+    const d = find(id);
+    const v = d && validRev(d);
+    if (!d || !v) return 0;
+    if (!permsFor(s.role, s.userLevel).editDok) { toast('Unterweisungen erfassen dürfen Bearbeiter und QM-Leitung.', 'warn'); return 0; }
+    const open = new Map(pendingInstruction(s, d).map((r) => [r.employeeId as string, r]));
+    const pick = [...new Set(employeeIds)].filter((x) => open.has(x));
+    if (!pick.length) return 0;
+    const by = me();
+    const at = now();
+    const n = note.trim().slice(0, 300);
+    const reads = pick.map((eid) => ({ rev: v.rev, user: open.get(eid)!.name, at, method: 'unterwiesen' as const, employeeId: eid, by, ...(n ? { note: n } : {}) }));
+    const names = pick.map((eid) => open.get(eid)!.name.split(' (')[0]);
+    commit(setDoc(id, (x) => ({ ...x, reads: [...x.reads, ...reads] })),
+      log(d, `Unterweisung Rev. ${v.rev}: ${pick.length} ${pick.length === 1 ? 'Person' : 'Personen'} bestätigt durch ${by} (${names.slice(0, 12).join(', ')}${names.length > 12 ? ' …' : ''})${n ? ` – „${n}“` : ''}`));
+    const w = dokumenteCloud();
+    if (w) background(w.confirmReadFor(id, pick, n));
+    return pick.length;
   },
 
   /** Herunterladen einer Datei-Fassung – wird protokolliert, damit nachvollziehbar ist, wer welche Kopie hat */

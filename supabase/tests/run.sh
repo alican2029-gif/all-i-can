@@ -25,6 +25,7 @@ $P -f tests/B3d_akte_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ *
 $P -f tests/B3e_lieferantenaudit_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 3e: /"
 $P -f tests/B3f_kosten_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 3f: /"
 $P -f tests/B3g_abschluss_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 3g: /"
+$P -f tests/C5b_lesebestaetigung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 5b: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

@@ -4,10 +4,10 @@ import { measureState } from './store';
 import { PERSON } from './pruefStore';
 import { isOpen, nextStep, ruleOf } from './pruefLogic';
 import { locFor } from './masterData';
-import { todayISO } from './util';
+import { daysBetween, todayISO } from './util';
 import { currentName, displayName } from './auth';
 import { personKey, personOptions } from './people';
-import { mustRead, openRev, readDue, reviewDays, validRev } from './dokLogic';
+import { mustRead, openRev, readDue, readStats, reviewDays, validRev } from './dokLogic';
 import { assetAmpel, assetBase } from './assetLogic';
 import { allMeasures } from './measureSource';
 
@@ -100,6 +100,11 @@ export function tasksFor(s: AppState, person: string, withDone = false): Task[] 
     const v = validRev(d);
     if (v && mustRead(s, d, person)) out.push({ id: 'dr' + d.id + v.rev, source: 'Dokument', origin: `${d.nr} · Rev. ${v.rev}`, title: `Lesen und bestätigen: ${d.title}`, sub: v.changeReason ? `Geändert: ${v.changeReason}` : 'Neue gültige Fassung', due: readDue(v), to: d.mode === 'pruefkarte' && v.card?.machine ? `/karten/${encodeURIComponent(v.card.machine)}` : `/dokumente/${d.id}`, done: false, action: { kind: 'dokread', id: d.id } });
     const rd = reviewDays(d);
+    // AP 5b: überfällige Lesebestätigungen der Zielgruppe → Aufgabe für die verantwortliche Person (Unterweisung erfassen, nachfassen)
+    if (v && mine(d.owner) && daysBetween(readDue(v), todayISO()) > 0) {
+      const st = readStats(s, d); const miss = st.total - st.done;
+      if (miss > 0) out.push({ id: 'do' + d.id + v.rev, source: 'Dokument', origin: `${d.nr} · Rev. ${v.rev}`, title: `${miss} ${miss === 1 ? 'Lesebestätigung' : 'Lesebestätigungen'} überfällig: ${d.title}`, sub: 'Unterweisung erfassen oder nachfassen', due: readDue(v), to: `/dokumente/${d.id}`, done: false });
+    }
     if (v && mine(d.owner) && rd !== null && rd <= 30) out.push({ id: 'dv' + d.id, source: 'Dokument', origin: `${d.nr} · Überprüfung`, title: `Ist „${d.title}“ noch aktuell?`, sub: 'Überprüfen: unverändert gültig oder neue Revision', due: d.nextReview ?? '', to: `/dokumente/${d.id}`, done: false });
     const o = openRev(d);
     if (o?.status === 'entwurf' && mine(o.createdBy)) out.push({ id: 'de' + d.id + o.rev, source: 'Dokument', origin: `${d.nr} · Entwurf Rev. ${o.rev}`, title: `Entwurf fertigstellen: ${d.title}`, sub: 'Bearbeiten und zur Prüfung einreichen', due: '', to: `/dokumente/${d.id}/entwurf`, done: false });

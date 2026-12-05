@@ -822,7 +822,8 @@ export interface DokRevision {
   /** SHA-256 über Inhalt und Freigabedaten – wird bei der Freigabe gesetzt */
   hash: string;
 }
-export interface DokRead { rev: number; user: string; at: string }
+/** Lesebestätigung einer Fassung: selbst bestätigt (Benutzerkonto) oder – AP 5b – unterwiesen (Mitarbeiter/in ohne Konto, bestätigt durch `by`) */
+export interface DokRead { rev: number; user: string; at: string; method?: 'selbst' | 'unterwiesen'; employeeId?: string; by?: string; note?: string }
 export interface Dokument {
   id: string; nr: string; kind: DokKind; title: string;
   /** 'prozess' = im Prozess- & SOP-Generator modelliert (Flussdiagramm, RACI, Dokument aus einer Quelle), 'text' = in der App geschrieben, 'datei' = hochgeladene Datei (Auschecken → bearbeiten → neue Revision hochladen), 'pruefkarte' = Werker-Prüfkarte (Foto mit Markierung, Soll/Toleranz, Prüfmittel, Intervall, PSA, Reaktion) */
