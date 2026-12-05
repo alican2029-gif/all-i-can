@@ -33,3 +33,10 @@ test('Ohne Vorgänger keine Unterschiede; Datei, Prozess, Prüfkarte', () => {
   assert.deepEqual(d.map((x) => x.area), ['Prozess', 'Datei']);
   assert.equal(revDiff(rev({ steps: [st('1', 'A')] }), rev({ steps: [st('1', 'A')] })).length, 0);
 });
+
+test('Bildanleitung: Schritte neu/geändert, Arbeitsplatz', () => {
+  const st2 = (id: string, title: string) => ({ id, title, hint: '', level: 'info' as const, pictos: [], photo: null, photoW: 0, photoH: 0, marks: [], confirm: false });
+  const g = (machine: string, steps: ReturnType<typeof st2>[]) => ({ workplaceId: null, machine, article: '', psa: [], tools: [], minutes: null, steps });
+  const d = revDiff(rev({ guide: g('', [st2('a', 'Einlegen'), st2('b', 'Spannen')]) }), rev({ guide: g('Biegestation', [st2('a', 'Einlegen'), { ...st2('b', 'Spannen'), confirm: true }, st2('c', 'Prüfen')]) }));
+  assert.deepEqual(d.map((x) => `${x.kind}:${x.text}`), ['geaendert:Arbeitsplatz: Biegestation', 'geaendert:Schritt 2: Spannen (Antippen)', 'neu:Schritt 3: Prüfen']);
+});

@@ -1,23 +1,28 @@
 // Bildanleitung („IKEA-Anleitung“, AP 5c): Schritt-für-Schritt mit Foto, Markierungen und Piktogrammen statt Textwüste.
 // Inhaltsart 'anleitung' der Dokumentenlenkung – Revisionen, Freigabe mit Siegel, Archiv und Lesebestätigung kommen unverändert von dort.
 // Editor im Entwurf, Schritt-Ansicht (auch für die Werker-Ansicht am Tablet in 5d) und Druck.
-import { createElement, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { createElement, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import type { IconType } from 'react-icons';
 import {
   LuArrowDown, LuArrowUp, LuBan, LuBookImage, LuCircleCheck, LuCircleX, LuCopy, LuDroplet, LuEye, LuFlame, LuGrab, LuImagePlus, LuPlus, LuRotateCw, LuRuler, LuSparkles,
-  LuSprayCan, LuTimer, LuTrash2, LuTriangleAlert, LuUndo2, LuWrench, LuX, LuZap,
+  LuSprayCan, LuTimer, LuTrash2, LuTriangleAlert, LuUndo2, LuWrench, LuX, LuZap, LuCheck, LuChevronLeft, LuChevronRight, LuFactory, LuLayoutGrid, LuLogOut, LuBookOpenCheck, LuLoader,
 } from 'react-icons/lu';
 import type { Bildanleitung, DokRevision, Dokument, GuideLevel, GuidePicto, GuideStep, PkFarbe, PkMark, PkMarkTyp, PkPsa } from '../types';
-import { useStore } from '../lib/store';
-import { cx, uid } from '../lib/util';
+import { act, useStore } from '../lib/store';
+import { Link, go } from '../lib/router';
+import { defaultMe } from '../lib/tasks';
+import { mustRead, readDue, validRev } from '../lib/dokLogic';
+import { aiGuideSteps } from '../lib/guideAi';
+import { AI_SHORT } from '../lib/aiBackend';
+import { cx, fmtDate, uid } from '../lib/util';
 import { toast } from '../lib/toast';
 import { actD } from '../lib/dokStore';
 import { activeWorkplaces } from '../lib/pkLogic';
 import { refForText } from '../lib/articles';
-import { GUIDE_MAX, GUIDE_PICTOS, LEVEL_LABEL, PICTO_KEYS, PSA_KEYS, guideBlockers, guideHints, moveStep, newGuideStep, type PictoGroup } from '../lib/guideLogic';
+import { GUIDE_MAX, GUIDE_PICTOS, LEVEL_LABEL, PICTO_KEYS, PSA_KEYS, guideBlockers, guideHints, moveStep, newGuideStep, type GuideDraftStep, type PictoGroup } from '../lib/guideLogic';
 import { MARK_FARBE, MARK_TOOLS, MarkShapes, PSA_ICON, TYP_LABEL, usePhotoUrl } from './Pruefkarte';
 import { ArticlePicker } from '../components/ArticlePicker';
-import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
+import { Btn, Card, Empty, Notice, SelectField, TextField, Toaster } from '../components/ui';
 
 // ---------- Piktogramme ----------
 const ICON: Record<GuidePicto, IconType> = {
@@ -125,7 +130,7 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
   const blockers = r.status === 'entwurf' ? guideBlockers(g) : [];
   return (
     <div className="space-y-4" data-testid="guide-editor">
-      <Card title="Arbeitsplatz & Ausrüstung" icon={<LuBookImage />} right={<Btn small variant="ghost" icon={<LuEye />} onClick={() => setPreview(!preview)} data-testid="guide-preview-toggle">{preview ? 'Bearbeiten' : 'Vorschau'}</Btn>}>
+      <Card title="Arbeitsplatz & Ausrüstung" icon={<LuBookImage />} right={<span className="flex flex-wrap gap-1.5">{r.status === 'gueltig' && g.machine && <Link to={`/karten/${encodeURIComponent(g.machine)}/anleitung/${d.id}`} className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white" data-testid="guide-open-tablet"><LuFactory aria-hidden /> Am Tablet ansehen</Link>}<Btn small variant="ghost" icon={<LuEye />} onClick={() => setPreview(!preview)} data-testid="guide-preview-toggle">{preview ? 'Bearbeiten' : 'Vorschau'}</Btn></span>}>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Arbeitsplatz / Maschine" value={g.workplaceId ?? ''} disabled={!edit} placeholder="– keiner (nicht in der Werker-Ansicht) –"
             options={wps.map((w) => ({ value: w.id, label: `${w.name} · ${w.team}` }))}
@@ -242,16 +247,59 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
   );
 }
 
-/** Rechte Spalte: Qualitäts-Hinweise gegen Textwüsten (regelbasiert, keine automatischen Änderungen) */
-export function GuideSide({ r }: { r: DokRevision }) {
+/** Rechte Spalte: Entwurf aus vorhandenem Text (KI oder Regeln) und Qualitäts-Hinweise gegen Textwüsten */
+export function GuideSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }) {
+  const s = useStore((x) => x);
   const hints = guideHints(r.guide);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<{ steps: GuideDraftStep[]; note?: string; mode: string } | null>(null);
+  const [pick, setPick] = useState<number[]>([]);
+  // Text aus gültigen geschriebenen Dokumenten übernehmen (Ablauf-Schritte oder Text)
+  const sources = useMemo(() => (s.dokumente ?? []).filter((x) => x.id !== d.id && (x.mode === 'text' || x.mode === 'prozess')).flatMap((x) => { const v = validRev(x); if (!v) return []; const t = v.steps.length ? v.steps.map((st) => `${st.text}${st.note ? ` – ${st.note}` : ''}`).join('\n') : v.flow ? v.flow.nodes.map((n) => n.title).join('\n') : v.body; return t.trim() ? [{ id: x.id, label: `${x.nr} · ${x.title}`, text: t }] : []; }), [s, d.id]);
+  const run = async () => { setBusy(true); const res = await aiGuideSteps(text); setDraft({ steps: res.steps, note: res.note, mode: AI_SHORT[res.mode] }); setPick([]); setBusy(false); };
+  const apply = () => {
+    if (!draft || !pick.length) return;
+    const add = pick.sort((a, b) => a - b).map((i) => draft.steps[i]).map((x) => ({ ...newGuideStep(uid(), x.title), hint: x.hint, level: x.level, pictos: x.pictos }));
+    actD.updateGuide(d.id, (c) => ({ ...c, steps: [...c.steps, ...add].slice(0, GUIDE_MAX.steps) }), `${add.length} Schritte aus KI-Vorschlag übernommen (${draft.mode})`);
+    act.logAI('dok', d.id, d.nr, `Bildanleitung: ${add.length} Schritte übernommen`);
+    toast(`${add.length} Schritte übernommen – Fotos und Pfeile ergänzen.`);
+    setDraft(null); setPick([]);
+  };
   return (
-    <Card tone="ai" title="KI-Assistent: Bildanleitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
-      <p className="mb-2 text-xs text-slate-600">Gute Anleitungen: ein Schritt = eine Handlung, Foto mit Pfeil, Titel unter 40 Zeichen, Prüfschritt am Ende. Hinweise, keine automatischen Änderungen.</p>
-      {hints.length === 0 ? <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Keine Auffälligkeiten.</p> : (
-        <ul className="space-y-1.5" data-testid="guide-hints">{hints.map((h, i) => <li key={i} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">{h.step ? <b>Schritt {h.step}: </b> : null}{h.text}</li>)}</ul>
+    <>
+      {edit && (
+        <Card tone="ai" title="KI-Assistent: Schritte aus Text" icon={<LuSparkles className="text-amber-500" />}>
+          <p className="mb-2 text-xs text-slate-600">Vorhandene Arbeitsanweisung einfügen – daraus entstehen Schritt-Entwürfe mit Stufe und Piktogrammen. Erst mit „Prüfen &amp; Übernehmen“ landen sie in der Anleitung.</p>
+          {sources.length > 0 && <SelectField label="Text aus Dokument übernehmen" value="" options={sources.map((x) => ({ value: x.id, label: x.label }))} onChange={(v) => { const x = sources.find((y) => y.id === v); if (x) setText(x.text); }} placeholder="– Dokument wählen –" />}
+          <div className="mt-2"><TextField label="Text der Arbeitsanweisung" value={text} onChange={setText} multiline rows={6} placeholder={'z. B.\n1. Schutzhandschuhe anziehen\n2. Teil einlegen\n3. Achtung: Quetschgefahr beim Spannen'} /></div>
+          <Btn className="mt-2" variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={busy || text.trim().length < 5} onClick={() => void run()} data-testid="guide-ai-run">Schritte vorschlagen</Btn>
+          {draft && (
+            <div className="mt-3 space-y-2" data-testid="guide-ai-draft">
+              {draft.note && <p className="text-[11px] text-slate-600">{draft.note}</p>}
+              {draft.steps.length === 0 ? <p className="text-xs text-slate-600">Keine Schritte erkannt.</p> : draft.steps.map((x, i) => (
+                <label key={i} data-suggestion className="flex cursor-pointer items-start gap-2 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-2">
+                  <input type="checkbox" checked={pick.includes(i)} onChange={() => setPick((l) => (l.includes(i) ? l.filter((y) => y !== i) : [...l, i]))} className="mt-1 h-4 w-4 accent-[#b45309]" data-testid="guide-ai-pick" />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>{x.level !== 'info' && <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', x.level === 'gefahr' ? 'bg-red-600 text-white' : 'bg-amber-400 text-amber-950')}>{LEVEL_LABEL[x.level]}</span>}</span>
+                    <span className="mt-1 block text-sm font-semibold text-slate-900">{x.title}</span>
+                    {x.hint && <span className="block text-xs text-slate-700">{x.hint}</span>}
+                    {x.pictos.length > 0 && <span className="mt-1 flex gap-1">{x.pictos.map((p) => <PictoIcon key={p} p={p} size={24} />)}</span>}
+                  </span>
+                </label>
+              ))}
+              {draft.steps.length > 0 && <div className="flex flex-wrap gap-2"><Btn small variant="ghost" onClick={() => setPick(draft.steps.map((_, i) => i))}>Alle wählen</Btn><Btn small variant="success" icon={<LuCheck />} disabled={!pick.length} onClick={apply} data-testid="guide-ai-apply">Prüfen &amp; Übernehmen ({pick.length})</Btn><Btn small variant="ghost" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn></div>}
+            </div>
+          )}
+        </Card>
       )}
-    </Card>
+      <Card tone="ai" title="KI-Assistent: Bildanleitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+        <p className="mb-2 text-xs text-slate-600">Gute Anleitungen: ein Schritt = eine Handlung, Foto mit Pfeil, Titel unter 40 Zeichen, Prüfschritt am Ende. Hinweise, keine automatischen Änderungen.</p>
+        {hints.length === 0 ? <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Keine Auffälligkeiten.</p> : (
+          <ul className="space-y-1.5" data-testid="guide-hints">{hints.map((h, i) => <li key={i} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">{h.step ? <b>Schritt {h.step}: </b> : null}{h.text}</li>)}</ul>
+        )}
+      </Card>
+    </>
   );
 }
 
@@ -261,6 +309,80 @@ export function GuidePrintBody({ g }: { g: Bildanleitung }) {
     <div className="space-y-3" data-testid="guide-print">
       <GuideHead g={g} />
       <div className="grid grid-cols-2 gap-3 print:grid-cols-2">{g.steps.map((st, i) => <GuideStepView key={st.id} step={st} n={i + 1} total={g.steps.length} size="sm" />)}</div>
+    </div>
+  );
+}
+
+// =====================================================================================================
+// Werker-Ansicht am Tablet (AP 5d): Schritt für Schritt, große Flächen, Wischen, wichtige Schritte antippen, am Ende Lesebestätigung
+// =====================================================================================================
+export function GuidePlayer({ id, machine }: { id: string; machine: string }) {
+  const s = useStore((x) => x);
+  const me = useMemo(() => defaultMe(s), [s]);
+  const d = (s.dokumente ?? []).find((x) => x.id === id);
+  const v = d && validRev(d);
+  const g = v?.guide;
+  const n = g?.steps.length ?? 0;
+  const [idx, setIdx] = useState(-1); // -1 = Start (Ausrüstung), n = fertig
+  const [done, setDone] = useState<string[]>([]);
+  const sx = useRef<number | null>(null);
+  useEffect(() => { setIdx(-1); setDone([]); }, [id, v?.rev]);
+  const st = g && idx >= 0 && idx < n ? g.steps[idx] : null;
+  const blocked = !!st?.confirm && !done.includes(st.id);
+  const next = () => { if (!blocked) setIdx((i) => Math.min(n, i + 1)); };
+  const prev = () => setIdx((i) => Math.max(-1, i - 1));
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') next(); if (e.key === 'ArrowLeft') prev(); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); });
+  const back = `/karten/${encodeURIComponent(machine)}`;
+  if (!d || !v || !g) return (
+    <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-8 text-white"><div className="max-w-xl rounded-2xl bg-neutral-900 p-8 text-center"><p className="text-2xl font-bold">Diese Bildanleitung ist nicht (mehr) gültig.</p><Link to={back} className="mt-6 inline-block rounded-xl bg-white px-6 py-3 text-lg font-bold text-neutral-950">Zurück zum Arbeitsplatz</Link></div></div>
+  );
+  const toRead = mustRead(s, d, me);
+  return (
+    <div className="fixed inset-0 flex select-none flex-col bg-neutral-950 text-white" data-testid="guide-player">
+      <header className="flex h-16 shrink-0 items-center gap-3 px-3">
+        <Link to={back} className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label="Zurück zum Arbeitsplatz"><LuLayoutGrid size={24} aria-hidden /></Link>
+        <div className="flex items-center gap-2 rounded-xl px-3 py-2 text-neutral-950" style={{ background: '#FFD400' }}><LuFactory size={22} strokeWidth={2.5} aria-hidden /><span className="text-xl font-black leading-none">{machine}</span></div>
+        <div className="min-w-0 flex-1"><div className="truncate text-lg font-bold">{d.title}</div><div className="text-xs text-neutral-400">{d.nr} · Rev. {v.rev}{g.minutes ? ` · ca. ${g.minutes} min` : ''}</div></div>
+        <Link to="/start" className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label="Werker-Ansicht verlassen"><LuLogOut size={22} aria-hidden /></Link>
+      </header>
+      <div className="flex shrink-0 gap-1 px-3 pb-2" aria-label="Fortschritt">
+        {g.steps.map((x, i) => <button key={x.id} type="button" onClick={() => { if (i <= idx || !g.steps.slice(0, i).some((y) => y.confirm && !done.includes(y.id))) setIdx(i); }} aria-label={`Schritt ${i + 1}`} className={cx('h-3 flex-1 rounded-full', i < idx || idx >= n ? 'bg-emerald-500' : i === idx ? 'bg-white' : x.level === 'gefahr' ? 'bg-red-900' : 'bg-neutral-700')} />)}
+      </div>
+      <main className="relative min-h-0 flex-1 overflow-y-auto px-3 pb-2" onPointerDown={(e) => { sx.current = e.clientX; }} onPointerUp={(e) => { if (sx.current === null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 80) (dx < 0 ? next : prev)(); }} onPointerCancel={() => { sx.current = null; }}>
+        {idx < 0 ? (
+          <div className="mx-auto flex h-full max-w-4xl flex-col justify-center gap-5 py-4" data-testid="guide-intro">
+            <h1 className="text-4xl font-black">{d.title}</h1>
+            {g.psa.length > 0 && <div className="rounded-2xl bg-white p-5 text-neutral-950"><p className="mb-3 text-lg font-bold uppercase tracking-wide text-neutral-600">Vorher anlegen</p><div className="flex flex-wrap gap-4">{g.psa.map((p) => <span key={p} className="flex items-center gap-3 text-xl font-bold"><PictoIcon p={p} size={72} />{GUIDE_PICTOS[p].label}</span>)}</div></div>}
+            {(g.tools.length > 0 || g.article) && <div className="rounded-2xl bg-neutral-900 p-5 text-xl">{g.article && <p><b>Artikel:</b> {g.article}</p>}{g.tools.length > 0 && <p className="mt-1"><b>Werkzeug:</b> {g.tools.join(', ')}</p>}</div>}
+            <p className="text-xl text-neutral-300">{n} Schritte{g.minutes ? ` · ca. ${g.minutes} Minuten` : ''}. Wischen oder „Weiter“ tippen.</p>
+          </div>
+        ) : idx >= n ? (
+          <div className="mx-auto flex h-full max-w-3xl flex-col items-center justify-center gap-6 py-6 text-center" data-testid="guide-end">
+            <span className="flex h-28 w-28 items-center justify-center rounded-full bg-emerald-600"><LuCheck size={72} aria-hidden /></span>
+            <p className="text-4xl font-black">Fertig – alle {n} Schritte</p>
+            {toRead ? (
+              <div className="w-full rounded-2xl bg-white p-5 text-neutral-950" data-testid="guide-read">
+                <p className="text-xl font-black">Neue Anleitung – bitte bestätigen</p>
+                <p className="text-sm text-neutral-700">{v.changeReason ? `Geändert in Rev. ${v.rev}: ${v.changeReason}` : `Gültig seit ${fmtDate(v.validFrom)}`} · Frist {fmtDate(readDue(v))}</p>
+                <button type="button" onClick={() => { if (actD.confirmRead(d.id)) toast('Danke – deine Lesebestätigung ist gespeichert.'); }} className="mt-3 flex min-h-[64px] w-full items-center justify-center gap-3 rounded-2xl bg-emerald-700 text-2xl font-black text-white active:scale-[.99]" data-testid="guide-read-ok"><LuBookOpenCheck size={30} aria-hidden /> Gelesen und verstanden</button>
+              </div>
+            ) : <p className="text-lg text-neutral-400">Lesebestätigung: {d.reads.some((x) => x.rev === v.rev) ? 'erledigt' : 'für dich nicht nötig'}</p>}
+            <div className="flex flex-wrap justify-center gap-3"><button type="button" onClick={() => { setIdx(-1); setDone([]); }} className="rounded-2xl bg-neutral-800 px-6 py-4 text-xl font-bold">Noch einmal</button><button type="button" onClick={() => go(back)} className="rounded-2xl bg-white px-6 py-4 text-xl font-bold text-neutral-950">Zurück zum Arbeitsplatz</button></div>
+          </div>
+        ) : st && (
+          <div className="mx-auto h-full max-w-5xl py-1"><GuideStepView step={st} n={idx + 1} total={n} size="lg" /></div>
+        )}
+      </main>
+      <footer className="flex shrink-0 items-center gap-3 px-3 pb-3 pt-1">
+        <button type="button" onClick={prev} disabled={idx < 0} className="flex min-h-[72px] w-28 items-center justify-center rounded-2xl bg-neutral-800 text-xl font-bold disabled:opacity-30" aria-label="Zurück" data-testid="guide-prev"><LuChevronLeft size={40} aria-hidden /></button>
+        {st?.confirm ? (
+          <button type="button" onClick={() => setDone((l) => (l.includes(st.id) ? l : [...l, st.id]))} disabled={!blocked} className={cx('flex min-h-[72px] flex-1 items-center justify-center gap-3 rounded-2xl text-2xl font-black', blocked ? 'bg-amber-400 text-neutral-950' : 'bg-emerald-700 text-white')} data-testid="guide-confirm">
+            <LuCheck size={32} aria-hidden />{blocked ? 'Erledigt – antippen' : 'Erledigt'}
+          </button>
+        ) : <div className="flex-1 text-center text-lg font-bold text-neutral-400">{idx < 0 ? 'Start' : idx >= n ? '' : `Schritt ${idx + 1} von ${n}`}</div>}
+        <button type="button" onClick={next} disabled={idx >= n || blocked} className="flex min-h-[72px] w-40 items-center justify-center gap-2 rounded-2xl bg-white text-2xl font-black text-neutral-950 disabled:opacity-30" aria-label="Weiter" data-testid="guide-next">{idx < 0 ? 'Los' : idx === n - 1 ? 'Fertig' : 'Weiter'}<LuChevronRight size={36} aria-hidden /></button>
+      </footer>
+      <Toaster />
     </div>
   );
 }

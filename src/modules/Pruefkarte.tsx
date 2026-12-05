@@ -26,7 +26,7 @@ import { mustRead, openRev, readDue, revOf, validRev, latestRev } from '../lib/d
 import { actD } from '../lib/dokStore';
 import {
   MAX_AKTION_WORTE, MAX_MERKMALE, pkEinheiten, PK_INTERVALL_LABEL, PK_MITTEL_LABEL, PK_PSA_LABEL, PK_REAKTION_LABEL, PK_REAKTION_TEXT, activeWorkplaces, cardBlockers, cardHints, customMittel, findWorkplace, isBuiltinMittel, mittelLabel, mittelUsage, fmtAbmass, fmtZahl, grenzen,
-  inTol, intervallText, mNr, mStats, machinesOf, recordsOf, shopfloorCards, sollText, stellen, teamsOf, teamsWithMachines, wortAnzahl, type PkHint,
+  inTol, intervallText, mNr, mStats, machinesOf, recordsOf, shopfloorCards, shopfloorGuides, sollText, stellen, teamsOf, teamsWithMachines, wortAnzahl, type PkHint,
 } from '../lib/pkLogic';
 import { currentName } from '../lib/auth';
 import { Btn, Card, Dialog, Empty, Notice, SelectField, TextField, Toaster } from '../components/ui';
@@ -752,7 +752,7 @@ export function WerkerKarten({ param }: { param?: string }) {
   return (
     <div className="min-h-screen bg-neutral-950 p-6 text-white lg:p-10" data-testid="karten-auswahl">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="flex-1"><p className="text-sm font-medium uppercase tracking-widest text-neutral-400">Prüfkarten an der Maschine</p><h1 className="mt-1 text-3xl font-bold">Arbeitsplatz wählen</h1></div>
+        <div className="flex-1"><p className="text-sm font-medium uppercase tracking-widest text-neutral-400">Prüfkarten an der Maschine</p><h1 className="mt-1 text-3xl font-bold">Arbeitsplatz wählen</h1><p className="mt-1 text-base text-neutral-400">Prüfkarten und Bildanleitungen</p></div>
         <Link to="/start" className="inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-3 text-sm font-semibold text-neutral-200 ring-1 ring-white/10"><LuLogOut aria-hidden /> Zur App</Link>
       </div>
       {groups.length > 1 && (
@@ -760,14 +760,14 @@ export function WerkerKarten({ param }: { param?: string }) {
           {['', ...groups.map((g) => g.team)].map((t) => <button key={t || 'alle'} type="button" role="radio" aria-checked={team === t} onClick={() => pickTeam(t)} className={cx('inline-flex min-h-12 items-center gap-2 rounded-2xl px-5 text-lg font-bold', team === t ? 'bg-white text-neutral-950' : 'bg-neutral-900 text-neutral-300 ring-1 ring-white/10')}><LuUsers aria-hidden />{t || 'Alle Teams'}</button>)}
         </div>
       )}
-      {groups.length === 0 ? <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-lg text-neutral-300">Noch keine gültige Prüfkarte. Prüfkarten entstehen unter „Dokumente → Neue Prüfkarte“ und erscheinen hier nach der Freigabe.</p> : shown.map((g) => (
+      {groups.length === 0 ? <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-lg text-neutral-300">Noch keine gültige Prüfkarte oder Bildanleitung. Beide entstehen unter „Dokumente“ und erscheinen hier nach der Freigabe.</p> : shown.map((g) => (
         <section key={g.team} className="mt-8" aria-label={`Team ${g.team}`}>
           <h2 className="mb-3 text-sm font-bold uppercase tracking-widest text-neutral-400">Team {g.team}</h2>
           <div className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4">
-            {g.machines.map(({ machine: m, n }) => (
+            {g.machines.map(({ machine: m, n, g: ng }) => (
               <Link key={m} to={`/karten/${encodeURIComponent(m)}`} className="flex min-h-40 flex-col justify-between rounded-2xl bg-neutral-900 p-6 ring-1 ring-white/10 transition hover:bg-neutral-800" data-testid="karten-machine" data-machine={m}>
                 <span className="flex h-14 w-14 items-center justify-center rounded-xl text-neutral-950" style={{ background: '#FFD400' }}><LuFactory size={32} strokeWidth={2.4} aria-hidden /></span>
-                <span><span className="block text-3xl font-black leading-tight">{m}</span><span className="mt-1 block text-base text-neutral-400">{n} {n === 1 ? 'Prüfkarte' : 'Prüfkarten'}</span></span>
+                <span><span className="block text-3xl font-black leading-tight">{m}</span><span className="mt-1 block text-base text-neutral-400">{[n ? `${n} ${n === 1 ? 'Prüfkarte' : 'Prüfkarten'}` : '', ng ? `${ng} ${ng === 1 ? 'Anleitung' : 'Anleitungen'}` : ''].filter(Boolean).join(' · ')}</span></span>
               </Link>
             ))}
           </div>
@@ -781,6 +781,8 @@ function MachineView({ machine }: { machine: string }) {
   const s = useStore((x) => x);
   const me = useMemo(() => defaultMe(s), [s]);
   const cards = useMemo(() => shopfloorCards(s).filter(({ c }) => c.machine.trim() === machine), [s, machine]);
+  const guides = useMemo(() => shopfloorGuides(s).filter(({ g }) => g.machine.trim() === machine), [s, machine]);
+  const [showGuides, setShowGuides] = useState(false);
   const [idx, setIdx] = useState(0);
   const [banner, setBanner] = useState<string | null>(null);
   const seen = useRef<Map<string, number> | null>(null);
@@ -830,6 +832,7 @@ function MachineView({ machine }: { machine: string }) {
           </div>
         )}
         <div className={cx('flex items-center gap-2', n > 1 ? '' : 'ml-auto')}>
+          {guides.length > 0 && <button type="button" onClick={() => setShowGuides(!showGuides)} aria-expanded={showGuides} className={cx('relative flex h-12 items-center gap-2 rounded-xl px-4 text-base font-bold', showGuides ? 'bg-white text-neutral-950' : 'bg-neutral-800 text-white')} data-testid="karten-guides-btn"><LuBookOpenCheck size={22} aria-hidden />Anleitungen ({guides.length}){guides.some(({ d }) => mustRead(s, d, me)) && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full bg-amber-400" aria-label="noch nicht bestätigt" />}</button>}
           <span className="hidden text-right text-xs leading-tight text-neutral-400 md:block">{currentName() ?? me}<br />{lastRec ? <span className={lastRec.ok ? '' : 'font-bold text-red-400'}>Zuletzt geprüft {new Date(lastRec.at).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })} · {lastRec.ok ? 'i.O.' : 'n.i.O.'}</span> : wake ? 'Bildschirm bleibt an' : ''}</span>
           {typeof document !== 'undefined' && document.fullscreenEnabled && <button type="button" onClick={() => void toggleFull()} className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label={full ? 'Vollbild beenden' : 'Vollbild'}>{full ? <LuMinimize size={24} aria-hidden /> : <LuExpand size={24} aria-hidden />}</button>}
           <Link to="/start" className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label="Werker-Ansicht verlassen"><LuLogOut size={22} aria-hidden /></Link>
@@ -856,10 +859,23 @@ function MachineView({ machine }: { machine: string }) {
         </div>
       )}
 
+      {(showGuides || (!cur && guides.length > 0)) && (
+        <div className="shrink-0 px-3 pb-3" data-testid="karten-guides">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {guides.map(({ d, r, g }) => (
+              <Link key={d.id} to={`/karten/${encodeURIComponent(machine)}/anleitung/${d.id}`} className="flex min-h-24 items-center gap-4 rounded-2xl bg-neutral-900 p-4 ring-1 ring-white/10 hover:bg-neutral-800" data-testid="karten-guide">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white text-neutral-950"><LuBookOpenCheck size={30} aria-hidden /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-2xl font-black">{d.title}</span><span className="block text-sm text-neutral-400">{d.nr} · Rev. {r.rev} · {g.steps.length} Schritte{g.minutes ? ` · ${g.minutes} min` : ''}</span></span>
+                {mustRead(s, d, me) && <span className="rounded-full bg-amber-400 px-3 py-1 text-sm font-bold text-neutral-950">neu</span>}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       <div ref={area} className="relative min-h-0 flex-1 touch-pan-y overflow-hidden"
         onPointerDown={(e) => { sx.current = e.clientX; }} onPointerUp={(e) => { if (sx.current === null) return; const dx = e.clientX - sx.current; sx.current = null; if (Math.abs(dx) > 70) step(dx < 0 ? 1 : -1); }} onPointerCancel={() => { sx.current = null; }}>
         {!cur ? (
-          <div className="absolute inset-0 flex items-center justify-center p-8"><p className="max-w-xl rounded-2xl bg-neutral-900 p-8 text-center text-2xl font-bold text-neutral-300">Für {machine} gibt es keine gültige Prüfkarte.</p></div>
+          guides.length ? null : <div className="absolute inset-0 flex items-center justify-center p-8"><p className="max-w-xl rounded-2xl bg-neutral-900 p-8 text-center text-2xl font-bold text-neutral-300">Für {machine} gibt es keine gültige Prüfkarte.</p></div>
         ) : (
           <Scaled format={format} contain><PkCard key={cur.d.id + cur.r.rev} d={cur.d} r={cur.r} c={cur.c} format={format} photoUrl={url} /></Scaled>
         )}

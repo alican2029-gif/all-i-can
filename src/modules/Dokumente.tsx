@@ -455,7 +455,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
           </div>
         )}
       </>}
-      ai={d.mode === 'pruefkarte' ? <PkSide d={d} r={r} edit={edit} /> : d.mode === 'anleitung' && perm.editDok ? <GuideSide r={r} /> : perm.editDok && d.mode === 'prozess' && (r.status === 'entwurf' || r.status === 'in_pruefung') ? <ProcAiCard d={d} r={r} edit={edit} onPick={setProcSel} /> : perm.editDok && (r.status === 'entwurf' || r.status === 'in_pruefung') ? (
+      ai={d.mode === 'pruefkarte' ? <PkSide d={d} r={r} edit={edit} /> : d.mode === 'anleitung' && perm.editDok ? <GuideSide d={d} r={r} edit={edit} /> : perm.editDok && d.mode === 'prozess' && (r.status === 'entwurf' || r.status === 'in_pruefung') ? <ProcAiCard d={d} r={r} edit={edit} onPick={setProcSel} /> : perm.editDok && (r.status === 'entwurf' || r.status === 'in_pruefung') ? (
         <Card tone="ai" title="KI-Assistent: Dokument" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-3 text-xs text-slate-600">Vorschläge sind <b>Entwürfe</b>. Erst mit „Prüfen &amp; übernehmen“ landen sie im Dokument. Lücken sind mit „__“ markiert.</p>
           <div className="flex flex-col gap-2">

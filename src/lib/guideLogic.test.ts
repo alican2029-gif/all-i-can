@@ -1,7 +1,7 @@
 // Logik-Tests Bildanleitung (AP 5c) – Start: npm run test:logic
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cloneGuide, emptyGuide, guideBlockers, guideError, guideHints, moveStep, newGuideStep } from './guideLogic.ts';
+import { checkGuideDraft, cloneGuide, emptyGuide, guideBlockers, guideError, guideHints, moveStep, newGuideStep, ruleGuideSteps } from './guideLogic.ts';
 import type { Bildanleitung } from '../types.ts';
 
 const photo = { id: 'p1', name: 'a.jpg', type: 'image/jpeg', size: 10, sha256: 'a'.repeat(64) };
@@ -45,4 +45,30 @@ test('Verschieben und Kopie für neue Revision', () => {
   const c = cloneGuide(x); c.steps[0].title = 'geändert';
   assert.equal(x.steps[0].title, 'Teil einlegen');
   assert.deepEqual(c.steps.map((s) => s.id), ['s1', 's2', 's3']);
+});
+
+test('Entwurf aus Text: Aufzählung, Sätze, Piktogramme, Stufen', () => {
+  const a = ruleGuideSteps('1. Schutzhandschuhe anziehen\n2. Teil in die Vorrichtung einlegen\n3. Achtung: Quetschgefahr beim Spannen, Hände weg vom Spanner\n4. Schraube mit 25 Nm anziehen\n5. Biegewinkel mit Lehre prüfen');
+  assert.equal(a.length, 5);
+  assert.deepEqual(a[0].pictos, ['handschuhe']);
+  assert.equal(a[2].level, 'achtung');
+  assert.ok(a[2].pictos.includes('quetsch'));
+  assert.ok(a[3].pictos.includes('drehmoment'));
+  assert.ok(a[4].pictos.includes('messen') && a[4].pictos.includes('sicht'));
+  assert.equal(a[1].title, 'Teil in die Vorrichtung einlegen');
+  const b = ruleGuideSteps('Maschine ausschalten. Gefahr durch heiße Werkzeuge, erst abkühlen lassen. Werkzeug wechseln.');
+  assert.equal(b.length, 3);
+  assert.equal(b[1].level, 'gefahr');
+  assert.ok(b[1].hint.length > 0 && b[1].pictos.includes('heiss'));
+  assert.deepEqual(ruleGuideSteps('  '), []);
+  const c = ruleGuideSteps('Achtung: Teil nur mit Handschuhen entnehmen, scharfe Kanten\nFertig');
+  assert.equal(c[0].title, 'Teil nur mit Handschuhen entnehmen, scharfe Kanten');
+  assert.equal(c[0].hint, 'Vorsicht');
+});
+
+test('KI-Antwort prüfen: ungültige Felder fallen weg', () => {
+  const r = checkGuideDraft({ steps: [{ title: 'Teil einlegen', level: 'gefahr', pictos: ['quetsch', 'gibtsnicht', 'quetsch'], hint: 'x' }, { title: 'x' }, 'Unsinn'] });
+  assert.equal(r.length, 1);
+  assert.deepEqual(r[0].pictos, ['quetsch']);
+  assert.equal(r[0].level, 'gefahr');
 });

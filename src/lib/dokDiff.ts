@@ -51,7 +51,24 @@ export function revDiff(prev: DokRevision | undefined, cur: DokRevision): DiffIt
   text('Mitgeltende Unterlagen', prev.related, cur.related);
   if (!same(prev.flow, cur.flow)) out.push({ area: 'Prozess', kind: 'geaendert', text: 'Flussdiagramm bzw. Zuständigkeiten (RACI) geändert' });
   if (!same(prev.card, cur.card)) out.push({ area: 'Prüfkarte', kind: 'geaendert', text: 'Prüfmerkmale, Foto oder Vorgaben der Prüfkarte geändert' });
-  if (!same((prev as { guide?: unknown }).guide, (cur as { guide?: unknown }).guide)) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: 'Schritte der Bildanleitung geändert' });
+  // Bildanleitung (AP 5c/5d): Arbeitsplatz, Schutzausrüstung und Schritte über ihre ID
+  const ga = prev.guide, gb = cur.guide;
+  if (ga && gb) {
+    if (ga.machine !== gb.machine) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: `Arbeitsplatz: ${gb.machine || '(keiner)'}` });
+    if (!same(ga.psa, gb.psa)) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: 'Schutzausrüstung geändert' });
+    const og = new Map(ga.steps.map((x, i) => [x.id, { x, i }]));
+    const ng = new Set(gb.steps.map((x) => x.id));
+    gb.steps.forEach((x, i) => {
+      const o = og.get(x.id);
+      if (!o) out.push({ area: 'Bildanleitung', kind: 'neu', text: `Schritt ${i + 1}: ${x.title}` });
+      else {
+        const what = [o.x.title !== x.title && 'Titel', o.x.hint !== x.hint && 'Hinweis', o.x.level !== x.level && 'Stufe', !same(o.x.pictos, x.pictos) && 'Piktogramme', (o.x.photo?.sha256 ?? '') !== (x.photo?.sha256 ?? '') && 'Foto', !same(o.x.marks, x.marks) && 'Markierungen', o.x.confirm !== x.confirm && 'Antippen'].filter(Boolean);
+        if (what.length) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: `Schritt ${i + 1}: ${x.title} (${what.join(', ')})` });
+        else if (o.i !== i) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: `Schritt ${i + 1} (vorher ${o.i + 1}): ${x.title}` });
+      }
+    });
+    ga.steps.forEach((x, i) => { if (!ng.has(x.id)) out.push({ area: 'Bildanleitung', kind: 'entfernt', text: `Schritt ${i + 1}: ${x.title}` }); });
+  } else if (!same(ga, gb)) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: 'Bildanleitung geändert' });
   if ((prev.file?.sha256 ?? '') !== (cur.file?.sha256 ?? '')) out.push({ area: 'Datei', kind: cur.file ? (prev.file ? 'geaendert' : 'neu') : 'entfernt', text: cur.file ? `Neue Datei: ${cur.file.name}` : 'Datei entfernt' });
   return out;
 }

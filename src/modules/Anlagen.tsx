@@ -21,7 +21,7 @@ import {
   assetUrl, eventsOf, findAssetByCode, intervalText, mailHref, nextDueFrom, normBase, sortAssets, telHref, type AmpelInfo, type AssetHint,
 } from '../lib/assetLogic';
 import { actA, emptyDraft, openStored, type AssetDraft } from '../lib/assetStore';
-import { PK_MITTEL_LABEL, mittelLabel } from '../lib/pkLogic';
+import { PK_MITTEL_LABEL, mittelLabel, shopfloorGuides } from '../lib/pkLogic';
 import { MittelGlyph, usePhotoUrl } from './Pruefkarte';
 import { QrSvg } from './AnlagenEtiketten';
 import { ToolFrame } from '../components/ToolFrame';
@@ -240,12 +240,15 @@ function TabStammdaten({ a, onRetire }: { a: Asset; onRetire: () => void }) {
   const url = usePhotoUrl(a.photo);
   const ref = useRef<HTMLInputElement>(null);
   const wp = (s.workplaces ?? []).find((w) => w.id === a.workplaceId);
+  // AP 5d: gültige Bildanleitungen dieses Arbeitsplatzes (über die Arbeitsplatz-ID, sonst den Namen)
+  const guides = wp ? shopfloorGuides(s).filter(({ g }) => g.workplaceId === wp.id || g.machine.trim().toLowerCase() === wp.name.trim().toLowerCase()) : [];
   // Telefon/E-Mail des internen Ansprechpartners kommen aus der Benutzerverwaltung (Name vor der Klammer)
   const ownerUser = (s.users ?? []).find((u) => u.active && personKey(displayName(u)) === personKey(a.owner));
   const link = useAssetLink(a.nr);
   const rows: [string, ReactNode][] = [
     ['Inventar-Nr.', <span className="font-mono">{a.nr}</span>], ['Art', ASSET_KIND_LABEL[a.kind]], ['Seriennummer', a.serial || '–'], ['Standort', a.location || '–'],
-    ...(a.kind === 'maschine' ? [['Arbeitsplatz', wp ? `${wp.team} · ${wp.name}` : '–'] as [string, ReactNode]] : []),
+    ...(a.kind === 'maschine' ? [['Arbeitsplatz', wp ? <span className="inline-flex flex-wrap items-center gap-2">{wp.team} · {wp.name}<Link to={`/karten/${encodeURIComponent(wp.name)}`} className="text-xs font-semibold text-brand-700 underline">Werker-Ansicht</Link></span> : '–'] as [string, ReactNode]] : []),
+    ...(a.kind === 'maschine' && guides.length ? [['Bildanleitungen', <span className="flex flex-wrap gap-1.5" data-testid="asset-guides">{guides.map(({ d }) => <Link key={d.id} to={`/karten/${encodeURIComponent(wp!.name)}/anleitung/${d.id}`} className="rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800">{d.nr} · {d.title}</Link>)}</span>] as [string, ReactNode]] : []),
     ...(a.kind === 'pruefmittel' ? [['Prüfmittel-Typ', a.mittelId ? <span className="inline-flex items-center gap-1.5"><MittelGlyph id={a.mittelId} size={18} />{mittelLabel(s, a.mittelId)}</span> : '–'] as [string, ReactNode]] : []),
     ['Prüfung', `${a.checkKind || '–'} · ${intervalText(a.intervalMonths)}`], ['Sperre bei Ablauf', a.blockOnExpiry ? 'ja – abgelaufen = gesperrt' : 'nein – abgelaufen = gelb'],
     ...(a.note ? [['Bemerkung', a.note] as [string, ReactNode]] : []),

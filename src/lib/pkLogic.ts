@@ -160,17 +160,28 @@ export function shopfloorCards(s: AppState) {
     return v?.card ? [{ d, r: v, c: v.card }] : [];
   }).sort((a, b) => a.d.nr.localeCompare(b.d.nr, 'de', { numeric: true }));
 }
-/** Arbeitsplätze mit gültigen Karten, gruppiert nach Team */
+/** Gültige Bildanleitungen (AP 5d) mit Arbeitsplatz – erscheinen in der Werker-Ansicht neben den Prüfkarten */
+export function shopfloorGuides(s: AppState) {
+  return (s.dokumente ?? []).flatMap((d) => {
+    const v = d.mode === 'anleitung' ? d.revisions.find((r) => r.status === 'gueltig') : undefined;
+    return v?.guide && v.guide.machine.trim() ? [{ d, r: v, g: v.guide }] : [];
+  }).sort((a, b) => a.d.nr.localeCompare(b.d.nr, 'de', { numeric: true }));
+}
+/** Arbeitsplätze mit gültigen Karten oder Bildanleitungen, gruppiert nach Team (n = Prüfkarten, g = Bildanleitungen) */
 export function teamsWithMachines(s: AppState) {
-  const g = new Map<string, Map<string, number>>();
-  shopfloorCards(s).forEach(({ c }) => {
-    const m = c.machine.trim();
+  const g = new Map<string, Map<string, { n: number; g: number }>>();
+  const add = (machine: string, team: string, kind: 'n' | 'g') => {
+    const m = machine.trim();
     if (!m) return;
-    const t = c.team.trim() || findWorkplace(s, m)?.team || 'Ohne Team';
+    const t = team.trim() || findWorkplace(s, m)?.team || 'Ohne Team';
     if (!g.has(t)) g.set(t, new Map());
-    g.get(t)!.set(m, (g.get(t)!.get(m) ?? 0) + 1);
-  });
-  return [...g].map(([team, ms]) => ({ team, machines: [...ms].map(([machine, n]) => ({ machine, n })).sort((a, b) => a.machine.localeCompare(b.machine, 'de', { numeric: true })) }))
+    const cur = g.get(t)!.get(m) ?? { n: 0, g: 0 };
+    cur[kind] += 1;
+    g.get(t)!.set(m, cur);
+  };
+  shopfloorCards(s).forEach(({ c }) => add(c.machine, c.team, 'n'));
+  shopfloorGuides(s).forEach(({ g: x }) => add(x.machine, (x.workplaceId ? (s.workplaces ?? []).find((w) => w.id === x.workplaceId)?.team : '') ?? '', 'g'));
+  return [...g].map(([team, ms]) => ({ team, machines: [...ms].map(([machine, c]) => ({ machine, n: c.n, g: c.g })).sort((a, b) => a.machine.localeCompare(b.machine, 'de', { numeric: true })) }))
     .sort((a, b) => a.team.localeCompare(b.team, 'de'));
 }
 export function machinesOf(s: AppState) { return teamsWithMachines(s).flatMap((t) => t.machines); }

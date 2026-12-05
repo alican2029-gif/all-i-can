@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useStore } from './lib/store';
 import { canAccess, homeFor, type Area } from './lib/perm';
 import { go, useRoute } from './lib/router';
+import { GuidePlayer } from './modules/Anleitung';
 import { Shell } from './components/Shell';
 import { Empty } from './components/ui';
 import { DashboardPage } from './modules/Dashboard';
@@ -112,6 +113,8 @@ function Routed() {
   if ((area === 'anlagen' || area === 'pruefmittel') && param === 'etiketten') return <AssetLabels kind={area === 'pruefmittel' ? 'pruefmittel' : 'maschine'} preset={parts[2]} />;
 
   // Werker-Ansicht: Vollbild am Tablet, ohne Navigation
+  // Bildanleitung am Tablet (AP 5d): /karten/<Arbeitsplatz>/anleitung/<Dokument>
+  if (area === 'karten' && param && parts[2] === 'anleitung' && parts[3]) return <GuidePlayer id={parts[3]} machine={decodeURIComponent(param)} />;
   if (area === 'karten') return <WerkerKarten param={param} />;
 
   return (

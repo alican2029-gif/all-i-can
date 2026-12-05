@@ -92,3 +92,43 @@ export const guideHashPart = (g: Bildanleitung) => ({
   workplaceId: g.workplaceId, machine: g.machine, article: g.article, psa: g.psa, tools: g.tools, minutes: g.minutes,
   steps: g.steps.map((s) => [s.id, s.title, s.hint, s.level, s.pictos, s.photo ? s.photo.sha256 : null, s.marks.map((m) => [m.typ, m.farbe, m.x1, m.y1, m.x2, m.y2]), s.confirm]),
 });
+
+// ---------- Entwurf aus vorhandenem Text (AP 5d) – eingebaute Regeln, wenn keine KI angebunden ist ----------
+export interface GuideDraftStep { title: string; hint: string; level: GuideLevel; pictos: GuidePicto[]; reason: string }
+const PICTO_WORDS: [RegExp, GuidePicto][] = [
+  [/handschuh/i, 'handschuhe'], [/schutzbrille|augenschutz/i, 'brille'], [/gehörschutz|gehoerschutz|lärm/i, 'gehoer'], [/sicherheitsschuh/i, 'schuhe'], [/helm/i, 'helm'],
+  [/strom|spannung|elektr/i, 'strom'], [/heiß|heiss|temperatur|verbrenn/i, 'heiss'], [/quetsch|klemm|einzug/i, 'quetsch'], [/nicht\s|niemals|verboten|keinesfalls/i, 'verboten'],
+  [/drehmoment|\d\s*nm\b/i, 'drehmoment'], [/schraub|werkzeug|schlüssel/i, 'werkzeug'], [/mess|lehre|maß\b|toleranz/i, 'messen'], [/prüf|kontroll|sicht/i, 'sicht'],
+  [/warte|minute|aushärt|trockn/i, 'zeit'], [/reinig|säuber|abwisch|entgrat/i, 'reinigen'], [/öl|oel|schmier|fett/i, 'oel'],
+];
+const clean = (t: string) => t.replace(/^\s*(?:[-–•*·]|\d+[.)]|[a-z][.)])\s*/i, '').replace(/\s+/g, ' ').trim();
+/** Zerlegt eine Arbeitsanweisung (Aufzählung, nummerierte Liste oder Sätze) in Schritt-Entwürfe mit Piktogramm- und Stufen-Vorschlag */
+export function ruleGuideSteps(text: string): GuideDraftStep[] {
+  const raw = text.replace(/\r/g, '').trim();
+  if (!raw) return [];
+  let parts = raw.split('\n').map(clean).filter(Boolean);
+  if (parts.length < 2) parts = raw.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ])/).map(clean).filter(Boolean);
+  return parts.slice(0, GUIDE_MAX.steps).map((p) => {
+    const sentence = p.replace(/[.!]+$/, '').replace(/^(achtung|vorsicht|hinweis|gefahr)\s*[:!]\s*/i, '');
+    const [head, ...rest] = sentence.split(/(?:,\s*(?:dabei|damit|sonst|weil|bis)\b|;|\s[–-]\s|:\s)/);
+    let title = head.trim();
+    let hint = rest.join(' ').trim();
+    if (title.length > GUIDE_MAX.title) { const cut = title.lastIndexOf(' ', GUIDE_MAX.title - 1); hint = `${title.slice(cut + 1)} ${hint}`.trim(); title = title.slice(0, cut); }
+    const level: GuideLevel = /\bgefahr|verletz|lebensgefahr/i.test(p) ? 'gefahr' : /achtung|vorsicht|beachten|darauf achten/i.test(p) ? 'achtung' : 'info';
+    const pictos = Array.from(new Set(PICTO_WORDS.filter(([re]) => re.test(p)).map(([, k]) => k))).slice(0, GUIDE_MAX.pictos);
+    if (level !== 'info' && !hint) hint = sentence.slice(title.length).replace(/^[\s,;:–-]+/, '') || (level === 'gefahr' ? 'Verletzungsgefahr – Vorsicht' : 'Vorsicht');
+    return { title: title.slice(0, GUIDE_MAX.title), hint: hint.slice(0, GUIDE_MAX.hint), level, pictos, reason: pictos.length ? `Stichworte: ${pictos.map((k) => GUIDE_PICTOS[k].label).join(', ')}` : 'aus dem Text übernommen' };
+  });
+}
+/** KI-Antwort (oder Regel-Ergebnis) prüfen: nur gültige Felder, Grenzen wie die Anleitung */
+export function checkGuideDraft(data: unknown): GuideDraftStep[] {
+  const list = Array.isArray(data) ? data : Array.isArray((data as { steps?: unknown })?.steps) ? (data as { steps: unknown[] }).steps : [];
+  return list.slice(0, GUIDE_MAX.steps).flatMap((x) => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    const title = typeof o.title === 'string' ? o.title.trim().slice(0, GUIDE_MAX.title) : '';
+    if (title.length < 3) return [];
+    const level: GuideLevel = o.level === 'gefahr' || o.level === 'achtung' ? o.level : 'info';
+    const pictos = (Array.isArray(o.pictos) ? o.pictos : []).filter((p): p is GuidePicto => typeof p === 'string' && p in GUIDE_PICTOS);
+    return [{ title, hint: typeof o.hint === 'string' ? o.hint.trim().slice(0, GUIDE_MAX.hint) : '', level, pictos: Array.from(new Set(pictos)).slice(0, GUIDE_MAX.pictos), reason: typeof o.reason === 'string' ? o.reason.slice(0, 200) : '' }];
+  });
+}
