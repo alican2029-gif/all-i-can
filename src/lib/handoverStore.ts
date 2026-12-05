@@ -2,7 +2,7 @@
 // dann RPC bzw. insert/update; Name, Zeit und Schicht kommen vom Server, den Audit-Eintrag schreibt die Datenbank.
 // Nichts wird gelöscht: Punkte werden entfernt (markiert) oder geschlossen, Übergaben nach der Übernahme unveränderlich.
 import type { AppState, HandoverItem, HandoverKind, HandoverScope, HandoverTraffic, ShiftHandover } from '../types';
-import { closeError, currentOf, isOpenItem, itemError, itemsEditable, KIND_LABEL, shiftOfNow, submitError, takeError, TRAFFIC_LABEL } from './handoverLogic';
+import { closeError, currentOf, isOpenItem, isSamePerson, itemError, itemsEditable, KIND_LABEL, shiftOfNow, submitError, takeError, TRAFFIC_LABEL, type Me } from './handoverLogic';
 import type { ItemPatch } from './handoverDb';
 import { currentName, currentUser } from './auth';
 import { uebergabeCloud } from './cloudWrite';
@@ -23,7 +23,12 @@ export const handoversOf = (s: Pick<AppState, 'shiftHandovers'> = st()) => s.shi
 export const handoverItemsOf = (s: Pick<AppState, 'handoverItems'> = st()) => s.handoverItems ?? [];
 /** Schreiben ab Melder (Leser nur lesen), Bereich „uebergabe“ freigegeben */
 export const canWriteHandover = () => st().role !== 'leser' && canAccess(st().role, 'uebergabe');
-export const meNow = () => ({ ...(currentUser()?.id ? { id: currentUser()!.id } : {}), name: currentName() ?? 'Unbekannt' });
+/** Handelnde Person; Mitarbeiter-ID am Tablet (Werker per PIN) bzw. über die Personalnummer verknüpftes Profil */
+export const meNow = (): Me => {
+  const u = currentUser(); const s = st();
+  const emp = s.meEmployeeId ?? (u?.personalNr.trim() ? (s.employees ?? []).find((e) => e.active && e.personalNr.trim() && e.personalNr.trim() === u.personalNr.trim())?.id : undefined);
+  return { ...(u?.id ? { id: u.id } : {}), name: currentName() ?? 'Unbekannt', ...(emp ? { employeeId: emp } : {}) };
+};
 const ref = (h: Pick<ShiftHandover, 'scopeName' | 'day' | 'shiftName'>) => `${h.scopeName} · ${h.day} ${h.shiftName}`;
 const audit = (h: ShiftHandover, text: string) => ({ entityType: 'uebergabe' as const, entityId: h.id, ref: ref(h), text });
 const putH = (h: ShiftHandover) => setSlices({ shiftHandovers: [h, ...handoversOf().filter((x) => x.id !== h.id)] });
@@ -140,7 +145,7 @@ export const actH = {
     const w = uebergabeCloud();
     if (w) { try { putH(await w.submit(id, traffic, sum)); return OK('Übergeben.'); } catch (er) { return err(er); } }
     const me = meNow();
-    const next: ShiftHandover = { ...h, status: 'uebergeben', traffic, summary: sum, handedBy: me.name, ...(me.id ? { handedByUserId: me.id } : {}), handedAt: new Date().toISOString() };
+    const next: ShiftHandover = { ...h, status: 'uebergeben', traffic, summary: sum, handedBy: me.name, ...(me.id ? { handedByUserId: me.id } : {}), ...(me.employeeId ? { handedByEmployeeId: me.employeeId } : {}), handedAt: new Date().toISOString() };
     commit((s) => ({ ...s, shiftHandovers: handoversOf(s).map((x) => (x.id === id ? next : x)) }),
       audit(h, `Übergeben – Ampel ${traffic === 'gruen' ? 'grün' : traffic} (${TRAFFIC_LABEL[traffic]})${sum ? `: „${sum}“` : ''}`));
     return OK('Übergeben.');
@@ -153,11 +158,11 @@ export const actH = {
     if (!h) return NO('Übergabe nicht gefunden.');
     const me = meNow();
     const e = takeError(h, me, alone, reason); if (e) return NO(e);
-    const self = h.handedByUserId && me.id ? h.handedByUserId === me.id : h.handedBy === me.name;
+    const self = isSamePerson(h, me);
     const n = note.trim().slice(0, 500); const why = self ? reason.trim().slice(0, 300) : '';
     const w = uebergabeCloud();
     if (w) { try { putH(await w.take(id, n, self && alone, why)); return OK('Übernommen.'); } catch (er) { return err(er); } }
-    const next: ShiftHandover = { ...h, status: 'uebernommen', takenBy: me.name, ...(me.id ? { takenByUserId: me.id } : {}), takenAt: new Date().toISOString(), takeNote: n, alone: self, aloneReason: why };
+    const next: ShiftHandover = { ...h, status: 'uebernommen', takenBy: me.name, ...(me.id ? { takenByUserId: me.id } : {}), ...(me.employeeId ? { takenByEmployeeId: me.employeeId } : {}), takenAt: new Date().toISOString(), takeNote: n, alone: self, aloneReason: why };
     commit((s) => ({ ...s, shiftHandovers: handoversOf(s).map((x) => (x.id === id ? next : x)) }),
       audit(h, `Übernommen${self ? ` (allein in der Schicht – Begründung: „${why}“)` : ''}${n ? ` – Notiz „${n}“` : ''}`));
     return OK('Übernommen.');

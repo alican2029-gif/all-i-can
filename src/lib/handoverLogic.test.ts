@@ -50,6 +50,12 @@ test('Übernahme durch andere Person, Ausnahme allein mit Begründung', () => {
   assert.equal(takeError(x, { id: 'u1', name: 'Anna Muster' }, true, 'Spätschicht allein besetzt'), '');
   assert.match(takeError({ ...x, handedByUserId: undefined }, { name: 'Anna Muster' }, false, ''), /andere Person/);  // lokal: Name
   assert.match(takeError({ ...x, status: 'uebernommen' }, { id: 'u2', name: 'B' }, false, ''), /schon übernommen/);
+  // AP 5i: zwei Werker am selben Tablet (gleiches Konto) sind verschiedene Personen, derselbe Werker bleibt dieselbe
+  const tab = { ...x, handedByUserId: 'tab', handedByEmployeeId: 'e1' };
+  assert.equal(takeError(tab, { id: 'tab', name: 'B. Zwei (Montage)', employeeId: 'e2' }, false, ''), '');
+  assert.match(takeError(tab, { id: 'tab', name: 'A. Eins (Montage)', employeeId: 'e1' }, false, ''), /andere Person/);
+  assert.match(takeError(tab, { id: 'u9', name: 'A. Eins (Montage)', employeeId: 'e1' }, false, ''), /andere Person/, 'eigenes Konto mit verknüpftem Profil');
+  assert.equal(takeError(tab, { id: 'u9', name: 'Bernd Beispiel' }, false, ''), '', 'Konto ohne Profil ist eine andere Person');
   assert.deepEqual(waitingForTake([x, h('c'), { ...x, id: 'd', handedAt: '2026-03-10T05:50:00Z' }]).map((y) => y.id), ['d', 'b']);
 });
 

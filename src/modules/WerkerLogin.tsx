@@ -60,7 +60,7 @@ export function WerkerBar() {
   const left = w.worker ? idleLeft(w.lastActivity, w.rules.workerIdleMin) : 0;
   return (
     <>
-      <div className="no-print fixed right-3 top-3 z-[60] flex items-center gap-1.5 rounded-full bg-neutral-900/95 py-1.5 pl-3 pr-1.5 text-sm text-white shadow-2xl ring-1 ring-white/15" data-testid="werker-bar">
+      <div className="no-print fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-neutral-900/95 py-1.5 pl-3 pr-1.5 text-sm text-white shadow-2xl ring-1 ring-white/15" data-testid="werker-bar">
         <LuTabletSmartphone aria-hidden className="text-neutral-400" />
         <span className="max-w-[10rem] truncate text-neutral-400" title={`Tablet ${w.device.name}`}>{w.device.name}</span>
         {w.worker ? (

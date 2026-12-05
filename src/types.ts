@@ -1244,6 +1244,8 @@ export interface ShiftHandover {
   summary: string;
   handedBy: string; handedByUserId?: string; handedAt?: string;
   takenBy: string; takenByUserId?: string; takenAt?: string;
+  /** AP 5i: Person (Werker am Tablet bzw. verknüpftes Mitarbeiter-Profil) und Tablet von Übergabe/Übernahme */
+  handedByEmployeeId?: string; handedDeviceId?: string; takenByEmployeeId?: string; takenDeviceId?: string;
   takeNote: string;
   /** Übernahme durch dieselbe Person (allein in der Schicht) – nur mit Begründung */
   alone: boolean; aloneReason: string;

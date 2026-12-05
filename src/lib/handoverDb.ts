@@ -9,6 +9,7 @@ export interface ShiftHandoverRow {
   id: string; org_id: string; site_id: string | null; scope: ShiftHandover['scope']; workplace_id: string | null; area_key: string | null; scope_name: string;
   shift_day: string; shift_code: string; shift_name: string; status: ShiftHandover['status']; traffic: ShiftHandover['traffic']; summary: string;
   handed_by: string; handed_by_user_id: string | null; handed_at: string | null; taken_by: string; taken_by_user_id: string | null; taken_at: string | null;
+  handed_by_employee_id?: string | null; handed_device_id?: string | null; taken_by_employee_id?: string | null; taken_device_id?: string | null;
   take_note: string; alone: boolean; alone_reason: string; created_at: string; created_by: string; updated_at: string; updated_by: string;
 }
 export interface HandoverItemRow {
@@ -22,6 +23,8 @@ export const handoverFromRow = (r: ShiftHandoverRow): ShiftHandover => ({
   status: r.status, traffic: r.traffic, summary: r.summary,
   handedBy: r.handed_by, ...(r.handed_by_user_id ? { handedByUserId: r.handed_by_user_id } : {}), ...(r.handed_at ? { handedAt: r.handed_at } : {}),
   takenBy: r.taken_by, ...(r.taken_by_user_id ? { takenByUserId: r.taken_by_user_id } : {}), ...(r.taken_at ? { takenAt: r.taken_at } : {}),
+  ...(r.handed_by_employee_id ? { handedByEmployeeId: r.handed_by_employee_id } : {}), ...(r.handed_device_id ? { handedDeviceId: r.handed_device_id } : {}),
+  ...(r.taken_by_employee_id ? { takenByEmployeeId: r.taken_by_employee_id } : {}), ...(r.taken_device_id ? { takenDeviceId: r.taken_device_id } : {}),
   takeNote: r.take_note, alone: r.alone, aloneReason: r.alone_reason, createdAt: r.created_at, createdBy: r.created_by,
 });
 export const itemFromRow = (r: HandoverItemRow): HandoverItem => ({

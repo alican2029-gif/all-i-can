@@ -1,6 +1,7 @@
 // Werker-Prüfkarte: Inhaltsart „Prüfkarte“ einer Prüfanweisung (Dokumentenlenkung) + Werker-Ansicht für das Tablet an der Maschine.
 // Eine Datenstruktur (Pruefkarte), drei Ansichten: Editor im Dokument, Karte (Vorschau / Druck A4 quer) und Vollbild an der Maschine.
 // Revisionen, Freigabe (Vier-Augen, SHA-256), Archiv und Lesebestätigung kommen unverändert aus der Dokumentenlenkung.
+import { HandoverTile } from './Uebergabe';
 import { createElement, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { IconBaseProps, IconType } from 'react-icons';
 import {
@@ -14,7 +15,7 @@ import {
 } from 'react-icons/lu';
 import type { DokFile, DokRevision, Dokument, PkFarbe, PkIntervall, PkMark, PkMarkTyp, PkMerkmal, PkMittel, PkMittelId, PkPruefmittel, PkPsa, PkReaktion, PkRecord, Pruefkarte } from '../types';
 import { act, useStore } from '../lib/store';
-import { usePerm } from '../lib/perm';
+import { canAccess, usePerm } from '../lib/perm';
 import { Link, go } from '../lib/router';
 import { cx, fmtDate, uid } from '../lib/util';
 import { toast } from '../lib/toast';
@@ -832,6 +833,7 @@ function MachineView({ machine }: { machine: string }) {
           </div>
         )}
         <div className={cx('flex items-center gap-2', n > 1 ? '' : 'ml-auto')}>
+          {canAccess(s.role, 'uebergabe') && <HandoverTile machine={machine} />}
           {guides.length > 0 && <button type="button" onClick={() => setShowGuides(!showGuides)} aria-expanded={showGuides} className={cx('relative flex h-12 items-center gap-2 rounded-xl px-4 text-base font-bold', showGuides ? 'bg-white text-neutral-950' : 'bg-neutral-800 text-white')} data-testid="karten-guides-btn"><LuBookOpenCheck size={22} aria-hidden />Anleitungen ({guides.length}){guides.some(({ d }) => mustRead(s, d, me)) && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full bg-amber-400" aria-label="noch nicht bestätigt" />}</button>}
           <span className="hidden text-right text-xs leading-tight text-neutral-400 md:block">{currentName() ?? me}<br />{lastRec ? <span className={lastRec.ok ? '' : 'font-bold text-red-400'}>Zuletzt geprüft {new Date(lastRec.at).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })} · {lastRec.ok ? 'i.O.' : 'n.i.O.'}</span> : wake ? 'Bildschirm bleibt an' : ''}</span>
           {typeof document !== 'undefined' && document.fullscreenEnabled && <button type="button" onClick={() => void toggleFull()} className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label={full ? 'Vollbild beenden' : 'Vollbild'}>{full ? <LuMinimize size={24} aria-hidden /> : <LuExpand size={24} aria-hidden />}</button>}

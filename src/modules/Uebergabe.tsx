@@ -382,3 +382,24 @@ function HandoverPhoto({ k, small }: { k: string; small?: boolean }) {
     </>
   );
 }
+
+// =====================================================================================================
+/** Kachel in der Werker-Ansicht am Arbeitsplatz (AP 5i): Stand der Übergabe dieser Schicht und offene Punkte, ein Tipp öffnet die Übergabe */
+export function HandoverTile({ machine }: { machine: string }) {
+  const s = useStore((x) => x);
+  const wp = (s.workplaces ?? []).find((w) => w.active && w.name.trim() === machine.trim());
+  if (!wp) return null;
+  const { day, shift } = shiftNow(s);
+  const list = handoversOf(s);
+  const h = currentOf(list, 'arbeitsplatz', wp.id, day, shift.code);
+  const waiting = list.filter((x) => x.scope === 'arbeitsplatz' && x.refId === wp.id && x.status === 'uebergeben' && x.id !== h?.id);
+  const open = carriedItems(list, handoverItemsOf(s), { id: h?.id ?? '-', scope: 'arbeitsplatz', refId: wp.id }).length;
+  const label = waiting.length ? 'Vorschicht wartet auf Übernahme' : h ? STATUS_LABEL[h.status] : `${shift.name}: noch nicht begonnen`;
+  const tone = waiting.length ? 'bg-amber-400 text-neutral-950' : h?.status === 'uebernommen' ? 'bg-emerald-600 text-white' : 'bg-neutral-800 text-white';
+  return (
+    <Link to={`/uebergabe/a/${encodeURIComponent(wp.id)}`} className={`relative flex h-12 items-center gap-2 rounded-xl px-4 text-base font-bold ${tone}`} data-testid="karten-handover" data-state={waiting.length ? 'wartet' : h?.status ?? 'keine'}>
+      <LuNotebookPen size={22} aria-hidden /><span className="hidden lg:inline">Übergabe · </span><span className="max-w-[14rem] truncate">{label}</span>
+      {open > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white" aria-label={`${open} offene Punkte`}>{open} offen</span>}
+    </Link>
+  );
+}

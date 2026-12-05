@@ -78,7 +78,7 @@ export function submitError(h: Pick<ShiftHandover, 'status'>, traffic: HandoverT
 }
 
 /** Übernehmen: andere Person – dieselbe nur, wenn sie allein in der Schicht arbeitet, mit Begründung (mind. 10 Zeichen) */
-export function takeError(h: Pick<ShiftHandover, 'status' | 'handedBy' | 'handedByUserId'>, me: { id?: string; name: string }, alone: boolean, reason: string): string {
+export function takeError(h: Pick<ShiftHandover, 'status' | 'handedBy' | 'handedByUserId' | 'handedByEmployeeId'>, me: Me, alone: boolean, reason: string): string {
   if (h.status === 'offen') return 'Übernehmen geht erst nach der Übergabe.';
   if (h.status === 'uebernommen') return 'Die Übergabe ist schon übernommen.';
   if (isSamePerson(h, me)) {
@@ -87,8 +87,12 @@ export function takeError(h: Pick<ShiftHandover, 'status' | 'handedBy' | 'handed
   }
   return '';
 }
-export const isSamePerson = (h: Pick<ShiftHandover, 'handedBy' | 'handedByUserId'>, me: { id?: string; name: string }) =>
-  h.handedByUserId && me.id ? h.handedByUserId === me.id : h.handedBy === me.name;
+/** Handelnde Person: Konto-ID, Name und – am Tablet bzw. bei verknüpftem Profil – Mitarbeiter-ID (AP 5i) */
+export type Me = { id?: string; name: string; employeeId?: string };
+/** Dieselbe Person? Mit Mitarbeiter-Bezug über die Person (alle Werker eines Tablets teilen ein Konto), sonst über das Konto – wie handover_take */
+export const isSamePerson = (h: Pick<ShiftHandover, 'handedBy' | 'handedByUserId' | 'handedByEmployeeId'>, me: Me) =>
+  h.handedByEmployeeId || me.employeeId ? h.handedByEmployeeId === me.employeeId
+    : h.handedByUserId && me.id ? h.handedByUserId === me.id : h.handedBy === me.name;
 
 export function closeError(i: HandoverItem, note: string): string {
   if (i.removed || !i.open) return 'Nur offene Punkte lassen sich schließen.';
