@@ -171,7 +171,8 @@ function ScopeView({ scope, refId }: { scope: HandoverScope; refId: string }) {
   const name = scopeLabel(scope, refId, s) || list[0]?.scopeName || '';
   // Übergaben, die auf Übernahme warten – auch die eigene Schicht (die nächste Schicht kann früher anfangen)
   const waiting = list.filter((h) => h.status === 'uebergeben');
-  const carried = carriedItems(list, items, cur ?? { id: '', scope, refId });
+  // offene Punkte früherer Schichten – ohne die Übergaben, die noch auf Übernahme warten (die zeigt die Übernahme-Karte)
+  const carried = carriedItems(list, items, cur ?? { id: '', scope, refId }).filter((i) => !waiting.some((w) => w.id === i.handoverId));
   const history = list.filter((h) => h.id !== cur?.id && h.status !== 'uebergeben').slice(0, 12);
   const write = canWriteHandover();
   const [busy, setBusy] = useState(false);

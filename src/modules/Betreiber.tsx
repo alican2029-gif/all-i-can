@@ -97,7 +97,7 @@ function NewOrg({ onDone }: { onDone: () => void }) {
       </div>
       {msg && <div className="mt-3"><Notice kind={msg.kind === 'ok' ? 'ok' : 'err'}>{msg.text}</Notice></div>}
       <Btn className="mt-3" icon={busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />} disabled={busy} onClick={submit} data-testid="org-create">{busy ? 'Richte ein …' : 'Anlegen & Host einladen'}</Btn>
-      <p className="mt-2 text-xs text-slate-500">Legt die Firma mit Hauptstandort an, spielt Abteilungen, Lagerorte, Auswahllisten und die gewählte Branchen-Vorlage ein und lädt die Host-Person ein. Mit „Demo-Daten“ startet die Firma vollständig befüllt (fiktive Muster Fertigung GmbH): Artikelstamm, Organisation, Prozesslandkarte, Schulungen, Anlagen, Risiken, Fehlermeldungen mit Analyse und 8D, Shopfloor, Prüfen, FMEA, Pareto, Audits, Projekte, Dokumente sowie Lieferanten mit Lieferantenaudit, Fehlerkosten und Einsparungen. Ohne Haken startet sie leer.</p>
+      <p className="mt-2 text-xs text-slate-500">Legt die Firma mit Hauptstandort an, spielt Abteilungen, Lagerorte, Auswahllisten und die gewählte Branchen-Vorlage ein und lädt die Host-Person ein. Mit „Demo-Daten“ startet die Firma vollständig befüllt (fiktive Muster Fertigung GmbH): Artikelstamm, Organisation, Prozesslandkarte, Schulungen, Anlagen, Risiken, Fehlermeldungen mit Analyse und 8D, Shopfloor, Prüfen, FMEA, Pareto, Audits, Projekte, Dokumente sowie Lieferanten mit Lieferantenaudit, Fehlerkosten und Einsparungen, Unterweisung, Bildanleitung und Schichtübergaben. Ohne Haken startet sie leer.</p>
     </Card>
   );
 }
