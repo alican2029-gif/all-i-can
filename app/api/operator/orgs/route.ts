@@ -6,7 +6,7 @@
 //                               demoData?: { groups, products, variants, rules, norms } }
 //     → { orgId, host: 'invited' | 'added', setup, demo }
 // Ablauf: Host einladen bzw. vorhandenes Konto finden → org_create → org_setup (Startwerte + Branchen-Vorlage) →
-// optional demo_seed + demo_seed_content (AP 1k: alle Fachbereiche). Nichts wird gelöscht: Bricht ein Schritt ab, bleibt die Firma „Einrichtung unvollständig“ und
+// optional demo_seed + demo_seed_content (AP 1k: alle Fachbereiche) + demo_seed_suppliers (AP 3g). Nichts wird gelöscht: Bricht ein Schritt ab, bleibt die Firma „Einrichtung unvollständig“ und
 // derselbe Aufruf mit demselben Kürzel setzt die Einrichtung fort (jeder Schritt ist wiederholbar).
 import { EMAIL_RE, HttpError, adminClient, caller, fail, isOperator, json, readJson, str, throttle } from '../../../../src/lib/server/supa';
 
@@ -106,7 +106,10 @@ export async function POST(req: Request) {
       // AP 1k: alle übrigen Fachbereiche (nur Bereiche ohne Daten – erneutes „Anlegen“ ergänzt, ändert aber nichts Vorhandenes)
       const c = await a.rpc('demo_seed_content', { p_org: orgId, p_extra: { rules: d.rules ?? [], norms: d.norms ?? [] } });
       if (c.error) throw new HttpError(400, `Firma eingerichtet, Demo-Daten unvollständig (erneut „Anlegen“ setzt fort): ${c.error.message}`);
-      demo = { artikel: data, bereiche: c.data };
+      // AP 3g: Lieferanten, Lieferantenaudit, Fehlerkosten und Einsparung (ebenfalls nur, wo noch nichts da ist)
+      const l = await a.rpc('demo_seed_suppliers', { p_org: orgId });
+      if (l.error) throw new HttpError(400, `Firma eingerichtet, Demo-Daten Lieferanten unvollständig (erneut „Anlegen“ setzt fort): ${l.error.message}`);
+      demo = { artikel: data, bereiche: c.data, lieferanten: l.data };
     }
     return json({ orgId, host: hostStatus, setup: res, demo });
   } catch (e) { return fail(e); }
