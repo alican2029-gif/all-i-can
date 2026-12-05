@@ -44,22 +44,25 @@ export function allPeople(s: AppState): string[] {
   return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, 'de'));
 }
 
+/** Herkunft einer Maßnahme (Nummer/Name und Sprungziel) – auch für die globale Suche */
+export function measureOrigin(s: AppState, refType: string, refId: string): { o: string; to: string } {
+  if (refType === 'analysis') { const a = s.analyses.find((x) => x.id === refId); return { o: a?.nr ?? 'Analyse', to: a ? `/analyse/${a.id}` : '/analyse' }; }
+  if (refType === '8d') { const r = s.reports.find((x) => x.id === refId); return { o: r?.nr ?? '8D', to: r ? `/8d/${r.id}` : '/8d' }; }
+  if (refType === 'sfm') { const p = s.sfmPoints.find((x) => x.id === refId); return { o: p?.nr ?? 'Shopfloor', to: p ? `/sfm/${p.id}` : '/sfm' }; }
+  if (refType === 'audit') { const a = s.audits.find((x) => x.id === refId); return { o: a?.nr ?? 'Audit', to: a ? `/audit/${a.id}` : '/audit' }; }
+  if (refType === 'pareto') return { o: `Pareto ${refId}`, to: `/pareto/${refId}` };
+  if (refType === 'lieferant') { const x = (s.suppliers ?? []).find((y) => y.id === refId); return { o: x?.name ?? 'Lieferant', to: x ? `/lieferanten/${x.id}` : '/lieferanten' }; }
+  if (refType === 'risiko') { const r = (s.risks ?? []).find((x) => x.id === refId); return { o: r?.nr ?? 'Risiko', to: r ? `/risiken/matrix/${r.id}` : '/risiken' }; }
+  if (refType === 'review') { const r = (s.reviews ?? []).find((x) => x.id === refId); return { o: r?.nr ?? 'Managementbewertung', to: r ? `/managementbewertung/${r.id}` : '/managementbewertung' }; }
+  const f = s.fmea.find((x) => x.id === refId);
+  return { o: f ? `FMEA ${f.nr}` : 'FMEA', to: f ? `/fmea/${f.docId}/s6` : '/fmea' };
+}
+
 export function tasksFor(s: AppState, person: string, withDone = false): Task[] {
   const k = personKey(person);
   const mine = (n?: string | null) => !!n && personKey(n) === k;
   const out: Task[] = [];
-  const originOf = (refType: string, refId: string) => {
-    if (refType === 'analysis') { const a = s.analyses.find((x) => x.id === refId); return { o: a?.nr ?? 'Analyse', to: a ? `/analyse/${a.id}` : '/analyse' }; }
-    if (refType === '8d') { const r = s.reports.find((x) => x.id === refId); return { o: r?.nr ?? '8D', to: r ? `/8d/${r.id}` : '/8d' }; }
-    if (refType === 'sfm') { const p = s.sfmPoints.find((x) => x.id === refId); return { o: p?.nr ?? 'Shopfloor', to: p ? `/sfm/${p.id}` : '/sfm' }; }
-    if (refType === 'audit') { const a = s.audits.find((x) => x.id === refId); return { o: a?.nr ?? 'Audit', to: a ? `/audit/${a.id}` : '/audit' }; }
-    if (refType === 'pareto') return { o: `Pareto ${refId}`, to: `/pareto/${refId}` };
-    if (refType === 'lieferant') { const x = (s.suppliers ?? []).find((y) => y.id === refId); return { o: x?.name ?? 'Lieferant', to: x ? `/lieferanten/${x.id}` : '/lieferanten' }; }
-    if (refType === 'risiko') { const r = (s.risks ?? []).find((x) => x.id === refId); return { o: r?.nr ?? 'Risiko', to: r ? `/risiken/matrix/${r.id}` : '/risiken' }; }
-    if (refType === 'review') { const r = (s.reviews ?? []).find((x) => x.id === refId); return { o: r?.nr ?? 'Managementbewertung', to: r ? `/managementbewertung/${r.id}` : '/managementbewertung' }; }
-    const f = s.fmea.find((x) => x.id === refId);
-    return { o: f ? `FMEA ${f.nr}` : 'FMEA', to: f ? `/fmea/${f.docId}/s6` : '/fmea' };
-  };
+  const originOf = (refType: string, refId: string) => measureOrigin(s, refType, refId);
   // 1) Maßnahmen aus allen Quellen (8D D5/D7, FMEA, Pareto, Shopfloor-Langfrist, Audit)
   allMeasures(s).filter((m) => mine(m.owner) && (withDone || !m.done)).forEach((m) => {
     const o = originOf(m.refType, m.refId);

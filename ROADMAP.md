@@ -13,6 +13,7 @@
 * **Dashboard:** Klickbare Kennzahl-Kacheln mit 30-Tage-Trendvergleich, Filter (Alle / Intern / Kundenreklamationen), Warnung bei zu vielen „Sonstiges“-Einträgen, Entdeckungsort entlang des Prozesses.
 * **Fehlersammelkarte (Read-Only):** Reine Auswertung ohne manuelle Eingabe; Heatmap (Fehlerart nach Tag/Schicht/Ort), Trendlinien je Fehlerart, automatische Warnung bei auffälligem Anstieg. Schichten kommen aus den Stammdaten „Schichten“ (Auswahllisten).
 * **Meine Aufgaben:** Sammelt automatisch alle Verantwortlichkeiten (Maßnahmen, Arbeitspakete, Prüftermine, Audits, Prüfaufträge), gruppiert nach Fälligkeit, inkl. Kalender-Export.
+* **Globale Suche (Strg/⌘ + K, AP 5a):** Ein Suchfeld über alle Werkzeuge und Datensätze, die die Rolle sehen darf – Werkzeuge zuerst, Treffer nach Art gruppiert; Umlaute, ß und Satzzeichen in Nummern egal, mehrere Wörter grenzen ein.
 * **Produkt-Pareto:** Quartalsauswertung der Kundenreklamationen nach Lieferdatum gegen Liefermengen, Top-5-Maßnahmen und eingefrorener, signierter Quartalsabschluss durch die QM-Leitung. Liefermengen-CSV ohne Spalte Produktgruppe: Gruppe wird über die Artikelnummer aus dem Artikelstamm ermittelt.
 
 ### 1.2 Tagesgeschäft & Shopfloor
@@ -148,6 +149,9 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * **Anonyme Q&A & Team-Stimmungsbild:** Moderierte Fragerunden mit Upvoting (Slido-Prinzip) und schnelle Skala-Umfragen (1–5) → Verlauf fließt automatisch ins Management Review ein.
 
 ### AP 5: Shopfloor-Feinschliff, IKEA-Anleitungen & Team-Features
+* **Schnitt AP 5 (Entscheidungen 05.12.2026):** Zuerst vier Themen in sieben Schritten – 5a Globale Suche, 5b Lesebestätigung (inkl. Unterweisung für Mitarbeitende ohne Konto durch Bearbeiter, `dok_confirm_read_for`; Anmeldung mit Personalnummer + PIN später separat), 5c/5d Bildanleitung („IKEA-Anleitung“) nur mit Fotos, Markierungen und Piktogrammen (Videos später), 5e/5f Schichtübergabe wählbar je Arbeitsplatz oder je Shopfloor-Bereich, Übernahme durch eine andere Person (Ausnahme nur mit Pflichtbegründung, wenn jemand allein in der Schicht arbeitet), 5g Abschluss. Die übrigen AP-5-Punkte (Videos, Checklisten-Editor, LPCA, NFC, Unterschrift, Erinnerungen, QRK, Lehrlingsplan, Team-Board, Abschluss-Feedback, Turtle) folgen später.
+* **Aufteilung AP 5 (je Teilschritt einzeln bauen, testen, committen):**
+  * **5a – Globale Suche: erledigt.** Treffer-Logik rein und getestet in `src/lib/searchIndex.ts` (`forms`, `queryTokens`, `scoreItem`, `search`, `toolItems`, `TOOL_WORDS`, `flatHits`; Logik-Tests `searchIndex.test.ts`): Groß/Klein egal, ä = ae = a (ö, ü ebenso), ß = ss, Akzente egal, Satzzeichen in Nummern egal („mp2026005“ findet „MP-2026-005“); mehrere Wörter müssen alle vorkommen (auch über verschiedene Felder); Rangfolge exakte Nummer > Anfang von Nummer/Name > enthalten > nur Beschreibung; Treffer nach Art gruppiert, Werkzeuge immer zuerst, je Art 5 Treffer mit „alle n anzeigen“. Was durchsucht wird in `src/lib/searchSources.ts` (`searchItems`): bisherige Quellen plus Maßnahmen (Sprung zur Herkunft über das neue `measureOrigin` in `tasks.ts`), Fehlerkosten/Einsparungen, Termine, Arbeitsplätze (Werker-Ansicht), Lieferanten (auch frühere Namen), Artikel und Varianten (Nummer, Name, Zeichnung, Gruppe), Fehlerbilder (auch Aliase), Qualifikationen und – erst ab Bearbeiter, ohne Kontaktdaten – Mitarbeitende (Name, Personalnummer, Team, Funktion); Prüfkarten auch über Arbeitsplatz und Bauteil. Werkzeuge über Name und Alltagsbegriffe („Wareneingang“ → Prüf-Routing, „Maßnahmen“ → CAPA), nur die, die die Rolle öffnen darf (Liste aus der Navigation in `Shell.tsx`). Rechte wie bisher (`canAccess` inkl. Bereichs-Einschränkung, Leser nur Freigegebenes, Melder nur eigene Meldungen; mit Supabase sieht der Store ohnehin nur, was die RLS erlaubt). Oberfläche `components/Search.tsx`: Strg/⌘ + K, Pfeiltasten über alle Gruppen, Enter öffnet, Leeren-Knopf, Hinweis bei keinem Treffer; auf dem Handy dieselbe Suche unter der Kopfleiste. Keine Tabelle, kein Bereichs-Schalter. Getestet: Logik-Tests (71 gesamt), `tsc`, im Browser (Supabase): „pruef“ (4 Werkzeuge, Maßnahme, Audits, Dokumente, Meldungen), „gusswerk“ (Lieferant mit früheren Namen, Audit, Kosten, Maßprotokoll, Meldung, Prüfauftrag), „f2026004“ (Meldung + Kosten), „wareneingang“ (Werkzeug), „motorhalter ost“ (UND über Felder), Enter springt ins Maßnahmen-Cockpit, „xyzq“ mit Tipp.
 * **Dokumentenlenkung-Erweiterung:**
   * **Digitale Lesebestätigung** (Nachweis für Audits, wer Änderungen gelesen/verstanden hat).
   * **IKEA-Anleitungs-Editor:** Schritt-für-Schritt-Bildanleitungen mit Piktogrammen statt Textwüsten.
@@ -164,7 +168,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
   * **Lehrlingsplan:** Eigener Bereich für Lehrlinge mit Ausbildungsplan, Meilensteinen und regelmäßigem Feedback.
   * **Team-Newsletter / Ehrung:** Sichtbares Board im Dashboard für Team-Erfolge und umgesetzte KVP-Ideen.
   * **Abschluss-Feedback:** Kurzes strukturiertes Feedback am Ende von Projekten und 8D-Reports.
-  * **Globale Suche (`Cmd+K`):** Zentrales Suchfeld über alle Module hinweg.
+  * **Globale Suche (`Cmd+K`):** Zentrales Suchfeld über alle Module hinweg – erledigt in 5a.
 * **Prozesslandkarte-Erweiterung:** **Turtle-Ansicht** je Prozess (Input, Output, Ressourcen, Kennzahlen, Risiken).
 
 ### AP 6: KI-Hub (Wissens-Import & Anlagen-KI)
@@ -191,5 +195,5 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 ## TEIL 3: Empfohlene Reihenfolge für die nächsten Schritte
 1. **Zuerst:** **AP 1 (Supabase-Umstieg, Teilschritte 1a–1k) – erledigt (03.12.2026)** – macht den bereits extrem starken Prototyp mehrbenutzer- und standortfähig (und ist Voraussetzung für Realtime & Multi-Device).
 2. **Danach (stärkstes Alleinstellungsmerkmal):** **AP 2 (2D-DXF-Messung, Overlay & Ballooning, PDF-Ballons, Best-Fit, Redlining/Skizze, 3D-Viewer) – erledigt (04.12.2026).**
-3. **Danach (hoher Praxis-Nutzen):** **AP 3 (Lieferanten & Kostenrechnung) – erledigt (05.12.2026)** + **AP 5 (Globale Suche, Lesebestätigung, IKEA-Anleitungen, Schichtübergabe)** als Nächstes.
+3. **Danach (hoher Praxis-Nutzen):** **AP 3 (Lieferanten & Kostenrechnung) – erledigt (05.12.2026)** + **AP 5 (Globale Suche, Lesebestätigung, IKEA-Anleitungen, Schichtübergabe)** in Arbeit (5a erledigt).
 4. **Danach (Differenzierung & Skalierung):** **AP 4 (Live-Interaktion / Workshop-Board & Quiz)** + **AP 6 (KI-Import & Anlagen-KI)** + **AP 7 (Feature-Flags & Demo)**.

@@ -77,6 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
   // Dokumente: eigene offene Lesebestätigungen, für die QM-Leitung zusätzlich wartende Freigaben
   const dokOpen = useStore((s) => { const p = s.me ?? defaultMe(s); return (s.dokumente ?? []).filter((d) => mustRead(s, d, p)).length + (s.role === 'leitung' ? (s.dokumente ?? []).filter((d) => openRev(d)?.status === 'in_pruefung').length : 0); });
   const allowed = NAV.filter((n) => canAccess(role, n.area));
+  const tools = allowed.map((n) => ({ area: n.area, to: n.to, label: n.label }));
   const extra = allowed.filter((n) => !CORE.has(n.area));
   const [showAll, setShowAll] = useState(() => navPref(user?.id) === 'alle');
   // Wenig Werkzeuge (z. B. Melder) → nichts verstecken; aktive Seite nie verstecken
@@ -120,10 +121,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="no-print sticky top-0 z-30 border-b border-black/5 bg-white/75 backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3 px-4 py-2.5 md:px-6">
             <div className="flex shrink-0 items-center gap-2 md:hidden"><LogoMark size={28} /><Wordmark className="hidden text-sm sm:inline" /></div>
-            <div className="hidden min-w-0 flex-1 md:flex"><GlobalSearch /></div>
+            <div className="hidden min-w-0 flex-1 md:flex"><GlobalSearch tools={tools} /></div>
             <UserMenu />
           </div>
-          <div className="border-t border-slate-100 px-4 py-1.5 md:hidden"><GlobalSearch /></div>
+          <div className="border-t border-slate-100 px-4 py-1.5 md:hidden"><GlobalSearch tools={tools} compact /></div>
         </div>
 
         <main className="mx-auto max-w-[1400px] px-4 py-5 pb-28 md:px-6 md:pb-10">{children}<LegalFooter className="mt-10 border-t border-black/5 pt-3" /></main>
