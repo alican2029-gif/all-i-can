@@ -9,7 +9,8 @@ import { isRestType, pickOptions, pickLabels, restTypeLabel } from '../lib/pickl
 import { classify, entriesFor, resolve } from '../lib/faultCatalog';
 import { classifyErrorType, triage, type TriagePath } from '../lib/quality';
 import { act, useStore } from '../lib/store';
-import { usePerm } from '../lib/perm';
+import { DefectCosts } from './Kosten';
+import { canAccess, usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { clip, compressImage, cx, fmtDate } from '../lib/util';
 import { toast } from '../lib/toast';
@@ -385,6 +386,8 @@ export function FehlerEditor({ id }: { id?: string }) {
         )}
         {isNew && showErr && errCount > 0 && <div className="mt-3"><Notice kind="err">Es fehlen noch {errCount} Pflichtangabe{errCount === 1 ? '' : 'n'} – rot markiert.</Notice></div>}
       </Card>
+
+      {!isNew && defect && canAccess(perm.role, 'kosten') && <DefectCosts defectId={defect.id} />}
 
       {isNew ? (
         <div className="no-print sticky bottom-20 z-10 flex gap-2 md:bottom-4">

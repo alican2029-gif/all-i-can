@@ -16,6 +16,7 @@ import './stammdaten';
 import './auswahllisten';
 import './artikel';
 import './lieferanten';
+import './kosten';
 import './struktur';
 import './schulungen';
 import './anlagen';

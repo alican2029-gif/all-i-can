@@ -2,7 +2,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { cloudEnabled } from '../lib/db/env';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LuBoxes, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck } from 'react-icons/lu';
+import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL } from '../types';
 import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
@@ -35,6 +35,7 @@ const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNo
   { group: 'Problemlösung', area: 'analyse', to: '/analyse', label: '5W & Ishikawa', short: '5W', icon: <LuGitBranch /> },
   { group: 'Problemlösung', area: '8d', to: '/8d', label: '8D-Reports', short: '8D', icon: <LuFileText /> },
   { group: 'Problemlösung', area: 'capa', to: '/capa', label: 'Maßnahmen-Cockpit (CAPA)', short: 'CAPA', icon: <LuListChecks /> },
+  { group: 'Problemlösung', area: 'kosten', to: '/kosten', label: 'Fehlerkosten & Einsparungen', short: 'Kosten', icon: <LuEuro /> },
   { group: 'Vorbeugung', area: 'fmea', to: '/fmea', label: 'FMEA-Ordner', short: 'FMEA', icon: <LuTriangleAlert /> },
   { group: 'Projekte & Entwicklung', area: 'projekte', to: '/projekte', label: 'Projekte', short: 'Projekte', icon: <LuFolderKanban /> },
   { group: 'Managementsystem', area: 'struktur', to: '/struktur', label: 'Prozesslandkarte & Organigramm', short: 'Struktur', icon: <LuNetwork /> },

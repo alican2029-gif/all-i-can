@@ -14,7 +14,7 @@ import type { PkSlices } from './pkDb';
 import type { FmeaSlices } from './fmeaDb';
 import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
-import type { Dokument , Supplier, SupplierScorecard } from '../types';
+import type { CostType, Dokument, QualityCost, Supplier, SupplierScorecard } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -85,6 +85,19 @@ export interface LieferantenWriter {
 let lieferanten: LieferantenWriter | null = null;
 export const registerLieferantenWriter = (w: LieferantenWriter) => { lieferanten = w; };
 export const lieferantenCloud = (): LieferantenWriter | null => (lieferanten?.active() ? lieferanten : null);
+
+// ---------- Fehlerkosten & Einsparungen (AP 3f) ----------
+export interface KostenWriter {
+  active(): boolean;
+  /** Buchung anlegen – Betrag, Satz (Stunden), Bezeichnung, Lieferant, Name und Zeit vom Server */
+  addCost(c: QualityCost): Promise<QualityCost>;
+  /** Forderungsstatus, Notiz oder Storno */
+  patchCost(id: string, patch: Partial<Pick<QualityCost, 'claim' | 'note' | 'removed' | 'removedReason'>>): Promise<QualityCost>;
+  saveTypes(types: CostType[], text: string): Promise<void>;
+}
+let kosten: KostenWriter | null = null;
+export const registerKostenWriter = (w: KostenWriter) => { kosten = w; };
+export const kostenCloud = (): KostenWriter | null => (kosten?.active() ? kosten : null);
 
 let artikel: ArtikelWriter | null = null;
 export const registerArtikelWriter = (w: ArtikelWriter) => { artikel = w; };

@@ -23,6 +23,7 @@ import { VerwaltungPage, ProfilPage } from './modules/Verwaltung';
 import { AuswahllistenPage } from './modules/Auswahllisten';
 import { ArtikelstammPage } from './modules/Artikelstamm';
 import { LieferantenPage, ScorecardPrint } from './modules/Lieferanten';
+import { KostenPage } from './modules/Kosten';
 import { StartPage } from './modules/Start';
 import { DokumentePage, DokPrint } from './modules/Dokumente';
 import { PkCardPrint, WerkerKarten } from './modules/Pruefkarte';
@@ -143,6 +144,7 @@ function Routed() {
       {area === 'pruefmittel' && <AnlagenPage key={'p' + (param ?? '')} kind="pruefmittel" param={param} sub={parts[2]} />}
       {area === 'artikel' && <ArtikelstammPage param={param} />}
       {area === 'lieferanten' && <LieferantenPage param={param} />}
+      {area === 'kosten' && <KostenPage param={param} />}
       {area === 'auswahllisten' && <AuswahllistenPage param={param} />}
       {area === 'verwaltung' && <VerwaltungPage tab={param} />}
       {area === 'profil' && <ProfilPage />}

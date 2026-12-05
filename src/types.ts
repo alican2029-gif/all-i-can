@@ -127,6 +127,18 @@ export interface Analysis {
   shortClosed?: { by: string; at: string };
 }
 
+/** Kostenart je Firma (AP 3f): Grundlage fest; Satz in € je Stunde bzw. Stück (Stück: Vorschlag, je Buchung änderbar), Betrag: 1 */
+export type CostBasis = 'stunden' | 'stueck' | 'betrag';
+export interface CostType { code: string; label: string; basis: CostBasis; rate: number; active: boolean }
+export interface CostRules { types: CostType[] }
+export type CostClaim = '' | 'offen' | 'belastet' | 'erstattet' | 'abgelehnt';
+/** Kostenbuchung (AP 3f): Fehlerkosten an einer Meldung oder Einsparung pro Jahr an einer Maßnahme – fest, nur Forderung/Notiz/Storno änderbar */
+export interface QualityCost {
+  id: string; kind: 'fehler' | 'einsparung'; refType: 'defect' | 'measure'; refId: string;
+  costType: string; typeLabel: string; basis: CostBasis; qty: number; rate: number; amount: number; invest: number;
+  date: string; note: string; supplier: string; supplierId?: string; chargeable: boolean; claim: CostClaim;
+  removed: boolean; removedReason: string; by: string; createdAt: string;
+}
 export interface Measure {
   id: string;
   title: string;
@@ -335,6 +347,10 @@ export interface AppState {
   supplierRules?: SupplierRules;
   /** Freigegebene Jahres-Scorecards (AP 3c) */
   supplierScorecards?: SupplierScorecard[];
+  /** Kostenarten je Firma (AP 3f; fehlt = Startwerte aus src/lib/qualityCost.ts) */
+  costRules?: CostRules;
+  /** Fehlerkosten und Einsparungen (AP 3f) – nie gelöscht, nur storniert */
+  qualityCosts?: QualityCost[];
   deliveries: Delivery[];
   paretoSheets: ParetoSheet[];
   faultCatalog: FaultEntry[];

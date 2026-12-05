@@ -11,6 +11,7 @@ export const DATA_AREAS = {
   auswahllisten: { label: 'Auswahllisten', step: '1c' },
   artikel: { label: 'Artikelstamm', step: '1c' },
   lieferanten: { label: 'Lieferantenstamm', step: '3a' },
+  kosten: { label: 'Fehlerkosten & Einsparungen', step: '3f' },
   struktur: { label: 'Prozesslandkarte & Organigramm', step: '1d' },
   schulungen: { label: 'Schulungen & Qualifikationen', step: '1d' },
   anlagen: { label: 'Anlagen & Prüfmittel', step: '1d' },
@@ -40,8 +41,9 @@ export type DataArea = keyof typeof DATA_AREAS;
  *  pareto → fehler, massnahmen, fehlerbilder: Auswertung über Meldungen und Katalog, Maßnahmen im Bestand measures.
  *  audits → massnahmen, struktur: Maßnahmen der Feststellungen im Bestand measures, Prozess der Landkarte als echter Verweis.
  *  projekte → fmea: Verknüpfung mit FMEA-Projekt und FMEA-Dokumenten.
+ *  kosten → fehler, massnahmen: Buchungen zeigen auf Fehlermeldungen und Maßnahmen, die der Server prüft.
  *  dokumente → stammdaten: Nummernformat und Kürzel der Dokumentarten (org_settings.doc_kinds) rechnet der Server. */
-export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'], dokumente: ['stammdaten'] };
+export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'], dokumente: ['stammdaten'], kosten: ['fehler', 'massnahmen'] };
 export type Backend = 'local' | 'supabase';
 
 const parse = (v: string | undefined): Backend | null => (v === 'supabase' ? 'supabase' : v === 'local' ? 'local' : null);
