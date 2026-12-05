@@ -381,6 +381,8 @@ export interface AppState {
   assetEvents?: AssetEvent[];
   /** Bedienungsanleitungen, Wartungspläne, Zertifikate je Anlage */
   assetDocs?: AssetDoc[];
+  /** Videos an Anlagen/Prüfmitteln (AP 5k) – ungültig setzen statt löschen */
+  assetVideos?: AssetVideo[];
   assetsSeeded?: boolean;
   /** Schulungen & Qualifikationen (Kompetenzmatrix) */
   employees?: Employee[];
@@ -868,6 +870,8 @@ export interface GuideStep {
   photo: DokFile | null; photoW: number; photoH: number; marks: PkMark[];
   /** Werker muss den Schritt am Tablet antippen, bevor es weitergeht (nur Führung, kein Nachweis) */
   confirm: boolean;
+  /** Kurzer Clip zum Schritt (AP 5k) – ins Siegel kommt nur die Prüfsumme */
+  video?: VideoRef | null;
 }
 export interface Bildanleitung {
   /** Arbeitsplatz aus den Stammdaten der Prüfkarten (Werker-Ansicht) – Name als Snapshot */
@@ -1299,3 +1303,13 @@ export interface NotifySettings {
   /** Empfänger (Konten-IDs); leer = alle Personen ab „Bearbeiten & Freigeben“ mit Bereich Schichtübergabe */
   handoverTo: string[];
 }
+
+// ===== Videos (AP 5k) ============================================================================
+/** Kurzer Clip im Video-Speicher (Schlüssel „vid:<id>“; mit Supabase privater Bucket „videos“, Pfad <org>/<sha256>) */
+export interface VideoRef {
+  key: string; sha256: string; name: string; type: string; size: number;
+  /** Dauer in Sekunden (eine Nachkommastelle) */
+  durationS: number;
+  title: string;
+}
+export interface AssetVideo { id: string; assetId: string; title: string; video: VideoRef; at: string; by: string; active: boolean }

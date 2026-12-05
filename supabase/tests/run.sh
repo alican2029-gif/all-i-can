@@ -32,6 +32,7 @@ $P -f tests/C5g_abschluss_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "
 $P -f tests/C5h_werker_pin_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 5h: /"
 $P -f tests/C5i_uebergabe_werker_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 5i: /"
 $P -f tests/C5j_benachrichtigungen_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 5j: /"
+$P -f tests/C5k_videos_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 5k: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

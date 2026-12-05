@@ -7,6 +7,7 @@
 //              asset_record_check. Das Foto per update auf assets (RLS). Jede RPC schreibt ihren Historien-Eintrag in derselben Transaktion.
 // Nummer (AN-/PM-), Name der handelnden Person und den Audit-Eintrag (audit_log) setzt die Datenbank. Dateien bleiben bis 1j im
 // Browser des erfassenden Geräts; in der Datenbank stehen Pfad „local/<id>“, Name, Größe und SHA-256.
+import { rowToAssetVideo, type AssetVideoRow } from './videos';
 import type { AppState, Asset, AssetDoc, AssetEvent, AssetEventKind, DokFile } from '../../types';
 import { registerAnlagenWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
@@ -24,14 +25,15 @@ const AUDIT_LIMIT = 800;
 
 async function loadAnlagen(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [assets, events, docs, audit] = await Promise.all([
+  const [assets, events, docs, videos, audit] = await Promise.all([
     c.from('assets').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
     c.from('asset_events').select('*').eq('org_id', orgId).order('at', { ascending: false }),
     c.from('asset_documents').select('*').eq('org_id', orgId).order('at', { ascending: false }),
+    c.from('asset_videos').select('*').eq('org_id', orgId).order('at', { ascending: false }),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
       .eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'asset').order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
-  for (const r of [assets, events, docs, audit]) if (r.error) throw r.error;
+  for (const r of [assets, events, docs, videos, audit]) if (r.error) throw r.error;
   const assetList = ((assets.data ?? []) as AssetRow[]).map(rowToAsset);
   const assetEvents = ((events.data ?? []) as AssetEventRow[]).map(rowToEvent);
   const assetDocs = ((docs.data ?? []) as AssetDocumentRow[]).map(rowToDoc);
@@ -50,10 +52,10 @@ async function loadAnlagen(orgId: string): Promise<Partial<AppState>> {
     workplace: (id: string) => (getState().workplaces ?? []).find((w) => w.id === id)?.name ?? id,
   };
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map((r) => assetAuditEntry(r, look)).filter((e): e is NonNullable<typeof e> => !!e).reverse();
-  return { assets: assetList, assetEvents, assetDocs, serverAudit: { [AREA]: entries } };
+  return { assets: assetList, assetEvents, assetDocs, assetVideos: ((videos.data ?? []) as AssetVideoRow[]).map(rowToAssetVideo), serverAudit: { [AREA]: entries } };
 }
 
-registerAdapter({ area: AREA, slices: ['assets', 'assetEvents', 'assetDocs', 'serverAudit'], load: loadAnlagen });
+registerAdapter({ area: AREA, slices: ['assets', 'assetEvents', 'assetDocs', 'assetVideos', 'serverAudit'], load: loadAnlagen });
 
 // ---------- Schreiben ----------
 const org = (): string => {

@@ -22,6 +22,9 @@ import { refForText } from '../lib/articles';
 import { GUIDE_MAX, GUIDE_PICTOS, LEVEL_LABEL, PICTO_KEYS, PSA_KEYS, guideBlockers, guideHints, moveStep, newGuideStep, type GuideDraftStep, type PictoGroup } from '../lib/guideLogic';
 import { MARK_FARBE, MARK_TOOLS, MarkShapes, PSA_ICON, TYP_LABEL, usePhotoUrl } from './Pruefkarte';
 import { ArticlePicker } from '../components/ArticlePicker';
+import { VideoClip, VideoPick } from '../components/Video';
+import { actV } from '../lib/videoStore';
+import { videoHint } from '../lib/videoLogic';
 import { Btn, Card, Empty, Notice, SelectField, TextField, Toaster } from '../components/ui';
 
 // ---------- Piktogramme ----------
@@ -81,6 +84,7 @@ export function GuideStepView({ step, n, total, size = 'md' }: { step: GuideStep
         <h3 className={cx('min-w-0 flex-1 font-extrabold leading-tight', big ? 'text-3xl' : size === 'sm' ? 'text-base' : 'text-lg')} style={{ color: L.text }}>{step.title || <span className="text-slate-400">(ohne Titel)</span>}</h3>
         {step.pictos.length > 0 && <div className="flex shrink-0 gap-1.5">{step.pictos.map((p) => <PictoIcon key={p} p={p} size={big ? 64 : size === 'sm' ? 30 : 40} />)}</div>}
       </header>
+      {step.video && <VideoClip video={step.video} size={big ? 'lg' : size === 'sm' ? 'sm' : 'md'} />}
       {step.photo ? <GuidePhoto step={step} /> : <div className={cx('flex flex-1 items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-slate-400', big ? 'min-h-[220px]' : 'min-h-[110px]')}><LuBookImage className={big ? 'text-5xl' : 'text-3xl'} aria-hidden /></div>}
       {(step.hint || step.level !== 'info') && (
         <p className={cx('flex items-start gap-2 font-semibold', big ? 'text-xl' : 'text-sm')} style={{ color: L.text }}>
@@ -116,6 +120,7 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
   const [tool, setTool] = useState<PkMarkTyp>('pfeil');
   const [farbe, setFarbe] = useState<PkFarbe>('gelb');
   const [busy, setBusy] = useState<string | null>(null);
+  const [vbusy, setVbusy] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   if (!g) return <Empty>Diese Fassung hat keine Bildanleitung.</Empty>;
   const wps = activeWorkplaces(s);
@@ -210,6 +215,15 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
                           <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void pick(st.id, e.target.files?.[0]); e.target.value = ''; }} data-testid="guide-photo-input" />
                         </label>
                       ) : <div className="flex aspect-[4/3] items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-xs text-slate-400">kein Foto</div>}
+                      {st.video && <VideoClip video={st.video} size="sm" />}
+                      {st.video && videoHint(st.video.durationS) && <p className="text-[11px] text-amber-800">{videoHint(st.video.durationS)}</p>}
+                      {edit && (
+                        <div className="flex flex-wrap items-center gap-1.5" data-testid="guide-video">
+                          <VideoPick small busy={vbusy === st.id} label={st.video ? 'Anderes Video' : 'Video anhängen (kurz, ≤ 60 s)'}
+                            onPick={async (f) => { setVbusy(st.id); if (await actV.attachToStep(d.id, st.id, f)) toast('Video gespeichert – die Prüfsumme kommt bei der Freigabe ins Siegel.'); setVbusy(null); }} />
+                          {st.video && <Btn small variant="ghost" icon={<LuX />} onClick={() => actV.detachFromStep(d.id, st.id)}>Video entfernen</Btn>}
+                        </div>
+                      )}
                     </div>
                     <div className="space-y-2">
                       <div>

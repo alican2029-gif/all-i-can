@@ -62,7 +62,7 @@ export function revDiff(prev: DokRevision | undefined, cur: DokRevision): DiffIt
       const o = og.get(x.id);
       if (!o) out.push({ area: 'Bildanleitung', kind: 'neu', text: `Schritt ${i + 1}: ${x.title}` });
       else {
-        const what = [o.x.title !== x.title && 'Titel', o.x.hint !== x.hint && 'Hinweis', o.x.level !== x.level && 'Stufe', !same(o.x.pictos, x.pictos) && 'Piktogramme', (o.x.photo?.sha256 ?? '') !== (x.photo?.sha256 ?? '') && 'Foto', !same(o.x.marks, x.marks) && 'Markierungen', o.x.confirm !== x.confirm && 'Antippen'].filter(Boolean);
+        const what = [o.x.title !== x.title && 'Titel', o.x.hint !== x.hint && 'Hinweis', o.x.level !== x.level && 'Stufe', !same(o.x.pictos, x.pictos) && 'Piktogramme', (o.x.photo?.sha256 ?? '') !== (x.photo?.sha256 ?? '') && 'Foto', !same(o.x.marks, x.marks) && 'Markierungen', o.x.confirm !== x.confirm && 'Antippen', (o.x.video?.sha256 ?? '') !== (x.video?.sha256 ?? '') && 'Video'].filter(Boolean);
         if (what.length) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: `Schritt ${i + 1}: ${x.title} (${what.join(', ')})` });
         else if (o.i !== i) out.push({ area: 'Bildanleitung', kind: 'geaendert', text: `Schritt ${i + 1} (vorher ${o.i + 1}): ${x.title}` });
       }

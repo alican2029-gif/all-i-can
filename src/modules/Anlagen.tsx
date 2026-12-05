@@ -1,11 +1,13 @@
 // Asset- & Instandhaltungs-Manager. Zwei Werkzeuge auf gemeinsamem Register: „Anlagen“ (Maschinen, /anlagen – Instandhaltung)
 // und „Prüfmittel“ (/pruefmittel – Prüfmittelüberwachung ISO 9001 7.1.5 / IATF 7.1.5.1.1). Gleiche Daten, Nummernkreise und QR-Etiketten.
 // Mobile-first: Suche + QR-Scan oben, riesige Ampel auf der Detailseite, dicker roter „Defekt melden“-Knopf, 4 Reiter.
+import { VideoClip, VideoPick } from '../components/Video';
+import { actV, assetVideosOf } from '../lib/videoStore';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   LuArchive, LuCalendarClock, LuCamera, LuCheck, LuChevronRight, LuCircleCheck, LuCircleX, LuClipboardCheck, LuCopy, LuDownload, LuExternalLink, LuFactory,
   LuFileText, LuFiles, LuGauge, LuHammer, LuHistory, LuInfo, LuLock, LuMail, LuMapPin, LuPencil, LuPhone, LuPlus, LuQrCode, LuScanLine, LuSearch,
-  LuShoppingCart, LuSparkles, LuTriangleAlert, LuTruck, LuUpload, LuUser, LuWrench, LuX,
+  LuShoppingCart, LuSparkles, LuTriangleAlert, LuTruck, LuUpload, LuUser, LuVideo, LuWrench, LuX,
 } from 'react-icons/lu';
 import type { Asset, AssetAmpel, AssetContact, AssetDocKind, AssetEvent, AssetKind } from '../types';
 import { act, useStore } from '../lib/store';
@@ -450,6 +452,7 @@ function TabDokumente({ a }: { a: Asset }) {
           </div>
         </Card>
       )}
+      <AssetVideos a={a} />
       {old.length > 0 && (
         <details className="rounded-2xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-semibold text-slate-700">Archiv: ungültige Dokumente ({old.length})</summary>
           <ul className="mt-2 divide-y divide-slate-100">{old.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-3 py-2 text-sm"><span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">UNGÜLTIG</span><span className="min-w-0 flex-1 truncate">{d.title}</span><FileBtns f={d.file} /></li>)}</ul>
@@ -669,3 +672,41 @@ function AssetAiCard({ a }: { a: Asset }) {
   );
 }
 
+
+// ---------- Videos an der Anlage (AP 5k): kurze Clips, z. B. Rüsten, Reinigen, Störung beheben ----------
+function AssetVideos({ a }: { a: Asset }) {
+  const perm = usePerm();
+  const list = useStore((s) => assetVideosOf(s, a.id));
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const active = list.filter((v) => v.active);
+  const old = list.filter((v) => !v.active);
+  const add = async (f: File) => { setBusy(true); const ok = await actV.addToAsset(a.id, f, title); setBusy(false); if (ok) { setTitle(''); toast('Video hinzugefügt.', 'ok'); } };
+  return (
+    <Card title={`Videos (${active.length})`} icon={<LuVideo />}>
+      {active.length === 0 ? <p className="text-sm text-slate-600">Noch kein Video. Kurze Clips (bis ca. 60 s) zeigen am besten, wie gerüstet, gereinigt oder eine Störung behoben wird.</p> : (
+        <ul className="grid gap-3 md:grid-cols-2" data-testid="asset-videos">
+          {active.map((v) => (
+            <li key={v.id} className="space-y-1">
+              <VideoClip video={v.video} />
+              <div className="flex items-center gap-2 text-xs text-slate-600"><span className="min-w-0 flex-1 truncate">{fmtDate(v.at)} · {v.by}</span>
+                {perm.editDok && <Btn small variant="ghost" onClick={() => void actV.retireAssetVideo(v.id)} title="Als ungültig markieren (bleibt im Archiv)">Ungültig</Btn>}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {perm.editDok && a.active && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className={inp + ' max-w-xs'} placeholder="Titel (sonst Dateiname)" aria-label="Titel des Videos" data-testid="asset-video-title" />
+          <VideoPick busy={busy} onPick={(f) => void add(f)} label="Video aufnehmen oder hochladen" />
+          <span className="text-[11px] text-slate-500">MP4, WebM oder MOV · Richtwert 60 s · höchstens 50 MB · Prüfsumme (SHA-256) wird gespeichert</span>
+        </div>
+      )}
+      {old.length > 0 && (
+        <details className="mt-3"><summary className="cursor-pointer text-xs font-semibold text-slate-600">Archiv: ungültige Videos ({old.length})</summary>
+          <ul className="mt-2 grid gap-3 md:grid-cols-2">{old.map((v) => <li key={v.id}><VideoClip video={v.video} size="sm" /></li>)}</ul>
+        </details>
+      )}
+    </Card>
+  );
+}

@@ -2,6 +2,7 @@
 // Regeln wie in der Datenbank (dok_guide_error in supabase/migrations/*_bildanleitung.sql): höchstens 40 Schritte, Titel 3–60 Zeichen,
 // Hinweis höchstens 160 Zeichen, höchstens 3 Piktogramme je Schritt, Fotos nur mit SHA-256, Markierungen 0..1.
 // Freigabe-Sperren (guideBlockers) und Qualitäts-Hinweise gegen Textwüsten (guideHints) sind getrennt.
+import { videoRefError } from './videoLogic.ts';
 import type { Bildanleitung, GuideLevel, GuidePicto, GuideStep, PkPsa } from '../types.ts';
 
 export const GUIDE_MAX = { steps: 40, title: 60, hint: 160, pictos: 3, tools: 10, tool: 60 } as const;
@@ -44,6 +45,7 @@ export function guideError(g: Bildanleitung): string | null {
     if (s.photo && !/^[0-9a-f]{64}$/.test(s.photo.sha256)) return `${n}: Foto ohne Prüfsumme`;
     if (s.marks.some((m) => [m.x1, m.y1, m.x2, m.y2].some((v) => !(v >= 0 && v <= 1)))) return `${n}: Markierung außerhalb des Bilds`;
     if (s.marks.length && !s.photo) return `${n}: Markierungen ohne Foto`;
+    const ve = videoRefError(s.video); if (ve) return `${n}: ${ve}`;
   }
   return null;
 }
@@ -90,7 +92,7 @@ export function moveStep(steps: GuideStep[], id: string, dir: -1 | 1): GuideStep
  *  Der Server baut denselben Teil in dok_guide_part und vergleicht ihn bei der Freigabe mit dem eingereichten Stand. */
 export const guideHashPart = (g: Bildanleitung) => ({
   workplaceId: g.workplaceId, machine: g.machine, article: g.article, psa: g.psa, tools: g.tools, minutes: g.minutes,
-  steps: g.steps.map((s) => [s.id, s.title, s.hint, s.level, s.pictos, s.photo ? s.photo.sha256 : null, s.marks.map((m) => [m.typ, m.farbe, m.x1, m.y1, m.x2, m.y2]), s.confirm]),
+  steps: g.steps.map((s) => [s.id, s.title, s.hint, s.level, s.pictos, s.photo ? s.photo.sha256 : null, s.marks.map((m) => [m.typ, m.farbe, m.x1, m.y1, m.x2, m.y2]), s.confirm, ...(s.video ? [s.video.sha256] : [])]),
 });
 
 // ---------- Entwurf aus vorhandenem Text (AP 5d) – eingebaute Regeln, wenn keine KI angebunden ist ----------

@@ -53,6 +53,9 @@ export async function getFile(id: string): Promise<Blob | undefined> {
   if (b) void idbPut(id, b).catch(() => undefined);
   return b;
 }
+/** Zwischenspeicher dieses Geräts direkt (Videos, AP 5k: eigener Bucket über src/lib/videoStore.ts) */
+export const cachePut = idbPut;
+export const cacheGet = (id: string) => idbGet(id).catch(() => undefined);
 /** Nur der Zwischenspeicher dieses Geräts – am Server wird nie gelöscht */
 export const delFile = (id: string) => idbDel(id);
 
