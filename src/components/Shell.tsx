@@ -2,7 +2,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { cloudEnabled } from '../lib/db/env';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck } from 'react-icons/lu';
+import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuNotebookPen } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL } from '../types';
 import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
@@ -28,6 +28,7 @@ const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNo
   { group: 'Tagesgeschäft', area: 'fehler', to: '/fehler', label: 'Fehleraufnahme', short: 'Fehler', icon: <LuClipboardList /> },
   { group: 'Tagesgeschäft', area: 'sfm', to: '/sfm', label: 'Shopfloor-Meeting (OPL)', short: 'Shopfl.', icon: <LuUsers /> },
   { group: 'Tagesgeschäft', area: 'pruef', to: '/pruef', label: 'Prüf-Routing (WE)', short: 'Prüfen', icon: <LuPackageCheck /> },
+  { group: 'Tagesgeschäft', area: 'uebergabe', to: '/uebergabe', label: 'Schichtübergabe', short: 'Übergabe', icon: <LuNotebookPen /> },
   { group: 'Tagesgeschäft', area: 'karten', to: '/karten', label: 'Prüfkarten an der Maschine', short: 'Karten', icon: <LuMonitorSmartphone /> },
   { group: 'Tagesgeschäft', area: 'anlagen', to: '/anlagen', label: 'Anlagen', short: 'Anlagen', icon: <LuWrench /> },
   { group: 'Tagesgeschäft', area: 'pruefmittel', to: '/pruefmittel', label: 'Prüfmittel', short: 'Prüfm.', icon: <LuGauge /> },

@@ -35,6 +35,7 @@ export const TOOL_WORDS: Record<string, string> = {
   '8d': '8D Report Reklamation',
   capa: 'Maßnahmen Cockpit CAPA',
   kosten: 'Fehlerkosten Einsparungen Kosten Weiterbelastung',
+  uebergabe: 'Schichtübergabe Logbuch Rotes Buch Schicht Übergabe Übernahme Störung',
   fmea: 'FMEA RPZ Risikoanalyse',
   projekte: 'Projekte Lastenheft Pflichtenheft Gantt',
   struktur: 'Prozesslandkarte Organigramm Prozesse Rollen',

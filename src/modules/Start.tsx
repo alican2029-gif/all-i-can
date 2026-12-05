@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   LuArrowRight, LuChartColumn, LuFiles, LuCircleCheck, LuClipboardList, LuFileText, LuFolderKanban, LuGitBranch, LuHistory, LuLayoutDashboard,
-  LuListChecks, LuListTodo, LuPackageCheck, LuPlus, LuRuler, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUsers, LuWrench, LuGrid3X3, LuGraduationCap, LuNetwork, LuShieldAlert, LuClipboardCheck, LuCalendarClock, LuGauge } from 'react-icons/lu';
+  LuListChecks, LuListTodo, LuPackageCheck, LuPlus, LuRuler, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUsers, LuWrench, LuGrid3X3, LuGraduationCap, LuNetwork, LuShieldAlert, LuClipboardCheck, LuCalendarClock, LuGauge, LuNotebookPen } from 'react-icons/lu';
 import { measureState, useStore } from '../lib/store';
 import { canAccess, usePerm, type Area } from '../lib/perm';
 import { aiMode } from '../lib/aiBackend';
@@ -35,7 +35,7 @@ const TONE: Record<StageKey, { ring: string; dot: string; soft: string; text: st
 };
 
 const STAGES: { k: StageKey; verb: string; q: string; text: string; areas: Area[] }[] = [
-  { k: 'erkennen', verb: 'Erkennen', q: 'Was ist passiert?', text: 'Fehler, Abweichungen und Prüfergebnisse dort festhalten, wo sie entstehen – in der Halle, im Wareneingang, im Shopfloor-Meeting.', areas: ['fehler', 'pruef', 'mass', 'sfm', 'anlagen', 'pruefmittel'] },
+  { k: 'erkennen', verb: 'Erkennen', q: 'Was ist passiert?', text: 'Fehler, Abweichungen und Prüfergebnisse dort festhalten, wo sie entstehen – in der Halle, im Wareneingang, im Shopfloor-Meeting.', areas: ['fehler', 'pruef', 'mass', 'sfm', 'uebergabe', 'anlagen', 'pruefmittel'] },
   { k: 'verstehen', verb: 'Verstehen', q: 'Warum ist es passiert?', text: 'Mit 5-mal-Warum und dem Ishikawa-Diagramm die echte Ursache finden, statt nur das Symptom zu behandeln.', areas: ['analyse'] },
   { k: 'loesen', verb: 'Lösen', q: 'Wie beheben wir es dauerhaft?', text: 'Der 8D-Report führt das Team in 8 Schritten zur Lösung. Daten aus Meldung und Analyse sind schon eingetragen.', areas: ['8d'] },
   { k: 'umsetzen', verb: 'Umsetzen', q: 'Wer macht was bis wann?', text: 'Jede Maßnahme landet im Maßnahmen-Cockpit und bei der verantwortlichen Person – mit Frist und Warnung, wenn sie überfällig wird.', areas: ['capa', 'aufgaben'] },
@@ -45,6 +45,7 @@ const STAGES: { k: StageKey; verb: string; q: string; text: string; areas: Area[
 interface ModInfo { title: string; icon: ReactNode; what: string; when: string; count?: (s: AppState, me: string) => { n: number; label: string; alert?: boolean } }
 
 const MODS: Partial<Record<Area, ModInfo>> = {
+  uebergabe: { title: 'Schichtübergabe', icon: <LuNotebookPen />, what: 'Das digitale Rote Buch: Störungen, Qualität, Sicherheit und Material je Arbeitsplatz an die nächste Schicht – mit Foto, Ampel und Übernahme.', when: 'Am Schichtende und zu Schichtbeginn.', count: (s) => { const n = (s.handoverItems ?? []).filter((i) => i.open && !i.closedAt && !i.removed).length; return { n, label: 'offene Punkte', alert: n > 0 }; } },
   fehler: { title: 'Fehleraufnahme', icon: <LuClipboardList />, what: 'Fehler in einer Minute melden – mit Foto, Sofort-Sperre und Pflichtfeldern. Auch am Handy.', when: 'Ein Teil ist beschädigt, falsch oder wurde reklamiert.', count: (s) => ({ n: s.defects.filter((d) => d.status !== 'freigegeben').length, label: 'offen' }) },
   pruef: { title: 'Prüf-Routing', icon: <LuPackageCheck />, what: 'Sagt beim Wareneingang, wer was wo prüft, und bucht per Scan um.', when: 'Eine neue Lieferung ist angekommen.', count: (s) => ({ n: s.orders.filter(isOpen).length, label: 'in Prüfung' }) },
   mass: { title: 'Maßprotokoll & Normen', icon: <LuRuler />, what: 'Maße aus der Zeichnung übernehmen, Toleranz nach Norm nachschlagen, Messwerte mit i.O./n.i.O. bewerten.', when: 'Ein Erstmuster oder Prüfling wird vermessen.', count: (s) => ({ n: s.protocols.filter((p) => p.status !== 'freigegeben').length, label: 'offen' }) },

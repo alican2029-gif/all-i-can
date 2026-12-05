@@ -36,6 +36,8 @@ const findI = (id: string) => handoverItemsOf().find((x) => x.id === id);
 /** Bezeichnung des Arbeitsplatzes bzw. Shopfloor-Bereichs (nur aktive) */
 export function scopeLabel(scope: HandoverScope, refId: string, s: AppState = st()): string {
   if (scope === 'arbeitsplatz') return s.workplaces?.find((w) => w.id === refId && w.active)?.name ?? '';
+  // mit Supabase nur gespeicherte Bereiche (der Server kennt keine ungespeicherten Standardwerte)
+  if (uebergabeCloud() && !s.picklists?.sfmBereiche?.length) return '';
   return activeItems('sfmBereiche', s).find((i) => i.id === refId)?.label ?? '';
 }
 /** Schicht jetzt (Firmen-Zeitzone mit Supabase, sonst Ortszeit) */
