@@ -1,5 +1,5 @@
 // Aktionen der Dokumentenlenkung. Jede Änderung über commit() → LocalStorage + Audit-Trail.
-import { type Bildanleitung, type Dept, type DokFile, type GuideStep, type DokKind, type DokRevision, type DokStep, type Dokument, type PkMark, type PkMerkmal, type PkPruefmittel, type PkRecord, type ProcFlow, type Pruefkarte, type Workplace } from '../types';
+import { type Bildanleitung, type Dept, type DokFile, type GuideStep, type DokKind, type DokRevision, type DokStep, type DokRead, type Dokument, type PkMark, type PkMerkmal, type PkPruefmittel, type PkRecord, type ProcFlow, type Pruefkarte, type Workplace } from '../types';
 import { kindLabel, nrSeq } from './dokKinds';
 import { deptLabel } from './masterData';
 import { cloneFlow, emptyFlow } from './procLogic';
@@ -542,8 +542,10 @@ export const actD = {
     const d = find(id);
     const v = d && validRev(d);
     const who = me();
-    if (!d || !v || d.reads.some((r) => r.rev === v.rev && personKey(r.user) === personKey(who))) return false;
-    commit((s) => ({ ...s, dokumente: s.dokumente.map((x) => (x.id === id ? { ...x, reads: [...x.reads, { rev: v.rev, user: who, at: now() }] } : x)) }), log(d, `Gelesen und verstanden: Rev. ${v.rev}`));
+    const emp = getState().meEmployeeId;   // Tablet (AP 5h): Werker per PIN angemeldet
+    if (!d || !v || d.reads.some((r) => r.rev === v.rev && (emp ? r.employeeId === emp : personKey(r.user) === personKey(who)))) return false;
+    const read: DokRead = emp ? { rev: v.rev, user: who, at: now(), method: 'tablet', employeeId: emp, by: who } : { rev: v.rev, user: who, at: now() };
+    commit((s) => ({ ...s, dokumente: s.dokumente.map((x) => (x.id === id ? { ...x, reads: [...x.reads, read] } : x)) }), log(d, `Gelesen und verstanden${emp ? ' am Tablet' : ''}: Rev. ${v.rev}`));
     const w = dokumenteCloud();
     if (w) background(w.confirmRead(id));
     return true;

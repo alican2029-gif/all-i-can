@@ -11,6 +11,7 @@ import { dbMessage, sb } from './client';
 import { appUrl, cloudEnabled } from './env';
 import { orgMeta, securityToRow } from './konto';
 import { setOrgTimeZone } from '../orgTime';
+import { initDevice, resetDevice, workerLogout, workerState } from './worker';
 // Bereiche ab AP 1c: registrieren sich beim Import (Adapter + Schreibwege), aktiv je nach Schalter in backends.ts
 import './stammdaten';
 import './auswahllisten';
@@ -147,9 +148,11 @@ export async function selectOrg(orgId: string, fresh = true) {
   if (!u) { set({ phase: 'noOrg', notice: 'Dein Konto ist in dieser Firma nicht aktiv.' }); return; }
   try { localStorage.setItem(LAST_ORG, orgId); } catch { /* privat */ }
   setCloudSession(u);
+  // Tablet (AP 5h): Gerät, Regeln und laufende Werker-Sitzung laden; ohne Werker nur lesen
+  if (u.kind === 'device') await initDevice(orgId, u.id).catch(() => undefined); else resetDevice();
   clearConnection();
   set({ phase: 'ready' });
-  if (fresh) await event('login', `Anmeldung: ${displayName(u)} – ${LEVEL_LABEL[u.level]}`).catch(() => undefined);
+  if (fresh) await event('login', u.kind === 'device' ? `Anmeldung: Tablet ${u.lastName}` : `Anmeldung: ${displayName(u)} – ${LEVEL_LABEL[u.level]}`).catch(() => undefined);
 }
 
 // ---------- Anmelden, Abmelden, Passwort ----------
@@ -170,12 +173,32 @@ export async function signIn(email: string, password: string): Promise<string | 
 }
 
 export async function signOut(reason = 'Abmeldung') {
+  if (workerState().device) {
+    // Tablet: „Abmelden“ meldet den Werker ab; das Gerätekonto bleibt angemeldet (Entkoppeln nur über „Tablet entkoppeln“)
+    if (reason !== 'Tablet entkoppelt') { await workerLogout(/Inaktivität/.test(reason) ? 'inaktiv' : 'abgemeldet'); return; }
+    resetDevice();
+  }
   const u = me();
   if (u) await event('logout', `${reason}: ${displayName(u)}`).catch(() => undefined);
   await sb().auth.signOut().catch(() => undefined);
   setActiveOrg(null);
   setOrgTimeZone(null);
   set({ phase: 'signedOut', orgId: null, userId: null, orgs: [], notice: reason === 'Abmeldung' ? '' : reason });
+}
+
+/** Tablet koppeln (AP 5h): Code aus „Verwaltung → Tablets & PIN“ einlösen; der Server liefert die Sitzung des Gerätekontos */
+export async function pairDevice(code: string): Promise<string | null> {
+  let res: Response;
+  try { res = await fetch('/api/devices/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }); } catch (e) { return dbMessage(e); }
+  const j = (await res.json().catch(() => ({}))) as { error?: string; access_token?: string; refresh_token?: string };
+  if (!res.ok || !j.access_token || !j.refresh_token) return j.error || `Fehler ${res.status}`;
+  await sb().auth.signOut({ scope: 'local' }).catch(() => undefined);
+  const { data, error } = await sb().auth.setSession({ access_token: j.access_token, refresh_token: j.refresh_token });
+  if (error || !data.session) return 'Sitzung des Tablets konnte nicht gestartet werden.';
+  history.replaceState(null, '', window.location.pathname + window.location.search + '#/');
+  try { localStorage.removeItem(LAST_ORG); } catch { /* privat */ }
+  try { await afterSignIn(data.session.user.id, data.session.user.email ?? '', true); } catch (e) { return dbMessage(e); }
+  return null;
 }
 
 /** „Passwort vergessen?“ – Antwort immer gleich, damit niemand prüfen kann, welche E-Mails ein Konto haben */

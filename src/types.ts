@@ -409,6 +409,8 @@ export interface AppState {
   /** Stufe und Bereichs-Einschränkung der angemeldeten Person (wird beim Login gesetzt) */
   userLevel?: AccessLevel;
   allowedAreas?: string[] | null;
+  /** Tablet (AP 5h): Mitarbeiter-ID des per PIN angemeldeten Werkers (Lesebestätigung, „Meine“-Ansichten) */
+  meEmployeeId?: string;
   /** Test-Anmeldung: wessen persönliche OPL („Meine Aufgaben“) angezeigt wird – später aus dem Login */
   me?: string;
   /** Digitale Schichtübergabe / Logbuch (AP 5e) – nie gelöscht; Punkte nur entfernt (markiert) oder geschlossen */
@@ -790,9 +792,15 @@ export interface User {
   createdAt: string; createdBy: string; lastLogin: string | null; failed: number; lockedUntil: string | null; color: string;
   /** Kürzel (bis 4 Zeichen); leer = Anfangsbuchstaben von Vor- und Nachname */
   short?: string;
+  /** Art des Kontos (AP 5h): Person oder Tablet (Gerätekonto, Werker melden sich daran mit Personalnummer + PIN an) */
+  kind?: 'person' | 'device';
 }
 export interface Company { name: string; site: string; address: string; claim: string }
-export interface SecurityPolicy { minPw: number; sessionMin: number; maxFailed: number; lockMin: number; requireMixed: boolean }
+export interface SecurityPolicy {
+  minPw: number; sessionMin: number; maxFailed: number; lockMin: number; requireMixed: boolean;
+  /** PIN-Login am Tablet (AP 5h, nur mit Supabase): PIN-Länge 4–8, Sperre nach Fehlversuchen, Sperrdauer, Werker-Inaktivität, Höchstdauer */
+  pinLen?: number; pinMaxFailed?: number; pinLockMin?: number; workerIdleMin?: number; workerMaxH?: number;
+}
 
 // ---------- Dokumentenlenkung (ISO 9001, Kapitel 7.5 – dokumentierte Information) ----------
 export type DokKind = 'QH' | 'VA' | 'AA' | 'PA' | 'FB' | 'EXT';
@@ -828,7 +836,8 @@ export interface DokRevision {
   hash: string;
 }
 /** Lesebestätigung einer Fassung: selbst bestätigt (Benutzerkonto) oder – AP 5b – unterwiesen (Mitarbeiter/in ohne Konto, bestätigt durch `by`) */
-export interface DokRead { rev: number; user: string; at: string; method?: 'selbst' | 'unterwiesen'; employeeId?: string; by?: string; note?: string }
+/** method 'tablet' (AP 5h): Werker hat am Tablet nach PIN-Anmeldung selbst bestätigt (employeeId gesetzt, by = „Werker · Tablet …“) */
+export interface DokRead { rev: number; user: string; at: string; method?: 'selbst' | 'unterwiesen' | 'tablet'; employeeId?: string; by?: string; note?: string }
 export interface Dokument {
   id: string; nr: string; kind: DokKind; title: string;
   /** 'prozess' = im Prozess- & SOP-Generator modelliert (Flussdiagramm, RACI, Dokument aus einer Quelle), 'text' = in der App geschrieben, 'datei' = hochgeladene Datei (Auschecken → bearbeiten → neue Revision hochladen), 'pruefkarte' = Werker-Prüfkarte (Foto mit Markierung, Soll/Toleranz, Prüfmittel, Intervall, PSA, Reaktion) */

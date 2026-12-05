@@ -128,7 +128,7 @@ export function readerRows(s: AppState, d: Dokument): ReaderRow[] {
   });
   return rows.sort((a, b) => a.team.localeCompare(b.team, 'de') || a.name.localeCompare(b.name, 'de'));
 }
-export const hasRead = (d: Dokument, rev: number, name: string) => d.reads.some((r) => r.rev === rev && !r.employeeId && personKey(r.user) === personKey(name));
+export const hasRead = (d: Dokument, rev: number, name: string) => d.reads.some((r) => r.rev === rev && (!r.employeeId || r.method === 'tablet') && personKey(r.user) === personKey(name));
 export function readStats(s: AppState, d: Dokument) {
   const rows = readerRows(s, d);
   const done = rows.filter((r) => r.read);
@@ -138,8 +138,13 @@ export function readStats(s: AppState, d: Dokument) {
 export function mustRead(s: AppState, d: Dokument, name: string): boolean {
   const v = validRev(d);
   if (!v) return false;
+  // Tablet (AP 5h): angemeldeter Werker = Mitarbeiter/in; Bestätigung über die Mitarbeiter-ID
+  if (s.meEmployeeId) {
+    const e = (s.employees ?? []).find((x) => x.id === s.meEmployeeId);
+    return !!e && employeeInAudience(d, e, s) && !d.reads.some((r) => r.rev === v.rev && r.employeeId === e.id);
+  }
   const u = (s.users ?? []).find((x) => x.active && personKey(displayName(x)) === personKey(name));
-  if (!u || u.level === 'lesen' || !inAudience(s, d, u)) return false;
+  if (!u || u.kind === 'device' || u.level === 'lesen' || !inAudience(s, d, u)) return false;
   return !readOf(d, v.rev, name, employeeOfUser(s, u)?.id ?? null);
 }
 /** Mitarbeitende, die für die gültige Fassung noch unterwiesen werden können (aktiv, Zielgruppe, ohne Bestätigung) */

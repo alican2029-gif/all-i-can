@@ -21,7 +21,7 @@ export interface PersonOption {
 }
 
 const nr = (x: string | undefined | null) => (x ?? '').trim();
-const suggest = (u: User) => u.active && u.level !== 'lesen';
+const suggest = (u: User) => u.active && u.level !== 'lesen' && u.kind !== 'device';
 
 /** Alle wählbaren Personen, alphabetisch (Benutzer außer „Nur lesen“ + aktive Mitarbeitende, zusammengeführt) */
 export function personOptions(s: PS): PersonOption[] {

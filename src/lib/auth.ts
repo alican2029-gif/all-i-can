@@ -46,7 +46,10 @@ function writeSession(s: Session | null) {
     if (s) (s.remember ? localStorage : sessionStorage).setItem(SKEY, JSON.stringify(s));
   } catch { /* privat-Modus */ }
 }
-export const currentUser = (): User | null => (session ? getState().users?.find((u) => u.id === session!.uid && u.active) ?? null : null);
+/** Tablet (AP 5h): angemeldeter Werker bzw. „Tablet …“ statt des Gerätekontos aus dem Speicher */
+let override: User | null = null;
+export const setUserOverride = (u: User | null) => { override = u; };
+export const currentUser = (): User | null => (session ? (override && override.id === session.uid ? override : getState().users?.find((u) => u.id === session!.uid && u.active) ?? null) : null);
 export const currentName = () => { const u = currentUser(); return u ? displayName(u) : null; };
 registerUserName(currentName);
 export function useSession() {
@@ -108,6 +111,9 @@ export function login(id: string, pw: string, remember: boolean): { ok: boolean;
 let cloudLogout: ((reason: string) => Promise<void>) | null = null;
 /** cloudAuth meldet sich an: Abmelden läuft dann über Supabase (Protokoll serverseitig) */
 export const registerCloudLogout = (f: (reason: string) => Promise<void>) => { cloudLogout = f; };
+/** Tablet (AP 5h): Abmelden betrifft nur den Werker – das Gerätekonto bleibt angemeldet */
+let keepSession: () => boolean = () => false;
+export const registerKeepSession = (f: () => boolean) => { keepSession = f; };
 /** Angemeldete Person aus Supabase übernehmen (Konto liegt bereits in getState().users) bzw. Sitzung beenden */
 export function setCloudSession(u: User | null) {
   if (u) {
@@ -123,6 +129,7 @@ export function setCloudSession(u: User | null) {
 
 export function logout(reason = 'Abmeldung') {
   const u = currentUser();
+  if (cloudLogout && keepSession()) { if (session) session = { ...session, last: Date.now() }; void cloudLogout(reason); return; }
   if (cloudLogout) { void cloudLogout(reason); session = null; commit((s) => ({ ...s, userLevel: undefined, allowedAreas: null, role: 'leser' })); emit(); return; }
   if (u) commit((s) => s, { entityType: 'system', entityId: u.id, ref: 'Anmeldung', text: `${reason}: ${displayName(u)}` });
   session = null; writeSession(null);

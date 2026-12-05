@@ -16,6 +16,7 @@ import { changeEmail, changePassword, cloudState, inviteMember, myLogins, saveCo
 import { backendOverview } from '../lib/db/adapter';
 import { setSpeechConsent, speechConsent } from '../lib/legal';
 import { LevelBadge } from './Verwaltung';
+import { PIN_LIMITS, PIN_RULES_DEFAULT, type PinRules } from '../lib/pinLogic';
 
 const LEVELS: AccessLevel[] = ['host', 'admin', 'freigabe', 'bearbeiten', 'begrenzt', 'lesen'];
 const COLORS = ['#0e7490', '#7c3aed', '#c2410c', '#15803d', '#be185d', '#1d4ed8', '#a16207', '#0f766e'];
@@ -25,7 +26,7 @@ const SHORT_RE = /^[A-ZÄÖÜ0-9]{0,4}$/;
 
 // =====================================================================================================
 export function CloudUsers() {
-  const users = useStore((s) => s.users);
+  const users = useStore((s) => s.users).filter((u) => u.kind !== 'device');   // Tablets: Verwaltung → Tablets & PIN
   const me = useCurrentUser()!;
   const [q, setQ] = useState('');
   const [lvl, setLvl] = useState<AccessLevel | ''>('');
@@ -185,6 +186,14 @@ export function CloudSecurityTab() {
           <label className="flex items-end gap-2 pb-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.requireMixed} disabled={!perm.isHost} onChange={(e) => setF({ ...f, requireMixed: e.target.checked })} /> Groß-/Kleinbuchstaben und Ziffer verlangen</label>
           <TextField label="Automatische Abmeldung nach Inaktivität (Minuten, 5–720)" type="number" value={String(f.sessionMin)} disabled={!perm.isHost} onChange={(v) => setF({ ...f, sessionMin: n(v, 5, 720) })} />
         </div>
+        <h3 className="mt-4 text-sm font-bold text-slate-800">PIN-Anmeldung am Tablet (Werker)</h3>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="sec-pin">
+          {(Object.keys(PIN_LIMITS) as (keyof PinRules)[]).map((k) => (
+            <TextField key={k} label={`${PIN_LIMITS[k][2]} (${PIN_LIMITS[k][0]}–${PIN_LIMITS[k][1]})`} type="number" value={String(f[k] ?? PIN_RULES_DEFAULT[k])} disabled={!perm.isHost}
+              onChange={(v) => setF({ ...f, [k]: n(v, PIN_LIMITS[k][0], PIN_LIMITS[k][1]) })} />
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-slate-500">Eine neue PIN-Länge gilt für neue PINs; bestehende PINs bleiben gültig.</p>
         <Btn className="mt-3" icon={<LuCheck />} disabled={!perm.isHost || busy} onClick={async () => { setBusy(true); try { await saveSecurity(f); toast('Richtlinie gespeichert.'); } catch { /* Hinweis */ } setBusy(false); }}>Speichern</Btn>
         <div className="mt-3"><Notice kind="info">Anmeldung über Supabase Auth (EU/Frankfurt). Sperren nach Fehlversuchen übernimmt der Anmeldedienst; jeder Fehlversuch steht im Audit-Trail. Die Passwortregel gilt beim nächsten Festlegen oder Ändern eines Passworts.</Notice></div>
       </Card>

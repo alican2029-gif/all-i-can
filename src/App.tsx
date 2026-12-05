@@ -43,6 +43,7 @@ import { cloudEnabled } from './lib/db/env';
 import { startCloud, useCloud } from './lib/db/cloudAuth';
 import { ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage, SetPasswordPage } from './modules/CloudLogin';
 import { BetreiberPage } from './modules/Betreiber';
+import { PairPage, WerkerBar } from './modules/WerkerLogin';
 
 export default function App() {
   const hasUsers = useStore((s) => (s.users?.length ?? 0) > 0);
@@ -73,6 +74,8 @@ function CloudApp() {
   const { parts } = useRoute();
   useEffect(() => { void startCloud(); }, []);
   if (cs.phase === 'init') return <CloudLoading />;
+  // Tablet koppeln (AP 5h): auch aus einer bestehenden Anmeldung heraus (Gerät wird dann zum Tablet)
+  if (parts[0] === 'geraet' && (parts[1] ?? '').startsWith('koppeln')) return <PairPage />;
   if (cs.phase === 'signedOut') return <CloudLoginPage />;
   if (cs.phase === 'setPassword') return <SetPasswordPage />;
   if (parts[0] === 'betreiber') return <BetreiberPage />;
@@ -80,7 +83,7 @@ function CloudApp() {
   if (cs.phase === 'noOrg') return <NoOrgPage />;
   const user = session ? currentUser() : null;
   if (!user) return <CloudLoading />;
-  return <Routed />;
+  return <><Routed /><WerkerBar /></>;
 }
 
 function Routed() {

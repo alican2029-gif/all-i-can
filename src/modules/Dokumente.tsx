@@ -884,7 +884,7 @@ function ReadCard({ d, r, me }: { d: Dokument; r: DokRevision; me: string }) {
                   <td className={cx(TD, 'font-semibold text-slate-800')}>{x.name.split(' (')[0]} {x.kind === 'mitarbeiter' && <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-600" title="Mitarbeiter/in ohne Benutzerkonto">ohne Konto</span>}</td>
                   <td className={cx(TD, 'text-slate-600')}>{x.team || '–'}</td>
                   <td className={TD}>{x.read ? (
-                    <span className="text-slate-700"><LuCheck className="mr-1 inline text-emerald-700" aria-hidden />{fmtDate(x.read.at)} · {x.read.method === 'unterwiesen' ? <>unterwiesen durch {x.read.by}{x.read.note ? ` – „${x.read.note}“` : ''}</> : 'selbst gelesen'}</span>
+                    <span className="text-slate-700"><LuCheck className="mr-1 inline text-emerald-700" aria-hidden />{fmtDate(x.read.at)} · {x.read.method === 'unterwiesen' ? <>unterwiesen durch {x.read.by}{x.read.note ? ` – „${x.read.note}“` : ''}</> : x.read.method === 'tablet' ? 'selbst am Tablet bestätigt' : 'selbst gelesen'}</span>
                   ) : <Chip tone={daysOver(r) > 0 ? 'red' : 'amber'}>{daysOver(r) > 0 ? 'überfällig' : 'offen'}</Chip>}</td>
                 </tr>
               ))}
@@ -938,7 +938,7 @@ function ReadStatus({ q, kind }: { q: string; kind: string }) {
     const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
     const lines = [['Dok.-Nr.', 'Titel', 'Rev.', 'Gültig ab', 'Frist', 'Person', 'Team / Abteilung', 'Konto', 'Status', 'Bestätigt am', 'Art', 'Bestätigt durch', 'Notiz'].map(esc).join(';')];
     list.forEach((x) => rowsOf(x).forEach((r) => lines.push([x.d.nr, x.d.title, String(x.v.rev), x.v.validFrom ?? '', readDue(x.v), r.name.split(' (')[0], r.team, r.kind === 'konto' ? 'ja' : 'nein',
-      r.read ? 'bestätigt' : daysOver(x.v) > 0 ? 'überfällig' : 'offen', r.read ? fmtDate(r.read.at) : '', r.read ? (r.read.method === 'unterwiesen' ? 'unterwiesen' : 'selbst gelesen') : '', r.read?.by ?? '', r.read?.note ?? ''].map(esc).join(';'))));
+      r.read ? 'bestätigt' : daysOver(x.v) > 0 ? 'überfällig' : 'offen', r.read ? fmtDate(r.read.at) : '', r.read ? (r.read.method === 'unterwiesen' ? 'unterwiesen' : r.read.method === 'tablet' ? 'selbst am Tablet' : 'selbst gelesen') : '', r.read?.by ?? '', r.read?.note ?? ''].map(esc).join(';'))));
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `Lesestatus_${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   };

@@ -20,6 +20,7 @@ import {
 } from '../lib/skillLogic';
 import { actS, emptyEmployee, emptySkill, employeeBlockers, skillBlockers, type EmployeeDraft, type SkillDraft } from '../lib/skillStore';
 import { buildIcs, downloadIcs, localToUtc } from '../lib/ics';
+import { PinCard } from './Geraete';
 import { ToolFrame } from '../components/ToolFrame';
 import { AuditCompact } from '../components/AuditTrail';
 import { Drawer } from '../components/Drawer';
@@ -234,6 +235,7 @@ function Akte({ e, s, onClose }: { e: Employee; s: AppState; onClose: () => void
         {perm.editDok && e.active && <div className="mt-3 flex flex-wrap gap-2"><Btn small variant="soft" icon={<LuPencil />} onClick={() => setEdit(true)} data-testid="sk-emp-edit">Stammdaten</Btn><Btn small variant="ghost" onClick={() => setLeave(true)}>Austritt</Btn></div>}
       </header>
       <div className="space-y-6 px-6 py-5">
+        <PinCard e={e} />
         {/* 90-Tage-Onboarding */}
         {onb.total > 0 && (onb.active || onb.day <= 180) && (
           <section aria-label="90-Tage-Onboarding" data-testid="sk-onb">

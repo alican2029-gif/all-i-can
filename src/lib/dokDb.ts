@@ -25,11 +25,12 @@ export interface RevisionRow extends Actor {
 export interface ReadRow {
   id: string; org_id: string; document_id: string; rev: number; user_id: string | null; user_name: string; at: string;
   /** AP 5b: Unterweisung für Mitarbeitende ohne Konto */
-  employee_id?: string | null; method?: 'selbst' | 'unterwiesen'; confirmed_by?: string; note?: string;
+  employee_id?: string | null; method?: 'selbst' | 'unterwiesen' | 'tablet'; confirmed_by?: string; note?: string;
 }
 const readFromRow = (x: ReadRow): DokRead => ({
   rev: x.rev, user: x.user_name, at: x.at,
   ...(x.method === 'unterwiesen' && x.employee_id ? { method: 'unterwiesen' as const, employeeId: x.employee_id, by: x.confirmed_by ?? '', ...(x.note ? { note: x.note } : {}) } : {}),
+  ...(x.method === 'tablet' && x.employee_id ? { method: 'tablet' as const, employeeId: x.employee_id, by: x.confirmed_by ?? '' } : {}),
 });
 
 // ---------- Zeile → App ----------
