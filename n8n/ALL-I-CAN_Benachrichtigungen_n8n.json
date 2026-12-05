@@ -1,0 +1,212 @@
+{
+  "name": "ALL I CAN – Benachrichtigungen (Mail über eigenen SMTP)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "ALL I CAN – Benachrichtigungen (AP 5j)\n\nAlle 15 min: App-Route /api/notify {action:'run'} legt fällige Erinnerungen an (z. B. Schichtübergabe nicht übernommen) und liefert offene Mails. n8n verschickt sie über euren eigenen SMTP-Server und meldet das Ergebnis mit {action:'mark'} zurück.\n\nEinrichten:\n1. Variable ALLICAN_URL = Adresse der App (ohne / am Ende)\n2. Zugang 'Header Auth': Name Authorization, Wert 'Bearer <CRON_SECRET aus .env.local>'\n3. Zugang 'SMTP' (eigener Server) und Absender im Knoten 'Mail senden'\n4. Ablauf aktivieren.\nKeine weiteren Cloud-Dienste.",
+        "height": 380,
+        "width": 420
+      },
+      "name": "Notiz",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -420
+      ],
+      "id": "a5j00000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "name": "Alle 15 Minuten",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a5j00000-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.ALLICAN_URL }}/api/notify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"action\": \"run\", \"limit\": 100 }",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "name": "Fällige holen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "a5j00000-0000-4000-8000-000000000003",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "ALL I CAN Benachrichtigungen"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "mails",
+        "options": {}
+      },
+      "name": "Je Mail",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "id": "a5j00000-0000-4000-8000-000000000004",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "fromEmail": "ALL I CAN <qm@eure-firma.at>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "name": "Mail senden",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        0
+      ],
+      "id": "a5j00000-0000-4000-8000-000000000005",
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "Eigener SMTP"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ergebnis je Mail: ok, wenn der SMTP-Knoten keinen Fehler geliefert hat\nconst src = $('Je Mail').all();\nconst results = $input.all().map((it, i) => ({ id: src[i].json.id, ok: !it.json.error, error: it.json.error ? String(it.json.error.message ?? it.json.error).slice(0, 300) : '' }));\nreturn [{ json: { action: 'mark', results } }];"
+      },
+      "name": "Ergebnis sammeln",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "id": "a5j00000-0000-4000-8000-000000000006"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.ALLICAN_URL }}/api/notify",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "name": "Zurückmelden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "id": "a5j00000-0000-4000-8000-000000000007",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "ALL I CAN Benachrichtigungen"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Alle 15 Minuten": {
+      "main": [
+        [
+          {
+            "node": "Fällige holen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fällige holen": {
+      "main": [
+        [
+          {
+            "node": "Je Mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Je Mail": {
+      "main": [
+        [
+          {
+            "node": "Mail senden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mail senden": {
+      "main": [
+        [
+          {
+            "node": "Ergebnis sammeln",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ergebnis sammeln": {
+      "main": [
+        [
+          {
+            "node": "Zurückmelden",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

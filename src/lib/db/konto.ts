@@ -6,6 +6,7 @@ import { setOrgTimeZone } from '../orgTime';
 import { registerAdapter } from './adapter';
 import { sb } from './client';
 import { PIN_RULES_DEFAULT } from '../pinLogic';
+import { notifyOf } from '../notifyLogic';
 
 export interface MembershipRow {
   id: string; org_id: string; user_id: string; level: AccessLevel; areas: string[] | null; personnel_no: string; employee_id: string | null;
@@ -15,7 +16,7 @@ export interface MembershipRow {
 export interface MemberViewRow extends MembershipRow { email: string | null; last_sign_in_at: string | null }
 export interface OrgSettingsRow {
   org_id: string; erp_name: string; industry: 'metall' | 'kunststoff' | 'lebensmittel' | null; timezone: string; company_address: string; claim: string;
-  security: { minPw: number; sessionMin: number; requireMixed: boolean; pinLen?: number; pinMaxFailed?: number; pinLockMin?: number; workerIdleMin?: number; workerMaxH?: number }; setup_at: string | null; demo_data: boolean; updated_at: string; updated_by: string;   // updated_by setzt die Datenbank
+  security: { minPw: number; sessionMin: number; requireMixed: boolean; pinLen?: number; pinMaxFailed?: number; pinLockMin?: number; workerIdleMin?: number; workerMaxH?: number }; notify?: { handoverRemindMin: number; mail: boolean; handoverTo: string[] }; setup_at: string | null; demo_data: boolean; updated_at: string; updated_by: string;   // updated_by setzt die Datenbank
 }
 export interface OrgMeta { orgId: string; slug: string; timezone: string; industry: OrgSettingsRow['industry']; demoData: boolean; setupAt: string | null; siteId: string | null }
 
@@ -64,7 +65,7 @@ async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   meta = { orgId, slug: o.slug, timezone: s?.timezone ?? 'Europe/Vienna', industry: s?.industry ?? null, demoData: !!s?.demo_data, setupAt: s?.setup_at ?? null, siteId: st?.id ?? null };
   setOrgTimeZone(meta.timezone);   // Tag/Schicht einer Meldung in der Zeitzone der Firma (wie fsk_counts in der Datenbank)
   const company: Company = { name: o.name, site: st?.name ?? '', address: s?.company_address || st?.address || '', claim: s?.claim ?? DEFAULT_CLAIM };
-  return { users, company, security: securityFromRow(s) };
+  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify) };
 }
 
-registerAdapter({ area: 'konto', slices: ['users', 'company', 'security'], load: loadKonto });
+registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify'], load: loadKonto });

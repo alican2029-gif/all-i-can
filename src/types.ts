@@ -416,6 +416,10 @@ export interface AppState {
   /** Digitale Schichtübergabe / Logbuch (AP 5e) – nie gelöscht; Punkte nur entfernt (markiert) oder geschlossen */
   shiftHandovers?: ShiftHandover[];
   handoverItems?: HandoverItem[];
+  /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */
+  notifications?: AppNotification[];
+  /** Benachrichtigungs-Einstellungen der Firma (org_settings.notify) */
+  notify?: NotifySettings;
 }
 
 // ===== Audits ====================================================================================
@@ -1264,4 +1268,34 @@ export interface HandoverItem {
   closedAt?: string; closedBy?: string; closeNote?: string;
   removed: boolean;
   by: string; createdAt: string;
+}
+
+// ===== Benachrichtigungen (AP 5j) ================================================================
+/** Anlass: Übergabe nicht übernommen (5j); Termin/Unterweisung folgen in Phase B */
+export type NotificationKind = 'uebergabe_offen' | 'termin' | 'unterweisung' | 'info';
+export type MailStatus = 'aus' | 'offen' | 'gesendet' | 'fehler' | 'entfallen';
+export interface AppNotification {
+  id: string;
+  kind: NotificationKind;
+  /** Empfänger (Konto) – lokal die angemeldete Person */
+  userId: string;
+  title: string; body: string;
+  /** Sprungziel in der App, z. B. /uebergabe/a/<Arbeitsplatz> */
+  link: string;
+  refType: string; refId: string;
+  /** ein Anlass je Empfänger nur einmal */
+  dedupeKey: string;
+  createdAt: string;
+  readAt?: string;
+  /** Anlass erledigt (z. B. Übergabe übernommen) */
+  resolvedAt?: string;
+  mailStatus: MailStatus;
+}
+export interface NotifySettings {
+  /** Erinnerung, wenn eine Übergabe so lange nicht übernommen wurde (15–720 min, Standard 120) */
+  handoverRemindMin: number;
+  /** zusätzlich per Mail über n8n (eigener SMTP) */
+  mail: boolean;
+  /** Empfänger (Konten-IDs); leer = alle Personen ab „Bearbeiten & Freigeben“ mit Bereich Schichtübergabe */
+  handoverTo: string[];
 }

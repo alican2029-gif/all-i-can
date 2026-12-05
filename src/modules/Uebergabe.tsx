@@ -3,6 +3,7 @@
 // Übernahme der Vorschicht (andere Person; allein nur mit Begründung), offene Punkte früherer Schichten schließen, Punkte der eigenen
 // Schicht mit Foto und Verweis, Ampel + Zusammenfassung und „Übergeben“. Nichts wird gelöscht; alles im Audit-Trail je Übergabe.
 'use client';
+import { fmtRemind, notifyOf } from '../lib/notifyLogic';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   LuArrowRightLeft, LuCamera, LuCheck, LuCircleAlert, LuHistory, LuInfo, LuLink, LuListTodo, LuNotebookPen, LuPackage, LuPlus,
@@ -145,14 +146,15 @@ function Assistant({ s }: { s: AppState }) {
   const items = handoverItemsOf(s); const list = handoversOf(s);
   const safety = items.filter((i) => isOpenItem(i) && i.kind === 'sicherheit');
   const old = items.filter((i) => isOpenItem(i) && i.createdAt < new Date(Date.now() - 3 * 864e5).toISOString());
-  const late = list.filter((h) => h.status === 'uebergeben' && (h.handedAt ?? '') < new Date(Date.now() - 2 * 36e5).toISOString());
+  const remind = notifyOf(s.notify).handoverRemindMin;   // Erinnerungsfrist der Firma (Verwaltung → Benachrichtigungen)
+  const late = list.filter((h) => h.status === 'uebergeben' && (h.handedAt ?? '') < new Date(Date.now() - remind * 6e4).toISOString());
   const alone = list.filter((h) => h.alone && h.takenAt && h.takenAt > new Date(Date.now() - 30 * 864e5).toISOString()).length;
   return (
     <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="ho-ai">
         {safety.length > 0 && <li className="text-red-800"><b>{safety.length} offene Sicherheitspunkte</b> – vor Schichtbeginn klären, ggf. als Fehlermeldung oder Shopfloor-Punkt eskalieren.</li>}
         {old.length > 0 && <li className="text-amber-800"><b>{old.length} Punkte</b> sind seit über 3 Tagen offen – ins Shopfloor-Meeting mitnehmen.</li>}
-        {late.length > 0 && <li><b>{late.length} Übergaben</b> warten seit über 2 Stunden auf Übernahme.</li>}
+        {late.length > 0 && <li><b>{late.length} Übergaben</b> warten seit über {fmtRemind(remind)} auf Übernahme – die Empfänger sind benachrichtigt (Glocke{notifyOf(s.notify).mail ? ', Mail über n8n' : ''}).</li>}
         {alone > 0 && <li>{alone}× in den letzten 30 Tagen allein in der Schicht übernommen – Besetzung prüfen.</li>}
         {!safety.length && !old.length && !late.length && <li>Keine Auffälligkeiten.</li>}
         <li className="text-slate-500">Die Ampel schlägt das System aus den offenen Punkten vor – entscheiden tut die Person, die übergibt.</li>

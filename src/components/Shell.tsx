@@ -14,6 +14,7 @@ import { cx } from '../lib/util';
 import { Toaster } from './ui';
 import { Logo, LogoMark, Wordmark } from './Logo';
 import { GlobalSearch } from './Search';
+import { Bell } from './Bell';
 import { sfmDue } from '../lib/sfmLogic';
 import { bucketOf, defaultMe, tasksFor } from '../lib/tasks';
 import { mustRead, openRev } from '../lib/dokLogic';
@@ -123,7 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between gap-3 px-4 py-2.5 md:px-6">
             <div className="flex shrink-0 items-center gap-2 md:hidden"><LogoMark size={28} /><Wordmark className="hidden text-sm sm:inline" /></div>
             <div className="hidden min-w-0 flex-1 md:flex"><GlobalSearch tools={tools} /></div>
-            <UserMenu />
+            <div className="flex shrink-0 items-center gap-2"><Bell /><UserMenu /></div>
           </div>
           <div className="border-t border-slate-100 px-4 py-1.5 md:hidden"><GlobalSearch tools={tools} compact /></div>
         </div>

@@ -19,6 +19,7 @@ import './artikel';
 import './lieferanten';
 import './kosten';
 import './uebergabe';
+import './benachrichtigungen';
 import './struktur';
 import './schulungen';
 import './anlagen';
