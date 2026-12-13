@@ -145,6 +145,7 @@ export function projectAuditEntry(r: AuditTrailRow): AuditEntry | null {
   if (r.entity_type !== 'projekt') return null;
   const ch = (r.changes ?? {}) as unknown as Record<string, Change> & { _t?: string; _label?: string };
   const base = { id: `al-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, hash: r.hash, entityType: 'projekt' as const, entityId: r.entity_id, ref: r.ref ?? '' };
+  if (r.text.startsWith('Abschluss-Feedback')) return { ...base, text: r.text }; // closure_feedback_submit: Zeile der Rückmeldung in changes
   const t = ch._t as string | undefined;
   const fields = Object.keys(ch).filter((k) => !k.startsWith('_'));
   const list = (skip: string[] = []) => fields.filter((k) => !skip.includes(k)).map((k) => (k === 'done_at' ? (ch[k].new ? 'erledigt' : 'wieder offen')

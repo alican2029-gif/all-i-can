@@ -427,6 +427,8 @@ export interface AppState {
   lpaRuns?: LpaRun[];
   lpaAnswers?: LpaAnswer[];
   lpaPlans?: LpaPlan[];
+  /** Abschluss-Feedback zu 8D-Reports und Projekten (AP B7) */
+  closureFeedback?: ClosureFeedback[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */
@@ -1381,4 +1383,13 @@ export interface LpaRun {
 export interface LpaAnswer {
   id: string; runId: string; itemId: string; result: LpaResult; value: string; note: string; photoKey: string | null;
   fixedNow: boolean; measureId: string | null; answeredBy: string; answeredAt: string;
+}
+
+// ---------- Abschluss-Feedback (AP B7) ----------
+export type ClosureRef = '8d' | 'projekt';
+export interface ClosureFeedback {
+  id: string; refType: ClosureRef; refId: string; userId: string; byName: string;
+  /** Bewertungen 1–5 */
+  goal: number; teamwork: number; effort: number; knowledge: number;
+  wentWell: string; improve: string; createdAt: string;
 }

@@ -17,6 +17,8 @@ import type { MapTemplate } from './mapLogic';
 import type { CostType, Dokument, HandoverItem, HandoverScope, HandoverTraffic, QualityCost, ShiftHandover, Supplier, SupplierScorecard } from '../types';
 import type { ItemPatch } from './handoverDb';
 import type { AuditEntry, Checklist, ChecklistVersion, LpaAnswer, LpaLayer, LpaPlan, LpaRun } from '../types';
+import type { ClosureFeedback, ClosureRef } from '../types';
+import type { ClosureInput } from './closureLogic';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -434,3 +436,12 @@ export interface LpaWriter {
 let lpa: LpaWriter | null = null;
 export const registerLpaWriter = (w: LpaWriter) => { lpa = w; };
 export const lpaCloud = (): LpaWriter | null => (lpa?.active() ? lpa : null);
+
+// ---------- Abschluss-Feedback (AP B7) ----------
+export interface ClosureWriter {
+  active(): boolean;
+  submit(refType: ClosureRef, refId: string, x: ClosureInput): Promise<ClosureFeedback>;
+}
+let closure: ClosureWriter | null = null;
+export const registerClosureWriter = (w: ClosureWriter) => { closure = w; };
+export const closureCloud = (): ClosureWriter | null => (closure?.active() ? closure : null);

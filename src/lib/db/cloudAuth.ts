@@ -22,6 +22,7 @@ import './uebergabe';
 import './benachrichtigungen';
 import './checklisten';
 import './lpa';
+import './feedback';
 import './videos';
 import './struktur';
 import './schulungen';

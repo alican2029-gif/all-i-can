@@ -18,6 +18,7 @@ import { DecisionMatrix } from '../components/DecisionMatrix';
 import { QualityCard, Ring, scoreOf, type StepCrit } from '../components/Quality';
 import { Celebrate } from '../components/Celebrate';
 import { Ampel, Btn, Card, Collapsible, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField } from '../components/ui';
+import { ClosureCard } from '../components/ClosureCard';
 
 const STEPS: [string, string, string] = [
   'Der 8D-Report dokumentiert Problem, Sofortmaßnahmen, Ursache, Abstellmaßnahmen, Wirksamkeit und Vorbeugung – kundentauglich und revisionssicher.',
@@ -455,6 +456,8 @@ export function ReportEditor({ id }: { id: string }) {
       </Card>
 
       <Card title="8D-Bewertung nach VDA-Kriterien" icon={<LuSparkles />} className="no-print"><QualityCard steps={crit} /></Card>
+
+      <ClosureCard key={r.id} refType="8d" id={r.id} nr={r.nr} closed={r.status === 'freigegeben'} />
 
       <Card title="Prüfung & Freigabe" icon={<LuStamp />} className="no-print">
         <ul className="mb-3 grid gap-1 sm:grid-cols-2">{checks.map((c) => <li key={c.k} className={cx('flex items-center gap-2 text-sm', c.ok ? 'text-emerald-700' : 'text-slate-500')}>{c.ok ? <LuCheck /> : <LuCircle />}{c.text}</li>)}</ul>

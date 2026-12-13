@@ -13,6 +13,7 @@ import { ToolFrame } from '../components/ToolFrame';
 import { PrintDoc } from '../components/PrintDoc';
 import { PersonField, PersonList } from '../components/PersonField';
 import { Ampel, Btn, Card, Empty, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
+import { ClosureCard } from '../components/ClosureCard';
 import { pickLabels, pickOptions } from '../lib/picklists';
 
 const STEPS: [string, string, string] = [
@@ -625,6 +626,7 @@ function Closing({ p, ed }: { p: Project; ed: boolean }) {
       </Card>
       {p.status === 'aktiv' && p.phase < lastPhase(p) && <Notice kind="info">Abschluss ist erst nach Gate {lastPhase(p)} möglich – aktuelle Phase: {PHASES[p.cls][p.phase].name}.</Notice>}
       {p.status === 'aktiv' && p.phase >= lastPhase(p) && <GateCard p={p} />}
+      <ClosureCard key={p.id} refType="projekt" id={p.id} nr={p.nr} closed={p.status === 'abgeschlossen'} />
     </>
   );
 }

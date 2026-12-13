@@ -277,6 +277,7 @@ export function fehlerAuditEntry(r: AuditTrailRow, look: FehlerLookup): AuditEnt
   }
   if (r.entity_type === '8d') {
     const ref = look.reportNr(r.entity_id) || r.ref || '8D';
+    if (r.text.startsWith('Abschluss-Feedback')) return { ...base, entityType: '8d', ref, text: r.text };
     if (isNew) return { ...base, entityType: '8d', ref, text: `8D-Report aus ${look.analysisNr(String(nw('analysis_id') ?? ''))} / ${look.defectNr(String(nw('defect_id') ?? ''))} angelegt (D1–D4 aus Meldung und Analyse vorbefüllt)` };
     if (has('status')) lines.push(`Status: ${st(ch.status.old)} → ${st(nw('status'))}${nw('status_note') ? ` (${String(nw('status_note'))})` : ''}${nw('status') === 'freigegeben' && nw('approved_by') ? ` – freigegeben durch ${String(nw('approved_by'))}` : ''}`);
     lines.push(...fieldLines(ch, REPORT_LABEL));
