@@ -1,6 +1,11 @@
 // Werker-Prüfkarte: Inhaltsart „Prüfkarte“ einer Prüfanweisung (Dokumentenlenkung) + Werker-Ansicht für das Tablet an der Maschine.
 // Eine Datenstruktur (Pruefkarte), drei Ansichten: Editor im Dokument, Karte (Vorschau / Druck A4 quer) und Vollbild an der Maschine.
 // Revisionen, Freigabe (Vier-Augen, SHA-256), Archiv und Lesebestätigung kommen unverändert aus der Dokumentenlenkung.
+import { LuNfc } from 'react-icons/lu';
+import { NfcRead } from '../components/NfcTag';
+import { nfcSupported, writeTag } from '../lib/nfc';
+import { routeFromTag, workplaceUrl } from '../lib/nfcLogic';
+import { isLocalOnly, normBase } from '../lib/assetLogic';
 import { HandoverTile } from './Uebergabe';
 import { createElement, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import type { IconBaseProps, IconType } from 'react-icons';
@@ -753,8 +758,10 @@ export function WerkerKarten({ param }: { param?: string }) {
   const shown = groups.filter((g) => !team || g.team === team);
   return (
     <div className="min-h-screen bg-neutral-950 p-6 text-white lg:p-10" data-testid="karten-auswahl">
+      <Toaster />
       <div className="flex flex-wrap items-start gap-3">
         <div className="flex-1"><p className="text-sm font-medium uppercase tracking-widest text-neutral-400">Prüfkarten an der Maschine</p><h1 className="mt-1 text-3xl font-bold">Arbeitsplatz wählen</h1><p className="mt-1 text-base text-neutral-400">Prüfkarten und Bildanleitungen</p></div>
+        <NfcRead onText={(t) => { const r = routeFromTag(t); if (r) go(r); else toast('Auf dem Tag steht kein Ziel dieser App.', 'warn'); }} className="inline-flex items-center gap-2 rounded-xl bg-neutral-800 px-4 py-3 text-sm font-semibold text-white" />
         <Link to="/start" className="inline-flex items-center gap-2 rounded-xl bg-neutral-900 px-4 py-3 text-sm font-semibold text-neutral-200 ring-1 ring-white/10"><LuLogOut aria-hidden /> Zur App</Link>
       </div>
       {groups.length > 1 && (
@@ -836,6 +843,7 @@ function MachineView({ machine }: { machine: string }) {
         <div className={cx('flex items-center gap-2', n > 1 ? '' : 'ml-auto')}>
           {canAccess(s.role, 'uebergabe') && <HandoverTile machine={machine} />}
           <TeamTile />
+          {perm.editDok && nfcSupported() && <button type="button" onClick={() => { const b = s.settings.labelBaseUrl || normBase(`${location.origin}${location.pathname}`) || ''; if (isLocalOnly(b)) { toast('Zuerst bei den QR-Etiketten die Adresse der App eintragen – diese gilt nur auf diesem Rechner.', 'warn'); return; } toast('Jetzt das NFC-Tag an das Gerät halten …'); void writeTag(workplaceUrl(b, machine)).then(() => toast('NFC-Tag für diesen Arbeitsplatz beschrieben.', 'ok')).catch(() => toast('Tag nicht beschrieben – bitte erneut versuchen.', 'warn')); }} className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label="NFC-Tag für diesen Arbeitsplatz beschreiben"><LuNfc size={24} aria-hidden /></button>}
           {guides.length > 0 && <button type="button" onClick={() => setShowGuides(!showGuides)} aria-expanded={showGuides} className={cx('relative flex h-12 items-center gap-2 rounded-xl px-4 text-base font-bold', showGuides ? 'bg-white text-neutral-950' : 'bg-neutral-800 text-white')} data-testid="karten-guides-btn"><LuBookOpenCheck size={22} aria-hidden />Anleitungen ({guides.length}){guides.some(({ d }) => mustRead(s, d, me)) && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full bg-amber-400" aria-label="noch nicht bestätigt" />}</button>}
           <span className="hidden text-right text-xs leading-tight text-neutral-400 md:block">{currentName() ?? me}<br />{lastRec ? <span className={lastRec.ok ? '' : 'font-bold text-red-400'}>Zuletzt geprüft {new Date(lastRec.at).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })} · {lastRec.ok ? 'i.O.' : 'n.i.O.'}</span> : wake ? 'Bildschirm bleibt an' : ''}</span>
           {typeof document !== 'undefined' && document.fullscreenEnabled && <button type="button" onClick={() => void toggleFull()} className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label={full ? 'Vollbild beenden' : 'Vollbild'}>{full ? <LuMinimize size={24} aria-hidden /> : <LuExpand size={24} aria-hidden />}</button>}

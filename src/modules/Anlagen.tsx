@@ -1,6 +1,8 @@
 // Asset- & Instandhaltungs-Manager. Zwei Werkzeuge auf gemeinsamem Register: „Anlagen“ (Maschinen, /anlagen – Instandhaltung)
 // und „Prüfmittel“ (/pruefmittel – Prüfmittelüberwachung ISO 9001 7.1.5 / IATF 7.1.5.1.1). Gleiche Daten, Nummernkreise und QR-Etiketten.
 // Mobile-first: Suche + QR-Scan oben, riesige Ampel auf der Detailseite, dicker roter „Defekt melden“-Knopf, 4 Reiter.
+import { NfcRead, NfcWrite } from '../components/NfcTag';
+import { routeFromTag, workplaceUrl } from '../lib/nfcLogic';
 import { VideoClip, VideoPick } from '../components/Video';
 import { actV, assetVideosOf } from '../lib/videoStore';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -146,7 +148,7 @@ export function AssetListe({ kind }: { kind: AssetKind }) {
           {list.map((a) => <AssetRow key={a.id} a={a} today={today} />)}
         </ul>
       )}
-      {scan && <QrScanDialog onClose={() => setScan(false)} onCode={(c) => { const hit = findAssetByCode(all, c); if (hit) { setScan(false); go(`${assetBase(hit.kind)}/${hit.id}`); } else { toast(`Kein Asset zu „${c}“ gefunden.`, 'warn'); } }} />}
+      {scan && <QrScanDialog onClose={() => setScan(false)} onCode={(c) => { const route = routeFromTag(c); if (route?.startsWith('/karten/')) { setScan(false); go(route); return; } const hit = findAssetByCode(all, c); if (hit) { setScan(false); go(`${assetBase(hit.kind)}/${hit.id}`); } else { toast(`Kein Asset zu „${c}“ gefunden.`, 'warn'); } }} />}
     </ToolFrame>
   );
 }
@@ -276,13 +278,15 @@ function TabStammdaten({ a, onRetire }: { a: Asset; onRetire: () => void }) {
         <ContactCard title="Reparatur / Service extern" icon={<LuTruck />} c={a.service} subject={`Service-Anfrage ${a.nr} ${a.name}${a.serial ? ` (SN ${a.serial})` : ''}`} highlight={a.locked} />
         <ContactCard title="Neubeschaffung" icon={<LuShoppingCart />} c={a.procurement} subject={`Ersatzbeschaffung ${a.nr} ${a.name}`} />
       </div>
-      <Card title="QR-Code am Gerät" icon={<LuQrCode />}>
+      <Card title="QR-Code & NFC-Tag am Gerät" icon={<LuQrCode />}>
         <div className="flex flex-wrap items-start gap-4">
           <QrSvg text={link} className="h-28 w-28 shrink-0 rounded-lg border border-slate-200" />
           <div className="min-w-0 flex-1">
             <p className="text-sm text-slate-700">Das Etikett am Gerät enthält diesen Link. Die Kamera-App am Handy öffnet damit direkt diese Seite; „QR scannen“ in der App findet das Gerät auch über die Nummer <b className="font-mono">{a.nr}</b>.</p>
             <div className="mt-2 flex flex-wrap items-center gap-2"><code className="max-w-full truncate rounded-lg bg-slate-100 px-2 py-1 text-xs" data-testid="asset-link">{link}</code><Btn small variant="ghost" icon={<LuCopy />} onClick={() => { void navigator.clipboard?.writeText(link).then(() => toast('Link kopiert.', 'ok')).catch(() => toast('Kopieren nicht möglich – Link bitte markieren.', 'warn')); }}>Link kopieren</Btn></div>
             {perm.editDok && a.active && <Btn className="mt-2" small icon={<LuQrCode />} onClick={() => go(`${assetBase(a.kind)}/etiketten/${a.id}`)} data-testid="asset-label-one">Etikett drucken</Btn>}
+            {perm.editDok && a.active && <NfcWrite url={link} label="NFC-Tag am Gerät" />}
+            {perm.editDok && a.active && wp && <NfcWrite url={workplaceUrl(link.slice(0, link.indexOf('#')), wp.name)} label={`NFC-Tag für die Prüfkarten an „${wp.name}“`} />}
           </div>
         </div>
       </Card>
@@ -540,7 +544,8 @@ function QrScanDialog({ onClose, onCode }: { onClose: () => void; onCode: (code:
   return (
     <Dialog label="QR-Code scannen" onClose={onClose}>
       <div data-testid="asset-scan-dialog">
-        <h2 className="flex items-center gap-2 pr-8 text-lg font-bold"><LuScanLine aria-hidden /> QR-Code scannen</h2>
+        <h2 className="flex items-center gap-2 pr-8 text-lg font-bold"><LuScanLine aria-hidden /> QR-Code oder NFC-Tag scannen</h2>
+        <NfcRead onText={onCode} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-brand-700 px-4 text-base font-bold text-brand-800" />
         {(state === 'start' || state === 'scan') && supported && <div className="relative mt-3 overflow-hidden rounded-2xl bg-black"><video ref={video} className="aspect-square w-full object-cover" muted playsInline /><div className="pointer-events-none absolute inset-[18%] rounded-2xl border-4 border-white/80" aria-hidden /></div>}
         {state === 'unsupported' && <Notice kind="info">Dieser Browser kann QR-Codes nicht direkt lesen. Tipp: Den QR-Code mit der Kamera-App des Handys scannen – der Link öffnet das Gerät direkt. Oder die Nummer unten eintippen.</Notice>}
         {state === 'nocam' && <Notice kind="warn">Kein Zugriff auf die Kamera (abgelehnt oder nicht vorhanden). Bitte die Nummer eintippen.</Notice>}
