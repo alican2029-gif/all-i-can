@@ -12,7 +12,7 @@ import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
 import { withDefectIds } from './picklists';
-import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter } from './cloudWrite';
+import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter, kiCloud } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -841,7 +841,16 @@ export const act = {
 
   // ---------- KI ----------
   logAI(entityType: AuditEntry['entityType'], entityId: string, ref: string, text: string) {
+    const w = kiCloud(entityType);
+    if (w) { background(w.log(entityType, entityId, ref, text)); return; }   // Zeit, Name und Hash vom Server
     commit((s) => s, { entityType, entityId, ref, text: `KI-Vorschlag geprüft und übernommen: ${text}` });
+  },
+
+  // ---------- Export ----------
+  logExport(entityType: AuditEntry['entityType'], entityId: string, ref: string, text: string) {
+    const w = kiCloud(entityType);
+    if (w) { background(w.exported(entityType, entityId, ref, text)); return; }
+    commit((s) => s, { entityType, entityId, ref, text });
   },
 };
 

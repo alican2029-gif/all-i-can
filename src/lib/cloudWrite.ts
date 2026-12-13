@@ -16,7 +16,7 @@ import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
 import type { CostType, Dokument, HandoverItem, HandoverScope, HandoverTraffic, QualityCost, ShiftHandover, Supplier, SupplierScorecard } from '../types';
 import type { ItemPatch } from './handoverDb';
-import type { Checklist, ChecklistVersion, LpaAnswer, LpaLayer, LpaPlan, LpaRun } from '../types';
+import type { AuditEntry, Checklist, ChecklistVersion, LpaAnswer, LpaLayer, LpaPlan, LpaRun } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -391,6 +391,17 @@ export interface DokumenteWriter {
 let dokumente: DokumenteWriter | null = null;
 export const registerDokumenteWriter = (w: DokumenteWriter) => { dokumente = w; };
 export const dokumenteCloud = (): DokumenteWriter | null => (dokumente?.active() ? dokumente : null);
+
+// ---------- KI-Übernahmen und Exporte im Audit-Trail ----------
+export interface KiWriter {
+  /** true, wenn der Bereich des Eintrags gerade über Supabase läuft */
+  active(entityType: AuditEntry['entityType']): boolean;
+  log(entityType: AuditEntry['entityType'], entityId: string, ref: string, text: string): Promise<void>;
+  exported(entityType: AuditEntry['entityType'], entityId: string, ref: string, text: string): Promise<void>;
+}
+let ki: KiWriter | null = null;
+export const registerKiWriter = (w: KiWriter) => { ki = w; };
+export const kiCloud = (entityType: AuditEntry['entityType']): KiWriter | null => (ki?.active(entityType) ? ki : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };
 

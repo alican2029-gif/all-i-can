@@ -21,11 +21,15 @@ const match = (type: AuditEntry['entityType'], id: string) => (a: AuditEntry) =>
 /** Lokale Einträge + vom Server geladene (Supabase-Bereiche, AP 1c), neueste zuerst */
 function useEntries(type: AuditEntry['entityType'], id: string) {
   return useStore((s) => {
-    if (type === 'fmeadoc') return auditForDoc(s, id);
-    const own = s.audit.filter(match(type, id)).slice().reverse();
-    const fromServer = s.serverAudit ? Object.values(s.serverAudit).flatMap((l) => (l ?? EMPTY).filter(match(type, id))) : EMPTY;
+    // FMEA-Dokument: zum Dokument gehören auch die Einträge seiner Fehlerketten
+    const rowIds = type === 'fmeadoc' ? new Set(s.fmea.filter((r) => r.docId === id).map((r) => r.id)) : null;
+    const hit = rowIds ? (a: AuditEntry) => (a.entityType === 'fmeadoc' && a.entityId === id) || (a.entityType === 'fmea' && rowIds.has(a.entityId)) : match(type, id);
+    const own = type === 'fmeadoc' ? auditForDoc(s, id) : s.audit.filter(hit).slice().reverse();
+    const fromServer = s.serverAudit ? Object.values(s.serverAudit).flatMap((l) => (l ?? EMPTY).filter(hit)) : EMPTY;
     if (!fromServer.length) return own;
-    return [...own, ...fromServer].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
+    // KI-Übernahmen lädt „konto“ zentral – derselbe Eintrag aus einem Bereich (gleiche Prüfsumme) entfällt
+    const ki = new Set((s.serverAudit?.ki ?? EMPTY).map((a) => a.hash));
+    return [...own, ...fromServer.filter((a) => a.id.startsWith('ki-') || !ki.has(a.hash))].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
   });
 }
 

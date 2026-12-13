@@ -657,7 +657,7 @@ export function PkResults({ d, r }: { d: Dokument; r: DokRevision }) {
     const rows = all.map((x) => [x.at, x.by, x.nr, x.rev, x.team, x.machine, x.article, x.batch, x.merkmalNr, x.merkmal, x.value === null ? '' : String(x.value).replace('.', ','), x.einheit, x.usg === null ? '' : String(x.usg).replace('.', ','), x.osg === null ? '' : String(x.osg).replace('.', ','), x.ok ? 'i.O.' : 'n.i.O.', x.note, (s.defects ?? []).find((f) => f.id === x.defectId)?.nr ?? '']);
     const blob = new Blob(['\ufeff' + [head, ...rows].map((l) => l.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ALL-I-CAN_Pruefergebnisse_${d.nr}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    act.logAI('dok', d.id, d.nr, `Prüfergebnisse als CSV exportiert (${all.length} Einträge)`);
+    act.logExport('dok', d.id, d.nr, `Prüfergebnisse als CSV exportiert (${all.length} Einträge)`);
   };
   return (
     <Card title="Prüfergebnisse an der Maschine (Nachweise)" icon={<LuClipboardPen />} right={all.length ? <Btn small variant="ghost" icon={<LuDownload />} onClick={csv} data-testid="pk-csv">CSV</Btn> : undefined}>

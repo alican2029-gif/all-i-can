@@ -1,6 +1,7 @@
 // Bereich „konto“ (AP 1b): Benutzer (memberships + RPC member_contacts), Unternehmen (organizations, Hauptstandort, org_settings)
 // und Sicherheitsregeln (org_settings.security) aus Supabase. Typen passend zu supabase/migrations/*_core.sql,
 // *_stammdaten.sql und *_anbindung.sql. Schreiben über cloudAuth.ts (runQueued), nie direkt aus der Oberfläche.
+import { loadKiEntries } from './ki';
 import type { AccessLevel, AppState, Company, Dept, SecurityPolicy, User } from '../../types';
 import { setOrgTimeZone } from '../orgTime';
 import { registerAdapter } from './adapter';
@@ -65,7 +66,7 @@ async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   meta = { orgId, slug: o.slug, timezone: s?.timezone ?? 'Europe/Vienna', industry: s?.industry ?? null, demoData: !!s?.demo_data, setupAt: s?.setup_at ?? null, siteId: st?.id ?? null };
   setOrgTimeZone(meta.timezone);   // Tag/Schicht einer Meldung in der Zeitzone der Firma (wie fsk_counts in der Datenbank)
   const company: Company = { name: o.name, site: st?.name ?? '', address: s?.company_address || st?.address || '', claim: s?.claim ?? DEFAULT_CLAIM };
-  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify) };
+  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify), serverAudit: { ki: await loadKiEntries(orgId) } };
 }
 
-registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify'], load: loadKonto });
+registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify', 'serverAudit'], load: loadKonto });
