@@ -223,7 +223,7 @@ function SecurityTab() {
       {!perm.isHost && <LockBanner>Die Sicherheitsrichtlinie ändert nur der Host.</LockBanner>}
       <Card title="Sicherheitsrichtlinie" icon={<LuLock />}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Passwort-Mindestlänge" type="number" value={String(f.minPw)} disabled={!perm.isHost} onChange={(v) => setF({ ...f, minPw: n(v, 6, 32) })} />
+          <TextField label="Passwort-Mindestlänge" type="number" value={String(f.minPw)} disabled={!perm.isHost} onChange={(v) => setF({ ...f, minPw: n(v, 8, 64) })} />
           <label className="flex items-end gap-2 pb-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.requireMixed} disabled={!perm.isHost} onChange={(e) => setF({ ...f, requireMixed: e.target.checked })} /> Groß-/Kleinbuchstaben und Ziffer verlangen</label>
           <TextField label="Automatische Abmeldung nach Inaktivität (Minuten)" type="number" value={String(f.sessionMin)} disabled={!perm.isHost} onChange={(v) => setF({ ...f, sessionMin: n(v, 5, 720) })} />
           <TextField label="Sperre nach Fehlversuchen" type="number" value={String(f.maxFailed)} disabled={!perm.isHost} onChange={(v) => setF({ ...f, maxFailed: n(v, 3, 20) })} />
