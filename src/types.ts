@@ -146,9 +146,9 @@ export interface Measure {
   due: string; // yyyy-mm-dd
   done: boolean;
   doneAt: string | null;
-  refType: '8d' | 'fmea' | 'pareto' | 'sfm' | 'audit' | 'analysis' | 'risiko' | 'review' | 'lieferant';
-  refId: string; // reportId | fmeaId | paretoSheetId | sfmPointId | riskId | reviewId | supplierId
-  phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review' | 'Lieferant';
+  refType: '8d' | 'fmea' | 'pareto' | 'sfm' | 'audit' | 'analysis' | 'risiko' | 'review' | 'lieferant' | 'lpa';
+  refId: string; // lpaRunId | reportId | fmeaId | paretoSheetId | sfmPointId | riskId | reviewId | supplierId
+  phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review' | 'Lieferant' | 'LPA';
   createdAt: string;
 }
 
@@ -278,7 +278,7 @@ export interface AuditEntry {
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist';
+  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist';
   entityId: string;
   ref: string;
   text: string;
@@ -421,6 +421,11 @@ export interface AppState {
   /** Checklisten-Editor (AP B1) */
   checklists?: Checklist[];
   checklistVersions?: ChecklistVersion[];
+  /** LPA-Durchführung (AP B2); lpaTemplates/lpaVersions nur mit Supabase gefüllt */
+  lpaTemplates?: LpaTemplate[];
+  lpaVersions?: ChecklistVersion[];
+  lpaRuns?: LpaRun[];
+  lpaAnswers?: LpaAnswer[];
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */
   notifications?: AppNotification[];
   /** Benachrichtigungs-Einstellungen der Firma (org_settings.notify) */
@@ -1348,4 +1353,19 @@ export interface ChecklistVersion {
   title: string; kind: ChecklistKind; description: string; estMinutes: number | null;
   items: ChecklistItem[]; note: string;
   releasedBy: string; releasedAt: string; hash: string;
+}
+
+// ---------- LPA-Durchführung (AP B2) ----------
+export type LpaResult = 'ok' | 'nok' | 'na';
+export type LpaStatus = 'offen' | 'abgeschlossen' | 'abgebrochen';
+/** Startbare Checkliste: aktiv, freigegeben, Art LPA */
+export interface LpaTemplate { checklistId: string; nr: string; versionId: string; workplaceId: string | null }
+export interface LpaRun {
+  id: string; nr: string; checklistId: string; versionId: string; title: string; layer: LpaLayer; workplaceId: string | null;
+  byName: string; byUser: string | null; employeeId: string | null; startedAt: string; finishedAt: string | null; status: LpaStatus;
+  okCount: number; nokCount: number; naCount: number; cancelReason: string; hash: string | null;
+}
+export interface LpaAnswer {
+  id: string; runId: string; itemId: string; result: LpaResult; value: string; note: string; photoKey: string | null;
+  fixedNow: boolean; measureId: string | null; answeredBy: string; answeredAt: string;
 }

@@ -27,6 +27,7 @@ import { LieferantenPage, ScorecardPrint } from './modules/Lieferanten';
 import { KostenPage } from './modules/Kosten';
 import { UebergabePage } from './modules/Uebergabe';
 import { ChecklistenPage } from './modules/Checklisten';
+import { LpaPage } from './modules/Lpa';
 import { StartPage } from './modules/Start';
 import { DokumentePage, DokPrint } from './modules/Dokumente';
 import { PkCardPrint, WerkerKarten } from './modules/Pruefkarte';
@@ -154,6 +155,7 @@ function Routed() {
       {area === 'lieferanten' && <LieferantenPage param={param} />}
       {area === 'kosten' && <KostenPage param={param} />}
       {area === 'checklisten' && <ChecklistenPage key={param ?? ''} param={param} />}
+      {area === 'lpa' && <LpaPage key={param ?? ''} param={param} />}
       {area === 'uebergabe' && <UebergabePage param={param} sub={parts[2]} />}
       {area === 'auswahllisten' && <AuswahllistenPage param={param} />}
       {area === 'verwaltung' && <VerwaltungPage tab={param} />}

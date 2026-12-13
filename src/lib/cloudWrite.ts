@@ -16,7 +16,7 @@ import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
 import type { CostType, Dokument, HandoverItem, HandoverScope, HandoverTraffic, QualityCost, ShiftHandover, Supplier, SupplierScorecard } from '../types';
 import type { ItemPatch } from './handoverDb';
-import type { Checklist, ChecklistVersion } from '../types';
+import type { Checklist, ChecklistVersion, LpaAnswer, LpaLayer, LpaRun } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -404,3 +404,16 @@ export interface ChecklistWriter {
 let checklisten: ChecklistWriter | null = null;
 export const registerChecklistWriter = (w: ChecklistWriter) => { checklisten = w; };
 export const checklistCloud = (): ChecklistWriter | null => (checklisten?.active() ? checklisten : null);
+
+// ---------- LPA-Durchführung (AP B2) ----------
+export interface LpaWriter {
+  active(): boolean;
+  start(checklistId: string, workplaceId: string | null, layer: LpaLayer): Promise<LpaRun>;
+  answer(runId: string, a: Pick<LpaAnswer, 'itemId' | 'result' | 'value' | 'note' | 'photoKey' | 'fixedNow'>): Promise<LpaAnswer>;
+  finish(runId: string): Promise<LpaRun>;
+  cancel(runId: string, reason: string): Promise<LpaRun>;
+  measure(runId: string, itemId: string, title: string, owner: string, due: string): Promise<LpaAnswer>;
+}
+let lpa: LpaWriter | null = null;
+export const registerLpaWriter = (w: LpaWriter) => { lpa = w; };
+export const lpaCloud = (): LpaWriter | null => (lpa?.active() ? lpa : null);

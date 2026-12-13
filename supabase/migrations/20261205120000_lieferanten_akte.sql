@@ -7,10 +7,11 @@
 -- Die Kette Maßnahme → 8D → Lieferant läuft über measures.ref_id (8D) und reports_8d.supplier_id (seit 3a).
 -- =====================================================================================================
 
+-- 'lpa' / 'LPA' (AP B2) stehen auch hier, damit ein erneuter Lauf auf befüllter DB nicht an vorhandenen LPA-Maßnahmen scheitert
 alter table public.measures drop constraint if exists measures_ref_type_check;
-alter table public.measures add constraint measures_ref_type_check check (ref_type in ('8d', 'analysis', 'sfm', 'fmea', 'pareto', 'audit', 'lieferant'));
+alter table public.measures add constraint measures_ref_type_check check (ref_type in ('8d', 'analysis', 'sfm', 'fmea', 'pareto', 'audit', 'lieferant', 'lpa'));
 alter table public.measures drop constraint if exists measures_phase_check;
-alter table public.measures add constraint measures_phase_check check (phase in ('D5', 'D7', 'Analyse', 'Shopfloor', 'FMEA', 'Pareto', 'Audit', 'Lieferant'));
+alter table public.measures add constraint measures_phase_check check (phase in ('D5', 'D7', 'Analyse', 'Shopfloor', 'FMEA', 'Pareto', 'Audit', 'Lieferant', 'LPA'));
 alter table public.measures drop constraint if exists measures_supplier_phase;
 alter table public.measures add constraint measures_supplier_phase check ((ref_type = 'lieferant') = (phase = 'Lieferant'));
 

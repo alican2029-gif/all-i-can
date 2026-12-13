@@ -10,7 +10,7 @@ export type AiAction =
   | 'why_causes' | 'ishikawa_7m'
   | 'd3_containment' | 'd5_actions' | 'd6_check' | 'd7_prevention'
   | 'fmea_risks' | 'fmea_detection'
-  | 'checklist_items';
+  | 'checklist_items' | 'lpa_actions';
 
 export interface Suggestion {
   id: string;
@@ -25,6 +25,7 @@ export interface AiContext {
   analysis?: Pick<Analysis, 'nr' | 'problem' | 'whys' | 'rootCause'>;
   report?: Pick<Report8D, 'nr' | 'd3Containment' | 'd4RootCause'>;
   checklist?: { title: string; kind: string; description: string; items: string[] };
+  lpa?: { title: string; findings: { itemId: string; question: string; note: string }[] };
   fmea?: { topErrorTypes: string[]; topRow?: Pick<FmeaRow, 'id' | 'nr' | 'step' | 'effect' | 'cause' | 'controls' | 'b' | 'a' | 'e'> };
 }
 
@@ -285,6 +286,8 @@ function simulate(action: AiAction, ctx: AiContext): Suggestion[] {
     }
     case 'checklist_items':
       return checklistSuggestions(ctx.checklist).map((t) => sug('Prüfpunkt', t, 'checklistItem'));
+    case 'lpa_actions':
+      return (ctx.lpa?.findings ?? []).map((f) => sug('Maßnahme zur Abweichung', `${f.note ? `${f.note}: ` : ''}Ursache klären und „${f.question}“ dauerhaft sicherstellen (Standard prüfen, Team unterweisen).`, 'lpaMeasure', { itemId: f.itemId }));
     case 'fmea_detection': {
       const row = ctx.fmea?.topRow;
       const f = FAMILIES[familyOf(`${row?.step ?? ''} ${row?.effect ?? ''} ${row?.cause ?? ''}`)];
@@ -297,7 +300,7 @@ function simulate(action: AiAction, ctx: AiContext): Suggestion[] {
 const DEFAULT_TARGET: Record<AiAction, string> = {
   defect_text: 'description', defect_sperre: 'blocked', why_causes: 'why', ishikawa_7m: 'ishikawa', d3_containment: 'd3Containment',
   d5_actions: 'measureDraft', d6_check: 'd6Method', d7_prevention: 'd7Text', fmea_risks: 'fmeaRow', fmea_detection: 'fmeaControls',
-  checklist_items: 'checklistItem',
+  checklist_items: 'checklistItem', lpa_actions: 'lpaMeasure',
 };
 
 function normalize(action: AiAction, data: unknown): Suggestion[] {

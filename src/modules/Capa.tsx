@@ -27,6 +27,7 @@ export function CapaPage() {
   const risks = useStore((s) => s.risks);
   const reviews = useStore((s) => s.reviews);
   const suppliers = useStore((s) => s.suppliers);
+  const lpaRuns = useStore((x) => x.lpaRuns);
   const lateOrders = useStore((s) => s.orders.filter((o) => isOverdue(o, todayISO())));
   const [f, setF] = useState<'offen' | 'ueberfaellig' | 'erledigt' | 'alle'>('offen');
   const [owner, setOwner] = useState('');
@@ -48,6 +49,7 @@ export function CapaPage() {
     if (m.refType === 'audit') { const a = audits.find((x) => x.id === m.refId); return { label: a ? a.nr : 'Audit', to: a ? `/audit/${a.id}` : '/audit' }; }
     if (m.refType === 'sfm') { const p = sfm.find((x) => x.id === m.refId); return { label: p ? `Shopfloor ${p.nr}` : 'Shopfloor', to: p ? `/sfm/${p.id}` : '/sfm' }; }
     if (m.refType === 'lieferant') { const x = (suppliers ?? []).find((y) => y.id === m.refId); return { label: x ? x.name : 'Lieferant', to: x ? `/lieferanten/${x.id}` : '/lieferanten' }; }
+    if (m.refType === 'lpa') { const x = (lpaRuns ?? []).find((y) => y.id === m.refId); return { label: x ? x.nr : 'LPA', to: x ? `/lpa/${x.id}` : '/lpa' }; }
     if (m.refType === 'pareto') { const [y, g] = m.refId.split('-'); return { label: `Pareto ${g} ${y}`, to: `/pareto/${m.refId}` }; }
     if (m.refType === 'risiko') { const r = (risks ?? []).find((x) => x.id === m.refId); return { label: r ? r.nr : 'Risiko', to: r ? `/risiken/matrix/${r.id}` : '/risiken' }; }
     if (m.refType === 'review') { const r = (reviews ?? []).find((x) => x.id === m.refId); return { label: r ? r.nr : 'Managementbewertung', to: r ? `/managementbewertung/${r.id}` : '/managementbewertung' }; }
