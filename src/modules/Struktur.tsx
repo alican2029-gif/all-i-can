@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   LuArrowLeft, LuArrowRight, LuBadgeCheck, LuBuilding2, LuCircleAlert, LuClipboardCheck, LuFactory, LuFileText, LuGauge, LuGraduationCap, LuHistory, LuLink,
-  LuListTree, LuNetwork, LuPencil, LuPlus, LuSearch, LuSparkles, LuStamp, LuTriangleAlert, LuUser, LuUsers, LuWandSparkles, LuWrench,
+  LuListTree, LuNetwork, LuPencil, LuPlus, LuSearch, LuSparkles, LuStamp, LuTriangleAlert, LuTurtle, LuUser, LuUsers, LuWandSparkles, LuWrench,
 } from 'react-icons/lu';
 import { type AppState, type MapProcType, type OrgRole } from '../types';
 import { useStore } from '../lib/store';
@@ -29,13 +29,14 @@ import { Drawer } from '../components/Drawer';
 import { MapSvg, OrgSvg, Zoomable, unitColor } from '../components/MapCanvas';
 import { Btn, Card, Collapsible, Dialog, Empty, Notice } from '../components/ui';
 import { pickLabels } from '../lib/picklists';
+import { TurtleView } from './Turtle';
 
 const STEPS: [string, string, string] = [
   'Ersetzt Visio & Co.: Die Prozesslandkarte (ISO 9001, 4.4) und das Organigramm (5.3) entstehen automatisch aus den eingetragenen Prozessen und Rollen – niemand zeichnet Kästchen oder Pfeile.',
   'Je Prozess: Name, Art (Führung / Kern / Unterstützung), verantwortliche Rolle, Zweck, Input/Output, Kennzahl und Verknüpfungen (Fehlerorte, Teams, Dokumente). Je Rolle: Abteilung, Vorgesetzte, Inhaber, Vertretung. Für den Start: KI-Vorlage aus einer Beschreibung des Unternehmens.',
   'Die Diagramme ordnen sich selbst an. Ein Klick auf einen Prozess zeigt alles, was in der App dazu existiert. Die QM-Leitung gibt den Stand frei (SHA-256); jede spätere Änderung macht ihn wieder zum Entwurf. Alles im Audit-Trail.',
 ];
-const TABS = [{ k: 'karte', t: 'Prozesslandkarte', I: LuNetwork }, { k: 'organigramm', t: 'Organigramm', I: LuListTree }, { k: 'vorlage', t: 'KI-Vorlage', I: LuWandSparkles }] as const;
+const TABS = [{ k: 'karte', t: 'Prozesslandkarte', I: LuNetwork }, { k: 'turtle', t: 'Turtle', I: LuTurtle }, { k: 'organigramm', t: 'Organigramm', I: LuListTree }, { k: 'vorlage', t: 'KI-Vorlage', I: LuWandSparkles }] as const;
 type Tab = (typeof TABS)[number]['k'];
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
 const lbl = 'mb-1 block text-xs font-semibold text-slate-700';
@@ -72,6 +73,7 @@ export function StrukturPage({ param, sub }: { param?: string; sub?: string }) {
         <div className="hidden print:block print:text-center print:text-xl print:font-black print:tracking-widest print:text-slate-400">ENTWURF – NICHT FREIGEGEBEN</div>
       )}
       {tab === 'karte' && <MapTab s={s} onNew={(t) => setProcDlg({ draft: emptyProc(t) })} />}
+      {tab === 'turtle' && <TurtleView s={s} id={sub} />}
       {tab === 'organigramm' && <OrgTab s={s} />}
       {tab === 'vorlage' && <TemplateTab s={s} />}
       {proc && <ProcDrawer s={s} id={proc.id} onClose={() => go('/struktur')} onEdit={() => setProcDlg({ id: proc.id, draft: { name: proc.name, type: proc.type, ownerRoleId: proc.ownerRoleId, purpose: proc.purpose, input: proc.input, output: proc.output, kpi: proc.kpi, docIds: proc.docIds, locations: proc.locations, teams: proc.teams, auditAreas: proc.auditAreas } })} />}
@@ -208,6 +210,7 @@ function ProcDrawer({ s, id, onClose, onEdit }: { s: AppState; id: string; onClo
         )}
       </div>
       <div className="space-y-4 p-5">
+        <Btn small variant="soft" icon={<LuTurtle />} onClick={() => go(`/struktur/turtle/${p.id}`)} data-testid="st-proc-turtle">Turtle-Ansicht</Btn>
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
           <div className="sm:col-span-2"><dt className={lbl}>Zweck</dt><dd className="text-slate-900">{p.purpose || <i className="text-slate-600">nicht beschrieben</i>}</dd></div>
           <div><dt className={lbl}>Input</dt><dd>{p.input || '–'}</dd></div>
