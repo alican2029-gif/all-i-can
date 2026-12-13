@@ -16,6 +16,8 @@ import { toast } from '../lib/toast';
 import { cx, fmtDate, fmtDateTime } from '../lib/util';
 import type { ChecklistItem, LpaAnswer, LpaLayer, LpaResult, LpaRun, Status } from '../types';
 import { PictoIcon } from './Anleitung';
+import { LpaPlanPage } from './LpaPlan';
+import { LpaTabs } from './LpaTabs';
 
 const STEPS: [string, string, string] = [
   'Kurzes Audit direkt am Arbeitsplatz (Layered Process Audit): wird nach Standard gearbeitet?',
@@ -27,6 +29,7 @@ const say = (r: Res) => { if (r.msg) toast(r.msg, r.ok ? 'ok' : 'warn'); return 
 
 export function LpaPage({ param }: { param?: string }) {
   const run = useStore((s) => (param ? runsOf(s).find((x) => x.id === param) : undefined));
+  if (param === 'plan') return <LpaPlanPage />;
   if (param && !run) return <Empty>LPA-Durchgang nicht gefunden. <Link to="/lpa" className="underline">Zur Übersicht</Link></Empty>;
   return run ? <Run r={run} /> : <Overview />;
 }
@@ -71,6 +74,7 @@ function Overview() {
   };
   return (
     <ToolFrame title="LPA-Audits" icon={<LuFootprints />} steps={STEPS} subtitle="Layered Process Audit am Arbeitsplatz">
+      <LpaTabs active="audits" />
       {canRunLpa() && (
         <Card title="Neues Audit" icon={<LuPlay />}>
           {!templates.length ? <Empty>Noch keine freigegebene LPA-Checkliste. Zuerst unter „Checklisten“ anlegen und freigeben.</Empty> : (

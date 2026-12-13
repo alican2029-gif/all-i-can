@@ -1,5 +1,5 @@
 // Zeilen-Typen und Mapper für die Tabellen lpa_runs / lpa_answers (AP B2)
-import type { AuditEntry, LpaAnswer, LpaLayer, LpaResult, LpaRun, LpaStatus, LpaTemplate } from '../types';
+import type { AuditEntry, LpaAnswer, LpaLayer, LpaPlan, LpaReport, LpaResult, LpaRhythm, LpaRun, LpaStatus, LpaTemplate } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 
 export interface LpaRunRow {
@@ -23,6 +23,24 @@ export const answerFromRow = (r: LpaAnswerRow): LpaAnswer => ({
   fixedNow: r.fixed_now, measureId: r.measure_id, answeredBy: r.answered_by, answeredAt: r.answered_at,
 });
 export const templateFromRow = (r: LpaTemplateRow): LpaTemplate => ({ checklistId: r.checklist_id, nr: r.nr, versionId: r.version_id, workplaceId: r.workplace_id });
+export interface LpaPlanRow {
+  id: string; org_id: string; checklist_id: string; workplace_id: string | null; layer: LpaLayer; rhythm: LpaRhythm; target: number; owner: string;
+  valid_from: string; active: boolean;
+}
+export interface LpaReportRow {
+  today: string;
+  runs: { checklist_id: string; workplace_id: string | null; layer: LpaLayer; day: string; ok: number; nok: number }[];
+  findings: { checklist_id: string; item_id: string; layer: LpaLayer; day: string; text: string }[];
+}
+export const planFromRow = (r: LpaPlanRow): LpaPlan => ({
+  id: r.id, checklistId: r.checklist_id, workplaceId: r.workplace_id, layer: r.layer, rhythm: r.rhythm, target: r.target, owner: r.owner,
+  validFrom: r.valid_from, active: r.active,
+});
+export const reportFromRow = (r: LpaReportRow): LpaReport => ({
+  today: r.today,
+  runs: r.runs.map((x) => ({ checklistId: x.checklist_id, workplaceId: x.workplace_id, layer: x.layer, day: x.day, ok: x.ok, nok: x.nok })),
+  findings: r.findings.map((x) => ({ checklistId: x.checklist_id, itemId: x.item_id, layer: x.layer, day: x.day, text: x.text })),
+});
 /** audit_trail_v-Zeile (entity_type lpa) → Eintrag der App; den Text schreibt die Datenbank */
 export const lpaAuditEntry = (r: AuditTrailRow): AuditEntry => ({
   id: `srv-${r.source}-${r.id}`, ts: r.at, user: r.by_name, role: auditRoleOf(r.by_level), entityType: 'lpa', entityId: r.entity_id,

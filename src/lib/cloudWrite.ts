@@ -16,7 +16,7 @@ import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
 import type { CostType, Dokument, HandoverItem, HandoverScope, HandoverTraffic, QualityCost, ShiftHandover, Supplier, SupplierScorecard } from '../types';
 import type { ItemPatch } from './handoverDb';
-import type { Checklist, ChecklistVersion, LpaAnswer, LpaLayer, LpaRun } from '../types';
+import type { Checklist, ChecklistVersion, LpaAnswer, LpaLayer, LpaPlan, LpaRun } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -413,6 +413,8 @@ export interface LpaWriter {
   finish(runId: string): Promise<LpaRun>;
   cancel(runId: string, reason: string): Promise<LpaRun>;
   measure(runId: string, itemId: string, title: string, owner: string, due: string): Promise<LpaAnswer>;
+  createPlan(p: Omit<LpaPlan, 'id' | 'active'>): Promise<LpaPlan>;
+  updatePlan(id: string, owner: string, active: boolean): Promise<LpaPlan>;
 }
 let lpa: LpaWriter | null = null;
 export const registerLpaWriter = (w: LpaWriter) => { lpa = w; };

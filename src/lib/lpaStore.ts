@@ -1,11 +1,13 @@
 // Aktionen LPA-Durchführung (AP B2). Lokal: commit() mit Audit-Trail. Mit Supabase (Bereich „lpa“): gleiche Prüfungen,
 // dann RPC; Nummer, Name, Zeit und Prüfsumme kommen vom Server, den Audit-Eintrag schreibt die Datenbank.
-import type { AppState, ChecklistItem, ChecklistVersion, LpaAnswer, LpaLayer, LpaResult, LpaRun, LpaTemplate, Measure } from '../types';
+import type { AppState, ChecklistItem, ChecklistVersion, LpaAnswer, LpaLayer, LpaPlan, LpaReport, LpaResult, LpaRun, LpaTemplate, Measure } from '../types';
 import { currentName, currentUser } from './auth';
 import { lpaCloud } from './cloudWrite';
 import { workerState } from './db/worker';
 import { shrinkImage } from './dokStore';
 import { putFile } from './fileStore';
+import { isoDay, zonedParts } from './orgTime';
+import { LPA_TARGET_MAX, RHYTHM_LABEL } from './lpaPlanLogic';
 import { countResults, finishBlockers, judge, LPA_MAX, LPA_RESULT_LABEL, runItems } from './lpaLogic';
 import { canAccess } from './perm';
 import { commit, getState, setSlices } from './store';
@@ -48,7 +50,52 @@ export async function saveLpaPhoto(file: File): Promise<string> {
   return key;
 }
 
+export const plansOf = (s: Pick<AppState, 'lpaPlans'> = st()) => s.lpaPlans ?? [];
+/** Grundlage der Auswertung: mit Supabase vom Server, sonst aus den lokalen Durchgängen */
+export function reportOf(s: AppState = st()): LpaReport {
+  if (lpaCloud()) return s.lpaReport ?? { today: isoDay(zonedParts(new Date())), runs: [], findings: [] };
+  const done = runsOf(s).filter((r) => r.status === 'abgeschlossen');
+  const day = (at: string) => isoDay(zonedParts(new Date(at)));
+  return {
+    today: isoDay(zonedParts(new Date())),
+    runs: done.map((r) => ({ checklistId: r.checklistId, workplaceId: r.workplaceId, layer: r.layer, day: day(r.finishedAt!), ok: r.okCount, nok: r.nokCount })),
+    findings: done.flatMap((r) => answersOf(s).filter((a) => a.runId === r.id && a.result === 'nok').map((a) => ({
+      checklistId: r.checklistId, itemId: a.itemId, layer: r.layer, day: day(r.finishedAt!), text: itemsOfRun(r, lpaVersionsOf(s)).find((i) => i.id === a.itemId)?.text ?? a.itemId }))),
+  };
+}
+export const canPlanLpa = () => ['host', 'admin', 'freigabe'].includes(st().userLevel ?? '') && canAccess(st().role, 'lpa') && !workerState().device;
+const putPlan = (p: LpaPlan) => { const l = plansOf(); setSlices({ lpaPlans: l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [...l, p] }); };
+const samePlace = (a: LpaPlan, b: Pick<LpaPlan, 'checklistId' | 'layer' | 'workplaceId'>) => a.checklistId === b.checklistId && a.layer === b.layer && a.workplaceId === b.workplaceId;
+const planAudit = (p: LpaPlan, text: string) => ({ entityType: 'lpa' as const, entityId: p.id, ref: templatesOf().find((t) => t.checklistId === p.checklistId)?.nr ?? 'Plan', text });
+
 export const actL = {
+  async createPlan(p: Omit<LpaPlan, 'id' | 'active'>): Promise<Res> {
+    if (!canPlanLpa()) return NO('Den LPA-Plan pflegen ab „Bearbeiten & Freigeben“.');
+    const t = templatesOf().find((x) => x.checklistId === p.checklistId);
+    const v = t && lpaVersionsOf().find((x) => x.id === t.versionId);
+    if (!v) return NO('Bitte eine freigegebene LPA-Checkliste wählen.');
+    if (!runItems(v.items, p.layer).length) return NO(`Für Layer ${p.layer} gibt es keine Prüfpunkte.`);
+    if (!Number.isInteger(p.target) || p.target < 1 || p.target > LPA_TARGET_MAX) return NO(`Soll: 1 bis ${LPA_TARGET_MAX} Audits.`);
+    if (plansOf().some((x) => x.active && samePlace(x, p))) return NO('Dafür gibt es schon einen aktiven Plan.');
+    const w = lpaCloud();
+    if (w) { try { putPlan(await w.createPlan(p)); return OK('Plan angelegt.'); } catch { return failed; } }
+    const plan: LpaPlan = { ...p, owner: p.owner.trim(), validFrom: p.validFrom || isoDay(zonedParts(new Date())), id: uuid(), active: true };
+    commit((s) => ({ ...s, lpaPlans: [...(s.lpaPlans ?? []), plan] }), planAudit(plan, `LPA-Plan angelegt: Layer ${plan.layer}, ${plan.target} je ${RHYTHM_LABEL[plan.rhythm]}, gültig ab ${plan.validFrom}`));
+    return OK('Plan angelegt.');
+  },
+
+  async updatePlan(id: string, owner: string, active: boolean): Promise<Res> {
+    const p = plansOf().find((x) => x.id === id);
+    if (!p || !canPlanLpa()) return NO('Den LPA-Plan pflegen ab „Bearbeiten & Freigeben“.');
+    if (active && !p.active && plansOf().some((x) => x.active && samePlace(x, p))) return NO('Dafür gibt es schon einen aktiven Plan.');
+    const done = active === p.active ? 'Plan geändert.' : active ? 'Plan wieder aktiviert.' : 'Plan deaktiviert.';
+    const w = lpaCloud();
+    if (w) { try { putPlan(await w.updatePlan(id, owner.trim(), active)); return OK(done); } catch { return failed; } }
+    const next = { ...p, owner: owner.trim(), active };
+    commit((s) => ({ ...s, lpaPlans: (s.lpaPlans ?? []).map((x) => (x.id === id ? next : x)) }), planAudit(next, `LPA-${done.replace('.', '')}: Layer ${next.layer}`));
+    return OK(done);
+  },
+
   async start(checklistId: string, workplaceId: string | null, layer: LpaLayer): Promise<Res> {
     if (!canRunLpa()) return NO('LPA durchführen dürfen alle außer Lesern.');
     const t = templatesOf().find((x) => x.checklistId === checklistId);

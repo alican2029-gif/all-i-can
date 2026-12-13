@@ -31,7 +31,7 @@ export const DATA_AREAS = {
   uebergabe: { label: 'Schichtübergabe / Logbuch', step: '5e' },
   benachrichtigungen: { label: 'Benachrichtigungen (Glocke, Erinnerungen)', step: '5j' },
   checklisten: { label: 'Checklisten-Editor', step: 'B1' },
-  lpa: { label: 'LPA-Audits (Durchführung)', step: 'B2' },
+  lpa: { label: 'LPA-Audits (Durchführung & Plan)', step: 'B2/B3' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.

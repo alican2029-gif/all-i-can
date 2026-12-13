@@ -426,6 +426,9 @@ export interface AppState {
   lpaVersions?: ChecklistVersion[];
   lpaRuns?: LpaRun[];
   lpaAnswers?: LpaAnswer[];
+  lpaPlans?: LpaPlan[];
+  /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
+  lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */
   notifications?: AppNotification[];
   /** Benachrichtigungs-Einstellungen der Firma (org_settings.notify) */
@@ -1359,6 +1362,16 @@ export interface ChecklistVersion {
 export type LpaResult = 'ok' | 'nok' | 'na';
 export type LpaStatus = 'offen' | 'abgeschlossen' | 'abgebrochen';
 /** Startbare Checkliste: aktiv, freigegeben, Art LPA */
+export type LpaRhythm = 'tag' | 'woche' | 'monat' | 'quartal' | 'jahr';
+/** LPA-Plan (AP B3): Soll je Checkliste, Layer und optional Arbeitsplatz (null = alle) */
+export interface LpaPlan {
+  id: string; checklistId: string; workplaceId: string | null; layer: LpaLayer; rhythm: LpaRhythm; target: number; owner: string; validFrom: string; active: boolean;
+}
+/** Abgeschlossenes Audit für die Auswertung: Kalendertag der Firma, ohne Personen */
+export interface LpaDone { checklistId: string; workplaceId: string | null; layer: LpaLayer; day: string; ok: number; nok: number }
+export interface LpaFinding { checklistId: string; itemId: string; layer: LpaLayer; day: string; text: string }
+/** Vom Server gerechnete Grundlage der Auswertung (auch für „Begrenzt bearbeiten“ vollständig) */
+export interface LpaReport { today: string; runs: LpaDone[]; findings: LpaFinding[] }
 export interface LpaTemplate { checklistId: string; nr: string; versionId: string; workplaceId: string | null }
 export interface LpaRun {
   id: string; nr: string; checklistId: string; versionId: string; title: string; layer: LpaLayer; workplaceId: string | null;

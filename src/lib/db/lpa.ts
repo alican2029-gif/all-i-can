@@ -5,7 +5,7 @@
 import type { AppState } from '../../types';
 import { versionFromRow, type ChecklistVersionRow } from '../checklistDb';
 import { registerLpaWriter } from '../cloudWrite';
-import { answerFromRow, lpaAuditEntry, runFromRow, templateFromRow, type LpaAnswerRow, type LpaRunRow, type LpaTemplateRow } from '../lpaDb';
+import { answerFromRow, lpaAuditEntry, planFromRow, reportFromRow, runFromRow, templateFromRow, type LpaAnswerRow, type LpaPlanRow, type LpaReportRow, type LpaRunRow, type LpaTemplateRow } from '../lpaDb';
 import type { AuditTrailRow } from '../masterDataDb';
 import { backendOf, getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
@@ -18,10 +18,12 @@ const one = <T>(r: { data: unknown; error: unknown }): T => { if (r.error) throw
 
 async function load(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [templates, runs, audit] = await Promise.all([
+  const [templates, runs, audit, plans, report] = await Promise.all([
     c.rpc('lpa_templates', { p_org: orgId }),
     c.from('lpa_runs').select('*').eq('org_id', orgId).order('started_at', { ascending: false }).limit(RUN_LIMIT),
     c.from('audit_trail_v').select(AUDIT_COLS).eq('org_id', orgId).eq('entity_type', 'lpa').order('at', { ascending: false }).limit(800),
+    c.from('lpa_plans').select('*').eq('org_id', orgId).order('created_at'),
+    c.rpc('lpa_report', { p_org: orgId }),
   ]);
   const t = one<LpaTemplateRow[]>(templates) ?? [];
   const r = one<LpaRunRow[]>(runs);
@@ -31,6 +33,8 @@ async function load(orgId: string): Promise<Partial<AppState>> {
     r.length ? c.from('lpa_answers').select('*').in('run_id', r.map((x) => x.id)) : Promise.resolve({ data: [], error: null }),
   ]);
   return {
+    lpaPlans: one<LpaPlanRow[]>(plans).map(planFromRow),
+    lpaReport: reportFromRow(one<LpaReportRow>(report)),
     lpaTemplates: t.map(templateFromRow),
     lpaVersions: one<ChecklistVersionRow[]>(versions).map(versionFromRow),
     lpaRuns: r.map(runFromRow),
@@ -38,7 +42,7 @@ async function load(orgId: string): Promise<Partial<AppState>> {
     serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(lpaAuditEntry).reverse() },
   };
 }
-registerAdapter({ area: AREA, slices: ['lpaTemplates', 'lpaVersions', 'lpaRuns', 'lpaAnswers', 'serverAudit'], load });
+registerAdapter({ area: AREA, slices: ['lpaPlans', 'lpaReport', 'lpaTemplates', 'lpaVersions', 'lpaRuns', 'lpaAnswers', 'serverAudit'], load });
 
 registerLpaWriter({
   active: () => backendOf(AREA) === 'supabase',
@@ -47,6 +51,9 @@ registerLpaWriter({
     p_run: runId, p_item: a.itemId, p_result: a.result, p_value: a.value, p_note: a.note, p_photo: a.photoKey, p_fixed: a.fixedNow })))),
   finish: (runId) => runQueued(AREA, async () => runFromRow(one<LpaRunRow>(await sb().rpc('lpa_finish', { p_run: runId })))),
   cancel: (runId, reason) => runQueued(AREA, async () => runFromRow(one<LpaRunRow>(await sb().rpc('lpa_cancel', { p_run: runId, p_reason: reason })))),
+  createPlan: (p) => runQueued(AREA, async () => planFromRow(one<LpaPlanRow>(await sb().rpc('lpa_plan_create', {
+    p_checklist: p.checklistId, p_workplace: p.workplaceId, p_layer: p.layer, p_rhythm: p.rhythm, p_target: p.target, p_owner: p.owner, p_valid_from: p.validFrom || null })))),
+  updatePlan: (id, owner, active) => runQueued(AREA, async () => planFromRow(one<LpaPlanRow>(await sb().rpc('lpa_plan_update', { p_plan: id, p_owner: owner, p_active: active })))),
   measure: (runId, itemId, title, owner, due) => runQueued(AREA, async () => {
     const a = answerFromRow(one<LpaAnswerRow>(await sb().rpc('lpa_measure', { p_run: runId, p_item: itemId, p_title: title, p_owner: owner, p_due: due || null })));
     await reloadArea('massnahmen').catch(() => undefined);
