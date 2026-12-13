@@ -1,7 +1,7 @@
 import type { AccessLevel, Role } from '../types';
 import { getState, useStore } from './store';
 
-export type Area = 'start' | 'lieferanten' | 'kosten' | 'dashboard' | 'fehler' | 'pruefmittel' | 'termine' | 'normen' | 'fehlerbilder' | 'pruefregeln' | 'analyse' | '8d' | 'fmea' | 'capa' | 'pruef' | 'mass' | 'pareto' | 'einstellungen' | 'sfm' | 'audit' | 'aufgaben' | 'projekte' | 'dokumente' | 'karten' | 'anlagen' | 'fsk' | 'schulungen' | 'struktur' | 'risiken' | 'managementbewertung' | 'verwaltung' | 'profil' | 'auswahllisten' | 'artikel' | 'uebergabe' | 'checklisten' | 'lpa' | 'team';
+export type Area = 'start' | 'lieferanten' | 'kosten' | 'dashboard' | 'fehler' | 'pruefmittel' | 'termine' | 'normen' | 'fehlerbilder' | 'pruefregeln' | 'analyse' | '8d' | 'fmea' | 'capa' | 'pruef' | 'mass' | 'pareto' | 'einstellungen' | 'sfm' | 'audit' | 'aufgaben' | 'projekte' | 'dokumente' | 'karten' | 'anlagen' | 'fsk' | 'schulungen' | 'struktur' | 'risiken' | 'managementbewertung' | 'verwaltung' | 'profil' | 'auswahllisten' | 'artikel' | 'uebergabe' | 'checklisten' | 'lpa' | 'team' | 'lehrlinge';
 
 const ACCESS: Record<Role, Area[]> = {
   melder: ['aufgaben', 'fehler', 'sfm', 'pruef', 'dokumente', 'karten', 'anlagen', 'pruefmittel', 'struktur', 'uebergabe', 'lpa'],
@@ -15,6 +15,8 @@ export const canAccess = (role: Role, area: Area) => {
   const s = getState();
   // Team-Board sehen alle, auch mit Bereichs-Einschränkung und am Tablet
   if (area === 'profil' || area === 'start' || area === 'team') return !!s.userLevel;
+  // Lehrlingsplan: ab „Bearbeiten & Freigeben“ oder als hinterlegte Ausbildungsperson (der Server liefert nur eigene)
+  if (area === 'lehrlinge') return ['host', 'admin', 'freigabe'].includes(s.userLevel ?? '') || !!s.apprenticeships?.length;
   if (area === 'verwaltung') return s.userLevel === 'host' || s.userLevel === 'admin';
   if (!ACCESS[role].includes(area)) return false;
   // Prüfkarten an der Maschine sind gültige Dokumente: wer Dokumente sehen darf, darf auch die Werker-Ansicht öffnen
@@ -22,7 +24,7 @@ export const canAccess = (role: Role, area: Area) => {
 };
 /** Alle Bereiche, die eine Rechte-Stufe grundsätzlich sehen darf (für die Bereichs-Auswahl in der Verwaltung) */
 export const areasForRole = (role: Role) => ACCESS[role].filter((a) => a !== 'einstellungen');
-export const AREA_LABEL: Record<Area, string> = { lpa: 'LPA-Audits', start: 'Start', lieferanten: 'Lieferanten', kosten: 'Fehlerkosten & Einsparungen', dashboard: 'Kennzahlen', aufgaben: 'Meine Aufgaben', pareto: 'Produkt-Pareto', fehler: 'Fehleraufnahme', sfm: 'Shopfloor-Meeting', pruef: 'Prüf-Routing', mass: 'Maßprotokoll & Normen', analyse: '5W & Ishikawa', '8d': '8D-Reports', capa: 'Maßnahmen-Cockpit', fmea: 'FMEA-Ordner', projekte: 'Projekte', audit: 'Audits', termine: 'Termine & Fristen', dokumente: 'Dokumente', karten: 'Prüfkarten an der Maschine', anlagen: 'Anlagen', pruefmittel: 'Prüfmittel', normen: 'Normen-Cockpit', fehlerbilder: 'Fehlerbild-Katalog', pruefregeln: 'Prüfregeln & Lagerplätze', fsk: 'Fehlersammelkarte', schulungen: 'Schulungen & Qualifikationen', struktur: 'Prozesslandkarte & Organigramm', risiken: 'Risiken & Chancen', managementbewertung: 'Managementbewertung', einstellungen: 'Einstellungen', verwaltung: 'Verwaltung', profil: 'Mein Profil', auswahllisten: 'Auswahllisten', artikel: 'Artikelstamm', uebergabe: 'Schichtübergabe', checklisten: 'Checklisten', team: 'Team-Board' };
+export const AREA_LABEL: Record<Area, string> = { lpa: 'LPA-Audits', start: 'Start', lieferanten: 'Lieferanten', kosten: 'Fehlerkosten & Einsparungen', dashboard: 'Kennzahlen', aufgaben: 'Meine Aufgaben', pareto: 'Produkt-Pareto', fehler: 'Fehleraufnahme', sfm: 'Shopfloor-Meeting', pruef: 'Prüf-Routing', mass: 'Maßprotokoll & Normen', analyse: '5W & Ishikawa', '8d': '8D-Reports', capa: 'Maßnahmen-Cockpit', fmea: 'FMEA-Ordner', projekte: 'Projekte', audit: 'Audits', termine: 'Termine & Fristen', dokumente: 'Dokumente', karten: 'Prüfkarten an der Maschine', anlagen: 'Anlagen', pruefmittel: 'Prüfmittel', normen: 'Normen-Cockpit', fehlerbilder: 'Fehlerbild-Katalog', pruefregeln: 'Prüfregeln & Lagerplätze', fsk: 'Fehlersammelkarte', schulungen: 'Schulungen & Qualifikationen', struktur: 'Prozesslandkarte & Organigramm', risiken: 'Risiken & Chancen', managementbewertung: 'Managementbewertung', einstellungen: 'Einstellungen', verwaltung: 'Verwaltung', profil: 'Mein Profil', auswahllisten: 'Auswahllisten', artikel: 'Artikelstamm', uebergabe: 'Schichtübergabe', checklisten: 'Checklisten', team: 'Team-Board', lehrlinge: 'Lehrlingsplan' };
 export const homeFor = (_role: Role): string => '/start';
 
 export interface Perm {

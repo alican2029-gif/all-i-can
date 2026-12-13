@@ -24,6 +24,7 @@ import './checklisten';
 import './lpa';
 import './feedback';
 import './team';
+import './lehrlinge';
 import './videos';
 import './struktur';
 import './schulungen';

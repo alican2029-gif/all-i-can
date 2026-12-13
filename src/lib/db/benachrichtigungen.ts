@@ -36,6 +36,7 @@ registerNotifyCloud({
   check: async () => {
     ok(await sb().rpc('notify_due_handovers', { p_org: org() }));
     ok(await sb().rpc('notify_due_trainings', { p_org: org() }));
+    if (backendOf('lehrlinge') === 'supabase') ok(await sb().rpc('notify_due_apprentices', { p_org: org() }));
     await reloadArea(AREA);
   },
   read: (ids) => runQueued(AREA, async () => { ok(await sb().rpc('notification_read', { p_ids: ids })); }),

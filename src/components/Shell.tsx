@@ -2,7 +2,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { cloudEnabled } from '../lib/db/env';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuFootprints, LuNotebookPen, LuSquareCheckBig, LuTrophy } from 'react-icons/lu';
+import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuFootprints, LuNotebookPen, LuSquareCheckBig, LuTrophy, LuSprout } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL } from '../types';
 import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
@@ -31,6 +31,7 @@ const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNo
   { group: 'Tagesgeschäft', area: 'sfm', to: '/sfm', label: 'Shopfloor-Meeting (OPL)', short: 'Shopfl.', icon: <LuUsers /> },
   { group: 'Tagesgeschäft', area: 'pruef', to: '/pruef', label: 'Prüf-Routing (WE)', short: 'Prüfen', icon: <LuPackageCheck /> },
   { group: 'Tagesgeschäft', area: 'lpa', to: '/lpa', label: 'LPA-Audits', short: 'LPA', icon: <LuFootprints /> },
+  { group: 'Tagesgeschäft', area: 'lehrlinge', to: '/lehrlinge', label: 'Lehrlingsplan', short: 'Lehre', icon: <LuSprout /> },
   { group: 'Tagesgeschäft', area: 'uebergabe', to: '/uebergabe', label: 'Schichtübergabe', short: 'Übergabe', icon: <LuNotebookPen /> },
   { group: 'Tagesgeschäft', area: 'karten', to: '/karten', label: 'Prüfkarten an der Maschine', short: 'Karten', icon: <LuMonitorSmartphone /> },
   { group: 'Tagesgeschäft', area: 'anlagen', to: '/anlagen', label: 'Anlagen', short: 'Anlagen', icon: <LuWrench /> },
@@ -81,6 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const myLate = useStore((s) => { const p = s.me ?? defaultMe(s); return tasksFor(s, p).filter((t) => bucketOf(t) === 'ueberfaellig').length; });
   // Dokumente: eigene offene Lesebestätigungen, für die QM-Leitung zusätzlich wartende Freigaben
   const dokOpen = useStore((s) => { const p = s.me ?? defaultMe(s); return (s.dokumente ?? []).filter((d) => mustRead(s, d, p)).length + (s.role === 'leitung' ? (s.dokumente ?? []).filter((d) => openRev(d)?.status === 'in_pruefung').length : 0); });
+  useStore((s) => s.apprenticeships?.length); // Ausbildungspersonen sehen den Eintrag, sobald ihre Lehrlinge geladen sind
   const allowed = NAV.filter((n) => canAccess(role, n.area));
   const tools = allowed.map((n) => ({ area: n.area, to: n.to, label: n.label }));
   const extra = allowed.filter((n) => !CORE.has(n.area));

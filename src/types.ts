@@ -278,7 +278,7 @@ export interface AuditEntry {
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist' | 'teampost';
+  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist' | 'teampost' | 'lehrling';
   entityId: string;
   ref: string;
   text: string;
@@ -431,6 +431,10 @@ export interface AppState {
   closureFeedback?: ClosureFeedback[];
   /** Team-Board (AP B9) */
   teamPosts?: TeamPost[];
+  /** Lehrlingsplan (AP B10) */
+  apprenticeships?: Apprenticeship[];
+  apprenticeMilestones?: ApprenticeMilestone[];
+  apprenticeTalks?: ApprenticeTalk[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */
@@ -1404,3 +1408,18 @@ export interface TeamPost {
   team: string;
   date: string; hidden: boolean; hiddenReason: string; createdAt: string; createdBy: string;
 }
+
+// ---------- Lehrlingsplan (AP B10) ----------
+export type ApprenticeStatus = 'laufend' | 'abgeschlossen' | 'abgebrochen';
+export interface Apprenticeship {
+  id: string; employeeId: string; employeeName: string; occupation: string; start: string; end: string;
+  /** Konto der Ausbildungsperson – nur sie und „Bearbeiten & Freigeben“ sehen den Plan */
+  trainerId: string; trainerName: string; status: ApprenticeStatus; closedReason: string;
+}
+export interface ApprenticeMilestone {
+  id: string; apprenticeshipId: string; year: number; title: string; due: string; skillId: string | null;
+  doneAt: string | null; doneBy: string; note: string; cancelled: boolean;
+  /** Schulungsdatum der gekoppelten Qualifikation (erfüllt den Meilenstein automatisch) */
+  skillDoneAt?: string | null;
+}
+export interface ApprenticeTalk { id: string; apprenticeshipId: string; date: string; good: string; goals: string; createdAt: string; createdBy: string }

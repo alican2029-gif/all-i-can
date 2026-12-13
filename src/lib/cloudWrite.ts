@@ -21,6 +21,8 @@ import type { ClosureFeedback, ClosureRef } from '../types';
 import type { ClosureInput } from './closureLogic';
 import type { TeamPost } from '../types';
 import type { TeamDraft } from './teamLogic';
+import type { ApprenticeStatus } from '../types';
+import type { ApprenticeDraft } from './lehrlingLogic';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -457,3 +459,16 @@ export interface TeamWriter {
 let team: TeamWriter | null = null;
 export const registerTeamWriter = (w: TeamWriter) => { team = w; };
 export const teamCloud = (): TeamWriter | null => (team?.active() ? team : null);
+
+// ---------- Lehrlingsplan (AP B10) ----------
+export interface ApprenticeWriter {
+  active(): boolean;
+  create(d: ApprenticeDraft): Promise<void>;
+  update(id: string, p: { trainerId?: string; status?: ApprenticeStatus; reason?: string }): Promise<void>;
+  addMilestone(id: string, m: { year: number; title: string; due: string; skillId: string | null }): Promise<void>;
+  setMilestone(id: string, action: 'erfuellt' | 'gestrichen', note: string): Promise<void>;
+  addTalk(id: string, d: { date: string; good: string; goals: string }): Promise<void>;
+}
+let apprentice: ApprenticeWriter | null = null;
+export const registerApprenticeWriter = (w: ApprenticeWriter) => { apprentice = w; };
+export const apprenticeCloud = (): ApprenticeWriter | null => (apprentice?.active() ? apprentice : null);

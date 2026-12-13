@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { LehrlingePage } from './modules/Lehrlinge';
 import { useStore } from './lib/store';
 import { canAccess, homeFor, type Area } from './lib/perm';
 import { go, useRoute } from './lib/router';
@@ -133,6 +134,7 @@ function Routed() {
       {area === 'start' && <StartPage />}
       {area === 'dashboard' && (param === 'regelkarten' ? <RegelkartenPage /> : <DashboardPage />)}
       {area === 'team' && <TeamBoardPage />}
+      {area === 'lehrlinge' && <LehrlingePage param={param} sub={parts[2]} />}
       {area === 'fsk' && <FehlersammelkartePage />}
       {area === 'schulungen' && <SchulungenPage param={param} sub={parts[2]} />}
       {area === 'struktur' && <StrukturPage param={param} sub={parts[2]} />}
