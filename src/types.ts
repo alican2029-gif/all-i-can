@@ -272,13 +272,19 @@ export interface FmeaRow {
   blockId?: string | null; // Herkunft aus Baustein
 }
 
+export interface LiveSession {
+  id: string; nr: string; kind: 'warteraum'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
+  maxParticipants: number; createdAt: string; createdBy: string; endedAt: string | null; endedBy: string;
+}
+export interface LiveParticipant { id: string; sessionId: string; no: number; nickname: string; joinedAt: string; leftAt: string | null; removedAt: string | null }
+
 export interface AuditEntry {
   id: string;
   ts: string;
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist' | 'teampost' | 'lehrling';
+  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist' | 'teampost' | 'lehrling' | 'live';
   entityId: string;
   ref: string;
   text: string;
@@ -435,6 +441,9 @@ export interface AppState {
   apprenticeships?: Apprenticeship[];
   apprenticeMilestones?: ApprenticeMilestone[];
   apprenticeTalks?: ApprenticeTalk[];
+  /** Live-Sitzungen mit QR-Beitritt (Phase C, 4b) – nur mit Supabase */
+  liveSessions?: LiveSession[];
+  liveParticipants?: LiveParticipant[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */

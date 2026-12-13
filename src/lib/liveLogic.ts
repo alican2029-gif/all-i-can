@@ -5,7 +5,7 @@
 export const LIVE_AREAS = [
   'uebergabe', 'benachrichtigungen', 'shopfloor', 'massnahmen',
   'konto', 'stammdaten', 'auswahllisten', 'artikel', 'lieferanten', 'kosten', 'struktur', 'schulungen', 'anlagen', 'risiken', 'fehler',
-  'fehlerbilder', 'pruefen', 'pruefkarten', 'fmea', 'pareto', 'audits', 'projekte', 'dokumente', 'checklisten', 'lpa', 'feedback', 'team', 'lehrlinge',
+  'fehlerbilder', 'pruefen', 'pruefkarten', 'fmea', 'pareto', 'audits', 'projekte', 'dokumente', 'checklisten', 'lpa', 'feedback', 'team', 'lehrlinge', 'sitzungen',
 ] as const;
 export type LiveArea = (typeof LIVE_AREAS)[number];
 

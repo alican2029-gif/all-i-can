@@ -35,6 +35,7 @@ export const DATA_AREAS = {
   feedback: { label: 'Abschluss-Feedback (8D, Projekte)', step: 'B7' },
   team: { label: 'Team-Board', step: 'B9' },
   lehrlinge: { label: 'Lehrlingsplan', step: 'B10' },
+  sitzungen: { label: 'Live-Sitzungen (QR-Beitritt)', step: '4b' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.

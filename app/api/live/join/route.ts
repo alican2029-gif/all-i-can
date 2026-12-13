@@ -1,0 +1,27 @@
+// Beitritt ohne Konto (4b):  POST { code, nickname? }  → { token, title, no }
+import { cleanNickname, createFailureGate, normalizeCode } from '../../../../src/lib/liveSessionLogic';
+import { HttpError, json, readJson, str, throttle } from '../../../../src/lib/server/supa';
+import { clientIp, guestFail, liveRpc, newToken, tokenHash } from '../../../../src/lib/server/live';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const gate = createFailureGate();
+const INVALID = 'Code ungültig oder abgelaufen.';
+
+export async function POST(req: Request) {
+  try {
+    const ip = clientIp(req);
+    if (gate.blocked(ip)) throw new HttpError(429, 'Zu viele falsche Codes – bitte 5 Minuten warten.');
+    throttle(`live-join:${ip}`, 120);
+    const b = await readJson<Record<string, unknown>>(req);
+    const code = normalizeCode(str(b.code, 20));
+    if (!code) { gate.fail(ip); throw new HttpError(400, INVALID); }
+    const token = newToken();
+    const d = await liveRpc<{ result: 'ok' | 'voll' | 'ungueltig'; title?: string; no?: number }>('live_join',
+      { p_code: code, p_token_hash: tokenHash(token), p_nickname: cleanNickname(str(b.nickname, 100)) });
+    if (d.result === 'voll') throw new HttpError(409, 'Die Sitzung ist voll.');
+    if (d.result !== 'ok') { gate.fail(ip); throw new HttpError(400, INVALID); }
+    return json({ token, title: d.title, no: d.no });
+  } catch (e) { return guestFail(e); }
+}

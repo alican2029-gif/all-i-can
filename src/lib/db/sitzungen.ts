@@ -1,0 +1,46 @@
+// Bereich „sitzungen“ (4b): Live-Sitzungen aus Supabase (supabase/migrations/*_live_sessions.sql).
+//   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
+//   Schreiben: nur live_session_* / live_participant_remove. Gäste laufen getrennt über /api/live/*.
+import type { AppState, AuditEntry, LiveParticipant, LiveSession } from '../../types';
+import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
+import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
+import { sb } from './client';
+
+const AREA = 'sitzungen' as const;
+const AUDIT_COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash';
+const SESSION_COLS = 'id, nr, kind, title, status, expires_at, max_participants, created_at, created_by, ended_at, ended_by';
+const PARTICIPANT_COLS = 'id, session_id, no, nickname, joined_at, left_at, removed_at';
+interface SRow { id: string; nr: string; kind: 'warteraum'; title: string; status: 'offen' | 'beendet'; expires_at: string; max_participants: number; created_at: string; created_by: string; ended_at: string | null; ended_by: string }
+interface PRow { id: string; session_id: string; no: number; nickname: string; joined_at: string; left_at: string | null; removed_at: string | null }
+const session = (r: SRow): LiveSession => ({ id: r.id, nr: r.nr, kind: r.kind, title: r.title, status: r.status, expiresAt: r.expires_at, maxParticipants: r.max_participants, createdAt: r.created_at, createdBy: r.created_by, endedAt: r.ended_at, endedBy: r.ended_by });
+const participant = (r: PRow): LiveParticipant => ({ id: r.id, sessionId: r.session_id, no: r.no, nickname: r.nickname, joinedAt: r.joined_at, leftAt: r.left_at, removedAt: r.removed_at });
+const entry = (r: AuditTrailRow): AuditEntry => ({ id: `al-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, hash: r.hash, entityType: 'live', entityId: r.entity_id, ref: r.ref ?? '', text: r.text });
+const one = <T>(r: { data: unknown; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
+
+async function load(orgId: string): Promise<Partial<AppState>> {
+  const c = sb();
+  const [sessions, audit] = await Promise.all([
+    c.from('live_sessions').select(SESSION_COLS).eq('org_id', orgId).order('created_at', { ascending: false }).limit(50),
+    c.from('audit_trail_v').select(AUDIT_COLS).eq('org_id', orgId).eq('entity_type', 'live').order('at', { ascending: false }).limit(300),
+  ]);
+  const list = one<SRow[]>(sessions).map(session);
+  // Teilnehmende nur für offene Sitzungen
+  const open = list.filter((x) => x.status === 'offen').map((x) => x.id);
+  const people = open.length ? one<PRow[]>(await c.from('live_participants').select(PARTICIPANT_COLS).in('session_id', open).order('no').limit(1000)) : [];
+  return { liveSessions: list, liveParticipants: people.map(participant), serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
+}
+registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'serverAudit'], load });
+
+const orgId = (): string => { const o = getActiveOrg(); if (!o) throw new Error('Keine Firma gewählt – bitte neu anmelden.'); return o; };
+/** Ausführen, Fehler weiterreichen, danach den Bereich neu laden */
+const call = <T>(fn: string, args: () => Record<string, unknown>) => runQueued(AREA, async () => {
+  const data = one<T>(await sb().rpc(fn, args()));
+  await reloadArea(AREA).catch(() => undefined);
+  return data;
+});
+
+export const createSession = (title: string, minutes: number) => call<{ id: string; nr: string; code: string }>('live_session_create', () => ({ p_org: orgId(), p_title: title, p_minutes: minutes }));
+export const newSessionCode = (id: string) => call<{ id: string; code: string }>('live_session_new_code', () => ({ p_session: id }));
+export const extendSession = (id: string, minutes: number) => call<string>('live_session_extend', () => ({ p_session: id, p_minutes: minutes }));
+export const endSession = (id: string) => call<null>('live_session_end', () => ({ p_session: id }));
+export const removeParticipant = (id: string) => call<null>('live_participant_remove', () => ({ p_participant: id }));

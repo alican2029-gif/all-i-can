@@ -50,6 +50,8 @@ import { ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage, SetPasswordPage
 import { BetreiberPage } from './modules/Betreiber';
 import { PairPage, WerkerBar } from './modules/WerkerLogin';
 import { TeamBoardPage } from './modules/TeamBoard';
+import { LiveSitzungenPage } from './modules/LiveSitzungen';
+import { MitmachenPage } from './modules/Mitmachen';
 
 export default function App() {
   const hasUsers = useStore((s) => (s.users?.length ?? 0) > 0);
@@ -66,6 +68,8 @@ export default function App() {
   const { parts } = useRoute();
   // Impressum, Datenschutz, Lizenzen: immer erreichbar, auch ohne Anmeldung
   if (LEGAL_DOCS.includes(parts[0] as LegalDoc)) return <LegalPage doc={parts[0] as LegalDoc} />;
+  // Beitritt zu einer Live-Sitzung (4b): ohne Konto, ohne Datenbankzugriff – spricht nur mit /api/live/*
+  if (parts[0] === 'mitmachen') return <MitmachenPage code={parts[1]} />;
   if (cloudEnabled) return <CloudApp />;
   if (!hasUsers) return <SetupPage />;
   if (!user) return <LoginPage />;
@@ -134,6 +138,7 @@ function Routed() {
       {area === 'start' && <StartPage />}
       {area === 'dashboard' && (param === 'regelkarten' ? <RegelkartenPage /> : <DashboardPage />)}
       {area === 'team' && <TeamBoardPage />}
+      {area === 'live' && <LiveSitzungenPage />}
       {area === 'lehrlinge' && <LehrlingePage param={param} sub={parts[2]} />}
       {area === 'fsk' && <FehlersammelkartePage />}
       {area === 'schulungen' && <SchulungenPage param={param} sub={parts[2]} />}

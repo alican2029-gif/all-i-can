@@ -2,6 +2,8 @@
 \set ON_ERROR_STOP 1
 \set QUIET 1
 set client_min_messages = warning;
+-- current_date wie die Firma rechnen (sonst schlägt „Zukunft“ zwischen 0 Uhr Ortszeit und 0 Uhr UTC fehl)
+set timezone = 'Europe/Berlin';
 
 \set OP       'reset role; select set_config(''request.jwt.claims'', '''', false);'
 \set AS_HOST  'reset role; select set_config(''request.jwt.claims'', ''{"sub":"00000000-0000-0000-0000-0000000000a2","role":"authenticated"}'', false); set role authenticated;'

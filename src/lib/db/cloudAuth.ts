@@ -26,6 +26,7 @@ import './lpa';
 import './feedback';
 import './team';
 import './lehrlinge';
+import './sitzungen';
 import './videos';
 import './struktur';
 import './schulungen';
