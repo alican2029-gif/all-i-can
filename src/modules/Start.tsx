@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { TeamTeaser } from '../components/TeamTeaser';
 import {
   LuArrowRight, LuChartColumn, LuFiles, LuCircleCheck, LuClipboardList, LuFileText, LuFolderKanban, LuGitBranch, LuHistory, LuLayoutDashboard,
   LuListChecks, LuListTodo, LuPackageCheck, LuPlus, LuRuler, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUsers, LuWrench, LuGrid3X3, LuGraduationCap, LuNetwork, LuShieldAlert, LuClipboardCheck, LuCalendarClock, LuGauge, LuNotebookPen } from 'react-icons/lu';
@@ -121,6 +122,8 @@ export function StartPage() {
       </section>
 
       <FirstSteps uid={user?.id} can={can} host={user?.level === 'host' || user?.level === 'admin'} />
+
+      <TeamTeaser />
 
       {/* ---------- Der Kreislauf ---------- */}
       <section className="rounded-[28px] border border-black/5 bg-white p-5 shadow-card sm:p-7" aria-labelledby="loop-title">

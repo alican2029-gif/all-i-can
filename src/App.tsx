@@ -48,6 +48,7 @@ import { startCloud, useCloud } from './lib/db/cloudAuth';
 import { ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage, SetPasswordPage } from './modules/CloudLogin';
 import { BetreiberPage } from './modules/Betreiber';
 import { PairPage, WerkerBar } from './modules/WerkerLogin';
+import { TeamBoardPage } from './modules/TeamBoard';
 
 export default function App() {
   const hasUsers = useStore((s) => (s.users?.length ?? 0) > 0);
@@ -131,6 +132,7 @@ function Routed() {
     <Shell>
       {area === 'start' && <StartPage />}
       {area === 'dashboard' && (param === 'regelkarten' ? <RegelkartenPage /> : <DashboardPage />)}
+      {area === 'team' && <TeamBoardPage />}
       {area === 'fsk' && <FehlersammelkartePage />}
       {area === 'schulungen' && <SchulungenPage param={param} sub={parts[2]} />}
       {area === 'struktur' && <StrukturPage param={param} sub={parts[2]} />}

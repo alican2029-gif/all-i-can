@@ -2,7 +2,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { cloudEnabled } from '../lib/db/env';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuFootprints, LuNotebookPen, LuSquareCheckBig } from 'react-icons/lu';
+import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuFootprints, LuNotebookPen, LuSquareCheckBig, LuTrophy } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL } from '../types';
 import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
@@ -22,6 +22,7 @@ import { allMeasures } from '../lib/measureSource';
 
 const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNode; group: string }[] = [
   { group: 'Überblick', area: 'start', to: '/start', label: 'Start', short: 'Start', icon: <LuHouse /> },
+  { group: 'Überblick', area: 'team', to: '/team', label: 'Team-Board', short: 'Team', icon: <LuTrophy /> },
   { group: 'Überblick', area: 'dashboard', to: '/dashboard', label: 'Kennzahlen', short: 'Zahlen', icon: <LuLayoutDashboard /> },
   { group: 'Überblick', area: 'fsk', to: '/fsk', label: 'Fehlersammelkarte', short: 'Trends', icon: <LuGrid3X3 /> },
   { group: 'Überblick', area: 'aufgaben', to: '/aufgaben', label: 'Meine Aufgaben', short: 'Meine', icon: <LuListTodo /> },

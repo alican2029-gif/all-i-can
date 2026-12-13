@@ -278,7 +278,7 @@ export interface AuditEntry {
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist';
+  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist' | 'teampost';
   entityId: string;
   ref: string;
   text: string;
@@ -429,6 +429,8 @@ export interface AppState {
   lpaPlans?: LpaPlan[];
   /** Abschluss-Feedback zu 8D-Reports und Projekten (AP B7) */
   closureFeedback?: ClosureFeedback[];
+  /** Team-Board (AP B9) */
+  teamPosts?: TeamPost[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */
@@ -1392,4 +1394,13 @@ export interface ClosureFeedback {
   /** Bewertungen 1–5 */
   goal: number; teamwork: number; effort: number; knowledge: number;
   wentWell: string; improve: string; createdAt: string;
+}
+
+// ---------- Team-Board (AP B9) ----------
+export type TeamPostKind = 'erfolg' | 'kvp' | 'dank';
+export interface TeamPost {
+  id: string; kind: TeamPostKind; title: string; body: string;
+  /** Immer ein Team, nie eine Person */
+  team: string;
+  date: string; hidden: boolean; hiddenReason: string; createdAt: string; createdBy: string;
 }

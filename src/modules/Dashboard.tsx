@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { TeamTeaser } from '../components/TeamTeaser';
 import { useState } from 'react';
 import { LuChartColumn, LuCheck, LuClipboardList, LuFileText, LuListChecks, LuTriangleAlert, LuPackageCheck, LuSparkles, LuX } from 'react-icons/lu';
 import { act } from '../lib/store';
@@ -110,6 +111,8 @@ export function DashboardPage() {
         <Stat to="/fmea" label="FMEA RPZ > 100" value={critical} tone={critical ? 'red' : 'green'} trend={{ delta: tF.delta, text: `${tF.cur} neu in 30 T. (davor ${tF.prev})` }} sub={`${fmea.length} Zeilen`} />
         <Stat to="/capa" label="Überfällige Maßnahmen" value={overdue} tone={overdue ? 'red' : 'green'} trend={{ delta: overdue - overdue30, text: `vor 30 T.: ${overdue30}` }} sub={`${measures.filter((m) => !m.done).length} offen`} />
       </div>
+
+      <TeamTeaser />
 
       <Link to="/dashboard/regelkarten" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline" data-testid="to-regelkarten"><LuChartColumn /> Regelkarten & Streudiagramme (Messwerte aus den Prüfkarten)</Link>
 

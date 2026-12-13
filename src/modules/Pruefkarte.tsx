@@ -33,6 +33,7 @@ import { currentName } from '../lib/auth';
 import { Btn, Card, Dialog, Empty, Notice, SelectField, TextField, Toaster } from '../components/ui';
 import { ArticlePicker } from '../components/ArticlePicker';
 import { hitLabel, refForText, resolveArticle } from '../lib/articles';
+import { TeamTile } from '../components/TeamTeaser';
 
 
 // =====================================================================================================
@@ -822,7 +823,7 @@ function MachineView({ machine }: { machine: string }) {
 
   return (
     <div className="fixed inset-0 flex select-none flex-col bg-neutral-950 text-white" data-testid="karten-maschine">
-      <header className="flex h-16 shrink-0 items-center gap-3 px-3">
+      <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-3 px-3 py-2">
         <Link to="/karten/auswahl" className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label="Arbeitsplatz wechseln"><LuLayoutGrid size={24} aria-hidden /></Link>
         <div className="flex items-center gap-2 rounded-xl px-4 py-2 text-neutral-950" style={{ background: '#FFD400' }}><LuFactory size={24} strokeWidth={2.5} aria-hidden /><span className="text-2xl font-black leading-none">{machine}</span></div>
         {n > 1 && (
@@ -834,6 +835,7 @@ function MachineView({ machine }: { machine: string }) {
         )}
         <div className={cx('flex items-center gap-2', n > 1 ? '' : 'ml-auto')}>
           {canAccess(s.role, 'uebergabe') && <HandoverTile machine={machine} />}
+          <TeamTile />
           {guides.length > 0 && <button type="button" onClick={() => setShowGuides(!showGuides)} aria-expanded={showGuides} className={cx('relative flex h-12 items-center gap-2 rounded-xl px-4 text-base font-bold', showGuides ? 'bg-white text-neutral-950' : 'bg-neutral-800 text-white')} data-testid="karten-guides-btn"><LuBookOpenCheck size={22} aria-hidden />Anleitungen ({guides.length}){guides.some(({ d }) => mustRead(s, d, me)) && <span className="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full bg-amber-400" aria-label="noch nicht bestätigt" />}</button>}
           <span className="hidden text-right text-xs leading-tight text-neutral-400 md:block">{currentName() ?? me}<br />{lastRec ? <span className={lastRec.ok ? '' : 'font-bold text-red-400'}>Zuletzt geprüft {new Date(lastRec.at).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })} · {lastRec.ok ? 'i.O.' : 'n.i.O.'}</span> : wake ? 'Bildschirm bleibt an' : ''}</span>
           {typeof document !== 'undefined' && document.fullscreenEnabled && <button type="button" onClick={() => void toggleFull()} className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label={full ? 'Vollbild beenden' : 'Vollbild'}>{full ? <LuMinimize size={24} aria-hidden /> : <LuExpand size={24} aria-hidden />}</button>}

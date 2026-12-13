@@ -33,6 +33,7 @@ export const DATA_AREAS = {
   checklisten: { label: 'Checklisten-Editor', step: 'B1' },
   lpa: { label: 'LPA-Audits (Durchführung & Plan)', step: 'B2/B3' },
   feedback: { label: 'Abschluss-Feedback (8D, Projekte)', step: 'B7' },
+  team: { label: 'Team-Board', step: 'B9' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.
@@ -50,9 +51,10 @@ export type DataArea = keyof typeof DATA_AREAS;
  *  uebergabe → stammdaten, auswahllisten, pruefkarten: Schichten, Shopfloor-Bereiche und Arbeitsplätze prüft der Server.
  *  lpa → checklisten, massnahmen, dateien: freigegebene Stände, Maßnahmen zu Abweichungen und Fotos prüft der Server.
  *  feedback → fehler, projekte: der Server prüft den abgeschlossenen 8D-Report bzw. das Projekt.
+ *  team → schulungen, pruefkarten: Teams und Personennamen prüft der Server.
  *  benachrichtigungen → uebergabe: der Server erinnert nur an Übergaben, die in Supabase liegen.
  *  dokumente → stammdaten: Nummernformat und Kürzel der Dokumentarten (org_settings.doc_kinds) rechnet der Server. */
-export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'], dokumente: ['stammdaten'], kosten: ['fehler', 'massnahmen'], uebergabe: ['stammdaten', 'auswahllisten', 'pruefkarten'], benachrichtigungen: ['uebergabe'], checklisten: ['struktur', 'pruefkarten'], lpa: ['checklisten', 'massnahmen', 'dateien'], feedback: ['fehler', 'projekte'] };
+export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'], dokumente: ['stammdaten'], kosten: ['fehler', 'massnahmen'], uebergabe: ['stammdaten', 'auswahllisten', 'pruefkarten'], benachrichtigungen: ['uebergabe'], checklisten: ['struktur', 'pruefkarten'], lpa: ['checklisten', 'massnahmen', 'dateien'], feedback: ['fehler', 'projekte'], team: ['schulungen', 'pruefkarten'] };
 export type Backend = 'local' | 'supabase';
 
 const parse = (v: string | undefined): Backend | null => (v === 'supabase' ? 'supabase' : v === 'local' ? 'local' : null);

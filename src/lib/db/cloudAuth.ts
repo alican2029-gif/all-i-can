@@ -23,6 +23,7 @@ import './benachrichtigungen';
 import './checklisten';
 import './lpa';
 import './feedback';
+import './team';
 import './videos';
 import './struktur';
 import './schulungen';

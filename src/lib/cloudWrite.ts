@@ -19,6 +19,8 @@ import type { ItemPatch } from './handoverDb';
 import type { AuditEntry, Checklist, ChecklistVersion, LpaAnswer, LpaLayer, LpaPlan, LpaRun } from '../types';
 import type { ClosureFeedback, ClosureRef } from '../types';
 import type { ClosureInput } from './closureLogic';
+import type { TeamPost } from '../types';
+import type { TeamDraft } from './teamLogic';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -445,3 +447,13 @@ export interface ClosureWriter {
 let closure: ClosureWriter | null = null;
 export const registerClosureWriter = (w: ClosureWriter) => { closure = w; };
 export const closureCloud = (): ClosureWriter | null => (closure?.active() ? closure : null);
+
+// ---------- Team-Board (AP B9) ----------
+export interface TeamWriter {
+  active(): boolean;
+  publish(d: TeamDraft): Promise<TeamPost>;
+  setHidden(id: string, hidden: boolean, reason: string): Promise<TeamPost>;
+}
+let team: TeamWriter | null = null;
+export const registerTeamWriter = (w: TeamWriter) => { team = w; };
+export const teamCloud = (): TeamWriter | null => (team?.active() ? team : null);
