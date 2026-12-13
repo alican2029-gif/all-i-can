@@ -16,6 +16,7 @@ import type { AuditSlices } from './qauditDb';
 import type { MapTemplate } from './mapLogic';
 import type { CostType, Dokument, HandoverItem, HandoverScope, HandoverTraffic, QualityCost, ShiftHandover, Supplier, SupplierScorecard } from '../types';
 import type { ItemPatch } from './handoverDb';
+import type { Checklist, ChecklistVersion } from '../types';
 import type {
   Analysis, Asset, Delivery, ParetoRelease, ParetoSheet, AssetDoc, Defect, FaultEntry, PkRecord, Department, DokFile, DokKind, DokKindCfg, Employee, ManagementReview, Measure, ReviewDecision, Risk, RiskRating, MapProcess, MapProcType, OrgRole, OrgUnit, PickItem, PickListKey, Product, ProductGroup, ProductVariant, Shift, Skill,
   Project, Report8D, SfmMeeting, Status, StorageLocation, TrainingRecord, TrainingSession,
@@ -392,3 +393,14 @@ export const registerDokumenteWriter = (w: DokumenteWriter) => { dokumente = w; 
 export const dokumenteCloud = (): DokumenteWriter | null => (dokumente?.active() ? dokumente : null);
 
 export const background = (p: Promise<unknown>) => { void p.catch(() => undefined); };
+
+export interface ChecklistWriter {
+  active(): boolean;
+  create(c: Checklist): Promise<Checklist>;
+  save(c: Checklist): Promise<Checklist>;
+  release(id: string, note: string): Promise<ChecklistVersion>;
+  setActive(id: string, active: boolean, reason: string): Promise<Checklist>;
+}
+let checklisten: ChecklistWriter | null = null;
+export const registerChecklistWriter = (w: ChecklistWriter) => { checklisten = w; };
+export const checklistCloud = (): ChecklistWriter | null => (checklisten?.active() ? checklisten : null);

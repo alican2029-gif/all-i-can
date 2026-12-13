@@ -278,7 +278,7 @@ export interface AuditEntry {
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe';
+  entityType: 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist';
   entityId: string;
   ref: string;
   text: string;
@@ -418,6 +418,9 @@ export interface AppState {
   /** Digitale Schichtübergabe / Logbuch (AP 5e) – nie gelöscht; Punkte nur entfernt (markiert) oder geschlossen */
   shiftHandovers?: ShiftHandover[];
   handoverItems?: HandoverItem[];
+  /** Checklisten-Editor (AP B1) */
+  checklists?: Checklist[];
+  checklistVersions?: ChecklistVersion[];
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */
   notifications?: AppNotification[];
   /** Benachrichtigungs-Einstellungen der Firma (org_settings.notify) */
@@ -1313,3 +1316,36 @@ export interface VideoRef {
   title: string;
 }
 export interface AssetVideo { id: string; assetId: string; title: string; video: VideoRef; at: string; by: string; active: boolean }
+
+// ---------- Checklisten-Editor (AP B1) ----------
+export type ChecklistKind = 'lpa' | 'allgemein';
+export type ChecklistItemType = 'ok_nok' | 'zahl' | 'text';
+/** Layer eines Layered Process Audits: 1 = Schicht/Team … 4 = Werks-/Geschäftsleitung */
+export type LpaLayer = 1 | 2 | 3 | 4;
+export interface ChecklistItem {
+  id: string; text: string; hint: string; type: ChecklistItemType;
+  /** nur bei Zahlenwerten */
+  unit: string; min: number | null; max: number | null;
+  /** bei LPA: für welche Layer die Frage gilt */
+  layers: LpaLayer[];
+  picto: GuidePicto | '';
+  /** kritische Frage: Abweichung zählt besonders */
+  critical: boolean;
+  /** bei Abweichung ist ein Foto Pflicht */
+  photoOnNok: boolean;
+}
+export interface Checklist {
+  id: string; nr: string; kind: ChecklistKind; title: string; description: string;
+  processId: string | null; workplaceId: string | null; estMinutes: number | null;
+  /** Arbeitsstand; verbindlich ist erst die freigegebene Version */
+  draft: ChecklistItem[];
+  currentVersionId: string | null; currentVersion: number;
+  active: boolean; createdAt: string; createdBy: string; updatedAt: string; updatedBy: string;
+}
+/** Freigegebene Version – unveränderlich, mit Prüfsumme */
+export interface ChecklistVersion {
+  id: string; checklistId: string; version: number;
+  title: string; kind: ChecklistKind; description: string; estMinutes: number | null;
+  items: ChecklistItem[]; note: string;
+  releasedBy: string; releasedAt: string; hash: string;
+}

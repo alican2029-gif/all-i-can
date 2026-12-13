@@ -1,6 +1,7 @@
 // KI-Helfer: n8n-Webhook oder lokaler Simulationsmodus mit QM-Fachwissen.
 // WICHTIG (Haftung): Alles, was hier zurückkommt, ist ein ungeprüfter Entwurf und wird erst nach Klick übernommen.
 import type { Analysis, Defect, FmeaRow, M7Cat, Report8D } from '../types';
+import { checklistSuggestions } from './checklistAi';
 import { addDays, fmtDate, uid } from './util';
 import { aiMode, remoteAi, type AiMode } from './aiBackend';
 
@@ -8,7 +9,8 @@ export type AiAction =
   | 'defect_text' | 'defect_sperre'
   | 'why_causes' | 'ishikawa_7m'
   | 'd3_containment' | 'd5_actions' | 'd6_check' | 'd7_prevention'
-  | 'fmea_risks' | 'fmea_detection';
+  | 'fmea_risks' | 'fmea_detection'
+  | 'checklist_items';
 
 export interface Suggestion {
   id: string;
@@ -22,6 +24,7 @@ export interface AiContext {
   defect?: Pick<Defect, 'nr' | 'article' | 'batch' | 'errorType' | 'location' | 'blocked' | 'qty' | 'description'>;
   analysis?: Pick<Analysis, 'nr' | 'problem' | 'whys' | 'rootCause'>;
   report?: Pick<Report8D, 'nr' | 'd3Containment' | 'd4RootCause'>;
+  checklist?: { title: string; kind: string; description: string; items: string[] };
   fmea?: { topErrorTypes: string[]; topRow?: Pick<FmeaRow, 'id' | 'nr' | 'step' | 'effect' | 'cause' | 'controls' | 'b' | 'a' | 'e'> };
 }
 
@@ -280,6 +283,8 @@ function simulate(action: AiAction, ctx: AiContext): Suggestion[] {
       fams.forEach((k) => FAMILIES[k].fmea.forEach((f) => out.push(sug(`Fehlerrisiko · ${f.step}`, `Folge: ${f.effect} · Ursache: ${f.cause} · Entdeckung: ${f.controls} · B${f.b} × A${f.a} × E${f.e} = ${f.b * f.a * f.e}`, 'fmeaRow', { ...f }))));
       return out;
     }
+    case 'checklist_items':
+      return checklistSuggestions(ctx.checklist).map((t) => sug('Prüfpunkt', t, 'checklistItem'));
     case 'fmea_detection': {
       const row = ctx.fmea?.topRow;
       const f = FAMILIES[familyOf(`${row?.step ?? ''} ${row?.effect ?? ''} ${row?.cause ?? ''}`)];
@@ -292,6 +297,7 @@ function simulate(action: AiAction, ctx: AiContext): Suggestion[] {
 const DEFAULT_TARGET: Record<AiAction, string> = {
   defect_text: 'description', defect_sperre: 'blocked', why_causes: 'why', ishikawa_7m: 'ishikawa', d3_containment: 'd3Containment',
   d5_actions: 'measureDraft', d6_check: 'd6Method', d7_prevention: 'd7Text', fmea_risks: 'fmeaRow', fmea_detection: 'fmeaControls',
+  checklist_items: 'checklistItem',
 };
 
 function normalize(action: AiAction, data: unknown): Suggestion[] {

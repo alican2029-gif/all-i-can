@@ -30,6 +30,7 @@ export const DATA_AREAS = {
   dateien: { label: 'Dateien (Zeichnungen, Dokument-Dateien, Fotos, Bilder) im Storage', step: '1j' },
   uebergabe: { label: 'Schichtübergabe / Logbuch', step: '5e' },
   benachrichtigungen: { label: 'Benachrichtigungen (Glocke, Erinnerungen)', step: '5j' },
+  checklisten: { label: 'Checklisten-Editor', step: 'B1' },
 } as const;
 export type DataArea = keyof typeof DATA_AREAS;
 /** Bereiche, die nur zusammen mit anderen über Supabase laufen können – sonst bleiben sie lokal.
@@ -47,7 +48,7 @@ export type DataArea = keyof typeof DATA_AREAS;
  *  uebergabe → stammdaten, auswahllisten, pruefkarten: Schichten, Shopfloor-Bereiche und Arbeitsplätze prüft der Server.
  *  benachrichtigungen → uebergabe: der Server erinnert nur an Übergaben, die in Supabase liegen.
  *  dokumente → stammdaten: Nummernformat und Kürzel der Dokumentarten (org_settings.doc_kinds) rechnet der Server. */
-export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'], dokumente: ['stammdaten'], kosten: ['fehler', 'massnahmen'], uebergabe: ['stammdaten', 'auswahllisten', 'pruefkarten'], benachrichtigungen: ['uebergabe'] };
+export const AREA_REQUIRES: Partial<Record<DataArea, DataArea[]>> = { massnahmen: ['risiken'], fehler: ['massnahmen'], shopfloor: ['fehler', 'massnahmen'], fehlerbilder: ['artikel'], pruefen: ['fehler', 'stammdaten'], pruefkarten: ['fehler'], fmea: ['fehler', 'massnahmen'], pareto: ['fehler', 'massnahmen', 'fehlerbilder'], audits: ['massnahmen', 'struktur'], projekte: ['fmea'], dokumente: ['stammdaten'], kosten: ['fehler', 'massnahmen'], uebergabe: ['stammdaten', 'auswahllisten', 'pruefkarten'], benachrichtigungen: ['uebergabe'], checklisten: ['struktur', 'pruefkarten'] };
 export type Backend = 'local' | 'supabase';
 
 const parse = (v: string | undefined): Backend | null => (v === 'supabase' ? 'supabase' : v === 'local' ? 'local' : null);

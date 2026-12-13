@@ -2,7 +2,7 @@ import { ConnectionBanner } from './ConnectionBanner';
 import { cloudEnabled } from '../lib/db/env';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuNotebookPen } from 'react-icons/lu';
+import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuNotebookPen, LuSquareCheckBig } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL } from '../types';
 import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
@@ -44,6 +44,7 @@ const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNo
   { group: 'Managementsystem', area: 'risiken', to: '/risiken', label: 'Risiken & Chancen', short: 'Risiken', icon: <LuShieldAlert /> },
   { group: 'Managementsystem', area: 'managementbewertung', to: '/managementbewertung', label: 'Managementbewertung', short: 'Review', icon: <LuClipboardCheck /> },
   { group: 'Managementsystem', area: 'audit', to: '/audit', label: 'Audits', short: 'Audit', icon: <LuShieldCheck /> },
+  { group: 'Managementsystem', area: 'checklisten', to: '/checklisten', label: 'Checklisten', short: 'Listen', icon: <LuSquareCheckBig /> },
   { group: 'Managementsystem', area: 'termine', to: '/termine', label: 'Termine & Fristen', short: 'Termine', icon: <LuCalendarClock /> },
   { group: 'Managementsystem', area: 'schulungen', to: '/schulungen', label: 'Schulungen & Qualifikationen', short: 'Schulung', icon: <LuGraduationCap /> },
   { group: 'Managementsystem', area: 'dokumente', to: '/dokumente', label: 'Dokumente', short: 'Doku', icon: <LuFiles /> },

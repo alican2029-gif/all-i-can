@@ -20,6 +20,7 @@ import './lieferanten';
 import './kosten';
 import './uebergabe';
 import './benachrichtigungen';
+import './checklisten';
 import './videos';
 import './struktur';
 import './schulungen';
