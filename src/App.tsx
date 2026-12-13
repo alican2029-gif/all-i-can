@@ -10,6 +10,7 @@ import { FehlerPage } from './modules/Fehler';
 import { AnalysePage } from './modules/Analyse';
 import { ReportPage } from './modules/Report8D';
 import { Print8D } from './modules/Print8D';
+import { SignPage, SignProtocol } from './modules/Unterschriften';
 import { FmeaPage } from './modules/Fmea';
 import { FmeaPrint } from './modules/fmea/Print';
 import { CapaPage } from './modules/Capa';
@@ -112,6 +113,8 @@ function Routed() {
   if (area === 'lieferanten' && parts[2] === 'scorecard' && param) return <ScorecardPrint id={param} />;
   if (area === 'projekte' && param && parts[2] === 'druck' && ['lastenheft', 'pflichtenheft', 'steckbrief'].includes(parts[3] ?? '')) return <ProjectPrint id={param} doc={parts[3] as 'lastenheft' | 'pflichtenheft' | 'steckbrief'} />;
 
+  if (area === 'schulungen' && param === 'unterschrift' && parts[2]) return <SignPage id={parts[2]} />;
+  if (area === 'schulungen' && param === 'protokoll' && parts[2]) return <SignProtocol id={parts[2]} />;
   if (area === 'dokumente' && param && parts[2] === 'druck') return <DokPrint id={param} rev={parts[3]} />;
   if (area === 'dokumente' && param && parts[2] === 'karte') return <PkCardPrint id={param} rev={parts[3]} />;
 

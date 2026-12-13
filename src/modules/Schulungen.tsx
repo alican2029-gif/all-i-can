@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   LuBell, LuCalendarClock, LuCalendarPlus, LuCheck, LuCircleCheck, LuCircleMinus, LuCircleX, LuClock, LuDownload, LuGraduationCap, LuMail, LuPencil,
   LuPhone, LuPlus, LuSearch, LuSparkles, LuTriangleAlert, LuUserPlus, LuUsers,
+ LuPenLine,
 } from 'react-icons/lu';
 import type { AppState, Employee, Skill, SkillCategory, TrainingSession } from '../types';
 import { useStore } from '../lib/store';
@@ -21,6 +22,7 @@ import {
 import { actS, emptyEmployee, emptySkill, employeeBlockers, skillBlockers, type EmployeeDraft, type SkillDraft } from '../lib/skillStore';
 import { buildIcs, downloadIcs, localToUtc } from '../lib/ics';
 import { PinCard } from './Geraete';
+import { signAvailable } from '../lib/db/unterschriften';
 import { actN } from '../lib/notifyStore';
 import { dueReminders } from '../lib/reminderLogic';
 import { ToolFrame } from '../components/ToolFrame';
@@ -473,7 +475,7 @@ function Planer({ s, draft, clearDraft }: { s: AppState; draft: { skillId: strin
 
       {done.length > 0 && (
         <details className="rounded-2xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Vergangene Termine ({done.length})</summary>
-          <ul className="mt-2 divide-y divide-slate-100 text-sm">{done.map((x) => <li key={x.id} className="py-1.5">{fmtD(x.date)} · {skills.find((k) => k.id === x.skillId)?.name} · {x.status === 'durchgefuehrt' ? 'durchgeführt' : 'abgesagt'} · {x.participants.length} Personen</li>)}</ul>
+          <ul className="mt-2 divide-y divide-slate-100 text-sm">{done.map((x) => <li key={x.id} className="py-1.5">{fmtD(x.date)} · {skills.find((k) => k.id === x.skillId)?.name} · {x.status === 'durchgefuehrt' ? 'durchgeführt' : 'abgesagt'} · {x.participants.length} Personen{x.status === 'durchgefuehrt' && signAvailable() && <> · <Link to={`/schulungen/protokoll/${x.id}`} className="font-semibold text-brand-700 hover:underline" data-testid="sk-s-protocol-done">Protokoll</Link>{perm.editDok && <> · <Link to={`/schulungen/unterschrift/${x.id}`} className="font-semibold text-brand-700 hover:underline">Unterschriften</Link></>}</>}</li>)}</ul>
         </details>
       )}
       {skillDlg && <SkillDialog s={s} k={skillDlg === 'neu' ? undefined : skillDlg} onClose={() => setSkillDlg(null)} />}
@@ -503,6 +505,8 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Btn small variant="soft" icon={<LuDownload />} onClick={() => downloadIcs(`Schulung-${k?.name ?? ''}-${x.date}.ics`, buildIcs([sessionEvent(s, x)]))} data-testid="sk-s-ics">.ics</Btn>
+          {perm.editDok && past && !done && signAvailable() && <Btn small variant="soft" icon={<LuPenLine />} onClick={() => go(`/schulungen/unterschrift/${x.id}`)} data-testid="sk-s-sign">Unterschriften</Btn>}
+          {past && signAvailable() && !done && <Btn small variant="ghost" onClick={() => go(`/schulungen/protokoll/${x.id}`)} data-testid="sk-s-protocol">Protokoll</Btn>}
           {perm.editDok && past && !done && <Btn small variant="success" icon={<LuCheck />} onClick={() => setDone(true)} data-testid="sk-s-done">Durchgeführt</Btn>}
           {perm.editDok && !done && <Btn small variant="ghost" onClick={() => setCancel('')}>Absagen</Btn>}
         </div>
