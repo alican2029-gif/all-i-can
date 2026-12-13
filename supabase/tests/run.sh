@@ -46,6 +46,7 @@ $P -f tests/F1_abschluss_feedback_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR"
 $P -f tests/F2_team_board_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests B9: /"
 $P -f tests/F3_lehrlingsplan_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests B10: /"
 $P -f tests/F4_phase_b_demo_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests B12: /"
+$P -f tests/F5_live_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR" | sed "s/^ */  Verhaltenstests 4a-1: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

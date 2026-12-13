@@ -26,3 +26,14 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
 grant usage on schema storage to anon, authenticated, service_role;
+-- Realtime (vereinfachte Nachbildung: Broadcast aus der Datenbank, private Kanäle über RLS)
+create schema realtime;
+create table realtime.messages (id bigserial primary key, topic text not null, extension text not null default 'broadcast', event text, payload jsonb, private boolean not null default true, inserted_at timestamptz not null default now());
+alter table realtime.messages enable row level security;
+create function realtime.topic() returns text language sql stable as $$ select nullif(current_setting('realtime.topic', true), '') $$;
+create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void language plpgsql as $$
+begin insert into realtime.messages (topic, event, payload, private) values (topic, event, payload, private); end $$;
+grant usage on schema realtime to anon, authenticated, service_role;
+grant select, insert on realtime.messages to anon, authenticated, service_role;
+grant usage on sequence realtime.messages_id_seq to anon, authenticated, service_role;
+grant execute on function realtime.topic() to anon, authenticated, service_role;

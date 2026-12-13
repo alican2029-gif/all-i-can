@@ -107,3 +107,23 @@ export function runQueued<T>(area: DataArea, fn: () => Promise<T>, opts: { reloa
   queues.set(area, job);
   return job;
 }
+
+/**
+ * Neuladen nach einem Live-Signal, eingereiht hinter alle laufenden Schreibvorgänge des Bereichs. Wird während des Ladens
+ * ein neuer Schreibvorgang eingereiht, wird der (dann veraltete) Stand verworfen und `false` gemeldet.
+ */
+export function refreshArea(area: DataArea): Promise<boolean> {
+  const a = adapters.get(area);
+  if (!a || !activeOrg || backendOf(area) !== 'supabase') return Promise.resolve(true);
+  const org = activeOrg;
+  const prev = queues.get(area) ?? Promise.resolve();
+  const run = prev.catch(() => undefined).then(async () => {
+    const part = await a.load(org);
+    if (org !== activeOrg) return true;
+    if (queues.get(area) !== run) return false;
+    setSlices(merged([part]));
+    return true;
+  });
+  queues.set(area, run);
+  return run;
+}

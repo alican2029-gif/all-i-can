@@ -2,6 +2,7 @@
 //   · PairPage: Tablet mit dem Code aus „Verwaltung → Tablets & PIN“ koppeln (#/geraet/koppeln?c=CODE, auch per QR-Code)
 //   · WerkerBar: schwebende Leiste auf allen Seiten des Tablets – „Nur lesen · Anmelden“ bzw. Werker, PIN ändern, Abmelden
 //   · Anmelde-Dialog mit großem Ziffernblock: Personalnummer → PIN → bei Start-PIN sofort eigene PIN festlegen
+import { LiveBadge } from '../components/LiveBadge';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { LuArrowLeft, LuDelete, LuKeyRound, LuLogIn, LuLogOut, LuTabletSmartphone, LuUserRound, LuX } from 'react-icons/lu';
 import { Frame } from './Login';
@@ -63,6 +64,7 @@ export function WerkerBar() {
       <div className="no-print fixed bottom-3 left-1/2 z-[60] flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-neutral-900/95 py-1.5 pl-3 pr-1.5 text-sm text-white shadow-2xl ring-1 ring-white/15" data-testid="werker-bar">
         <LuTabletSmartphone aria-hidden className="text-neutral-400" />
         <span className="max-w-[10rem] truncate text-neutral-400" title={`Tablet ${w.device.name}`}>{w.device.name}</span>
+        <LiveBadge dark />
         {w.worker ? (
           <>
             <span className="ml-1 inline-flex items-center gap-1 font-bold" data-testid="werker-name"><LuUserRound aria-hidden />{w.worker.name}</span>

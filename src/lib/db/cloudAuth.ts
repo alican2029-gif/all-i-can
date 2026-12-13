@@ -8,6 +8,7 @@ import { apply, displayName, registerCloudLogout, setCloudSession } from '../aut
 import { getState, switchOrgStorage } from '../store';
 import { clearConnection, loadAreas, reportExpired, runQueued, setActiveOrg } from './adapter';
 import { dbMessage, sb } from './client';
+import { startLive, stopLive } from './live';
 import { appUrl, cloudEnabled } from './env';
 import { orgMeta, securityToRow } from './konto';
 import { setOrgTimeZone } from '../orgTime';
@@ -159,6 +160,7 @@ export async function selectOrg(orgId: string, fresh = true) {
   if (u.kind === 'device') await initDevice(orgId, u.id).catch(() => undefined); else resetDevice();
   clearConnection();
   set({ phase: 'ready' });
+  void startLive(orgId).catch(() => undefined);
   if (fresh) await event('login', u.kind === 'device' ? `Anmeldung: Tablet ${u.lastName}` : `Anmeldung: ${displayName(u)} – ${LEVEL_LABEL[u.level]}`).catch(() => undefined);
 }
 
@@ -187,6 +189,7 @@ export async function signOut(reason = 'Abmeldung') {
   }
   const u = me();
   if (u) await event('logout', `${reason}: ${displayName(u)}`).catch(() => undefined);
+  await stopLive();
   await sb().auth.signOut().catch(() => undefined);
   setActiveOrg(null);
   setOrgTimeZone(null);
