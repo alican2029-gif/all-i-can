@@ -111,6 +111,8 @@ export function DashboardPage() {
         <Stat to="/capa" label="Überfällige Maßnahmen" value={overdue} tone={overdue ? 'red' : 'green'} trend={{ delta: overdue - overdue30, text: `vor 30 T.: ${overdue30}` }} sub={`${measures.filter((m) => !m.done).length} offen`} />
       </div>
 
+      <Link to="/dashboard/regelkarten" className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline" data-testid="to-regelkarten"><LuChartColumn /> Regelkarten & Streudiagramme (Messwerte aus den Prüfkarten)</Link>
+
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Herkunft" data-testid="origin-filter">
         <span className="text-xs font-semibold text-slate-600">Auswertung für:</span>
         {([['alle', `Alle Meldungen (${defects.length})`], ['intern', `Intern (${defects.filter((d) => (d.origin ?? 'intern') === 'intern').length})`], ['reklamation', `Kundenreklamationen (${defects.filter((d) => d.origin === 'reklamation').length})`]] as const).map(([k, l]) => (

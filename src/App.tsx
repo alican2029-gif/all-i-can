@@ -11,6 +11,7 @@ import { AnalysePage } from './modules/Analyse';
 import { ReportPage } from './modules/Report8D';
 import { Print8D } from './modules/Print8D';
 import { SignPage, SignProtocol } from './modules/Unterschriften';
+import { RegelkartenPage } from './modules/Regelkarten';
 import { FmeaPage } from './modules/Fmea';
 import { FmeaPrint } from './modules/fmea/Print';
 import { CapaPage } from './modules/Capa';
@@ -129,7 +130,7 @@ function Routed() {
   return (
     <Shell>
       {area === 'start' && <StartPage />}
-      {area === 'dashboard' && <DashboardPage />}
+      {area === 'dashboard' && (param === 'regelkarten' ? <RegelkartenPage /> : <DashboardPage />)}
       {area === 'fsk' && <FehlersammelkartePage />}
       {area === 'schulungen' && <SchulungenPage param={param} sub={parts[2]} />}
       {area === 'struktur' && <StrukturPage param={param} sub={parts[2]} />}
