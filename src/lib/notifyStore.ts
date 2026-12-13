@@ -2,7 +2,9 @@
 // speichert sie im Store. Mit Supabase (Bereich „benachrichtigungen“): der Server legt sie an (notify_due_handovers, auch über n8n),
 // die Glocke liest nur die eigenen; „gelesen“ per RPC. Nichts wird gelöscht.
 import type { AppNotification, NotifySettings, ShiftHandover } from '../types';
-import { handoverRecipients, newHandoverNotes, notifyError, notifyOf, overdueHandovers, resolveNotes, fmtRemind } from './notifyLogic';
+import { handoverRecipients, newHandoverNotes, notifyError, notifyOf, overdueHandovers, resolveNotes, fmtRemind, trainingRecipients } from './notifyLogic';
+import { dueReminders, reminderOpen } from './reminderLogic';
+import { localToUtc } from './ics';
 import { currentUser } from './auth';
 import { orgTimeZone } from './orgTime';
 import { commit, getState, setSlices } from './store';
@@ -25,6 +27,26 @@ export const registerNotifySettingsCloud = (f: (p: NotifySettings) => Promise<vo
 
 export const notifySettings = (): NotifySettings => notifyOf(getState().notify);
 export const notificationsOf = (): AppNotification[] => getState().notifications ?? [];
+
+/** Lokal: Termin- und Unterweisungs-Erinnerungen an die Verantwortlichen (mit Supabase macht das der Server) */
+function checkTrainingsLocal(): number {
+  const s = getState(); const now = new Date().toISOString(); const cfg = notifySettings();
+  const to = trainingRecipients((s.users ?? []).map((u) => ({ id: u.id, level: u.level, active: u.active, kind: u.kind, areas: u.areas })));
+  const list = (s.notifications ?? []).map((n) => ((n.refType === 'schulung_termin' || n.refType === 'unterweisung') && !n.resolvedAt && !reminderOpen(s, n.refType, n.refId, Date.now(), localToUtc)
+    ? { ...n, resolvedAt: now, mailStatus: n.mailStatus === 'offen' ? 'entfallen' as const : n.mailStatus } : n));
+  const due = dueReminders(s, Date.now(), localToUtc);
+  const fresh: AppNotification[] = to.flatMap((userId) => {
+    const have = new Set(list.filter((n) => n.userId === userId).map((n) => n.dedupeKey));
+    return due.filter((d) => !have.has(d.dedupeKey)).map((d) => ({ ...d, id: uuid(), userId, link: '/schulungen', createdAt: now, mailStatus: cfg.mail ? 'offen' as const : 'aus' as const }));
+  });
+  if (!fresh.length && !list.some((n, i) => n !== (s.notifications ?? [])[i])) return 0;
+  const audits = due.filter((d) => fresh.some((n) => n.dedupeKey === d.dedupeKey))
+    .map((d) => ({ entityType: 'schulung' as const, entityId: d.refId, ref: d.title, text: `Erinnerung: ${d.title} – ${fresh.filter((n) => n.dedupeKey === d.dedupeKey).length} benachrichtigt` }));
+  const next = [...fresh, ...list];
+  if (audits.length) commit((x) => ({ ...x, notifications: next }), audits);
+  else setSlices({ notifications: next });
+  return fresh.length;
+}
 
 const handedLabel = (h: ShiftHandover) => (h.handedAt ? new Date(h.handedAt).toLocaleString('de-AT', { timeZone: orgTimeZone() ?? undefined, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -54,6 +76,7 @@ export const actN = {
     const w = cl();
     if (w) { try { await w.check(); } catch { /* still: die Glocke zeigt den letzten Stand */ } return; }
     checkLocal();
+    checkTrainingsLocal();
   },
   async read(ids: string[]): Promise<void> {
     const me = currentUser()?.id; if (!me || !ids.length) return;

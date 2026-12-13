@@ -3,8 +3,8 @@
 // employee_contacts – nur Bearbeiter+ lesen sie (Leser sehen leere Felder). Schreiben: Mitarbeitende über RPC employee_save
 // (mit Kontaktdaten in einem Schritt) und employee_retire, Qualifikationen und direkt eingetragene Nachweise per insert/update,
 // Schulungstermine über training_session_plan / _complete / _cancel. created_by / updated_by und die Gültigkeit eines Nachweises
-// setzt seit AP 1d die Datenbank. Die Erinnerungen holt ausschließlich der Server (/api/notify-training, GET mit CRON_SECRET) über
-// training_due_notifications() mit dem service_role-Key – dieser Key gehört nie ins Frontend.
+// setzt seit AP 1d die Datenbank. Die Erinnerungen legt die Datenbank an (notify_due_trainings, Migration schulung_erinnerung);
+// die Mail verschickt n8n über /api/notify.
 import type { AuditEntry, Employee, Skill, SkillCategory, TrainingRecord, TrainingSession, TrainingStatus } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 
@@ -32,8 +32,6 @@ export interface TrainingMatrixRow {
   org_id: string; employee_id: string; skill_id: string; team: string; required: boolean;
   trained_at: string | null; valid_until: string | null; trainer: string | null; record_id: string | null; ampel: 'gruen' | 'gelb' | 'rot' | 'grau';
 }
-/** Ergebnis von training_due_notifications() – nur für den Server-Lauf */
-export interface TrainingNotificationRow { key: string; kind: 'ablauf' | 'termin'; channel: 'sms' | 'email'; to: string; name: string; subject: string; text: string }
 
 type Insert<R, Opt extends keyof R> = Omit<R, Opt> & Partial<Pick<R, Opt>>;
 type Auto = keyof Stamp;
@@ -58,8 +56,6 @@ export interface SkillDatabase {
       training_session_plan: { Args: { p_org: string; p_session: SessionPayload }; Returns: string };
       training_session_complete: { Args: { p_session: string; p_attended: string[]; p_effective: boolean; p_note: string }; Returns: { trained: number; absent: number } };
       training_session_cancel: { Args: { p_session: string; p_reason: string }; Returns: undefined };
-      training_due_notifications: { Args: Record<string, never>; Returns: TrainingNotificationRow[] };
-      training_mark_notified: { Args: { p_key: string; p_channel: 'sms' | 'email' }; Returns: undefined };
     };
     Enums: { training_status: TrainingStatus; session_status: TrainingSession['status'] };
     CompositeTypes: Record<string, never>;

@@ -81,18 +81,8 @@ Die eigenen Knoten-Komponenten (`ProcNode` …) können die SVG-Formen aus `comp
 - Kalender: eigener Generator nach RFC 5545 (`src/lib/ics.ts`, kein npm-Paket nötig) – Zeiten in UTC aus Europe/Vienna, Erinnerung 1 Tag und 1 Stunde vorher. Server-Variante: `POST /api/training-ics` mit `{ events: [...] }`.
 - Supabase: Migration `schulungen` (Tabellen `employees`, `employee_contacts` – Kontaktdaten getrennt, nur Bearbeiter –, `skills`, `training_sessions`, `training_records` (nicht lösch-/änderbar nach Abschluss), `training_notifications`; Ansicht `training_matrix`; RLS auf jeder Tabelle). Typen in `src/lib/skillDb.ts`.
 
-### Erinnerungen per E-Mail/SMS einrichten
-`/api/notify-training` hat zwei Wege:
-- **POST** (Knopf „Jetzt prüfen“ in der App) = nur **Vorschau**, verschickt nie etwas. So kann niemand über die App SMS an beliebige Nummern auslösen.
-- **GET** = täglicher Versand, nur mit `Authorization: Bearer <CRON_SECRET>`. Liest die fälligen Nachrichten selbst aus Supabase (`training_due_notifications()`), verschickt sie über Resend/Twilio und protokolliert jede (kein Doppelversand). `?dry=1` zeigt nur an.
-
-1. `.env.example` nach `.env.local` kopieren und ausfüllen (nur auf dem Server, nie `NEXT_PUBLIC_…`). Fehlt ein Dienst, wird dieser Kanal übersprungen.
-2. Migrationen einspielen (`supabase db push`, siehe Abschnitt „Datenbank (Supabase)“).
-3. Cron einrichten, z. B. täglich 06:30 – Vercel (`vercel.json`): `{ "crons": [{ "path": "/api/notify-training", "schedule": "30 5 * * *" }] }` (UTC; Vercel schickt `CRON_SECRET` automatisch mit). Eigener Server:
-   `30 6 * * * curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://<eure-adresse>/api/notify-training`
-4. Erst mit `?dry=1` testen.
-
-SMS gehen nur an Personen mit vermerkter Einwilligung („SMS erlaubt“), sonst E-Mail. **Vor dem Echtbetrieb klären** (Anwalt/Betriebsrat): Rechtsgrundlage und Aufbewahrung der Qualifikationsdaten, ob eine Betriebsvereinbarung nötig ist, Form der SMS-Einwilligung, Auftragsverarbeitung mit Resend/Twilio (Drittland-Übermittlung). Die Datenschutzerklärung (Abschnitte 6 und 7) enthält dafür Platzhalter.
+### Termin- und Unterweisungs-Erinnerungen
+Die Datenbank legt sie an (`notify_due_trainings`): 24 Stunden vor einer Schulung und 30 Tage vor Ablauf einer Pflicht-Qualifikation ohne geplanten Termin. Empfänger sind die Verantwortlichen (ab „Bearbeiten & Freigeben“) und Teilnehmende mit eigenem Konto. Anzeige in der Glocke; die Mail verschickt n8n über den eigenen SMTP-Server (`POST /api/notify`, Ablauf `n8n/ALL-I-CAN_Benachrichtigungen_n8n.json`, `CRON_SECRET` und `NEXT_PUBLIC_APP_URL` in `.env.local`). Den Kalender-Termin (.ics) gibt es in der App unter Schulungen.
 
 ## Fehlersammelkarte & Trend-Analyse – neu
 - „Überblick → Fehlersammelkarte“ (`#/fsk`): reine Auswertung aller Fehlermeldungen – Farbkarte Fehlerart × Tag/Schicht/Fehlerort, Trendkurve (14 Tage) je Fehlerart, Trend-Warnung bei mehr als +50 % gegenüber dem 30-Tage-Schnitt.

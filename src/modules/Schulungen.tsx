@@ -1,5 +1,5 @@
 // Schulungen & Qualifikationen: Live-Kompetenzmatrix, Mitarbeiter-Akte (Slide-Over mit 90-Tage-Onboarding und Historie),
-// Schulungs-Planer mit .ics-Termin und Erinnerungen (SMS/E-Mail über /api/notify-training – im Prototyp als Vorschau).
+// Schulungs-Planer mit .ics-Termin und Erinnerungen (Glocke und Mail über /api/notify).
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   LuBell, LuCalendarClock, LuCalendarPlus, LuCheck, LuCircleCheck, LuCircleMinus, LuCircleX, LuClock, LuDownload, LuGraduationCap, LuMail, LuPencil,
@@ -15,12 +15,14 @@ import { PersonList } from '../components/PersonField';
 import { catFilter, catLabel, catOptions } from '../lib/picklists';
 import { catId } from '../lib/picklistDefs';
 import {
-  AMPEL_TXT, activeEmployees, activeSkills, cellOf, dueNotifications, empName, fmtD, intervalLabel, isRequired, onboardingOf, sessionEvent,
-  skillHints, skillStats, suggestParticipants, teamsOfEmployees, type NotifyItem, type SkillAmpel, type SkillHint,
+  AMPEL_TXT, activeEmployees, activeSkills, cellOf, empName, fmtD, intervalLabel, isRequired, onboardingOf, sessionEvent,
+  skillHints, skillStats, suggestParticipants, teamsOfEmployees, type SkillAmpel, type SkillHint,
 } from '../lib/skillLogic';
 import { actS, emptyEmployee, emptySkill, employeeBlockers, skillBlockers, type EmployeeDraft, type SkillDraft } from '../lib/skillStore';
 import { buildIcs, downloadIcs, localToUtc } from '../lib/ics';
 import { PinCard } from './Geraete';
+import { actN } from '../lib/notifyStore';
+import { dueReminders } from '../lib/reminderLogic';
 import { ToolFrame } from '../components/ToolFrame';
 import { AuditCompact } from '../components/AuditTrail';
 import { Drawer } from '../components/Drawer';
@@ -29,7 +31,7 @@ import { Btn, Card, Dialog, Empty, Notice } from '../components/ui';
 const STEPS: [string, string, string] = [
   'Ersetzt die Excel-Qualifikationsmatrix: Wer darf welche Maschine bedienen, wessen Unterweisung läuft ab, wo fehlt eine Vertretung – und wie weit sind die Neuen in ihren ersten 90 Tagen?',
   'Einmal je Person Team und Eintrittsdatum, je Qualifikation Gültigkeit und Pflicht-Teams. Danach nur noch: Schulung planen (Thema, Personen, Termin) und nach dem Termin die Teilnahme mit Wirksamkeit bestätigen.',
-  'Die Ampeln rechnen sich selbst (Grün gültig · Gelb läuft in ≤ 30 Tagen ab · Rot fehlt/abgelaufen · Grau nicht relevant). Termine gibt es als .ics für Outlook/Apple; Erinnerungen per SMS/E-Mail 24 h vorher und bei Ablauf. Alles im Audit-Trail.',
+  'Die Ampeln rechnen sich selbst (Grün gültig · Gelb läuft in ≤ 30 Tagen ab · Rot fehlt/abgelaufen · Grau nicht relevant). Termine gibt es als .ics für Outlook/Apple; Erinnerungen in der Glocke und per Mail 24 h vorher und vor Ablauf. Alles im Audit-Trail.',
 ];
 const TABS = [{ k: 'matrix', t: 'Kompetenzmatrix' }, { k: 'mitarbeiter', t: 'Mitarbeiter' }, { k: 'planer', t: 'Schulungs-Planer' }] as const;
 type Tab = (typeof TABS)[number]['k'];
@@ -228,7 +230,6 @@ function Akte({ e, s, onClose }: { e: Employee; s: AppState; onClose: () => void
             <div className="mt-2 flex flex-wrap gap-2 text-sm">
               {e.phone && <a href={`tel:${e.phone.replace(/[^\d+]/g, '')}`} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 font-semibold text-brand-800 ring-1 ring-slate-200"><LuPhone aria-hidden />{e.phone}</a>}
               {e.email && <a href={`mailto:${e.email}`} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 font-semibold text-brand-800 ring-1 ring-slate-200"><LuMail aria-hidden />{e.email}</a>}
-              <span className={cx('inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold', e.smsConsent ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700')}><LuBell aria-hidden />SMS {e.smsConsent ? 'erlaubt' : 'nicht erlaubt'}</span>
             </div>
           </div>
         </div>
@@ -323,10 +324,9 @@ function EmployeeDialog({ s, e, onClose, onSaved }: { s: AppState; e?: Employee;
           <label><span className={lbl}>Funktion</span><input value={d.position} onChange={(x) => set({ position: x.target.value })} className={inp} /></label>
           <label><span className={lbl}>Eintritt * (Start 90-Tage-Plan)</span><input type="date" value={d.startDate} onChange={(x) => set({ startDate: x.target.value })} className={inp} data-testid="sk-e-start" /></label>
           <label><span className={lbl}>Personalnummer</span><input value={d.personalNr} onChange={(x) => set({ personalNr: x.target.value })} className={inp} /></label>
-          <label><span className={lbl}>Telefon (für SMS)</span><input type="tel" value={d.phone} onChange={(x) => set({ phone: x.target.value })} className={inp} data-testid="sk-e-phone" /></label>
+          <label><span className={lbl}>Telefon</span><input type="tel" value={d.phone} onChange={(x) => set({ phone: x.target.value })} className={inp} data-testid="sk-e-phone" /></label>
           <label><span className={lbl}>E-Mail</span><input type="email" value={d.email} onChange={(x) => set({ email: x.target.value })} className={inp} /></label>
         </div>
-        <label className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-800"><input type="checkbox" checked={d.smsConsent} onChange={(x) => set({ smsConsent: x.target.checked })} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid="sk-e-sms" /><span><b>Einwilligung SMS-Erinnerungen liegt vor</b><span className="block text-xs text-slate-600">Nur ankreuzen, wenn die Person zugestimmt hat (Nachweis in der Personalakte). Ohne Häkchen: Erinnerung nur per E-Mail oder gar nicht.</span></span></label>
         <details className="rounded-xl border border-slate-200 p-3"><summary className="cursor-pointer text-sm font-semibold text-slate-800">Abweichungen von der Team-Vorgabe ({d.extraSkills.length + d.exemptSkills.length})</summary>
           <ul className="mt-2 grid gap-1 sm:grid-cols-2">{skills.map((k) => { const byTeam = k.teams.includes('*') || k.teams.includes(d.team); return (
             <li key={k.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 truncate">{k.name}</span>
@@ -523,27 +523,19 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
   );
 }
 
-/** Erinnerungen: was jetzt fällig wäre (SMS bei Einwilligung, sonst E-Mail). Versand läuft über /api/notify-training – im Prototyp Vorschau. */
+/** Erinnerungen: was gerade fällig ist. Angelegt werden sie in der Glocke; die Mail verschickt n8n über den eigenen SMTP-Server. */
 function Reminders({ s }: { s: AppState }) {
-  const items = useMemo(() => dueNotifications(s, Date.now(), localToUtc), [s]);
-  const [res, setRes] = useState<{ mode: string; note: string } | null>(null);
+  const items = useMemo(() => dueReminders(s, Date.now(), localToUtc), [s]);
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const run = async () => {
-    setBusy(true);
-    try {
-      const r = await fetch('/api/notify-training', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) });
-      const j = await r.json().catch(() => ({}));
-      setRes({ mode: j.mode ?? 'vorschau', note: j.note ?? (r.ok ? '' : `Antwort ${r.status}`) });
-    } catch { setRes({ mode: 'vorschau', note: 'Server-Route nicht erreichbar (z. B. statische Vorschau) – unten die Nachrichten, die verschickt würden.' }); }
-    setBusy(false);
-  };
+  const run = async () => { setBusy(true); await actN.check(); setBusy(false); setDone(true); };
   return (
-    <Card title={`Erinnerungen (${items.length} fällig)`} icon={<LuBell />} right={<Btn small variant="soft" icon={<LuBell />} disabled={!items.length || busy} onClick={() => void run()} data-testid="sk-notify">Jetzt prüfen</Btn>}>
-      <p className="text-xs text-slate-600">Regel: Pflicht-Qualifikation läuft in ≤ 30 Tagen ab (ohne geplanten Termin) oder Schulung beginnt in den nächsten 24 Stunden. SMS nur mit Einwilligung, sonst E-Mail. Täglicher Lauf später per Cron auf dem Server.</p>
-      {res && <Notice kind="info"><span data-testid="sk-notify-res"><b>{res.mode === 'versand' ? 'Versendet.' : 'Vorschau – es wurde nichts verschickt.'}</b> {res.note}</span></Notice>}
+    <Card title={`Erinnerungen (${items.length} fällig)`} icon={<LuBell />} right={<Btn small variant="soft" icon={<LuBell />} disabled={busy} onClick={() => void run()} data-testid="sk-notify">Jetzt prüfen</Btn>}>
+      <p className="text-xs text-slate-600">Regel: Schulung beginnt in den nächsten 24 Stunden, oder Pflicht-Qualifikation läuft in ≤ 30 Tagen ab (ohne geplanten Termin). Benachrichtigt werden Verantwortliche (ab „Bearbeiten &amp; Freigeben“) und Teilnehmende mit eigenem Konto – in der Glocke und per Mail.</p>
+      {done && <Notice kind="info"><span data-testid="sk-notify-res">Geprüft. Neue Hinweise stehen in der Glocke; schon Gemeldetes kommt nicht doppelt.</span></Notice>}
       {items.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-100 text-sm" data-testid="sk-notify-list">
-          {items.map((n: NotifyItem) => <li key={n.key} className="flex flex-wrap items-start gap-2 py-1.5"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', n.channel === 'sms' ? 'bg-violet-100 text-violet-900' : 'bg-sky-100 text-sky-900')}>{n.channel === 'sms' ? 'SMS' : 'E-Mail'}</span><span className="min-w-0 flex-1"><b>{n.name}</b> · {n.subject}<span className="block text-xs text-slate-600">{n.text}</span></span></li>)}
+          {items.map((n) => <li key={n.dedupeKey} className="flex flex-wrap items-start gap-2 py-1.5"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', n.kind === 'termin' ? 'bg-violet-100 text-violet-900' : 'bg-sky-100 text-sky-900')}>{n.kind === 'termin' ? 'Termin' : 'Ablauf'}</span><span className="min-w-0 flex-1"><b>{n.title}</b><span className="block text-xs text-slate-600">{n.body}</span></span></li>)}
         </ul>
       )}
     </Card>

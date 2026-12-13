@@ -1,6 +1,6 @@
 // Bereich „benachrichtigungen“ (AP 5j): Glocke aus Supabase. Tabelle notifications und RPCs aus supabase/migrations/*_benachrichtigungen.sql.
 //   Lesen:     nur die eigenen (RLS user_id = auth.uid()), die letzten 60 Tage, höchstens 200.
-//   Auslösen:  notify_due_handovers(org) legt fällige Erinnerungen an (jedes Mitglied darf auslösen, doppelt ausgeschlossen) –
+//   Auslösen:  notify_due_handovers(org) und notify_due_trainings(org) legen fällige Erinnerungen an (jedes Mitglied darf auslösen, doppelt ausgeschlossen) –
 //              unabhängig davon ruft n8n alle 15 min /api/notify auf (Mail über den eigenen SMTP).
 //   Schreiben: nur „gelesen“ per RPC. Einstellungen der Firma: org_settings.notify (Bereich „konto“, ab Administrator).
 // Setzt uebergabe voraus (der Server sieht nur Übergaben, die in Supabase liegen).
@@ -33,7 +33,11 @@ const ok = (r: { error: unknown }) => { if (r.error) throw r.error; };
 registerNotifyCloud({
   active: () => backendOf(AREA) === 'supabase',
   // still im Hintergrund: kein „Nicht gespeichert“-Hinweis, wenn die Verbindung kurz weg ist
-  check: async () => { ok(await sb().rpc('notify_due_handovers', { p_org: org() })); await reloadArea(AREA); },
+  check: async () => {
+    ok(await sb().rpc('notify_due_handovers', { p_org: org() }));
+    ok(await sb().rpc('notify_due_trainings', { p_org: org() }));
+    await reloadArea(AREA);
+  },
   read: (ids) => runQueued(AREA, async () => { ok(await sb().rpc('notification_read', { p_ids: ids })); }),
   readAll: () => runQueued(AREA, async () => { ok(await sb().rpc('notification_read_all', { p_org: org() })); }),
 });

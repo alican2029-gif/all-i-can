@@ -38,7 +38,6 @@ export function employeeBlockers(d: EmployeeDraft, exceptId?: string): string[] 
   if (!d.team.trim()) out.push('Team');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.startDate)) out.push('Eintrittsdatum');
   if (d.personalNr.trim() && (getState().employees ?? []).some((e) => e.id !== exceptId && e.personalNr === d.personalNr.trim())) out.push('Personalnummer gibt es schon');
-  if (d.smsConsent && d.phone.replace(/[^\d]/g, '').length < 6) out.push('Für SMS eine Telefonnummer eintragen');
   if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) out.push('E-Mail-Adresse prüfen');
   return out;
 }
@@ -61,7 +60,7 @@ export const actS = {
     const bl = employeeBlockers(d);
     if (bl.length) { toast(`Bitte prüfen: ${bl.join(', ')}`, 'warn'); return null; }
     const e: Employee = { ...d, firstName: d.firstName.trim(), lastName: d.lastName.trim(), personalNr: d.personalNr.trim(), team: d.team.trim(), position: d.position.trim(), phone: d.phone.trim(), email: d.email.trim(), id: uuid(), active: true, leftAt: null, createdAt: now(), createdBy: me() };
-    save((x) => ({ employees: [...(x.employees ?? []), e] }), log(e.id, empName(e), `Mitarbeiter angelegt: ${empName(e)} · Team ${e.team} · Eintritt ${fmt(e.startDate)}${e.smsConsent ? ' · SMS-Einwilligung ja' : ''}`), (w) => w.saveEmployee(e, true));
+    save((x) => ({ employees: [...(x.employees ?? []), e] }), log(e.id, empName(e), `Mitarbeiter angelegt: ${empName(e)} · Team ${e.team} · Eintritt ${fmt(e.startDate)}`), (w) => w.saveEmployee(e, true));
     return e;
   },
   updateEmployee(id: string, patch: Partial<EmployeeDraft>): boolean {

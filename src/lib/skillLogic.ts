@@ -117,27 +117,3 @@ export function sessionEvent(s: AppState, x: TrainingSession, withAttendees = tr
     sequence: x.status === 'abgesagt' ? 1 : 0, cancelled: x.status === 'abgesagt',
   };
 }
-
-// ---------- Erinnerungen (SMS / E-Mail) ----------
-export interface NotifyItem { key: string; kind: 'ablauf' | 'termin'; channel: 'sms' | 'email'; to: string; name: string; subject: string; text: string }
-/** Was jetzt fällig ist: (a) Pflicht-Qualifikation läuft in ≤ 30 Tagen ab, (b) Schulungstermin in den nächsten 24 Stunden.
- *  SMS nur mit Einwilligung und Telefonnummer, sonst E-Mail, sonst nichts. Der Schlüssel verhindert Doppelversand. */
-export function dueNotifications(s: AppState, nowMs = Date.now(), toUtc?: (d: string, t: string) => number): NotifyItem[] {
-  const today = new Date(nowMs); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const out: NotifyItem[] = [];
-  const chan = (e: Employee, key: string, kind: NotifyItem['kind'], subject: string, text: string) => {
-    if (e.smsConsent && e.phone.replace(/[^\d]/g, '').length >= 6) out.push({ key: `${key}:sms`, kind, channel: 'sms', to: e.phone, name: empName(e), subject, text: text.length > 300 ? text.slice(0, 297) + '…' : text });
-    else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.email.trim())) out.push({ key: `${key}:email`, kind, channel: 'email', to: e.email.trim(), name: empName(e), subject, text });
-  };
-  for (const e of activeEmployees(s)) for (const k of activeSkills(s)) {
-    const c = cellOf(s, e, k, iso);
-    if (c.required && c.ampel === 'gelb' && c.last && !c.planned) chan(e, `ablauf:${c.last.id}:${e.id}`, 'ablauf', `Nachschulung: ${k.name}`, `Hallo ${e.firstName}, deine Qualifikation „${k.name}“ läuft am ${fmtD(c.validUntil!)} ab. Bitte Termin für die Nachschulung vereinbaren. – ALL I CAN`);
-  }
-  for (const x of (s.trainingSessions ?? []).filter((y) => y.status === 'geplant')) {
-    const start = toUtc ? toUtc(x.date, x.time) : new Date(`${x.date}T${x.time || '00:00'}:00`).getTime();
-    if (start <= nowMs || start - nowMs > 24 * 3600_000) continue;
-    const k = (s.skills ?? []).find((y) => y.id === x.skillId);
-    for (const e of (s.employees ?? []).filter((y) => y.active && x.participants.includes(y.id))) chan(e, `termin:${x.id}:${e.id}`, 'termin', `Erinnerung Schulung: ${k?.name ?? ''}`, `Hallo ${e.firstName}, Erinnerung: Schulung „${k?.name ?? ''}“ am ${fmtD(x.date)} um ${x.time} Uhr, ${x.location}. Trainer: ${x.trainer}. – ALL I CAN`);
-  }
-  return out;
-}

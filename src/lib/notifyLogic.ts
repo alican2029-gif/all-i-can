@@ -1,6 +1,6 @@
 // Benachrichtigungen (AP 5j) – reine Logik ohne Store, auch unter `node --test`.
 // Gleiche Regeln wie die Datenbank (supabase/migrations/*_benachrichtigungen.sql: notify_error, notify_handover_recipients,
-// notify_due_handovers). Lokal erzeugt der Browser damit die Erinnerungen selbst; mit Supabase legt sie der Server an.
+// notify_due_handovers, *_schulung_erinnerung.sql). Lokal erzeugt der Browser damit die Erinnerungen selbst; mit Supabase legt sie der Server an.
 import type { AccessLevel, AppNotification, NotifySettings, ShiftHandover } from '../types.ts';
 
 export const NOTIFY_DEFAULT: NotifySettings = { handoverRemindMin: 120, mail: true, handoverTo: [] };
@@ -45,6 +45,11 @@ const HIGH: AccessLevel[] = ['host', 'admin', 'freigabe'];
 export function handoverRecipients(users: Recipient[], s: NotifySettings): string[] {
   return users.filter((u) => u.active && (u.kind ?? 'person') === 'person' && (!u.areas || u.areas.includes('uebergabe'))
     && (s.handoverTo.length ? s.handoverTo.includes(u.id) : HIGH.includes(u.level))).map((u) => u.id);
+}
+
+/** Verantwortliche für Termin- und Unterweisungs-Erinnerungen (wie notify_training_recipients) */
+export function trainingRecipients(users: Recipient[]): string[] {
+  return users.filter((u) => u.active && (u.kind ?? 'person') === 'person' && (!u.areas || u.areas.includes('schulungen')) && HIGH.includes(u.level)).map((u) => u.id);
 }
 
 /** Link zur Bereichsansicht der Übergabe */
