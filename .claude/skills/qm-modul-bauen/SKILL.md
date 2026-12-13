@@ -10,5 +10,6 @@ description: Ein neues Werkzeug/Modul oder Teilpaket in ALL I CAN bauen (Store, 
 3. **Layout (verbindlich):** oben Kurzanleitung (3 Punkte) und Ampel, Mitte Arbeitsbereich, rechts KI-Assistent und Audit-Trail. Büro: Dashboard und Freigaben; Shopfloor: große Touch-Flächen, Ampelfarben, Piktogramme.
 4. **Regeln:** Oberfläche Deutsch, Code Englisch. Nie löschen, nur deaktivieren/archivieren. Jede Änderung in den Audit-Trail (Zeit, Name, Rolle). KI nur als Entwurf mit „Prüfen & Übernehmen“. Rechte über die 6 Stufen und Bereichs-Einschränkung. Keine Schlüssel im Frontend, keine Tracker.
 5. **Demo-Daten:** fiktiv, „Muster Fertigung GmbH“, branchenneutral; Anlage über Betreiber-Funktion (`demo_seed_*`), nur solange leer.
-6. **Prüfen:** `npx tsc --noEmit`, Logik-Tests, PG16-Gesamttest (`supabase/tests/run.sh`), danach Einspielen und Browser-Test (Skill `browser-test`).
-7. **Abschluss:** ROADMAP-Eintrag abhaken (kurz, mit Migrationsname), ein Git-Commit „AP <Nr>: …“.
+6. **Live (Phase C):** Jede neue Tabelle eines Bereichs in ihrer Migration anschließen – `select public.live_watch('public.<tabelle>', '<bereich>');` – und den Bereich in `src/lib/liveLogic.ts` (`LIVE_AREAS`) ergänzen; `supabase/tests/F5_live_test.sql` zählt die Tabellen.
+7. **Prüfen:** `npx tsc --noEmit`, Logik-Tests, PG16-Gesamttest (`supabase/tests/run.sh`), danach Einspielen und Browser-Test (Skill `browser-test`).
+8. **Abschluss:** ROADMAP-Eintrag abhaken (kurz, mit Migrationsname), ein Git-Commit „AP <Nr>: …“.

@@ -15,7 +15,11 @@ select id as org_a from public.organizations where slug = 'muster-fertigung' \gs
 \set ORG_A '''':org_a''''
 select 'org:' || :ORG_A as topic_a \gset
 
-select public.t_ok((select count(*) = 12 from pg_trigger t join pg_proc p on p.oid = t.tgfoid where p.proname = 'live_signal' and not t.tgisinternal), '6 Tabellen, je Anlegen und Ändern');
+select public.t_ok((select count(*) = 83 and bool_and(n = 2) from (select t.tgrelid, count(*) as n from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+  where p.proname = 'live_signal' and not t.tgisinternal group by t.tgrelid) x), 'alle Tabellen, je Anlegen und Ändern');
+select public.t_ok(not exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+  where p.proname = 'live_signal' and t.tgrelid in ('public.audit_log'::regclass, 'public.employee_pins'::regclass, 'public.worker_sessions'::regclass, 'public.org_counters'::regclass)),
+  'Audit-Trail, PINs, Sitzungen und Zähler bleiben außen vor');
 
 -- ---------- Signale ----------
 select coalesce(max(id), 0) as m0 from realtime.messages \gset
@@ -36,6 +40,23 @@ select (public.handover_open(:ORG_A, 'bereich', null, 'sfmBereiche:montage')).id
 select public.t_ok(not exists (select 1 from realtime.messages where id > :m3 and (topic <> :'topic_a' or payload - 'area' <> '{}'::jsonb)), 'Übergabe: nie Datensätze im Signal');
 select public.t_ok(exists (select 1 from realtime.messages where payload->>'area' = 'uebergabe' and topic = :'topic_a'), 'Übergabe signalisiert');
 select public.t_ok(exists (select 1 from realtime.messages where payload->>'area' = 'benachrichtigungen'), 'Benachrichtigungen aus früheren Tests signalisiert');
+
+-- ---------- Ein Signal je Vorgang ----------
+select coalesce(max(id), 0) as m4 from realtime.messages \gset
+begin;
+update public.measures set title = 'Sammel 1' where id = :'m';
+update public.measures set title = 'Sammel 2' where id = :'m';
+commit;
+select public.t_ok((select count(*) = 1 from realtime.messages where id > :m4), 'zwei Änderungen in einem Vorgang: ein Signal');
+select coalesce(max(id), 0) as m5 from realtime.messages \gset
+update public.measures set title = 'danach' where id = :'m';
+select public.t_ok((select count(*) = 1 from realtime.messages where id > :m5), 'nächster Vorgang: wieder ein Signal');
+select coalesce(max(id), 0) as m6 from realtime.messages \gset
+update public.organizations set name = name where id = :ORG_A;
+select public.t_ok((select count(*) = 1 from realtime.messages where id > :m6 and topic = :'topic_a' and payload->>'area' = 'konto'), 'Firmendaten signalisieren an die eigene Firma');
+select coalesce(max(id), 0) as m7 from realtime.messages \gset
+update public.org_settings set updated_at = updated_at where org_id = :ORG_A;
+select public.t_ok((select count(distinct payload->>'area') = 5 and count(*) = 5 from realtime.messages where id > :m7), 'Einstellungen: fünf Bereiche');
 
 -- ---------- Empfangen: nur die eigene Firma ----------
 select set_config('realtime.topic', :'topic_a', false) \gset
@@ -74,4 +95,4 @@ set local client_min_messages = error;
 update public.measures set title = 'trotz Störung gespeichert' where id = :'m';
 select public.t_ok((select title = 'trotz Störung gespeichert' from public.measures where id = :'m'), 'Störung beim Senden verhindert das Speichern nicht');
 rollback;
-select 'Alle Tests bestanden (4a-1 Live-Basis)';
+select 'Alle Tests bestanden (4a Live)';
