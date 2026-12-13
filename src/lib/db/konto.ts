@@ -1,4 +1,4 @@
-// Bereich „konto“ (AP 1b): Benutzer (memberships + members_v), Unternehmen (organizations, Hauptstandort, org_settings)
+// Bereich „konto“ (AP 1b): Benutzer (memberships + RPC member_contacts), Unternehmen (organizations, Hauptstandort, org_settings)
 // und Sicherheitsregeln (org_settings.security) aus Supabase. Typen passend zu supabase/migrations/*_core.sql,
 // *_stammdaten.sql und *_anbindung.sql. Schreiben über cloudAuth.ts (runQueued), nie direkt aus der Oberfläche.
 import type { AccessLevel, AppState, Company, Dept, SecurityPolicy, User } from '../../types';
@@ -54,7 +54,7 @@ async function loadKonto(orgId: string): Promise<Partial<AppState>> {
     c.from('sites').select('id, name, address').eq('org_id', orgId).eq('is_main', true).maybeSingle(),
     c.from('org_settings').select('*').eq('org_id', orgId).maybeSingle(),
     c.from('memberships').select('*').eq('org_id', orgId),
-    c.from('members_v').select('user_id, email, last_sign_in_at').eq('org_id', orgId),   // leer für alle außer Host/Admin
+    c.rpc('member_contacts', { p_org: orgId }),   // E-Mail + letzte Anmeldung; leer für alle außer Host/Admin
   ]);
   for (const r of [org, site, settings, members, view]) if (r.error) throw r.error;
   const s = settings.data as OrgSettingsRow | null;

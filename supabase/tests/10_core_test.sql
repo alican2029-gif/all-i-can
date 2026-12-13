@@ -75,14 +75,16 @@ select public.t_err($$update public.memberships set level = 'freigabe' where use
 update public.memberships set position = 'IT' where user_id = :U_ADMIN;
 update public.memberships set level = 'bearbeiten' where user_id = :U_LES;
 update public.memberships set level = 'lesen' where user_id = :U_LES;
-select public.t_ok((select count(*) from public.members_v) = 6, 'Admin sieht alle 6 Mitglieder mit E-Mail');
-select public.t_ok((select email from public.members_v where user_id = :U_BEGR) = 'werker@muster-fertigung.test', 'E-Mail für Admin sichtbar');
+select public.t_ok((select count(*) from public.member_contacts(:ORG_A)) = 6, 'Admin sieht alle 6 Mitglieder mit E-Mail');
+select public.t_ok((select email from public.member_contacts(:ORG_A) where user_id = :U_BEGR) = 'werker@muster-fertigung.test', 'E-Mail für Admin sichtbar');
+select public.t_ok(to_regclass('public.members_v') is null, 'keine Sicht auf auth.users im API-Schema');
+select public.t_ok(not has_function_privilege('anon', 'public.member_contacts(uuid)', 'EXECUTE'), 'anon darf member_contacts nicht aufrufen');
 
 -- ---------- 3. Stufen und Bereiche ----------
 :AS_BEGR
 select public.t_err($$insert into public.memberships (org_id, user_id, level, first_name, last_name) values ('$$ || :ORG_A || $$', '00000000-0000-0000-0000-0000000000b1', 'lesen', 'X', 'Y')$$, 'row-level|Host und Administrator', 'Begrenzt darf keine Benutzer anlegen');
 select public.t_ok((select count(*) from public.memberships) = 6, 'Mitglieder der eigenen Firma lesbar');
-select public.t_ok((select count(*) from public.members_v) = 0, 'Begrenzt sieht keine E-Mails');
+select public.t_ok((select count(*) from public.member_contacts(:ORG_A)) = 0, 'Begrenzt sieht keine E-Mails');
 select public.t_ok(public.area_allowed(:ORG_A, 'fehler'), 'begrenzt: fehler erlaubt');
 select public.t_ok(public.area_allowed(:ORG_A, 'karten'), 'begrenzt: karten über dokumente mitfreigegeben');
 select public.t_ok(public.area_allowed(:ORG_A, 'aufgaben'), 'begrenzt: aufgaben trotz Einschränkung');

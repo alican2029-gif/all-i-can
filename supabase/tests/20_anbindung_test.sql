@@ -98,7 +98,7 @@ select public.t_ok((select ok from public.audit_verify(:ORG_N)), 'Kette der neue
 -- ---------- 5. Tabellenrechte service_role (Server-Routen) ----------
 :OP
 select public.t_ok(has_table_privilege('service_role', 'public.organizations', 'SELECT') and has_table_privilege('service_role', 'public.memberships', 'UPDATE')
-  and has_table_privilege('service_role', 'public.org_settings', 'SELECT') and has_table_privilege('service_role', 'public.members_v', 'SELECT'), 'service_role liest/schreibt');
+  and has_table_privilege('service_role', 'public.org_settings', 'SELECT') and has_function_privilege('service_role', 'public.member_contacts(uuid)', 'EXECUTE'), 'service_role liest/schreibt');
 select public.t_ok(not has_table_privilege('service_role', 'public.organizations', 'DELETE') and not has_table_privilege('service_role', 'public.audit_log', 'TRUNCATE'), 'service_role löscht nicht');
 :AS_SVC
 select public.t_ok((select count(*) from public.organizations) >= 3, 'service_role sieht alle Firmen');

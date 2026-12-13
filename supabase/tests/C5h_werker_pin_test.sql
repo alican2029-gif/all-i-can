@@ -52,7 +52,7 @@ select public.t_ok((select place_name <> '' and pair_code_hash is not null and p
 select public.t_err($$select public.device_register('$$ || :'org_a' || $$', '00000000-0000-0000-0000-00000000d5b2', 'test 5h tablet', 'frei')$$, 'gibt es schon', 'Name je Firma eindeutig');
 select public.t_err($$insert into public.shopfloor_devices (org_id, user_id, name) values ('$$ || :'org_a' || $$', '00000000-0000-0000-0000-00000000d5b2', 'Direkt')$$, 'vorgesehenen Funktionen|row-level security|permission', 'kein direktes Anlegen');
 select public.t_err($$update public.memberships set level = 'bearbeiten' where user_id = '00000000-0000-0000-0000-00000000d5b1'$$, 'Tablets & PIN', 'Geräte-Mitgliedschaft nicht über die Benutzerverwaltung änderbar');
-select public.t_ok((select kind = 'device' and level = 'begrenzt' and 'karten' = any (areas) from public.members_v where user_id = '00000000-0000-0000-0000-00000000d5b1'), 'members_v zeigt die Art „device“');
+select public.t_ok((select kind = 'device' and level = 'begrenzt' and 'karten' = any (areas) from public.memberships where user_id = '00000000-0000-0000-0000-00000000d5b1'), 'Mitgliedschaft zeigt die Art „device“');
 :AS_BEAR
 select public.t_ok((select count(*) = 0 from public.shopfloor_devices), 'Bearbeiter sieht keine Tablets');
 
