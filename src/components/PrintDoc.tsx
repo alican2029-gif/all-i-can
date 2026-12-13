@@ -1,9 +1,9 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { LuArrowLeft, LuPrinter } from 'react-icons/lu';
 import { LEVEL_LABEL, ROLE_LABEL, type AuditEntry } from '../types';
 import { useStore } from '../lib/store';
 import { Link } from '../lib/router';
-import { verifyChain } from '../lib/audit';
+import { usePrintAudit } from './printAudit';
 import { currentName, useCurrentUser } from '../lib/auth';
 import { APP, orgLine } from '../lib/brand';
 import { cx, fmtDate, fmtDateTime } from '../lib/util';
@@ -43,12 +43,8 @@ const TD = 'border border-slate-300 px-2 py-1 align-top';
 
 export function PrintDoc(p: Props) {
   const user = useCurrentUser();
-  const audit = useStore((s) => s.audit);
   const company = useStore((s) => s.company);
-  const types = p.entity ? ([] as string[]).concat(p.entity.type) : [];
-  const ids = p.entity ? ([] as string[]).concat(p.entity.id) : [];
-  const entries = useMemo(() => (p.entity ? audit.filter((e) => types.includes(e.entityType) && ids.includes(e.entityId)) : []), [audit, p.entity]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chain = useMemo(() => verifyChain(audit), [audit]);
+  const { entries, chainText, state } = usePrintAudit(p.entity);
   const printedAt = fmtDateTime(new Date().toISOString());
   const draft = p.status !== 'freigegeben' && !p.voidLabel;
   const statusText = p.voidLabel ?? STATUS_TEXT[p.status];
@@ -72,7 +68,8 @@ export function PrintDoc(p: Props) {
           {p.voidLabel && <span className="rounded bg-red-100 px-2 py-1 text-xs font-semibold text-red-900">Ungültige Fassung aus dem Archiv – nicht mehr anwenden</span>}
           {draft && <span className="rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-900">Nicht freigegeben – Ausdruck trägt das Wasserzeichen ENTWURF</span>}
           {p.toolbar}
-          <Btn icon={<LuPrinter />} onClick={() => window.print()} data-testid="print-btn">Drucken / als PDF speichern</Btn>
+          {state === 'error' && <span className="rounded bg-red-100 px-2 py-1 text-xs font-semibold text-red-900" role="alert">Audit-Trail nicht vom Server geladen – bitte Seite neu laden</span>}
+          <Btn icon={<LuPrinter />} disabled={state === 'loading'} onClick={() => window.print()} data-testid="print-btn">{state === 'loading' ? 'Audit-Trail wird geladen …' : 'Drucken / als PDF speichern'}</Btn>
         </div>
       </div>
 
@@ -98,7 +95,7 @@ export function PrintDoc(p: Props) {
             <tr><td className={cx(TD, 'font-mono font-semibold')}>{p.docNo}</td><td className={TD}>{rev}</td><td className={TD}>{statusText}</td><td className={TD}>{p.validFrom ? fmtDate(p.validFrom) : p.released?.at ? fmtDate(p.released.at) : '– (nicht freigegeben)'}</td><td className={TD}>{p.classification ?? 'Intern'}</td></tr>
             <tr><th className={TH}>Erstellt von</th><th className={TH}>Erstellt am</th><th className={TH}>Freigegeben von</th><th className={TH}>Freigegeben am</th><th className={TH}>Integritätsnachweis</th></tr>
             <tr><td className={TD}>{p.created.by || '–'}</td><td className={TD}>{p.created.at ? fmtDate(p.created.at) : '–'}</td><td className={TD}>{p.released?.by || '–'}</td><td className={TD}>{p.released?.at ? fmtDateTime(p.released.at) : '–'}</td>
-              <td className={cx(TD, 'break-all font-mono text-[9px]')}>{p.released?.hash ? `SHA-256 ${p.released.hash.slice(0, 32)}…` : last ? `Audit-Trail #${entries.length} · ${last.hash}` : '–'}{p.entity && <div className="font-sans text-[9px] text-slate-500">Hash-Kette {chain.ok ? 'geprüft und intakt' : 'NICHT intakt'} ({audit.length} Einträge)</div>}</td></tr>
+              <td className={cx(TD, 'break-all font-mono text-[9px]')}>{p.released?.hash ? `SHA-256 ${p.released.hash.slice(0, 32)}…` : last ? `Audit-Trail #${entries.length} · ${last.hash}` : '–'}{p.entity && <div className="font-sans text-[9px] text-slate-500">{chainText}</div>}</td></tr>
           </tbody>
         </table>
 
@@ -134,6 +131,9 @@ export function PrintDoc(p: Props) {
           {' '}Ausgedruckte Exemplare unterliegen nicht dem Änderungsdienst – maßgeblich ist die freigegebene elektronische Fassung. Ausdruck am {printedAt} durch {user ? `${currentName()} (${LEVEL_LABEL[user.level]})` : '–'}.
         </section>
 
+        {p.auditAppendix && state === 'error' && (
+          <p className="mt-6 font-bold text-red-800">Anhang fehlt: Der Audit-Trail konnte nicht vom Server geladen werden.</p>
+        )}
         {p.auditAppendix && entries.length > 0 && (
           <section className="page-break mt-6" data-testid="audit-appendix">
             <h2 className="mb-1.5 border-b-2 border-slate-800 pb-1 text-[12px] font-extrabold">Anhang: Änderungshistorie (Audit-Trail)</h2>

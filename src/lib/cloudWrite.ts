@@ -398,6 +398,10 @@ export interface KiWriter {
   active(entityType: AuditEntry['entityType']): boolean;
   log(entityType: AuditEntry['entityType'], entityId: string, ref: string, text: string): Promise<void>;
   exported(entityType: AuditEntry['entityType'], entityId: string, ref: string, text: string): Promise<void>;
+  /** Alle Server-Einträge zu einem Vorgang (ohne die Grenzen der Bereichs-Listen), für den PDF-Anhang */
+  trail(types: AuditEntry['entityType'][], ids: string[]): Promise<AuditEntry[]>;
+  /** Prüfung der Hash-Kette am Server; null = die angemeldete Person darf sie nicht prüfen (nur Host/Administrator) */
+  verify(): Promise<{ ok: boolean; entries: number } | null>;
 }
 let ki: KiWriter | null = null;
 export const registerKiWriter = (w: KiWriter) => { ki = w; };
