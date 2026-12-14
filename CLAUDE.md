@@ -33,10 +33,11 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Gäste nur über `/api/live/*` (`service_role`); nie Teilnehmer-Kennungen nach außen, keine Gast-Texte im Audit.
 - Ungeprüfte/verdeckte Inhalte sieht die Moderation nur als Anzahl, Texte nur über eigene Funktionen. Nie löschen: `revoked_at`, Status, Schwärzen (Platzhalter + `redacted_at`).
 - Neue Sitzungsart: `live_sessions_kind_check` auch in den älteren Live-Migrationen ergänzen (Wiederholbarkeit); `live_state` in der neuen Migration mit allen Arten neu definieren.
+- Anonyme Abfragen (Puls-Check): nur Zähler, keine Zeile je Antwort, Teilnahmenachweis ohne Wert und Zeitstempel, unter 3 Antworten keine Zahlen; Trends nur aus vergleichbaren Runden.
 - Neue Tabellen: `live_watch`, `LIVE_AREAS` und die Anzahl in `F5_live_test.sql` nachziehen.
 
 ## 5. Supabase-Einspielen (SQL-Editor)
-- Projekt `mruutkgopivtomxzthoy`: Migration im SQL-Editor ausführen (Warndialog „destructive“ mit „Run query“ bestätigen), danach in `supabase_migrations.schema_migrations` eintragen (version, name) und per Abfrage prüfen.
+- Projekt `mruutkgopivtomxzthoy`: Migration im SQL-Editor ausführen (Warndialog „destructive“ mit „Run query“ bestätigen; meldet er auch fehlende RLS, „Run and enable RLS“), danach in `supabase_migrations.schema_migrations` eintragen (version, name) und per Abfrage prüfen.
 - Nichts am Dashboard ändern, was die Sicherheit schwächt. Die 130 verbleibenden Advisor-Hinweise sind bewusst akzeptiert.
 - Passwort-Mindestlänge: 8 Zeichen (Supabase Auth und App-Prüfung identisch).
 
