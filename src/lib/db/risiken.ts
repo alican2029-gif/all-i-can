@@ -7,7 +7,7 @@
 //              Freigabe der Managementbewertung nur über review_sign.
 // Nummern (R-/C-, MB-Jahr), Namen und Zeitpunkte (angelegt, akzeptiert, bewertet, geschlossen, erledigt) und den Audit-Eintrag
 // setzt die Datenbank.
-import type { AppState, Measure, ReviewDecision } from '../../types';
+import type { AppState, Measure, ReviewDecision, ReviewPulseRound } from '../../types';
 import { registerRisikenWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
 import { getState } from '../store';
@@ -25,14 +25,18 @@ const AUDIT_LIMIT = 800;
 
 async function loadRisiken(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [risks, measures, reviews, decisions, audit] = await Promise.all([
+  const [risks, measures, reviews, decisions, audit, pulse] = await Promise.all([
     c.from('risks').select('*').eq('org_id', orgId).order('created_at'),
     c.from('risk_measures').select('*').eq('org_id', orgId).order('created_at'),
     c.from('management_reviews').select('*').eq('org_id', orgId).order('year'),
     c.from('review_decisions').select('*').eq('org_id', orgId).order('created_at'),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
       .eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['risiko', 'review']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
+    // Puls-Verlauf: nur Aggregate, Rechte wie die Managementbewertung (die Funktion prüft selbst)
+    c.rpc('review_pulse_history', { p_org: orgId }),
   ]);
+  // Ohne Recht (z. B. Tablet) bleibt der Verlauf leer; jeder andere Fehler wird nicht verschluckt
+  if (pulse.error && pulse.error.code !== '42501') throw pulse.error;
   for (const r of [risks, measures, reviews, decisions, audit]) if (r.error) throw r.error;
   const riskList = ((risks.data ?? []) as RiskRow[]).map(riskFromRow);
   const decRows = (decisions.data ?? []) as ReviewDecisionRow[];
@@ -52,10 +56,10 @@ async function loadRisiken(orgId: string): Promise<Partial<AppState>> {
   };
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map((r) => risikenAuditEntry(r, look)).filter((e): e is NonNullable<typeof e> => !!e).reverse();
   // je Bereich ein Schlüssel in serverAudit; Risiken und Managementbewertung teilen sich den Bereich
-  return { risks: riskList, reviews: reviewList, cloudMeasures, serverAudit: { [AREA]: entries } };
+  return { risks: riskList, reviews: reviewList, cloudMeasures, reviewPulse: pulse.error ? [] : ((pulse.data ?? []) as ReviewPulseRound[]), serverAudit: { [AREA]: entries } };
 }
 
-registerAdapter({ area: AREA, slices: ['risks', 'reviews', 'cloudMeasures', 'serverAudit'], load: loadRisiken });
+registerAdapter({ area: AREA, slices: ['risks', 'reviews', 'cloudMeasures', 'reviewPulse', 'serverAudit'], load: loadRisiken });
 
 // ---------- Schreiben ----------
 const org = (): string => {

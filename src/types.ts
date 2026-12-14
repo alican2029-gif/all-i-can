@@ -334,6 +334,8 @@ export interface PulseView {
 export type LivePulse = PulseView & { sessionId: string };
 /** Eine ausgewertete Runde im Verlauf; comparable = genug Teilnehmende für Trendvergleiche */
 export interface PulseRound { sessionId: string; nr: string; title: string; closedAt: string; closedBy: string; deptCode: string; department: string; participants: number; comparable: boolean; results: PulseResult[] }
+/** Puls-Verlauf in der Managementbewertung: nur Aggregate, keine Namen (auch nicht, wer beendet hat) */
+export interface ReviewPulseRound { sessionId: string; nr: string; title: string; closedAt: string; deptCode: string; department: string; participants: number; comparable: boolean; results: PulseResult[] }
 /** Quiz als Wirksamkeitsnachweis am Schulungstermin (4d-2) – nur Gesamtwerte */
 export interface QuizAttempt {
   sessionId: string; nr: string; attempt: number; phase: QuizPhase; threshold: number; participants: number | null;
@@ -514,6 +516,7 @@ export interface AppState {
   liveQa?: LiveQa[];
   livePulses?: LivePulse[];
   pulseRounds?: PulseRound[];
+  reviewPulse?: ReviewPulseRound[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */

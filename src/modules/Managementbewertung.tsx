@@ -23,6 +23,8 @@ import { ToolFrame } from '../components/ToolFrame';
 import { BarList, Donut, StackBar } from '../components/MiniCharts';
 import { PrintDoc, DocSection } from '../components/PrintDoc';
 import { Btn, Card, Empty, Notice } from '../components/ui';
+import { PulseTrend } from '../components/PulseTrend';
+import { flagText, pointText, pulseOverview } from '../lib/pulseTrendLogic';
 
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
 const lbl = 'mb-1 block text-xs font-semibold text-slate-700';
@@ -70,10 +72,11 @@ function ReviewView({ s, review }: { s: AppState; review: ManagementReview | nul
   const { data: d, frozen } = useReviewData(s, review);
   const [busy, setBusy] = useState(false);
   const [ai, setAi] = useState<(ReviewAiResult & { edit: string }) | null>(null);
+  const [prefill, setPrefill] = useState<{ text: string; k: number } | null>(null);
   const year = Number(d.period.to.slice(0, 4));
   const all = [...(s.reviews ?? [])].sort((a, b) => b.year - a.year);
   const draft = review?.status === 'entwurf';
-  useEffect(() => { setAi(null); }, [review?.id]);
+  useEffect(() => { setAi(null); setPrefill(null); }, [review?.id]);
   const start = async () => {
     let r = review;
     if (!r) { r = actR.createReview(d.period); if (!r) return; go(`/managementbewertung/${r.id}`); }
@@ -132,7 +135,11 @@ function ReviewView({ s, review }: { s: AppState; review: ManagementReview | nul
           <Inp k="f" t="Verbesserungsmöglichkeiten"><L to="/sfm" area="sfm">{d.f_improvement.sfmClosed} Shopfloor-Punkte geschlossen</L>, {d.f_improvement.sfmOpen} offen · <L to="/projekte" area="projekte">{d.f_improvement.projectsActive} aktive Projekte</L>, {d.f_improvement.projectsDone} abgeschlossen</Inp>
         </div>
       </Card>
-      {review && <ReviewWork s={s} d={d} r={review} ai={ai} setAi={setAi} busy={busy} onStart={() => void start()} />}
+      {d.g_pulse ? (
+        <PulseTrend key={`${review?.id ?? 'live'}-${d.period.from}-${d.period.to}`} rounds={d.g_pulse.rounds} period={d.period} frozen={frozen}
+          onDraft={draft && perm.editDok ? (text) => { setPrefill({ text, k: Date.now() }); document.getElementById('mr-decisions-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } : undefined} />
+      ) : <Notice kind="info">Puls-Check: bei der Freigabe dieser Bewertung noch nicht erfasst.</Notice>}
+      {review && <ReviewWork s={s} d={d} r={review} ai={ai} setAi={setAi} busy={busy} onStart={() => void start()} prefill={prefill} />}
       {!review && <Notice kind="info">Mit „KI-Analyse starten“ wird die Managementbewertung {year} als Entwurf angelegt. Bis zur Freigabe rechnen alle Zahlen live mit.</Notice>}
     </>
   );
@@ -154,7 +161,7 @@ function PeriodEdit({ r }: { r: ManagementReview }) {
   );
 }
 
-function ReviewWork({ s, d, r, ai, setAi, busy, onStart }: { s: AppState; d: ReviewData; r: ManagementReview; ai: (ReviewAiResult & { edit: string }) | null; setAi: (x: (ReviewAiResult & { edit: string }) | null) => void; busy: boolean; onStart: () => void }) {
+function ReviewWork({ s, d, r, ai, setAi, busy, onStart, prefill }: { prefill: { text: string; k: number } | null; s: AppState; d: ReviewData; r: ManagementReview; ai: (ReviewAiResult & { edit: string }) | null; setAi: (x: (ReviewAiResult & { edit: string }) | null) => void; busy: boolean; onStart: () => void }) {
   const perm = usePerm();
   const draft = r.status === 'entwurf';
   const [ctx, setCtx] = useState(r.context);
@@ -163,6 +170,7 @@ function ReviewWork({ s, d, r, ai, setAi, busy, onStart }: { s: AppState; d: Rev
   const [dec, setDec] = useState<DecisionDraft>({ kind: 'verbesserung', text: '', owner: '', due: '' });
   const [confirm, setConfirm] = useState(false);
   useEffect(() => { setCtx(r.context); setFb(r.feedback); }, [r.id, r.context, r.feedback]);
+  useEffect(() => { if (prefill) setDec((x) => ({ ...x, kind: 'verbesserung', text: prefill.text })); }, [prefill]);
   const ms = measuresOfReview(s, r.id);
   // Zahlen-Prüfung läuft live mit – auch auf eigene Ergänzungen im Entwurf
   const unknown = useMemo(() => (ai ? unknownNumbers(ai.edit, aiPayload(d), reviewYears(d)) : []), [ai, d]);
@@ -200,7 +208,7 @@ function ReviewWork({ s, d, r, ai, setAi, busy, onStart }: { s: AppState; d: Rev
       <Card title="Externe und interne Themen (9.3.2 b)" icon={<LuInfo />}>
         {draft && perm.editDok ? <textarea value={ctx} onChange={(e) => setCtx(e.target.value)} onBlur={() => actR.updateReview(r.id, { context: ctx })} rows={3} className={inp} placeholder="z. B. neue Norm, Kundenanforderungen, Energiepreise, Fachkräftemangel …" data-testid="mr-context" /> : <p className="text-sm">{r.context || '–'}</p>}
       </Card>
-      <Card title="Beschlüsse (9.3.3)" icon={<LuGavel />}>
+      <Card title="Beschlüsse (9.3.3)" icon={<LuGavel />} id="mr-decisions-card">
         {r.decisions.length ? (
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200" data-testid="mr-decisions">
             {r.decisions.map((x) => { const m = ms.find((y) => y.id === x.measureId); return (
@@ -296,7 +304,23 @@ export function ReviewPrint({ id }: { id: string }) {
       <DocSection k="3" title="Beschlüsse (ISO 9001 9.3.3)">
         {r.decisions.length ? <table className="w-full border-collapse text-[11px]"><thead><tr><th className={T + ' text-left'}>Art</th><th className={T + ' text-left'}>Beschluss</th><th className={T + ' text-left'}>Verantwortlich</th><th className={T + ' text-left'}>Termin</th></tr></thead><tbody>{r.decisions.map((x) => <tr key={x.id}><td className={T}>{x.kind === 'verbesserung' ? 'Verbesserung' : x.kind === 'aenderung' ? 'Änderung QMS' : 'Ressourcen'}</td><td className={T}>{x.text}</td><td className={T}>{x.owner}</td><td className={T}>{fmtDate(x.due)}</td></tr>)}</tbody></table> : <p>–</p>}
       </DocSection>
-      <DocSection k="4" title="Stellungnahme der Geschäftsführung"><p className="text-[12px]">{r.feedback || '–'}</p></DocSection>
+      <DocSection k="4" title="Puls-Check: Stimmung im Team (nur Runden und Fragen mit n ≥ 3, je Bereich)"><PulsePrint d={d} /></DocSection>
+      <DocSection k="5" title="Stellungnahme der Geschäftsführung"><p className="text-[12px]">{r.feedback || '–'}</p></DocSection>
     </PrintDoc>
+  );
+}
+
+function PulsePrint({ d }: { d: ReviewData }) {
+  if (!d.g_pulse) return <p className="text-[11px]">Bei der Freigabe nicht erfasst.</p>;
+  const o = pulseOverview(d.g_pulse.rounds, { from: d.period.from, to: d.period.to, dept: 'all' });
+  const T = 'border border-slate-300 px-2 py-1 align-top';
+  if (!o.rounds) return <p className="text-[11px]">Keine ausgewerteten Puls-Check-Runden im Zeitraum.</p>;
+  return (
+    <>
+      <p className="mb-1 text-[11px]">{o.rounds} Runden, davon {o.usable} mit mindestens 3 Teilnehmenden; {o.excluded.filter((x) => x.reason === 'runde').length} Runden mit zu wenig Beteiligung sind nicht berücksichtigt.</p>
+      {o.series.length > 0 && <table className="w-full border-collapse text-[11px]"><thead><tr><th className={T + ' text-left'}>Frage</th><th className={T + ' text-left'}>Bereich</th><th className={T + ' text-left'}>Verlauf (Ø, n)</th><th className={T + ' text-left'}>Hinweis</th></tr></thead><tbody>
+        {o.series.map((x) => <tr key={`${x.key}|${x.deptCode}`}><td className={T}>{x.text}</td><td className={T}>{x.deptCode ? x.department : 'ohne Bereich'}</td><td className={T}>{x.points.map((p) => `${fmtDate(p.closedAt.slice(0, 10))}: ${pointText(p)}`).join(' → ')}</td><td className={T}>{x.flags.length ? x.flags.map(flagText).join(', ') : '–'}</td></tr>)}
+      </tbody></table>}
+    </>
   );
 }

@@ -8,6 +8,7 @@ import { activeProcs, mapState } from './mapLogic';
 import { ACTION_FROM, activeRisks, bandCounts, currentScore, measuresOf, riskStatus } from './riskLogic';
 import { todayISO } from './util';
 import { allMeasures } from './measureSource';
+import { meanText, pulseOverview, pulseSnapshot, type TrendRound } from './pulseTrendLogic';
 
 export interface Period { from: string; to: string }
 /** Erfüllungsgrad wie im Audit-Modul (Konform 10 · Verbesserungspotenzial 8 · Neben 4 · Haupt 0; n.a. zählt nicht) – hier ohne Store-Import, damit Beispieldaten ohne Zirkelbezug rechnen */
@@ -52,6 +53,8 @@ export interface ReviewData {
   d_resources: { machines: number; machinesBlocked: number; maintenanceDue: number; trainingOk: number; trainingExpiring: number; trainingMissing: number; trainingQuotaPct: number | null; bottlenecks: number };
   e_risks: { risks: number; chances: number; kritisch: number; hoch: number; mittel: number; gering: number; withoutAction: number; mitigated: number; effectivenessDue: number; reviewOverdue: number; measuresOpen: number; measuresOverdue: number };
   f_improvement: { sfmClosed: number; sfmOpen: number; projectsDone: number; projectsActive: number };
+  /** Puls-Check (anonyme Stimmungsabfragen): nur Aggregate der Runden im Zeitraum; fehlt in älteren Freigaben */
+  g_pulse?: { rounds: TrendRound[] };
 }
 
 const top = (items: string[], n: number): NameCount[] => {
@@ -124,6 +127,7 @@ export function collectReviewData(s: AppState, period: Period, today = todayISO(
       measuresOverdue: riskMs.filter((m) => !m.done && m.due && m.due < to && (s.risks ?? []).some((r) => r.active && r.id === m.refId)).length,
     },
     f_improvement: { sfmClosed: s.sfmPoints.filter((p) => inP(p.closedAt, period)).length, sfmOpen: s.sfmPoints.filter((p) => !p.closedAt).length, projectsDone: s.projects.filter((p) => p.status === 'abgeschlossen').length, projectsActive: s.projects.filter((p) => p.status === 'aktiv').length },
+    g_pulse: { rounds: pulseSnapshot(s.reviewPulse ?? [], period) },
   };
 }
 
@@ -141,7 +145,17 @@ export function aiPayload(d: ReviewData): Record<string, unknown> {
     c7_lieferanten: { pruefauftraege: d.c7_suppliers.orders, nio: d.c7_suppliers.nio, nio_quote_pct: d.c7_suppliers.nioRatePct, auffaellig: d.c7_suppliers.worst.map((w) => ({ lieferant: w.name, nio: w.n, von: w.total })) },
     d_ressourcen: { maschinen: d.d_resources.machines, maschinen_gesperrt: d.d_resources.machinesBlocked, wartungen_faellig: d.d_resources.maintenanceDue, pflichtqualifikationen_gueltig: d.d_resources.trainingOk, laufen_ab: d.d_resources.trainingExpiring, fehlen_oder_abgelaufen: d.d_resources.trainingMissing, schulungsquote_pct: d.d_resources.trainingQuotaPct, qualifikationsengpaesse: d.d_resources.bottlenecks },
     e_risiken: { risiken: d.e_risks.risks, chancen: d.e_risks.chances, kritisch: d.e_risks.kritisch, hoch: d.e_risks.hoch, mittel: d.e_risks.mittel, gering: d.e_risks.gering, ohne_massnahme_ab_wert_10: d.e_risks.withoutAction, gemindert: d.e_risks.mitigated, wirksamkeit_offen: d.e_risks.effectivenessDue, ueberpruefung_ueberfaellig: d.e_risks.reviewOverdue, massnahmen_offen: d.e_risks.measuresOpen, massnahmen_ueberfaellig: d.e_risks.measuresOverdue },
+    g_puls_check: pulsePayload(d),
     f_verbesserung: { shopfloor_punkte_geschlossen: d.f_improvement.sfmClosed, shopfloor_punkte_offen: d.f_improvement.sfmOpen, projekte_abgeschlossen: d.f_improvement.projectsDone, projekte_aktiv: d.f_improvement.projectsActive },
+  };
+}
+
+/** Puls-Check für die KI: nur Zähler und auffällige Fragen (Mittelwert, n, Bereich) – nie Einzelantworten */
+function pulsePayload(d: ReviewData) {
+  const o = pulseOverview(d.g_pulse?.rounds ?? [], { from: d.period.from, to: d.period.to, dept: 'all' });
+  return {
+    runden: o.rounds, mit_auswertung: o.usable, zu_wenig_beteiligung: o.excluded.filter((x) => x.reason === 'runde').length,
+    auffaellig: o.series.filter((x) => x.flags.length).map((x) => ({ frage: x.text, bereich: x.deptCode ? x.department : 'ohne Bereich', mittelwert: x.last.mean, n: x.last.n, veraenderung: x.delta })),
   };
 }
 
@@ -170,6 +184,8 @@ export function ruleSummary(d: ReviewData): string {
   if (res.machinesBlocked) weak.push(`${pl(res.machinesBlocked, 'Maschine ist', 'Maschinen sind')} gesperrt, ${res.maintenanceDue} Prüfungen/Wartungen fällig.`);
   if (res.trainingMissing) weak.push(`${res.trainingMissing} Pflichtqualifikationen fehlen oder sind abgelaufen${res.bottlenecks ? `, ${res.bottlenecks} Qualifikationsengpässe` : ''}.`);
   if (d.c5_monitoring.gaugesBlocked) weak.push(`${pl(d.c5_monitoring.gaugesBlocked, 'Prüfmittel ist', 'Prüfmittel sind')} gesperrt.`);
+  const pulse = pulseOverview(d.g_pulse?.rounds ?? [], { from: d.period.from, to: d.period.to, dept: 'all' }).series.filter((x) => x.flags.length);
+  if (pulse.length) weak.push(`Puls-Check auffällig: ${pulse.slice(0, 2).map((x) => `„${x.text}“ (${x.deptCode ? x.department : 'ohne Bereich'}) Ø ${meanText(x.last.mean)}, n = ${x.last.n}`).join('; ')}.`);
   if (d.c6_audits.openFindings) weak.push(`${d.c6_audits.openFindings} Abweichungen aus Audits sind nicht geschlossen.`);
   const p2 = weak.length ? weak.join(' ') : 'In den erfassten Kennzahlen gibt es keine kritischen Abweichungen.';
   const rec: string[] = [];
@@ -179,6 +195,7 @@ export function ruleSummary(d: ReviewData): string {
   if (d.c7_suppliers.worst.length) rec.push(`Lieferantengespräch mit ${d.c7_suppliers.worst[0].name} führen und eine 8D-Stellungnahme anfordern (${d.c7_suppliers.worst[0].n} n.i.O.).`);
   if (res.trainingMissing) rec.push(`Fehlende Pflichtqualifikationen (${res.trainingMissing}) im Schulungs-Planer terminieren${res.bottlenecks ? ' und Engpässe durch zusätzliche Freigaben abbauen' : ''}.`);
   if (res.machinesBlocked || d.c5_monitoring.gaugesBlocked) rec.push(`Gesperrte Anlagen und Prüfmittel (${res.machinesBlocked + d.c5_monitoring.gaugesBlocked}) priorisiert instand setzen bzw. prüfen lassen.`);
+  if (pulse.length) rec.push(`Ursachen für die auffälligen Puls-Check-Fragen (${pulse.length}) im Gespräch mit dem Bereich klären und Maßnahmen festlegen.`);
   if (d.a_previous.open.length) rec.push(`Offene Beschlüsse der letzten Bewertung (${d.a_previous.open.length}) abschließen oder mit Begründung neu terminieren.`);
   if (!rec.length) rec.push('Kennzahlen weiter monatlich beobachten; Qualitätsziele für das nächste Jahr festlegen.');
   const p3 = rec.slice(0, 5).map((t, i) => `${i + 1}. ${t}`).join('\n');
