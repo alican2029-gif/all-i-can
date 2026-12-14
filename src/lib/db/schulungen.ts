@@ -6,7 +6,7 @@
 //   Schreiben: Bearbeiter+ (can_edit) – Mitarbeitende über employee_save / employee_retire, Qualifikationen und direkt eingetragene
 //              Nachweise per insert/update (RLS), Termine über training_session_plan / _complete / _cancel (je eine Transaktion).
 // Den Namen der handelnden Person, die Gültigkeit der Nachweise und den Audit-Eintrag (audit_log) setzt die Datenbank.
-import type { AppState, Employee, Skill, TrainingRecord, TrainingSession } from '../../types';
+import type { AppState, Employee, Skill, TrainingQuizOverview, TrainingRecord, TrainingSession } from '../../types';
 import { registerSchulungWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
 import { catLabel } from '../picklists';
@@ -79,8 +79,19 @@ registerSchulungWriter({
 
   planSession: (t: TrainingSession) => runQueued(AREA, () => rpc('training_session_plan', { p_org: org(), p_session: sessionPayload(t) })),
 
-  completeSession: (id: string, attended: string[], effective: boolean, note: string) =>
-    runQueued(AREA, () => rpc('training_session_complete', { p_session: id, p_attended: attended, p_effective: effective, p_note: note.trim() })),
+  completeSession: (id: string, attended: string[], effective: boolean, note: string, quiz?: { id: string; reason: string }) =>
+    runQueued(AREA, () => {
+      const args = { p_session: id, p_attended: attended, p_effective: effective, p_note: note.trim() };
+      return quiz ? rpc('training_session_complete_quiz', { ...args, p_quiz: quiz.id, p_reason: quiz.reason.trim() }) : rpc('training_session_complete', args);
+    }),
 
   cancelSession: (id: string, reason: string) => runQueued(AREA, () => rpc('training_session_cancel', { p_session: id, p_reason: reason.trim() })),
 });
+
+/** Quiz-Versuche eines Termins und der bestätigte Nachweis (4d-2); ohne Server leer */
+export async function quizOverview(sessionId: string): Promise<TrainingQuizOverview> {
+  if (backendOf(AREA) !== 'supabase' || backendOf('sitzungen') !== 'supabase') return { attempts: [], confirmation: null };
+  const { data, error } = await sb().rpc('training_quiz_overview', { p_session: sessionId });
+  if (error) throw error;
+  return data as TrainingQuizOverview;
+}

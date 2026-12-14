@@ -149,7 +149,7 @@ export const actS = {
     return t;
   },
   /** Durchgeführt: anwesende Teilnehmer → geschult (gültig ab Termin), abwesende → abgesagt (bleiben rot und brauchen einen neuen Termin) */
-  completeSession(id: string, attended: string[], effective: boolean, note: string): boolean {
+  completeSession(id: string, attended: string[], effective: boolean, note: string, quiz?: { id: string; reason: string }): boolean {
     const st = getState();
     const t = (st.trainingSessions ?? []).find((x) => x.id === id);
     const k = t && (st.skills ?? []).find((y) => y.id === t.skillId);
@@ -163,7 +163,7 @@ export const actS = {
       trainingSessions: (x.trainingSessions ?? []).map((y) => (y.id === id ? { ...y, status: 'durchgefuehrt', doneAt: now(), note: note.trim() ? `${y.note ? y.note + ' · ' : ''}${note.trim()}` : y.note } : y)),
       trainingRecords: (x.trainingRecords ?? []).map((r) => (r.sessionId === id && r.status === 'geplant' ? (set.has(r.employeeId) ? { ...r, status: 'geschult', trainedAt: t.date, validUntil: vu, effective: true } : { ...r, status: 'abgesagt', note: 'nicht teilgenommen' }) : r)),
     }), log(id, k.name, `Schulung durchgeführt: ${k.name} am ${fmt(t.date)} · anwesend ${attended.length}/${t.participants.length}${attended.length < t.participants.length ? ` (gefehlt: ${t.participants.filter((p) => !set.has(p)).map((p) => { const e = empOf(p); return e ? empName(e) : p; }).join(', ')})` : ''} · Wirksamkeit ${effective ? 'bestätigt' : '–'}${vu ? ` · gültig bis ${fmt(vu)}` : ''}${note.trim() ? ` · ${show(note.trim())}` : ''}`),
-      (w) => w.completeSession(id, attended, effective, note));
+      (w) => w.completeSession(id, attended, effective, note, quiz));
     return true;
   },
   cancelSession(id: string, reason: string): boolean {

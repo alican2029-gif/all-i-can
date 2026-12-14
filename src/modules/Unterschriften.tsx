@@ -11,6 +11,8 @@ import { Link } from '../lib/router';
 import { canSignSession, inkLength, METHOD_LABEL, MIN_INK, pinOk, signProgress, type SignRow, type Signature } from '../lib/signLogic';
 import { useStore } from '../lib/store';
 import { cx, fmtDate, fmtDateTime, todayISO } from '../lib/util';
+import { useQuizOverview } from '../components/QuizEvidence';
+import { QuizProtocol } from '../components/QuizProtocol';
 
 const W = 600;
 const H = 200;
@@ -131,7 +133,8 @@ export function SignProtocol({ id }: { id: string }) {
     if (!signAvailable()) { setSigs([]); return; }
     signaturesOf(id).then(setSigs).catch(() => setFailed(true));
   }, [id]);
-  if (!session || (!sigs && !failed)) return <p className="p-6 text-slate-700">Protokoll wird geladen …</p>;
+  const quiz = useQuizOverview(id, true);
+  if (!session || quiz.loading || (!sigs && !failed)) return <p className="p-6 text-slate-700">Protokoll wird geladen …</p>;
   if (failed) return <p className="p-6 font-semibold text-red-800" role="alert">Die Unterschriften konnten nicht geladen werden – bitte Seite neu laden.</p>;
   const people = session.participants.map((pid) => {
     const e = employees.find((x) => x.id === pid);
@@ -161,6 +164,8 @@ export function SignProtocol({ id }: { id: string }) {
             ))}</tbody>
           </table>
         </DocSection>
+        {quiz.error && <p role="alert" className="font-semibold text-red-800">Die Quiz-Ergebnisse konnten nicht geladen werden – bitte Seite neu laden.</p>}
+        <QuizProtocol overview={quiz.data} attended={people.filter((x) => x.state === 'teilgenommen').length} done={done} />
       </PrintDoc>
     </div>
   );

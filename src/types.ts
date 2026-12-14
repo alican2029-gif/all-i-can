@@ -306,6 +306,13 @@ export interface QuizView {
   trainingSessionId?: string | null; attempt?: number; result?: QuizResult | null; resultHash?: string | null; own?: number;
 }
 export type LiveQuiz = QuizView & { sessionId: string };
+/** Quiz als Wirksamkeitsnachweis am Schulungstermin (4d-2) – nur Gesamtwerte */
+export interface QuizAttempt {
+  sessionId: string; nr: string; attempt: number; phase: QuizPhase; threshold: number; participants: number | null;
+  result: QuizResult | null; resultHash: string | null; intact: boolean;
+}
+export interface QuizConfirmation { quizSessionId: string; attended: number; participants: number; passed: boolean; reason: string; by: string; at: string }
+export interface TrainingQuizOverview { attempts: QuizAttempt[]; confirmation: QuizConfirmation | null }
 export interface LiveParticipant { id: string; sessionId: string; no: number; nickname: string; joinedAt: string; leftAt: string | null; removedAt: string | null }
 
 export interface AuditEntry {

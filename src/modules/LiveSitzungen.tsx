@@ -65,7 +65,7 @@ export function LiveSitzungenPage() {
   const planned = (s.trainingSessions ?? []).filter((t) => t.status === 'geplant').slice().sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const trainingLabel = (id: string) => {
     const t = (s.trainingSessions ?? []).find((x) => x.id === id);
-    return t ? `${fmtD(t.date)} ${t.time} · ${(s.skills ?? []).find((k) => k.id === t.skillId)?.name ?? ''}` : '';
+    return t ? `${fmtD(t.date)} ${t.time} · ${(s.skills ?? []).find((k) => k.id === t.skillId)?.name ?? ''} · ${t.location}` : '';
   };
   const templates = sessions.filter((x) => x.kind === 'quiz' && x.status === 'beendet');
   const suggestions = ideas(s);

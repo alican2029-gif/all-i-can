@@ -1,5 +1,5 @@
 // Live-Quiz (Phase C, 4d-1): reine Logik für Moderation, Gast-Seite und Server-Route.
-import type { QuizQuestionDraft } from '../types';
+import type { QuizAttempt, QuizQuestionDraft, QuizResult } from '../types';
 import { cleanText } from './liveBoardLogic.ts';
 
 export const MAX_QUESTIONS = 20;
@@ -54,3 +54,27 @@ export const QUIZ_ERRORS: Record<string, [number, string]> = {
   schon: [409, 'Deine Antwort steht schon fest.'],
   ungueltig: [400, 'Diese Antwort gibt es nicht.'],
 };
+
+// ---------- Wirksamkeitsnachweis am Schulungstermin (4d-2), gleiche Regeln wie training_session_complete(_quiz) ----------
+/** Ab so vielen Anwesenden ist ein ausgewertetes Quiz Pflichtbezug */
+export const EVIDENCE_FROM = 3;
+export const REASON_MIN = 10;
+export const REASON_MAX = 500;
+/** Darunter (Anteil Quiz-Teilnahmen an Anwesenden) erscheint ein Hinweis, ohne zu sperren */
+export const LOW_PARTICIPATION_PCT = 70;
+
+/** Ausgewertete Versuche, ältester zuerst; abgebrochene zählen nie */
+export const finishedAttempts = (list: readonly QuizAttempt[]) => list.filter((a): a is QuizAttempt & { result: QuizResult } => a.phase === 'ergebnis' && !!a.result);
+export const runningAttempt = (list: readonly QuizAttempt[]) => list.find((a) => a.phase === 'laeuft');
+export const evidenceRequired = (list: readonly QuizAttempt[], attended: number) => attended >= EVIDENCE_FROM && finishedAttempts(list).length > 0;
+export const reasonOk = (reason: string) => { const r = cleanText(reason); return r.length >= REASON_MIN && r.length <= REASON_MAX; };
+
+export function evidenceHints(r: Pick<QuizResult, 'passed' | 'personsPassed' | 'participants' | 'threshold'>, attended: number, newerExists = false): string[] {
+  const out: string[] = [];
+  const below = r.participants - r.personsPassed;
+  if (r.passed && below > 0) out.push(`Zielquote erreicht, aber ${below} von ${r.participants} Teilnehmenden ${below === 1 ? 'liegt' : 'liegen'} einzeln unter ${r.threshold} %.`);
+  if (r.participants * 100 < attended * LOW_PARTICIPATION_PCT) out.push(`Geringe Beteiligung: nur ${r.participants} von ${attended} Anwesenden haben am Quiz teilgenommen.`);
+  if (r.participants > attended) out.push(`Mehr Quiz-Teilnahmen (${r.participants}) als Anwesende (${attended}) – bitte prüfen.`);
+  if (newerExists) out.push('Es gibt einen neueren ausgewerteten Versuch.');
+  return out;
+}

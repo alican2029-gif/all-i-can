@@ -29,6 +29,8 @@ import { ToolFrame } from '../components/ToolFrame';
 import { AuditCompact } from '../components/AuditTrail';
 import { Drawer } from '../components/Drawer';
 import { Btn, Card, Dialog, Empty, Notice } from '../components/ui';
+import { chosenEvidence, QuizEvidence, useQuizOverview } from '../components/QuizEvidence';
+import { reasonOk, runningAttempt } from '../lib/liveQuizLogic';
 
 const STEPS: [string, string, string] = [
   'Ersetzt die Excel-Qualifikationsmatrix: Wer darf welche Maschine bedienen, wessen Unterweisung läuft ab, wo fehlt eine Vertretung – und wie weit sind die Neuen in ihren ersten 90 Tagen?',
@@ -491,6 +493,12 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
   const [att, setAtt] = useState<Set<string>>(new Set(x.participants));
   const [eff, setEff] = useState(false);
   const [note, setNote] = useState('');
+  // Quiz als Wirksamkeitsnachweis (4d-2): null = noch nicht gewählt
+  const [quizPick, setQuizPick] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const quiz = useQuizOverview(x.id, done);
+  const evidence = chosenEvidence(quiz.data, att.size, quizPick);
+  const blocked = quiz.loading || (att.size > 0 && (!eff || !!runningAttempt(quiz.data.attempts) || (!!evidence && !evidence.result.passed && !reasonOk(reason))));
   const [cancel, setCancel] = useState<string | null>(null);
   const past = x.date <= todayISO();
   return (
@@ -516,8 +524,10 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
           <div className="text-xs font-bold text-slate-700">Wer war da?</div>
           <div className="flex flex-wrap gap-2">{people.map((e) => <label key={e.id} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-sm"><input type="checkbox" checked={att.has(e.id)} onChange={() => setAtt((a) => { const n = new Set(a); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })} className="h-4 w-4 accent-[#006b78]" data-testid="sk-s-att" />{empName(e)}</label>)}</div>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={eff} onChange={(ev) => setEff(ev.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600" data-testid="sk-s-eff" /><span><b>Wirksamkeit bestätigt</b> – Verständnis geprüft (Vorführen, Fragen, Test).</span></label>
+          {quiz.error && <p role="alert" className="text-xs font-semibold text-red-800">Quiz-Ergebnisse konnten nicht geladen werden.</p>}
+          {att.size > 0 && <QuizEvidence overview={quiz.data} attended={att.size} chosen={evidence?.sessionId ?? ''} onChoose={setQuizPick} reason={reason} onReason={setReason} />}
           <input value={note} onChange={(ev) => setNote(ev.target.value)} className={inp} placeholder="Bemerkung (optional)" />
-          <div className="flex gap-2"><Btn small variant="success" icon={<LuCheck />} disabled={att.size > 0 && !eff} onClick={() => { if (actS.completeSession(x.id, [...att], eff, note)) toast(`${att.size} Teilnahme${att.size === 1 ? '' : 'n'} eingetragen – Matrix aktualisiert.`, 'ok'); }} data-testid="sk-s-save">Speichern</Btn><Btn small variant="ghost" onClick={() => setDone(false)}>Abbrechen</Btn></div>
+          <div className="flex gap-2"><Btn small variant="success" icon={<LuCheck />} disabled={blocked} onClick={() => { if (actS.completeSession(x.id, [...att], eff, note, evidence && att.size > 0 ? { id: evidence.sessionId, reason: evidence.result.passed ? '' : reason } : undefined)) toast(`${att.size} Teilnahme${att.size === 1 ? '' : 'n'} eingetragen – Matrix aktualisiert.`, 'ok'); }} data-testid="sk-s-save">Speichern</Btn><Btn small variant="ghost" onClick={() => setDone(false)}>Abbrechen</Btn></div>
         </div>
       )}
       {cancel !== null && (

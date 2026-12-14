@@ -157,7 +157,8 @@ export function schulungAuditEntry(r: AuditTrailRow, look: SchulungLookup): Audi
   } else if (s) {
     ref = skillName(s.skillId);
     const parts = Array.isArray(nw('participants')) ? (nw('participants') as string[]) : s.participants;
-    if (isNew) text = `Schulung geplant: ${ref} am ${fmt(nw('date'))} ${String(nw('time') ?? '').slice(0, 5)} (${String(nw('duration_min'))} min), ${String(nw('location'))}, Trainer ${String(nw('trainer'))} · ${parts.length} Teilnehmer: ${parts.map(empName).join(', ')}`;
+    if ('quiz' in ch) text = r.text;                                             // Wirksamkeitsnachweis (4d-2): „participants“ ist dort die Zahl der Quiz-Teilnahmen
+    else if (isNew) text = `Schulung geplant: ${ref} am ${fmt(nw('date'))} ${String(nw('time') ?? '').slice(0, 5)} (${String(nw('duration_min'))} min), ${String(nw('location'))}, Trainer ${String(nw('trainer'))} · ${parts.length} Teilnehmer: ${parts.map(empName).join(', ')}`;
     else if (nw('status') === 'durchgefuehrt') text = `Schulung durchgeführt: ${ref} am ${fmt(s.date)}${'note' in ch && nw('note') ? ` · ${show(nw('note'))}` : ''}`;
     else if (nw('status') === 'abgesagt') text = `Schulung abgesagt (${fmt(s.date)}): ${show(nw('note') ?? s.note)}`;
     else if ('participants' in ch) text = `Teilnehmer geändert (${fmt(s.date)}): ${parts.map(empName).join(', ') || '–'}`;

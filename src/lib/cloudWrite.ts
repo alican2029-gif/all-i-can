@@ -158,7 +158,7 @@ export interface SchulungWriter {
   recordTraining(r: TrainingRecord): Promise<void>;
   /** Termin + geplante Nachweise in einem Schritt */
   planSession(t: TrainingSession): Promise<void>;
-  completeSession(id: string, attended: string[], effective: boolean, note: string): Promise<void>;
+  completeSession(id: string, attended: string[], effective: boolean, note: string, quiz?: { id: string; reason: string }): Promise<void>;
   cancelSession(id: string, reason: string): Promise<void>;
 }
 
