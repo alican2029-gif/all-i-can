@@ -116,7 +116,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 
 1. **Erledigt:** AP 1, AP 2, AP 3, AP 5a–5k (siehe `ROADMAP_ARCHIV.md`).
 2. **Gesamtplan „App rund machen“:** Phase A (5h–5l, erledigt) → Phase B (AP 5 Teil 2) → Phase C (AP 4 Live) → Phase D (AP 6 KI-Hub) → Phase E (AP 7 SaaS, ERP-Funktionen, Härtung) → Phase F (saubere Produktiv-Firma). Danach AP 7 Spezial-Module.
-3. **Nächster Schritt:** Phase C – 4f Abschluss; 4a bis 4e-2 und Puls-Verlauf erledigt.
+3. **Nächster Schritt:** Phase D – KI-Hub; Phase C (4a bis 4f) ist abgeschlossen.
 4. **Vor Echtbetrieb mit Gästen:** siehe unten.
 
 ---
@@ -138,6 +138,16 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * Maßnahmen haben keine laufende Nummer („M-…“ = erste 8 Zeichen der ID); eine vor dem Schwärzen angelegte Maßnahme und ihr Protokoll behalten den Text.
 
 * Puls-Verlauf in der Liste der Live-Sitzungen zeigt höchstens die letzten 100 Runden, in der Managementbewertung die letzten 300. Kosmetik: Audit-Text sagt auch bei einer Frage „1 Fragen“.
+
+### 4f-3 Konsistenz-Check und Phase-D-Anschluss (14.12.2026, nur gelesen)
+* **bereit:** Moderation aller vier Arten läuft über `live_can_moderate` (ab „Bearbeiten“, nie Tablet); `#/live` fehlt den Tablet-Rollen auch in der App.
+* **bereit:** Alle Gast-Funktionen verlangen `is_operator` und sind für `anon`/`authenticated` entzogen. **fehlt:** ausdrücklicher Test „`authenticated` abgelehnt“ für `live_state`, `live_leave`, `live_card_withdraw`, `live_vote`, `live_question_vote`, `live_question_withdraw`.
+* **bereit:** Phasen-, Statuswechsel und Ende stehen im Audit-Trail, ohne Karten-, Fragen- oder Antworttexte (Sitzungstitel und Board-Spaltennamen stehen darin).
+* **bereit:** Alle Live-Tabellen sind mit `live_watch` angeschlossen und in der F5-Zählung enthalten.
+* **fehlt (Bedienung):** Läuft die Zeit bei offener Seite ab, zeigt die Karte „abgelaufen“ und „+30 min“ geht noch; nach dem nächsten Laden ist die Sitzung ohne Hinweis beendet („von System (abgelaufen)“) und nicht mehr verlängerbar. Gäste sehen davor „abgelaufen“, danach „beendet“.
+* **4c-2 bereit:** `live_card_group(…, 'ki')`, `group_source`, `groupCards` und Audit-Text „KI-Vorschlag“. **fehlt:** Aufgabe in `ai.ts`/`aiBackend.ts`, Zweig im n8n-KI-Workflow, KI-Vorschläge in „Prüfen & übernehmen“. An die KI gingen nur Kartentexte ohne Teilnehmer-Kennung; Datenschutz Ziffer 9 (und 5a) vorher ergänzen.
+* **4d-1 bereit:** `live_quiz_create` nimmt Fragen als jsonb (1–20, 2–4 Antworten, eine richtig); `live_quiz_template` füllt den Editor als Entwurf. **fehlt:** KI-Aufgabe, n8n-Zweig, Auswahl eines Dokuments (SOP-Text bzw. Bildanleitung, Muster: `guideAi.ts`) und ein ausdrückliches „Prüfen & Übernehmen“.
+* **fehlt:** `n8n/ALL-I-CAN_KI-Workflow_n8n.json` kennt `guide_build` und `lists_build` noch nicht (vor Phase D prüfen).
 
 ### Offene Punkte aus Phase C
 * Puls-Verlauf in der Managementbewertung: erledigt. Grenzen: Die Karte zeigt nur Runden im Zeitraum der Bewertung (Zeitraum ändern, um mehr zu sehen); Vergleiche gelten je Bereich, „ganze Firma“ und einzelne Bereiche werden nie zusammengerechnet; Mittelwerte stehen ohne überflüssige Nullen (4 statt 4,00), damit die Zahlenprüfung der KI-Texte passt; bei Freigabe wird der Stand der Runden im Zeitraum eingefroren.
