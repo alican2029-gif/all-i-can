@@ -1,4 +1,6 @@
 // Live-Sitzungen mit QR-Beitritt (Phase C, 4b): reine Logik für Server-Route, Moderation und Gast-Seite.
+import type { BoardView } from '../types';
+
 export const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const DURATIONS: readonly { minutes: number; label: string }[] = [
   { minutes: 15, label: '15 Minuten' }, { minutes: 30, label: '30 Minuten' }, { minutes: 60, label: '1 Stunde' },
@@ -32,7 +34,7 @@ export function remainingText(expiresAt: string, now = Date.now()): string {
 
 /** Stand, den die Gast-Seite vom Server bekommt */
 export type GuestState =
-  | { state: 'offen'; title: string; kind: string; no: number; nickname: string; count: number }
+  | { state: 'offen'; title: string; kind: string; no: number; nickname: string; count: number; board?: BoardView }
   | { state: 'beendet' | 'abgelaufen' | 'entfernt' | 'unbekannt' };
 export const GUEST_END_TEXT: Record<'beendet' | 'abgelaufen' | 'entfernt' | 'unbekannt', string> = {
   beendet: 'Die Sitzung wurde beendet. Danke fürs Mitmachen.',

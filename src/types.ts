@@ -273,9 +273,15 @@ export interface FmeaRow {
 }
 
 export interface LiveSession {
-  id: string; nr: string; kind: 'warteraum'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
+  id: string; nr: string; kind: 'warteraum' | 'board'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
   maxParticipants: number; createdAt: string; createdBy: string; endedAt: string | null; endedBy: string;
 }
+/** Karte im Workshop-Board – bewusst ohne Verfasser */
+export interface LiveCard { id: string; column: number; text: string; hidden?: boolean; points?: number; is_mine?: boolean; voted?: boolean }
+export type BoardPhase = 'sammeln' | 'aufgedeckt' | 'punkte' | 'ergebnis';
+/** Sicht auf ein Board, wie sie die Datenbank liefert (verdeckte Karten sind dort schon gefiltert) */
+export interface BoardView { phase: BoardPhase; layout: 'spalten'; columns: string[]; points: number; counts: number[]; cards: LiveCard[]; votes?: number; left?: number }
+export type LiveBoard = BoardView & { sessionId: string };
 export interface LiveParticipant { id: string; sessionId: string; no: number; nickname: string; joinedAt: string; leftAt: string | null; removedAt: string | null }
 
 export interface AuditEntry {
@@ -444,6 +450,7 @@ export interface AppState {
   /** Live-Sitzungen mit QR-Beitritt (Phase C, 4b) – nur mit Supabase */
   liveSessions?: LiveSession[];
   liveParticipants?: LiveParticipant[];
+  liveBoards?: LiveBoard[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */

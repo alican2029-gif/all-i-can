@@ -1,17 +1,26 @@
 // Gast-Routen für Live-Sitzungen (4b): Gäste haben kein Konto und keinen Datenbankzugriff. Nur diese Server-Routen rufen
-// mit service_role die drei Funktionen live_join / live_state / live_leave auf. Nach außen gehen nie Datenbankmeldungen.
+// mit service_role die Funktionen live_join / live_state / live_leave und
+// fürs Workshop-Board live_card_add / live_card_withdraw / live_vote auf. Nach außen gehen nie Datenbankmeldungen.
 import { createHash, randomBytes } from 'node:crypto';
+import { BOARD_ERRORS } from '../liveBoardLogic.ts';
 import { HttpError, adminClient, json, serverReady } from './supa';
 
 export const newToken = () => randomBytes(32).toString('base64url');
 export const tokenHash = (t: string) => createHash('sha256').update(t).digest('hex');
 export const clientIp = (req: Request) => (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'lokal';
 
-export async function liveRpc<T>(fn: 'live_join' | 'live_state' | 'live_leave', args: Record<string, string>): Promise<T> {
+export async function liveRpc<T>(fn: 'live_join' | 'live_state' | 'live_leave' | 'live_card_add' | 'live_card_withdraw' | 'live_vote', args: Record<string, string | number | boolean>): Promise<T> {
   if (!serverReady()) throw new HttpError(503, 'Beitritt ist auf diesem Server nicht eingerichtet.');
   const { data, error } = await adminClient().rpc(fn, args);
   if (error) { console.error(`[live] ${fn}`, error.message); throw new HttpError(502, 'Gerade nicht erreichbar – bitte erneut versuchen.'); }
   return data as T;
+}
+
+/** Ergebnis einer Board-Aktion in eine verständliche Meldung übersetzen */
+export function boardResult(result: string) {
+  if (result === 'ok') return json({ ok: true });
+  const [status, message] = BOARD_ERRORS[result] ?? [400, 'Ungültige Anfrage.'];
+  throw new HttpError(status, message);
 }
 
 export function guestFail(e: unknown) {

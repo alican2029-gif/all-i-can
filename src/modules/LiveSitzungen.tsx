@@ -1,11 +1,13 @@
-// Live-Sitzungen (Phase C, 4b): Sitzung starten, QR zeigen, Warteraum moderieren. Beitritt ohne Konto: modules/Mitmachen.
+// Live-Sitzungen (Phase C, 4b/4c-1): Sitzung starten, QR zeigen, Warteraum und Workshop-Board moderieren. Beitritt ohne Konto: modules/Mitmachen.
 import { useEffect, useState } from 'react';
-import { LuCheck, LuClock, LuRadio, LuRefreshCw, LuSparkles, LuSquare, LuUserMinus, LuUsers } from 'react-icons/lu';
-import type { AppState, LiveSession } from '../types';
+import { LuCheck, LuClock, LuPlus, LuRadio, LuRefreshCw, LuSparkles, LuSquare, LuUserMinus, LuUsers, LuX } from 'react-icons/lu';
+import type { AppState, BoardPhase, BoardView, LiveSession } from '../types';
 import { useStore } from '../lib/store';
 import { normBase, isLocalOnly } from '../lib/assetLogic';
 import { backendOf } from '../lib/db/adapter';
-import { createSession, endSession, extendSession, newSessionCode, removeParticipant } from '../lib/db/sitzungen';
+import { advanceBoard, createBoard, createSession, endSession, extendSession, fetchBoard, newSessionCode, removeParticipant, setCardHidden } from '../lib/db/sitzungen';
+import { BOARD_TEMPLATES, COLUMN_MAX, columnsError, DEFAULT_POINTS, MAX_COLUMNS, MAX_POINTS, MIN_COLUMNS, nextPhase, phaseInfo } from '../lib/liveBoardLogic';
+import { LiveBoard } from '../components/LiveBoard';
 import { DURATIONS, EXTEND_MINUTES, formatCode, joinUrl, remainingText, sessionState } from '../lib/liveSessionLogic';
 import { toast } from '../lib/toast';
 import { fmtDateTime, todayISO } from '../lib/util';
@@ -15,7 +17,7 @@ import { QrSvg } from './AnlagenEtiketten';
 
 const STEPS: [string, string, string] = [
   'Eine Sitzung starten, damit ein Team mit dem eigenen Handy teilnimmt – ohne Konto, ohne App.',
-  'QR-Code zeigen oder den Code ansagen. Die Beigetretenen erscheinen sofort im Warteraum.',
+  'Warteraum oder Workshop-Board wählen, dann QR-Code zeigen. Beim Board: Spalten festlegen; gesammelt wird verdeckt und ohne Namen.',
   '„Beenden“ sperrt den Zugang sofort. Spätestens nach der gewählten Zeit läuft die Sitzung von selbst ab.',
 ];
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
@@ -34,6 +36,12 @@ export function LiveSitzungenPage() {
   const [minutes, setMinutes] = useState(120);
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState<LiveSession | null>(null);
+  const [kind, setKind] = useState<LiveSession['kind']>('warteraum');
+  const [columns, setColumns] = useState<string[]>([...BOARD_TEMPLATES[0].columns]);
+  const [points, setPoints] = useState(DEFAULT_POINTS);
+  const [advance, setAdvance] = useState<{ id: string; to: BoardPhase } | null>(null);
+  const [past, setPast] = useState<{ session: LiveSession; board: BoardView } | null>(null);
+  const colError = kind === 'board' ? columnsError(columns) : '';
   const [base, setBase] = useState(() => s.settings.labelBaseUrl || normBase(`${location.origin}${location.pathname}`) || '');
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 15000); return () => clearInterval(t); }, []);
@@ -51,7 +59,7 @@ export function LiveSitzungenPage() {
     setBusy(false);
   };
   const start = () => run(async () => {
-    const r = await createSession(title.trim(), minutes);
+    const r = kind === 'board' ? await createBoard(title.trim(), minutes, columns, points) : await createSession(title.trim(), minutes);
     codes.set(r.id, r.code); setTitle('');
   }, 'Live-Sitzung gestartet.');
 
@@ -74,11 +82,30 @@ export function LiveSitzungenPage() {
         </Card>
       }>
       <Card title="Neue Sitzung" icon={<LuRadio />} className="no-print">
-        <div className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+        <div className="grid gap-3 sm:grid-cols-[12rem_1fr_10rem_auto] sm:items-end">
+          <label><span className={lbl}>Art</span><select value={kind} onChange={(e) => setKind(e.target.value as LiveSession['kind'])} className={inp} data-testid="live-kind"><option value="warteraum">Warteraum</option><option value="board">Workshop-Board</option></select></label>
           <label><span className={lbl}>Titel *</span><input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inp} data-testid="live-title" /></label>
           <label><span className={lbl}>Läuft ab nach</span><select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={inp} data-testid="live-minutes">{DURATIONS.map((d) => <option key={d.minutes} value={d.minutes}>{d.label}</option>)}</select></label>
-          <Btn icon={<LuRadio />} disabled={busy || title.trim().length < 3} onClick={start} data-testid="live-start">Starten</Btn>
+          <Btn icon={<LuRadio />} disabled={busy || title.trim().length < 3 || !!colError} onClick={start} data-testid="live-start">Starten</Btn>
         </div>
+        {kind === 'board' && (
+          <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+            <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+              <label><span className={lbl}>Vorlage</span><select value="" onChange={(e) => { const t = BOARD_TEMPLATES.find((x) => x.key === e.target.value); if (t) setColumns([...t.columns]); }} className={inp} data-testid="board-template"><option value="">Vorlage übernehmen …</option>{BOARD_TEMPLATES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+              <label><span className={lbl}>Punkte je Person</span><select value={points} onChange={(e) => setPoints(Number(e.target.value))} className={inp} data-testid="board-points">{Array.from({ length: MAX_POINTS }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {columns.map((c, i) => (
+                <div key={i} className="flex items-end gap-1">
+                  <label className="min-w-0 flex-1"><span className={lbl}>Spalte {i + 1}</span><input value={c} maxLength={COLUMN_MAX} onChange={(e) => setColumns(columns.map((x, j) => (j === i ? e.target.value : x)))} className={inp} data-testid="board-col-title" /></label>
+                  {columns.length > MIN_COLUMNS && <button type="button" onClick={() => setColumns(columns.filter((_, j) => j !== i))} className="rounded-full p-2 text-slate-600 hover:bg-red-50 hover:text-red-700" aria-label={`Spalte ${i + 1} entfernen`}><LuX aria-hidden /></button>}
+                </div>
+              ))}
+            </div>
+            {columns.length < MAX_COLUMNS && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => setColumns([...columns, ''])}>Spalte</Btn>}
+            {colError && <p className="text-xs font-semibold text-amber-800">{colError}</p>}
+          </div>
+        )}
       </Card>
 
       {!open.length && <Empty>Keine offene Sitzung.</Empty>}
@@ -87,6 +114,8 @@ export function LiveSitzungenPage() {
         const state = sessionState(x);
         const all = (s.liveParticipants ?? []).filter((p) => p.sessionId === x.id);
         const people = all.filter((p) => !p.removedAt && !p.leftAt);
+        const board = (s.liveBoards ?? []).find((b) => b.sessionId === x.id);
+        const next = board && nextPhase(board.phase);
         return (
           <Card key={x.id} title={`${x.nr} · ${x.title}`} icon={<LuUsers />} right={<Ampel status={state === 'offen' ? 'freigegeben' : 'in_arbeit'} label={state === 'offen' ? remainingText(x.expiresAt) : 'abgelaufen'} />}>
             <div className="grid gap-5 lg:grid-cols-[minmax(0,18rem)_1fr]" data-testid="live-session">
@@ -119,6 +148,7 @@ export function LiveSitzungenPage() {
                 <p className="text-xs text-slate-500">Gestartet {fmtDateTime(x.createdAt)} von {x.createdBy}. Höchstens {x.maxParticipants} Teilnehmende.</p>
               </div>
             </div>
+            {board && <div className="mt-4"><LiveBoard board={board} busy={busy} onAdvance={next ? () => setAdvance({ id: x.id, to: next }) : undefined} onHide={(id, hidden) => void run(() => setCardHidden(id, hidden))} /></div>}
           </Card>
         );
       })}
@@ -126,9 +156,26 @@ export function LiveSitzungenPage() {
       {!!ended.length && (
         <Card title="Beendet" icon={<LuSquare />}>
           <ul className="space-y-1 text-sm text-slate-700">
-            {ended.map((x) => <li key={x.id}>{x.nr} · {x.title} <span className="text-slate-500">– beendet {x.endedAt ? fmtDateTime(x.endedAt) : ''} von {x.endedBy}</span></li>)}
+            {ended.map((x) => <li key={x.id}>{x.nr} · {x.title} <span className="text-slate-500">– beendet {x.endedAt ? fmtDateTime(x.endedAt) : ''} von {x.endedBy}</span>{x.kind === 'board' && <button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => run(async () => setPast({ session: x, board: await fetchBoard(x.id) }))} data-testid="board-past">Board ansehen</button>}</li>)}
           </ul>
         </Card>
+      )}
+
+      {past && (
+        <Card title={`${past.session.nr} · ${past.session.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPast(null)}>Schließen</Btn>}>
+          <LiveBoard board={past.board} />
+        </Card>
+      )}
+
+      {advance && (
+        <Dialog label={phaseInfo(advance.to).action} onClose={() => setAdvance(null)}>
+          <h2 className="text-lg font-semibold">{phaseInfo(advance.to).action}?</h2>
+          <p className="mt-1 text-sm text-slate-700">{phaseInfo(advance.to).hint} Zurück zur vorherigen Phase geht es nicht.</p>
+          <div className="mt-4 flex justify-end gap-2">
+            <Btn variant="ghost" onClick={() => setAdvance(null)}>Abbrechen</Btn>
+            <Btn disabled={busy} data-testid="board-next-confirm" onClick={() => { const a = advance; setAdvance(null); void run(() => advanceBoard(a.id, a.to)); }}>{phaseInfo(advance.to).action}</Btn>
+          </div>
+        </Dialog>
       )}
 
       {end && (

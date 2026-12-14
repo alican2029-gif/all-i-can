@@ -4,6 +4,7 @@ import { LuCircleCheck, LuLogOut, LuUsers } from 'react-icons/lu';
 import { formatCode, GUEST_END_TEXT, NICKNAME_MAX, normalizeCode, POLL_MS, type GuestState } from '../lib/liveSessionLogic';
 import { go } from '../lib/router';
 import { LogoMark } from '../components/Logo';
+import { GuestBoard } from '../components/GuestBoard';
 import { LegalFooter } from './Legal';
 
 const KEY = 'allican.live.guest';
@@ -32,6 +33,7 @@ export function MitmachenPage({ code }: { code?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
+  const [version, setVersion] = useState(0);   // nach eigener Eingabe sofort neu abfragen
 
   // Neuer QR-Code auf demselben Handy: alte Anmeldung gilt nur für ihren eigenen Code
   useEffect(() => {
@@ -67,7 +69,12 @@ export function MitmachenPage({ code }: { code?: string }) {
     document.addEventListener('visibilitychange', wake);
     void tick();
     return () => { stop = true; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); };
-  }, [guest, done]);
+  }, [guest, done, version]);
+
+  const send = async (path: string, body: Record<string, unknown>) => {
+    try { await post(path, { ...body, token: guest?.token }); }
+    finally { setVersion((v) => v + 1); }
+  };
 
   const join = async (e: FormEvent) => {
     e.preventDefault();
@@ -104,12 +111,13 @@ export function MitmachenPage({ code }: { code?: string }) {
           </form>
         ) : state?.state === 'offen' ? (
           <div className="space-y-5 text-center" data-testid="join-waiting">
-            <LuCircleCheck className="mx-auto text-emerald-600" size={64} aria-hidden />
-            <h1 className="text-2xl font-semibold">Du bist dabei</h1>
+            {!state.board && <LuCircleCheck className="mx-auto text-emerald-600" size={64} aria-hidden />}
+            {!state.board && <h1 className="text-2xl font-semibold">Du bist dabei</h1>}
             <p className="text-lg font-semibold text-slate-900">{state.title}</p>
-            <p className="text-slate-700">Du bist Nummer {state.no}{state.nickname ? ` („${state.nickname}“)` : ''}. Warte, bis es losgeht.</p>
+            <p className="text-slate-700">Du bist Nummer {state.no}{state.nickname ? ` („${state.nickname}“)` : ''}. {state.board ? '' : ' Warte, bis es losgeht.'}</p>
             <p className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 font-semibold text-slate-800"><LuUsers aria-hidden /> {state.count} im Raum</p>
             {offline && <p role="status" className="text-sm font-semibold text-amber-800">Verbindung unterbrochen – es wird weiter versucht.</p>}
+            {state.board && <GuestBoard board={state.board} send={send} />}
             <button type="button" onClick={leave} className={`${big} border border-slate-300 bg-white text-slate-800`} data-testid="join-leave"><LuLogOut aria-hidden /> Verlassen</button>
           </div>
         ) : state ? (
