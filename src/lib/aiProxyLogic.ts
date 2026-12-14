@@ -55,3 +55,17 @@ export const AI_ERROR = {
   down: 'KI-Dienst nicht erreichbar.',
   timeout: 'KI-Dienst: Zeitüberschreitung.',
 } as const;
+
+// Weiterleitung an die lokale KI (/api/ollama, AP D4b): Anmeldung, Firma und mindestens „Bearbeiten“.
+export const OLLAMA_RIGHT: AiRight = 'can_edit';
+/** Der erste Lauf nach dem Modellstart dauerte bis ca. 150 s */
+export const OLLAMA_TIMEOUT_MS = 180_000;
+export const OLLAMA_MAX_BYTES = 100_000;
+export const ORG_HEADER = 'x-allican-org';
+/** Anmeldung und Firma gehen nur an die eigene Weiterleitung – nie an eine eingetragene fremde Adresse */
+export function isOwnOllamaProxy(url: string, origin: string): boolean {
+  try {
+    const u = new URL(url, origin);
+    return u.origin === new URL(origin).origin && u.pathname.startsWith('/api/ollama/');
+  } catch { return false; }
+}

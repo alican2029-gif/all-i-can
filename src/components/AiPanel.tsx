@@ -71,7 +71,7 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
         ))}
       </div>
       {disabled && disabledReason && <p className="mt-2 text-[11px] text-slate-500">{disabledReason}</p>}
-      {busy && cfg === 'ollama' && <p className="mt-2 text-[11px] text-slate-600" role="status" data-testid="ai-wait">Die lokale KI rechnet auf diesem Rechner – meist 5 bis 20 Sekunden, beim ersten Mal nach dem Start etwas länger.</p>}
+      {busy && cfg === 'ollama' && <p className="mt-2 text-[11px] text-slate-600" role="status" data-testid="ai-wait">Die lokale KI rechnet auf diesem Rechner – meist 5 bis 60 Sekunden, beim ersten Mal nach dem Start bis zu 3 Minuten.</p>}
 
       {note && (
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"><LuTriangleAlert className="mt-0.5 shrink-0" />{note}</div>

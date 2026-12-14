@@ -2,6 +2,7 @@
 // HAFTUNG: Was hier zurückkommt, ist immer nur ein Entwurf – übernommen wird erst nach „Prüfen & übernehmen“.
 import { REVIEW_SYSTEM, cleanSummary } from './reviewPrompt';
 import { getState } from './store';
+import { OLLAMA_TIMEOUT_MS, ORG_HEADER, isOwnOllamaProxy } from './aiProxyLogic';
 import type { Settings } from '../types';
 
 export type AiMode = 'sim' | 'n8n' | 'ollama';
@@ -135,6 +136,15 @@ export function buildOllamaRequest(body: Obj, model: string) {
     messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Aufgabe: ${t[0]}\n${t[1]}\n\nKontext aus der App:\n${kontext}` }] };
 }
 
+/** Anmeldung und Firma für die eigene Ollama-Weiterleitung; bei direkter Ollama-Adresse bleibt beides im Browser */
+async function ollamaHeaders(url: string): Promise<Record<string, string>> {
+  if (!isOwnOllamaProxy(url, window.location.origin)) return {};
+  const { accessToken, cloudState } = await import('./db/cloudAuth');
+  const orgId = cloudState().orgId;
+  if (!orgId) throw new Error('Die lokale KI braucht die Anmeldung mit Datenbank');
+  return { Authorization: `Bearer ${await accessToken()}`, [ORG_HEADER]: orgId };
+}
+
 /** Aufruf von /api/ai mit Anmeldung und gewählter Firma */
 async function serverAi<T>(body: Obj, signal: AbortSignal): Promise<T> {
   const { api, cloudState } = await import('./db/cloudAuth');
@@ -158,14 +168,16 @@ export async function remoteAi(body: Obj, timeoutMs = 120000): Promise<Obj> {
   const s = getState().settings;
   const mode = aiMode(s);
   const ctl = new AbortController();
-  const to = setTimeout(() => ctl.abort(), timeoutMs);
+  // Lokal rechnen dauert, beim ersten Lauf nach dem Modellstart besonders (etwas länger als der Server wartet)
+  const to = setTimeout(() => ctl.abort(), mode === 'ollama' ? Math.max(timeoutMs, OLLAMA_TIMEOUT_MS + 10_000) : timeoutMs);
   try {
     // n8n nur über den App-Server: Adresse und Geheimnis kennt der Browser nicht
     if (mode === 'n8n') return await serverAi<Obj>(body, ctl.signal);
     if (mode === 'ollama') {
       const action = String(body.action ?? '');
-      const res = await fetch(ollamaEndpoint(s.ollamaUrl ?? OLLAMA_DEFAULT_URL, 'chat'), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
+      const url = ollamaEndpoint(s.ollamaUrl ?? OLLAMA_DEFAULT_URL, 'chat');
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await ollamaHeaders(url)) }, signal: ctl.signal,
         body: JSON.stringify(buildOllamaRequest(body, s.ollamaModel || OLLAMA_DEFAULT_MODEL)),
       });
       const j = (await res.json().catch(() => ({}))) as { message?: { content?: string }; error?: string };
@@ -180,10 +192,12 @@ export async function remoteAi(body: Obj, timeoutMs = 120000): Promise<Obj> {
 export async function pingOllama(url: string): Promise<{ ok: boolean; msg: string; models: string[] }> {
   try {
     const ctl = new AbortController();
-    const to = setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(ollamaEndpoint(url, 'tags'), { signal: ctl.signal });
+    const to = setTimeout(() => ctl.abort(), 12000);
+    const target = ollamaEndpoint(url, 'tags');
+    const r = await fetch(target, { headers: await ollamaHeaders(target), signal: ctl.signal });
     clearTimeout(to);
     const j = (await r.json().catch(() => ({}))) as { models?: { name: string }[]; error?: string };
+    if (r.status === 401 || r.status === 403) return { ok: false, msg: j.error || 'Keine Berechtigung für die lokale KI.', models: [] };
     if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
     const models = (j.models ?? []).map((m) => m.name);
     return { ok: r.ok && models.length > 0, msg: models.length ? `Ollama läuft – ${models.length} Modell(e) gefunden.` : 'Ollama läuft, aber es ist kein Modell installiert (Terminal: ollama pull qwen2.5:7b).', models };

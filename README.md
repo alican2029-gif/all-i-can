@@ -188,5 +188,7 @@ Läuft Ollama auf demselben Rechner wie ALL I CAN, nutzt die App die KI kostenlo
 2. ALL I CAN normal starten (`npm run dev` bzw. Doppelklick auf „ALL-I-CAN starten.command“).
 3. In der App: **Verwaltung → Integrationen → KI-Anbindung → „Lokale KI (Ollama)“ → Verbindung testen → Speichern.** Die Einstellung gilt je Browser/Gerät.
 
+Die Weiterleitung verlangt wie `/api/ai` eine Anmeldung, die gewählte Firma und mindestens das Recht „Bearbeiten“; ohne das nutzt die App die eingebauten Regeln. Ohne Datenbank-Anmeldung (reiner Prototyp) geht nur die direkte Adresse `http://localhost:11434`. Anmeldedaten werden nie an eine eingetragene fremde Adresse geschickt.
+
 Läuft Ollama auf einem anderen Rechner: vor dem Start `OLLAMA_HOST=http://<rechner>:11434` setzen.
-Grenzen: einfachere Vorschläge als große Cloud-Modelle, 5–20 Sekunden je Anfrage (erste nach dem Start länger), keine Zeichnungsanalyse. Fällt Ollama aus, nutzt die App automatisch die eingebaute Simulation.
+Grenzen: einfachere Vorschläge als große Cloud-Modelle, 5–60 Sekunden je Anfrage (die erste nach dem Modellstart bis zu 3 Minuten), keine Zeichnungsanalyse. Fällt Ollama aus, nutzt die App automatisch die eingebaute Simulation.

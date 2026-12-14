@@ -22,7 +22,8 @@ function AiProviderCard() {
     { k: 'ollama', t: 'Lokale KI (Ollama)', d: 'Kostenlos. Läuft auf dem App-Rechner – keine Daten gehen an externe Anbieter.' },
     { k: 'n8n', t: 'n8n-Workflow', d: 'Beliebige KI über deinen n8n-Workflow (z. B. Claude), aufgerufen vom App-Server. Kosten und Datenfluss je nach Anbieter.' },
   ];
-  const test = async () => { const r = await pingOllama(oUrl); setRes(r); setModels(r.models); if (r.models.length && !r.models.includes(model)) setModel(r.models[0]); };
+  const [testing, setTesting] = useState(false);
+  const test = async () => { setTesting(true); const r = await pingOllama(oUrl); setTesting(false); setRes(r); setModels(r.models); if (r.models.length && !r.models.includes(model)) setModel(r.models[0]); };
   const save = () => {
     act.setAi({ aiProvider: prov, ollamaUrl: oUrl.trim() || OLLAMA_DEFAULT_URL, ollamaModel: model.trim() || OLLAMA_DEFAULT_MODEL });
     toast(`KI-Anbindung: ${AI_LABEL[prov]}`);
@@ -47,7 +48,7 @@ function AiProviderCard() {
                 <select value={model} onChange={(e) => setModel(e.target.value)} disabled={!perm.editSettings} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">{models.map((m) => <option key={m}>{m}</option>)}</select>
               </label>
             ) : <TextField label="Modell" value={model} onChange={setModel} disabled={!perm.editSettings} hint="Nach „Verbindung testen“ zur Auswahl" />}
-            <Btn variant="ghost" onClick={test} data-testid="ollama-test">Verbindung testen</Btn>
+            <Btn variant="ghost" disabled={testing} onClick={test} data-testid="ollama-test">{testing ? 'Teste …' : 'Verbindung testen'}</Btn>
           </div>
         )}
         {res && prov === 'ollama' && <Notice kind={res.ok ? 'ok' : 'err'}>{res.msg}</Notice>}

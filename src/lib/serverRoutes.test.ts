@@ -7,6 +7,7 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { PROCESS_EVENTS } from './processEventLogic.ts';
+import { isOwnOllamaProxy } from './aiProxyLogic.ts';
 
 // Die Routen importieren ohne Dateiendung (Next) – für Node „.ts“ ergänzen
 registerHooks({
@@ -21,6 +22,10 @@ const hooked: { headers: IncomingMessage['headers']; body: string }[] = [];
 let server: Server, base = '';
 type Route = { POST: (r: Request) => Promise<Response> };
 let review: Route, events: Route, ai: Route;
+type Ollama = Record<'GET' | 'POST', (r: Request, ctx: { params: Promise<{ name: string }> }) => Promise<Response>>;
+let ollama: Ollama;
+const ollamaSeen: { url: string; auth: unknown; body: string }[] = [];
+const rpcSeen: string[] = [];
 
 before(async () => {
   server = createServer((req, res) => {
@@ -28,6 +33,8 @@ before(async () => {
     req.on('data', (d) => { body += d; });
     req.on('end', () => {
       const send = (status: number, data: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+      if (req.url === '/api/tags' || req.url === '/api/chat') { ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { models: [] }); }
+      if (req.url?.startsWith('/rest/v1/rpc/')) rpcSeen.push(req.url.slice('/rest/v1/rpc/'.length));
       if (req.url === '/hook') { hooked.push({ headers: req.headers, body }); return send(200, { ok: true }); }
       const token = String(req.headers.authorization ?? '').replace('Bearer ', '');
       if (token !== 'gut' && token !== 'leser') return send(401, { message: 'invalid' });
@@ -38,11 +45,12 @@ before(async () => {
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  Object.assign(process.env, { SUPABASE_URL: base, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-public', SUPABASE_SERVICE_ROLE_KEY: 'test-service' });
+  Object.assign(process.env, { OLLAMA_HOST: base, SUPABASE_URL: base, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-public', SUPABASE_SERVICE_ROLE_KEY: 'test-service' });
   for (const k of ['ANTHROPIC_API_KEY', 'SUPABASE_SECRET_KEY', 'PROCESS_WEBHOOK_URL', 'PROCESS_WEBHOOK_SECRET', 'N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
   review = await import('../../app/api/generate-review/route.ts');
   events = await import('../../app/api/process-event/route.ts');
   ai = await import('../../app/api/ai/route.ts');
+  ollama = await import('../../app/api/ollama/[name]/route.ts');
 });
 after(() => { server.closeAllConnections(); server.close(); });
 
@@ -95,3 +103,40 @@ test('jedes Ereignis der App ist dem Server bekannt, keine Webhook-Adresse mehr 
   assert.deepEqual(used, [...PROCESS_EVENTS].sort());
   assert.ok(!/processWebhookUrl|fetch\(/.test(store));
 });
+
+const local = (name: string, token?: string, org?: string, body = '{"model":"m","messages":[],"url":"http://boese"}') => {
+  const method = name === 'chat' ? 'POST' : 'GET';
+  return ollama[method](new Request(`http://app.test/api/ollama/${name}`, {
+    method, ...(method === 'POST' ? { body } : {}),
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(org ? { 'x-allican-org': org } : {}) },
+  }), { params: Promise.resolve({ name }) });
+};
+
+test('lokale KI: 401 ohne Anmeldung, 403 ohne Firma, fremde Firma oder zu wenig Rechte', async () => {
+  for (const name of ['tags', 'chat']) {
+    for (const token of [undefined, 'abgelaufen']) assert.equal((await local(name, token, ORG)).status, 401);
+    assert.equal((await local(name, 'gut')).status, 403);
+    assert.equal((await local(name, 'gut', FOREIGN)).status, 403);
+    assert.equal((await local(name, 'leser', ORG)).status, 403);
+  }
+  assert.equal(ollamaSeen.length, 0);
+});
+
+test('lokale KI: berechtigt wird weitergeleitet – nur erlaubte Felder, ohne Anmeldung', async () => {
+  rpcSeen.length = 0;
+  assert.equal((await local('tags', 'gut', ORG)).status, 200);
+  assert.equal((await local('chat', 'gut', ORG)).status, 200);
+  assert.deepEqual(rpcSeen, ['can_edit', 'can_edit']);
+  assert.deepEqual(ollamaSeen.map((x) => [x.url, x.auth]), [['/api/tags', undefined], ['/api/chat', undefined]]);
+  assert.deepEqual(JSON.parse(ollamaSeen[1].body), { model: 'm', messages: [], stream: false });
+  assert.equal((await local('chat', 'gut', ORG, 'x'.repeat(100_001))).status, 413);
+  assert.equal((await local('pull', 'gut', ORG)).status, 404);
+});
+
+test('Anmeldung geht nur an die eigene Weiterleitung', () => {
+  const origin = 'http://localhost:3001';
+  assert.ok(isOwnOllamaProxy('/api/ollama/chat', origin));
+  assert.ok(isOwnOllamaProxy(`${origin}/api/ollama/tags`, origin));
+  for (const url of ['http://boese.test/api/ollama/chat', '//boese.test/api/ollama/chat', 'http://localhost:11434/api/chat', '/api/ai']) assert.ok(!isOwnOllamaProxy(url, origin), url);
+});
+
