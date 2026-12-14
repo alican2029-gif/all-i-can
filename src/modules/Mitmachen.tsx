@@ -7,6 +7,7 @@ import { LogoMark } from '../components/Logo';
 import { GuestBoard } from '../components/GuestBoard';
 import { GuestQuiz } from '../components/GuestQuiz';
 import { GuestQa } from '../components/GuestQa';
+import { GuestPulse } from '../components/GuestPulse';
 import { LegalFooter } from './Legal';
 
 const KEY = 'allican.live.guest';
@@ -114,19 +115,20 @@ export function MitmachenPage({ code }: { code?: string }) {
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
             <button type="submit" disabled={busy} className={`${big} bg-brand-700 text-white disabled:bg-slate-300`} data-testid="join-submit">{busy ? 'Einen Moment …' : 'Beitreten'}</button>
             {resume && <button type="button" onClick={() => { setError(''); setState(null); setGuest(resume); }} className={`${big} border border-slate-300 bg-white text-slate-800`} data-testid="join-resume">Zurück zu meiner Sitzung</button>}
-            <p className="text-xs text-slate-600">Kein Konto nötig. Gespeichert werden nur dein Spitzname und der Zeitpunkt des Beitritts.</p>
+            <p className="text-xs text-slate-600">Kein Konto nötig. Beim Beitritt gespeichert: dein Spitzname und der Zeitpunkt.</p>
           </form>
         ) : state?.state === 'offen' ? (
           <div className="space-y-5 text-center" data-testid="join-waiting">
-            {!state.board && !state.quiz && !state.qa && <LuCircleCheck className="mx-auto text-emerald-600" size={64} aria-hidden />}
-            {!state.board && !state.quiz && !state.qa && <h1 className="text-2xl font-semibold">Du bist dabei</h1>}
+            {!state.board && !state.quiz && !state.qa && !state.pulse && <LuCircleCheck className="mx-auto text-emerald-600" size={64} aria-hidden />}
+            {!state.board && !state.quiz && !state.qa && !state.pulse && <h1 className="text-2xl font-semibold">Du bist dabei</h1>}
             <p className="text-lg font-semibold text-slate-900">{state.title}</p>
-            <p className="text-slate-700">Du bist Nummer {state.no}{state.nickname ? ` („${state.nickname}“)` : ''}. {state.board || state.quiz || state.qa ? '' : ' Warte, bis es losgeht.'}</p>
+            <p className="text-slate-700">Du bist Nummer {state.no}{state.nickname ? ` („${state.nickname}“)` : ''}. {state.board || state.quiz || state.qa || state.pulse ? '' : ' Warte, bis es losgeht.'}</p>
             <p className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 font-semibold text-slate-800"><LuUsers aria-hidden /> {state.count} im Raum</p>
             {offline && <p role="status" className="text-sm font-semibold text-amber-800">Verbindung unterbrochen – es wird weiter versucht.</p>}
             {state.board && <GuestBoard board={state.board} send={send} />}
             {state.quiz && <GuestQuiz key={state.quiz.current?.id ?? state.quiz.phase} quiz={state.quiz} send={send} />}
             {state.qa && <GuestQa qa={state.qa} send={send} />}
+            {state.pulse && <GuestPulse pulse={state.pulse} send={send} />}
             <button type="button" onClick={leave} className={`${big} border border-slate-300 bg-white text-slate-800`} data-testid="join-leave"><LuLogOut aria-hidden /> Verlassen</button>
           </div>
         ) : state ? (

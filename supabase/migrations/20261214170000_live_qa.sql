@@ -12,7 +12,7 @@
 -- =====================================================================================================
 
 alter table public.live_sessions drop constraint if exists live_sessions_kind_check;
-alter table public.live_sessions add constraint live_sessions_kind_check check (kind in ('warteraum', 'board', 'quiz', 'qa'));
+alter table public.live_sessions add constraint live_sessions_kind_check check (kind in ('warteraum', 'board', 'quiz', 'qa', 'puls'));
 
 -- ---------- Tabellen ----------
 create table if not exists public.live_qa (

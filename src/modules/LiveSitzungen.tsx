@@ -1,14 +1,17 @@
-// Live-Sitzungen (Phase C, 4b–4e-1): Sitzung starten, QR zeigen, Warteraum, Workshop-Board, Quiz und Q&A moderieren. Beitritt ohne Konto: modules/Mitmachen.
+// Live-Sitzungen (Phase C, 4b–4e-2): Sitzung starten, QR zeigen, Warteraum, Workshop-Board, Quiz, Q&A und Puls-Check moderieren. Beitritt ohne Konto: modules/Mitmachen.
 import { useEffect, useState } from 'react';
 import { LuCheck, LuClock, LuLock, LuLockOpen, LuPlus, LuRadio, LuRefreshCw, LuSparkles, LuSquare, LuUserMinus, LuUsers, LuX } from 'react-icons/lu';
 import type { AppState, BoardPhase, BoardView, LiveCard, LiveSession, QuizView } from '../types';
 import { useStore } from '../lib/store';
 import { normBase, isLocalOnly } from '../lib/assetLogic';
 import { backendOf } from '../lib/db/adapter';
-import { advanceBoard, createBoard, createQa, createSession, closeQuestion, createQuiz, endSession, fetchQuizTemplate, finishQuiz, openQuestion, startQuiz, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
+import { advanceBoard, createBoard, createPulse, createQa, createSession, closeQuestion, createQuiz, endSession, fetchQuizTemplate, finishQuiz, openQuestion, startQuiz, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
 import { BOARD_TEMPLATES, COLUMN_MAX, columnsError, DEFAULT_POINTS, MAX_COLUMNS, MAX_POINTS, MIN_COLUMNS, nextPhase, phaseInfo, suggestGroups } from '../lib/liveBoardLogic';
 import { LiveBoard } from '../components/LiveBoard';
 import { QaPanel } from '../components/QaPanel';
+import { PulseEditor } from '../components/PulseEditor';
+import { PulseHistory, PulsePanel } from '../components/PulsePanel';
+import { cleanPulseQuestions, emptyPulseQuestion, LOW_ROUND_TEXT, PULSE_MIN_N, pulseError } from '../lib/livePulseLogic';
 import { QuizPanel } from '../components/QuizPanel';
 import { QuizEditor } from '../components/QuizEditor';
 import { cleanQuestions, DEFAULT_THRESHOLD, emptyQuestion, MAX_THRESHOLD, MIN_THRESHOLD, quizError, resultLine, thresholdOk } from '../lib/liveQuizLogic';
@@ -23,7 +26,7 @@ import { QrSvg } from './AnlagenEtiketten';
 
 const STEPS: [string, string, string] = [
   'Eine Sitzung starten, damit ein Team mit dem eigenen Handy teilnimmt – ohne Konto, ohne App.',
-  'Warteraum, Workshop-Board, Quiz oder Fragerunde wählen, dann QR-Code zeigen. Board und Fragen sind ohne Namen. Quiz: ab 3 Teilnehmenden. Fragerunde: für den Beamer die eigene Beamer-Ansicht nutzen.',
+  'Warteraum, Workshop-Board, Quiz, Fragerunde oder Puls-Check wählen, dann QR-Code zeigen. Board, Fragen und Puls-Check sind ohne Namen. Quiz und Puls-Ergebnis: ab 3 Teilnehmenden. Fragerunde: für den Beamer die eigene Beamer-Ansicht nutzen.',
   '„Beenden“ sperrt den Zugang sofort. Spätestens nach der gewählten Zeit läuft die Sitzung von selbst ab.',
 ];
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
@@ -45,6 +48,8 @@ export function LiveSitzungenPage() {
   const [kind, setKind] = useState<LiveSession['kind']>('warteraum');
   const [moderated, setModerated] = useState(true);
   const [pastQa, setPastQa] = useState('');
+  const [pulse, setPulse] = useState(() => [emptyPulseQuestion()]);
+  const [dept, setDept] = useState('');
   const [columns, setColumns] = useState<string[]>([...BOARD_TEMPLATES[0].columns]);
   const [points, setPoints] = useState(DEFAULT_POINTS);
   const [advance, setAdvance] = useState<{ id: string; to: BoardPhase } | null>(null);
@@ -55,6 +60,7 @@ export function LiveSitzungenPage() {
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
   const [training, setTraining] = useState('');
   const [pastQuiz, setPastQuiz] = useState<{ session: LiveSession; quiz: QuizView } | null>(null);
+  const pError = kind === 'puls' ? pulseError(pulse) : '';
   const qError = kind !== 'quiz' ? '' : !thresholdOk(threshold) ? `Zielquote: ${MIN_THRESHOLD} bis ${MAX_THRESHOLD} %.` : quizError(questions);
   const [base, setBase] = useState(() => s.settings.labelBaseUrl || normBase(`${location.origin}${location.pathname}`) || '');
   const [, setTick] = useState(0);
@@ -69,6 +75,7 @@ export function LiveSitzungenPage() {
     const code = codes.get(id);
     window.open(`${location.pathname}#/live/beamer/${id}${code ? `/${code}/${encodeURIComponent(url ?? '')}` : ''}`, `allican-beamer-${id}`);
   };
+  const pulseOf = (id: string) => (s.livePulses ?? []).find((q) => q.sessionId === id);
   const quizOf = (id: string) => (s.liveQuizzes ?? []).find((q) => q.sessionId === id);
   const planned = (s.trainingSessions ?? []).filter((t) => t.status === 'geplant').slice().sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const trainingLabel = (id: string) => {
@@ -101,10 +108,12 @@ export function LiveSitzungenPage() {
   const start = () => run(async () => {
     const r = kind === 'board' ? await createBoard(title.trim(), minutes, columns, points)
       : kind === 'qa' ? await createQa(title.trim(), minutes, moderated)
+      : kind === 'puls' ? await createPulse(title.trim(), minutes, cleanPulseQuestions(pulse), dept)
       : kind === 'quiz' ? await createQuiz(title.trim(), minutes, cleanQuestions(questions), threshold, training)
         : await createSession(title.trim(), minutes);
     codes.set(r.id, r.code); setTitle('');
     if (kind === 'quiz') { setQuestions([emptyQuestion()]); setTraining(''); }
+    if (kind === 'puls') { setPulse([emptyPulseQuestion()]); setDept(''); }
   }, 'Live-Sitzung gestartet.');
 
   if (backendOf('sitzungen') !== 'supabase') return <ToolFrame title="Live-Sitzungen" icon={<LuRadio />} steps={STEPS}><Empty>Live-Sitzungen brauchen die Anmeldung über den Server (Supabase).</Empty></ToolFrame>;
@@ -138,10 +147,10 @@ export function LiveSitzungenPage() {
       }>
       <Card title="Neue Sitzung" icon={<LuRadio />} className="no-print">
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr_10rem_auto] sm:items-end">
-          <label><span className={lbl}>Art</span><select value={kind} onChange={(e) => setKind(e.target.value as LiveSession['kind'])} className={inp} data-testid="live-kind"><option value="warteraum">Warteraum</option><option value="board">Workshop-Board</option><option value="quiz">Quiz</option><option value="qa">Fragerunde (Q&amp;A)</option></select></label>
+          <label><span className={lbl}>Art</span><select value={kind} onChange={(e) => setKind(e.target.value as LiveSession['kind'])} className={inp} data-testid="live-kind"><option value="warteraum">Warteraum</option><option value="board">Workshop-Board</option><option value="quiz">Quiz</option><option value="qa">Fragerunde (Q&amp;A)</option><option value="puls">Puls-Check</option></select></label>
           <label><span className={lbl}>Titel *</span><input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inp} data-testid="live-title" /></label>
           <label><span className={lbl}>Läuft ab nach</span><select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={inp} data-testid="live-minutes">{DURATIONS.map((d) => <option key={d.minutes} value={d.minutes}>{d.label}</option>)}</select></label>
-          <Btn icon={<LuRadio />} disabled={busy || title.trim().length < 3 || !!colError || !!qError} onClick={start} data-testid="live-start">Starten</Btn>
+          <Btn icon={<LuRadio />} disabled={busy || title.trim().length < 3 || !!colError || !!qError || !!pError} onClick={start} data-testid="live-start">Starten</Btn>
         </div>
         {kind === 'board' && (
           <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
@@ -167,6 +176,15 @@ export function LiveSitzungenPage() {
             <p className="text-xs text-slate-600">Je Person 5 Fragen (10 Sekunden Abstand), höchstens 100 je Sitzung, je 350 Zeichen.</p>
           </div>
         )}
+        {kind === 'puls' && (
+          <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+            <label className="block sm:max-w-xs"><span className={lbl}>Bereich / Abteilung (freiwillig)</span><select value={dept} onChange={(e) => setDept(e.target.value)} className={inp} data-testid="pulse-dept"><option value="">ohne Bezug</option>{(s.departments ?? []).filter((d) => d.active).map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
+            {!(s.departments ?? []).some((d) => d.active) && <p className="text-xs text-slate-600">Noch keine Abteilung angelegt (Verwaltung → Abteilungen &amp; ERP).</p>}
+            <PulseEditor questions={pulse} onChange={setPulse} />
+            <p className="text-xs text-slate-600">Antworten werden nur gezählt, ohne Bezug zur Person. Ergebnis erst nach dem Beenden und je Frage ab {PULSE_MIN_N} Antworten.</p>
+            {pError && <p className="text-xs font-semibold text-amber-800" data-testid="pulse-error">{pError}</p>}
+          </div>
+        )}
         {kind === 'quiz' && (
           <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
             <div className="grid gap-3 sm:grid-cols-[1fr_9rem_1fr]">
@@ -190,6 +208,7 @@ export function LiveSitzungenPage() {
         const next = board && nextPhase(board.phase);
         const quiz = quizOf(x.id);
         const qa = qaOf(x.id);
+        const pulseView = pulseOf(x.id);
         const started = !!quiz && quiz.phase !== 'bereit';
         return (
           <Card key={x.id} title={`${x.nr} · ${x.title}`} icon={<LuUsers />} right={<Ampel status={state === 'offen' ? 'freigegeben' : 'in_arbeit'} label={state === 'offen' ? remainingText(x.expiresAt) : 'abgelaufen'} />}>
@@ -207,7 +226,7 @@ export function LiveSitzungenPage() {
               </div>
               <div className="space-y-3">
                 {quiz?.trainingSessionId && <p className="text-sm text-slate-700">Schulung: {trainingLabel(quiz.trainingSessionId)} · Versuch {quiz.attempt}</p>}
-                <p className="text-sm font-semibold text-slate-800" data-testid="live-count">{people.length} {started || qa ? 'verbunden' : 'im Warteraum'}</p>
+                <p className="text-sm font-semibold text-slate-800" data-testid="live-count">{people.length} {started || qa || pulseView ? 'verbunden' : 'im Warteraum'}</p>
                 <ul className="flex flex-wrap gap-2">
                   {people.map((p) => (
                     <li key={p.id} className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-sm">
@@ -232,6 +251,7 @@ export function LiveSitzungenPage() {
               onStart={() => void run(() => startQuiz(x.id), 'Quiz gestartet.')} onOpen={(no) => void run(() => openQuestion(x.id, no))}
               onClose={(no) => void run(() => closeQuestion(x.id, no))} onFinish={() => void run(() => finishQuiz(x.id), 'Ausgewertet.')} /></div>}
             {qa && <div className="mt-4 border-t border-slate-200 pt-4"><QaPanel qa={qa} busy={busy} run={run} onBeamer={() => openBeamer(x.id)} /></div>}
+            {pulseView && <div className="mt-4 border-t border-slate-200 pt-4"><PulsePanel pulse={pulseView} /></div>}
           </Card>
         );
       })}
@@ -245,6 +265,8 @@ export function LiveSitzungenPage() {
           </ul>
         </Card>
       )}
+
+      <PulseHistory rounds={s.pulseRounds ?? []} />
 
       {past && (
         <Card title={`${past.session.nr} · ${past.session.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPast(null)}>Schließen</Btn>}>
@@ -282,6 +304,7 @@ export function LiveSitzungenPage() {
         <Dialog label="Sitzung beenden" onClose={() => setEnd(null)}>
           <h2 className="text-lg font-semibold">Sitzung beenden?</h2>
           <p className="mt-1 text-sm text-slate-700">„{end.title}“: Der Code wird sofort ungültig, alle Handys zeigen das Ende an. Die Sitzung lässt sich nicht wieder öffnen.</p>
+          {pulseOf(end.id) && <p className="mt-2 text-sm font-semibold text-amber-800" data-testid="pulse-end-hint">Der Puls-Check wird jetzt ausgewertet ({pulseOf(end.id)!.voted} von {pulseOf(end.id)!.total} haben abgestimmt).{Number(pulseOf(end.id)!.voted) < PULSE_MIN_N ? ` ${LOW_ROUND_TEXT} Es werden keine Zahlenwerte angezeigt.` : ''}</p>}
           {['bereit', 'laeuft'].includes(quizOf(end.id)?.phase ?? '') && <p className="mt-2 text-sm font-semibold text-amber-800">Das Quiz ist noch nicht ausgewertet: Es wird als „abgebrochen“ festgehalten.</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Btn variant="ghost" onClick={() => setEnd(null)}>Abbrechen</Btn>

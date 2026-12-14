@@ -273,7 +273,7 @@ export interface FmeaRow {
 }
 
 export interface LiveSession {
-  id: string; nr: string; kind: 'warteraum' | 'board' | 'quiz' | 'qa'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
+  id: string; nr: string; kind: 'warteraum' | 'board' | 'quiz' | 'qa' | 'puls'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
   maxParticipants: number; createdAt: string; createdBy: string; endedAt: string | null; endedBy: string; joinLocked: boolean;
 }
 /** Karte im Workshop-Board – bewusst ohne Verfasser */
@@ -319,6 +319,21 @@ export type LiveQa = QaView & { sessionId: string };
 export interface QaPending { id: string; no: number; text: string }
 export interface QaHidden extends QaPending { reason: 'abgelehnt' | 'ausgeblendet' | 'zurueckgezogen'; redacted: boolean }
 export type QaAction = 'freigeben' | 'ablehnen' | 'beantwortet' | 'oeffnen' | 'ausblenden' | 'einblenden';
+// ---------- Stimmungsbild / Puls-Check (4e-2) ----------
+/** templateKey leer = eigene Frage */
+export interface PulseQuestionDraft { text: string; low: string; high: string; templateKey: string }
+export interface PulseQuestion { id: string; no: number; text: string; low: string; high: string }
+/** Auswertung je Frage; counts / mean nur bei n ≥ 3 (shown) */
+export interface PulseResult { no: number; text: string; low: string; high: string; templateKey: string; n: number | null; shown: boolean; counts: number[] | null; mean: number | null; hash: string; intact: boolean }
+/** Moderation: offen nur „voted von total“, Ergebnisse erst nach dem Beenden. Gast: nur Fragen und ob schon abgestimmt. */
+export interface PulseView {
+  questions: PulseQuestion[];
+  phase?: 'offen' | 'ausgewertet'; voted?: number | boolean; total?: number; department?: string;
+  results?: PulseResult[];
+}
+export type LivePulse = PulseView & { sessionId: string };
+/** Eine ausgewertete Runde im Verlauf; comparable = genug Teilnehmende für Trendvergleiche */
+export interface PulseRound { sessionId: string; nr: string; title: string; closedAt: string; closedBy: string; deptCode: string; department: string; participants: number; comparable: boolean; results: PulseResult[] }
 /** Quiz als Wirksamkeitsnachweis am Schulungstermin (4d-2) – nur Gesamtwerte */
 export interface QuizAttempt {
   sessionId: string; nr: string; attempt: number; phase: QuizPhase; threshold: number; participants: number | null;
@@ -497,6 +512,8 @@ export interface AppState {
   liveBoards?: LiveBoard[];
   liveQuizzes?: LiveQuiz[];
   liveQa?: LiveQa[];
+  livePulses?: LivePulse[];
+  pulseRounds?: PulseRound[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */

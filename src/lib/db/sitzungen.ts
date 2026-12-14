@@ -1,10 +1,11 @@
 // Bereich „sitzungen“ (4b): Live-Sitzungen aus Supabase (supabase/migrations/*_live_sessions.sql).
 //   Live-Quiz (4d-1): nur über live_quiz_view; richtige Antworten erst nach Schließen der Frage.
 //   Q&A (4e-1): nur über live_qa_view; Texte wartender/ausgeblendeter Fragen nur über live_qa_pending / live_qa_hidden.
+//   Puls-Check (4e-2): nur über live_pulse_view / live_pulse_history; vor dem Beenden gibt es nur „x von y“.
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
 //   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
-import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizView } from '../../types';
+import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, PulseQuestionDraft, PulseRound, PulseView, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizView } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
@@ -37,9 +38,12 @@ async function load(orgId: string): Promise<Partial<AppState>> {
     .map(async (x) => ({ ...one<QuizView>(await c.rpc('live_quiz_view', { p_session: x.id })), sessionId: x.id })));
   const qa = await Promise.all(list.filter((x) => x.kind === 'qa').slice(0, 20)
     .map(async (x) => ({ ...one<QaView>(await c.rpc('live_qa_view', { p_session: x.id })), sessionId: x.id })));
-  return { liveQa: qa, liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
+  const pulses = await Promise.all(list.filter((x) => x.kind === 'puls' && x.status === 'offen')
+    .map(async (x) => ({ ...one<PulseView>(await c.rpc('live_pulse_view', { p_session: x.id })), sessionId: x.id })));
+  const rounds = one<PulseRound[]>(await c.rpc('live_pulse_history', { p_org: orgId }));
+  return { livePulses: pulses, pulseRounds: rounds, liveQa: qa, liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
 }
-registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'liveQuizzes', 'liveQa', 'serverAudit'], load });
+registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'liveQuizzes', 'liveQa', 'livePulses', 'pulseRounds', 'serverAudit'], load });
 
 const orgId = (): string => { const o = getActiveOrg(); if (!o) throw new Error('Keine Firma gewählt – bitte neu anmelden.'); return o; };
 /** Ausführen, Fehler weiterreichen, danach den Bereich neu laden */
@@ -93,3 +97,6 @@ export const takeoverQuestion = (questionId: string, text: string, owner: string
 /** Ungeprüfte bzw. ausgeblendete Texte nur auf ausdrücklichen Aufruf laden – sie liegen nie im Store */
 export const fetchPending = async (sessionId: string) => one<QaPending[]>(await sb().rpc('live_qa_pending', { p_session: sessionId }));
 export const fetchHidden = async (sessionId: string) => one<QaHidden[]>(await sb().rpc('live_qa_hidden', { p_session: sessionId }));
+
+export const createPulse = (title: string, minutes: number, questions: PulseQuestionDraft[], deptCode: string) =>
+  call<{ id: string; nr: string; code: string }>('live_pulse_create', () => ({ p_org: orgId(), p_title: title, p_minutes: minutes, p_questions: questions, p_dept: deptCode }));
