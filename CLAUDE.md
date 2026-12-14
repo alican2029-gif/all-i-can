@@ -48,7 +48,8 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 
 ### KI-Zugang
 - Browser ruft KI über n8n nur über `/api/ai`; Ziel und Geheimnis ausschließlich aus `.env.local` (`N8N_AI_WEBHOOK_URL`, `N8N_AI_WEBHOOK_SECRET`), nie aus der Anfrage. Server-Routen, die Geld kosten oder Daten weitergeben, prüfen Anmeldung, Firma und Recht.
-- Neue KI-Aktion: `aiBackend.ts` (TASK), `aiProxyLogic.ts` (Recht), n8n-Workflow (beide Code-Knoten); `aiWorkflow.test.ts` muss grün sein.
+- Neue KI-Aktion: `aiPromptLogic.ts` (TASK), `aiProxyLogic.ts` (Recht, Grenzen; lange Texte in `LONG_ACTIONS`), n8n-Workflow (beide Code-Knoten); `aiWorkflow.test.ts` muss grün sein.
+- Datei-Import: Datei nur im Browser lesen, nie Metadaten, Kommentare oder Ausgeblendetes; vor dem KI-Versand bearbeitbare Vorschau und Bestätigung; immer neuer Entwurf. `audit_ai` ohne Dokumentinhalt und Dateiname.
 - Geheimnisse und API-Schlüssel nur in `.env.local` bzw. n8n-Zugängen, nie im Workflow-JSON; n8n-Webhooks mit Geheimnis, ohne gespeicherte Ausführungsdaten.
 - Live-Inhalte erst an eine KI, wenn Firmenschalter (Standard aus) und Bestätigung der Moderation auf dem Server erzwungen werden (Datenschutz Ziffer 9); Q&A und Puls-Check nie.
 
