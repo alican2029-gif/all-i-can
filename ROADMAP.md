@@ -151,7 +151,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 
 ### Offene Punkte aus Phase C
 * Puls-Verlauf in der Managementbewertung: erledigt. Grenzen: Die Karte zeigt nur Runden im Zeitraum der Bewertung (Zeitraum ändern, um mehr zu sehen); Vergleiche gelten je Bereich, „ganze Firma“ und einzelne Bereiche werden nie zusammengerechnet; Mittelwerte stehen ohne überflüssige Nullen (4 statt 4,00), damit die Zahlenprüfung der KI-Texte passt; bei Freigabe wird der Stand der Runden im Zeitraum eingefroren.
-* **4f:** Demo-Daten (`demo_seed_phase_c`) und Datenschutzseite sind erledigt; offen bleiben die Punkte unter „Noch nicht geprüft“.
+* **4f:** Demo-Daten (`demo_seed_phase_c`) und Datenschutzseite sind erledigt; die bestehende Demo-Firma hat noch keine Phase-C-Demo-Sitzungen (nur Probelauf mit Rollback, neue Demo-Firmen bekommen sie über die Betreiber-Route); offen bleiben die Punkte unter „Noch nicht geprüft“.
 * **Supabase** hat neue Nutzungsbedingungen und DPA angekündigt (für Bestandskunden ab 01.01.2027): nicht bestätigt, vom Inhaber zu prüfen.
 
 ### Noch nicht geprüft
@@ -159,7 +159,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * Echtes Handy (4b–4e-2); Beamer-Ansicht als eigener Tab auf zweitem Bildschirm; niedrigere Rechte-Stufen und Tablet bei Board/Quiz/Q&A/Puls-Check im Browser (SQL-Tests decken sie ab).
 
 ### Testdaten (Test-Firma „ALL I CAN“, bleiben stehen)
-* Sitzungen LIVE-2026-001 bis -012; -010 ist die Q&A-Runde, -011 und -012 sind Puls-Checks.
+* Sitzungen LIVE-2026-001 bis -013; -010 ist die Q&A-Runde, -011 bis -013 sind Puls-Checks (-013 per SQL abgelaufen gesetzt und automatisch beendet, 0 Teilnehmende).
 * Entwurf MB-2026: Zeitraum-Ende kurz auf 14.12.2026 gesetzt und wieder auf 07.12.2026 zurück (Audit-Einträge bleiben).
 * Abteilung „T4E2 · Test 4e-2 Montage“ (deaktiviert).
 * Maßnahmen „Q&A: Gibt es neue Leitern …“ und aus 4c-2; in 8D-2026-001 eine Testzeile an D4.
