@@ -273,7 +273,7 @@ export interface FmeaRow {
 }
 
 export interface LiveSession {
-  id: string; nr: string; kind: 'warteraum' | 'board' | 'quiz'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
+  id: string; nr: string; kind: 'warteraum' | 'board' | 'quiz' | 'qa'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
   maxParticipants: number; createdAt: string; createdBy: string; endedAt: string | null; endedBy: string; joinLocked: boolean;
 }
 /** Karte im Workshop-Board – bewusst ohne Verfasser */
@@ -306,6 +306,19 @@ export interface QuizView {
   trainingSessionId?: string | null; attempt?: number; result?: QuizResult | null; resultHash?: string | null; own?: number;
 }
 export type LiveQuiz = QuizView & { sessionId: string };
+// ---------- Anonyme Q&A (4e-1) ----------
+export type QaStatus = 'wartet' | 'offen' | 'beantwortet' | 'ausgeblendet';
+/** Sichtbare Frage – bewusst ohne Absender; no und link nur für die Moderation, is_mine/voted/withdrawable nur für den Gast */
+export interface QaQuestion { id: string; no?: number; text: string; status: 'offen' | 'beantwortet'; votes: number; is_mine?: boolean; voted?: boolean; withdrawable?: boolean; link?: { ref: string; code: string; label: string | null } }
+/** Eigene Frage des Gasts, die (noch) nicht für alle sichtbar ist */
+export interface QaOwn { id: string; text: string; status: 'wartet' | 'abgelehnt' | 'ausgeblendet'; withdrawable: boolean }
+/** Stand, wie ihn die Datenbank liefert. Texte wartender und ausgeblendeter Fragen sind nie enthalten (außer der eigenen). */
+export interface QaView { moderated: boolean; accepting: boolean; questions: QaQuestion[]; waiting?: number; hidden?: number; own?: QaOwn[]; left?: number }
+export type LiveQa = QaView & { sessionId: string };
+/** Nur über die Prüfliste bzw. „Ausgeblendete“ */
+export interface QaPending { id: string; no: number; text: string }
+export interface QaHidden extends QaPending { reason: 'abgelehnt' | 'ausgeblendet' | 'zurueckgezogen'; redacted: boolean }
+export type QaAction = 'freigeben' | 'ablehnen' | 'beantwortet' | 'oeffnen' | 'ausblenden' | 'einblenden';
 /** Quiz als Wirksamkeitsnachweis am Schulungstermin (4d-2) – nur Gesamtwerte */
 export interface QuizAttempt {
   sessionId: string; nr: string; attempt: number; phase: QuizPhase; threshold: number; participants: number | null;
@@ -483,6 +496,7 @@ export interface AppState {
   liveParticipants?: LiveParticipant[];
   liveBoards?: LiveBoard[];
   liveQuizzes?: LiveQuiz[];
+  liveQa?: LiveQa[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */

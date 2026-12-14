@@ -52,6 +52,7 @@ import { PairPage, WerkerBar } from './modules/WerkerLogin';
 import { TeamBoardPage } from './modules/TeamBoard';
 import { LiveSitzungenPage } from './modules/LiveSitzungen';
 import { MitmachenPage } from './modules/Mitmachen';
+import { QaBeamerPage } from './modules/QaBeamer';
 
 export default function App() {
   const hasUsers = useStore((s) => (s.users?.length ?? 0) > 0);
@@ -127,6 +128,9 @@ function Routed() {
 
   if (area === 'managementbewertung' && param && parts[2] === 'bericht') return <ReviewPrint id={param} />;
   if ((area === 'anlagen' || area === 'pruefmittel') && param === 'etiketten') return <AssetLabels kind={area === 'pruefmittel' ? 'pruefmittel' : 'maschine'} preset={parts[2]} />;
+
+  // Beamer-Ansicht der Q&A (4e-1): ohne Navigation und ohne Moderation
+  if (area === 'live' && param === 'beamer') return <QaBeamerPage id={parts[2]} code={parts[3]} base={parts[4]} />;
 
   // Werker-Ansicht: Vollbild am Tablet, ohne Navigation
   // Bildanleitung am Tablet (AP 5d): /karten/<Arbeitsplatz>/anleitung/<Dokument>

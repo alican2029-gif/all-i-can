@@ -1,13 +1,14 @@
-// Live-Sitzungen (Phase C, 4b–4d-1): Sitzung starten, QR zeigen, Warteraum, Workshop-Board und Quiz moderieren. Beitritt ohne Konto: modules/Mitmachen.
+// Live-Sitzungen (Phase C, 4b–4e-1): Sitzung starten, QR zeigen, Warteraum, Workshop-Board, Quiz und Q&A moderieren. Beitritt ohne Konto: modules/Mitmachen.
 import { useEffect, useState } from 'react';
 import { LuCheck, LuClock, LuLock, LuLockOpen, LuPlus, LuRadio, LuRefreshCw, LuSparkles, LuSquare, LuUserMinus, LuUsers, LuX } from 'react-icons/lu';
 import type { AppState, BoardPhase, BoardView, LiveCard, LiveSession, QuizView } from '../types';
 import { useStore } from '../lib/store';
 import { normBase, isLocalOnly } from '../lib/assetLogic';
 import { backendOf } from '../lib/db/adapter';
-import { advanceBoard, createBoard, createSession, closeQuestion, createQuiz, endSession, fetchQuizTemplate, finishQuiz, openQuestion, startQuiz, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
+import { advanceBoard, createBoard, createQa, createSession, closeQuestion, createQuiz, endSession, fetchQuizTemplate, finishQuiz, openQuestion, startQuiz, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
 import { BOARD_TEMPLATES, COLUMN_MAX, columnsError, DEFAULT_POINTS, MAX_COLUMNS, MAX_POINTS, MIN_COLUMNS, nextPhase, phaseInfo, suggestGroups } from '../lib/liveBoardLogic';
 import { LiveBoard } from '../components/LiveBoard';
+import { QaPanel } from '../components/QaPanel';
 import { QuizPanel } from '../components/QuizPanel';
 import { QuizEditor } from '../components/QuizEditor';
 import { cleanQuestions, DEFAULT_THRESHOLD, emptyQuestion, MAX_THRESHOLD, MIN_THRESHOLD, quizError, resultLine, thresholdOk } from '../lib/liveQuizLogic';
@@ -22,7 +23,7 @@ import { QrSvg } from './AnlagenEtiketten';
 
 const STEPS: [string, string, string] = [
   'Eine Sitzung starten, damit ein Team mit dem eigenen Handy teilnimmt – ohne Konto, ohne App.',
-  'Warteraum, Workshop-Board oder Quiz wählen, dann QR-Code zeigen. Board: gesammelt wird verdeckt und ohne Namen. Quiz: ab 3 Teilnehmenden, die Lösung erscheint erst nach dem Schließen der Frage.',
+  'Warteraum, Workshop-Board, Quiz oder Fragerunde wählen, dann QR-Code zeigen. Board und Fragen sind ohne Namen. Quiz: ab 3 Teilnehmenden. Fragerunde: für den Beamer die eigene Beamer-Ansicht nutzen.',
   '„Beenden“ sperrt den Zugang sofort. Spätestens nach der gewählten Zeit läuft die Sitzung von selbst ab.',
 ];
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
@@ -42,6 +43,8 @@ export function LiveSitzungenPage() {
   const [busy, setBusy] = useState(false);
   const [end, setEnd] = useState<LiveSession | null>(null);
   const [kind, setKind] = useState<LiveSession['kind']>('warteraum');
+  const [moderated, setModerated] = useState(true);
+  const [pastQa, setPastQa] = useState('');
   const [columns, setColumns] = useState<string[]>([...BOARD_TEMPLATES[0].columns]);
   const [points, setPoints] = useState(DEFAULT_POINTS);
   const [advance, setAdvance] = useState<{ id: string; to: BoardPhase } | null>(null);
@@ -61,6 +64,11 @@ export function LiveSitzungenPage() {
   const open = sessions.filter((x) => x.status === 'offen');
   const ended = sessions.filter((x) => x.status === 'beendet').slice(0, 10);
   const url = normBase(base);
+  const qaOf = (id: string) => (s.liveQa ?? []).find((q) => q.sessionId === id);
+  const openBeamer = (id: string) => {
+    const code = codes.get(id);
+    window.open(`${location.pathname}#/live/beamer/${id}${code ? `/${code}/${encodeURIComponent(url ?? '')}` : ''}`, `allican-beamer-${id}`);
+  };
   const quizOf = (id: string) => (s.liveQuizzes ?? []).find((q) => q.sessionId === id);
   const planned = (s.trainingSessions ?? []).filter((t) => t.status === 'geplant').slice().sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
   const trainingLabel = (id: string) => {
@@ -92,6 +100,7 @@ export function LiveSitzungenPage() {
   };
   const start = () => run(async () => {
     const r = kind === 'board' ? await createBoard(title.trim(), minutes, columns, points)
+      : kind === 'qa' ? await createQa(title.trim(), minutes, moderated)
       : kind === 'quiz' ? await createQuiz(title.trim(), minutes, cleanQuestions(questions), threshold, training)
         : await createSession(title.trim(), minutes);
     codes.set(r.id, r.code); setTitle('');
@@ -129,7 +138,7 @@ export function LiveSitzungenPage() {
       }>
       <Card title="Neue Sitzung" icon={<LuRadio />} className="no-print">
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr_10rem_auto] sm:items-end">
-          <label><span className={lbl}>Art</span><select value={kind} onChange={(e) => setKind(e.target.value as LiveSession['kind'])} className={inp} data-testid="live-kind"><option value="warteraum">Warteraum</option><option value="board">Workshop-Board</option><option value="quiz">Quiz</option></select></label>
+          <label><span className={lbl}>Art</span><select value={kind} onChange={(e) => setKind(e.target.value as LiveSession['kind'])} className={inp} data-testid="live-kind"><option value="warteraum">Warteraum</option><option value="board">Workshop-Board</option><option value="quiz">Quiz</option><option value="qa">Fragerunde (Q&amp;A)</option></select></label>
           <label><span className={lbl}>Titel *</span><input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inp} data-testid="live-title" /></label>
           <label><span className={lbl}>Läuft ab nach</span><select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={inp} data-testid="live-minutes">{DURATIONS.map((d) => <option key={d.minutes} value={d.minutes}>{d.label}</option>)}</select></label>
           <Btn icon={<LuRadio />} disabled={busy || title.trim().length < 3 || !!colError || !!qError} onClick={start} data-testid="live-start">Starten</Btn>
@@ -150,6 +159,12 @@ export function LiveSitzungenPage() {
             </div>
             {columns.length < MAX_COLUMNS && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => setColumns([...columns, ''])}>Spalte</Btn>}
             {colError && <p className="text-xs font-semibold text-amber-800">{colError}</p>}
+          </div>
+        )}
+        {kind === 'qa' && (
+          <div className="mt-3 border-t border-slate-200 pt-3">
+            <label className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-slate-800"><input type="checkbox" checked={moderated} onChange={(e) => setModerated(e.target.checked)} data-testid="qa-new-moderated" /> Freigabe-Modus: Fragen erst prüfen, bevor sie am Beamer und für Gäste erscheinen</label>
+            <p className="text-xs text-slate-600">Je Person 5 Fragen (10 Sekunden Abstand), höchstens 100 je Sitzung, je 350 Zeichen.</p>
           </div>
         )}
         {kind === 'quiz' && (
@@ -174,6 +189,7 @@ export function LiveSitzungenPage() {
         const board = (s.liveBoards ?? []).find((b) => b.sessionId === x.id);
         const next = board && nextPhase(board.phase);
         const quiz = quizOf(x.id);
+        const qa = qaOf(x.id);
         const started = !!quiz && quiz.phase !== 'bereit';
         return (
           <Card key={x.id} title={`${x.nr} · ${x.title}`} icon={<LuUsers />} right={<Ampel status={state === 'offen' ? 'freigegeben' : 'in_arbeit'} label={state === 'offen' ? remainingText(x.expiresAt) : 'abgelaufen'} />}>
@@ -191,7 +207,7 @@ export function LiveSitzungenPage() {
               </div>
               <div className="space-y-3">
                 {quiz?.trainingSessionId && <p className="text-sm text-slate-700">Schulung: {trainingLabel(quiz.trainingSessionId)} · Versuch {quiz.attempt}</p>}
-                <p className="text-sm font-semibold text-slate-800" data-testid="live-count">{people.length} {started ? 'verbunden' : 'im Warteraum'}</p>
+                <p className="text-sm font-semibold text-slate-800" data-testid="live-count">{people.length} {started || qa ? 'verbunden' : 'im Warteraum'}</p>
                 <ul className="flex flex-wrap gap-2">
                   {people.map((p) => (
                     <li key={p.id} className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-sm">
@@ -215,6 +231,7 @@ export function LiveSitzungenPage() {
             {quiz && <div className="mt-4 border-t border-slate-200 pt-4"><QuizPanel quiz={quiz} busy={busy} waiting={people.length}
               onStart={() => void run(() => startQuiz(x.id), 'Quiz gestartet.')} onOpen={(no) => void run(() => openQuestion(x.id, no))}
               onClose={(no) => void run(() => closeQuestion(x.id, no))} onFinish={() => void run(() => finishQuiz(x.id), 'Ausgewertet.')} /></div>}
+            {qa && <div className="mt-4 border-t border-slate-200 pt-4"><QaPanel qa={qa} busy={busy} run={run} onBeamer={() => openBeamer(x.id)} /></div>}
           </Card>
         );
       })}
@@ -223,7 +240,8 @@ export function LiveSitzungenPage() {
         <Card title="Beendet" icon={<LuSquare />}>
           <ul className="space-y-1 text-sm text-slate-700">
             {ended.map((x) => <li key={x.id}>{x.nr} · {x.title} <span className="text-slate-500">– beendet {x.endedAt ? fmtDateTime(x.endedAt) : ''} von {x.endedBy}</span>{x.kind === 'board' && <button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => run(async () => setPast({ session: x, board: await fetchBoard(x.id) }))} data-testid="board-past">Board ansehen</button>}
-              {x.kind === 'quiz' && (() => { const q = quizOf(x.id); return q ? <> · {q.trainingSessionId ? `Versuch ${q.attempt}: ` : ''}{q.result ? resultLine(q.result) : 'abgebrochen'}<button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => setPastQuiz({ session: x, quiz: q })} data-testid="quiz-past">Quiz ansehen</button></> : null; })()}</li>)}
+              {x.kind === 'quiz' && (() => { const q = quizOf(x.id); return q ? <> · {q.trainingSessionId ? `Versuch ${q.attempt}: ` : ''}{q.result ? resultLine(q.result) : 'abgebrochen'}<button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => setPastQuiz({ session: x, quiz: q })} data-testid="quiz-past">Quiz ansehen</button></> : null; })()}
+              {x.kind === 'qa' && qaOf(x.id) && <button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => setPastQa(x.id)} data-testid="qa-past">Fragen ansehen</button>}</li>)}
           </ul>
         </Card>
       )}
@@ -239,6 +257,12 @@ export function LiveSitzungenPage() {
           <QuizPanel quiz={pastQuiz.quiz} />
         </Card>
       )}
+
+      {qaOf(pastQa) && (() => { const x = sessions.find((y) => y.id === pastQa); return (
+        <Card title={`${x?.nr} · ${x?.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPastQa('')}>Schließen</Btn>}>
+          <QaPanel key={pastQa} qa={qaOf(pastQa)!} ended busy={busy} run={run} />
+        </Card>
+      ); })()}
 
       {take && <TakeoverDialog key={take.card.id} card={take.card} nr={take.nr} busy={busy} onClose={() => setTake(null)} onSubmit={submitTakeover} />}
 

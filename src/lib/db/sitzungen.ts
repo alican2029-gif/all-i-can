@@ -1,9 +1,10 @@
 // Bereich „sitzungen“ (4b): Live-Sitzungen aus Supabase (supabase/migrations/*_live_sessions.sql).
 //   Live-Quiz (4d-1): nur über live_quiz_view; richtige Antworten erst nach Schließen der Frage.
+//   Q&A (4e-1): nur über live_qa_view; Texte wartender/ausgeblendeter Fragen nur über live_qa_pending / live_qa_hidden.
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
 //   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
-import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, Quadrant, QuizQuestionDraft, QuizView } from '../../types';
+import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizView } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
@@ -34,9 +35,11 @@ async function load(orgId: string): Promise<Partial<AppState>> {
   // Quiz: offene und die zuletzt beendeten (abgebrochene Versuche bleiben im Verlauf sichtbar)
   const quizzes = await Promise.all(list.filter((x) => x.kind === 'quiz').slice(0, 20)
     .map(async (x) => ({ ...one<QuizView>(await c.rpc('live_quiz_view', { p_session: x.id })), sessionId: x.id })));
-  return { liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
+  const qa = await Promise.all(list.filter((x) => x.kind === 'qa').slice(0, 20)
+    .map(async (x) => ({ ...one<QaView>(await c.rpc('live_qa_view', { p_session: x.id })), sessionId: x.id })));
+  return { liveQa: qa, liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
 }
-registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'liveQuizzes', 'serverAudit'], load });
+registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'liveQuizzes', 'liveQa', 'serverAudit'], load });
 
 const orgId = (): string => { const o = getActiveOrg(); if (!o) throw new Error('Keine Firma gewählt – bitte neu anmelden.'); return o; };
 /** Ausführen, Fehler weiterreichen, danach den Bereich neu laden */
@@ -77,3 +80,16 @@ export const closeQuestion = (id: string, no: number) => call<null>('live_quiz_c
 export const finishQuiz = (id: string) => call<unknown>('live_quiz_finish', () => ({ p_session: id }));
 /** Fragen eines beendeten Quiz als Entwurf übernehmen */
 export const fetchQuizTemplate = async (sessionId: string) => one<QuizQuestionDraft[]>(await sb().rpc('live_quiz_template', { p_session: sessionId }));
+
+export const createQa = (title: string, minutes: number, moderated: boolean) =>
+  call<{ id: string; nr: string; code: string }>('live_qa_create', () => ({ p_org: orgId(), p_title: title, p_minutes: minutes, p_moderated: moderated }));
+export const setQaModerated = (id: string, moderated: boolean) => call<null>('live_qa_set_moderated', () => ({ p_session: id, p_moderated: moderated }));
+export const setQaAccepting = (id: string, accepting: boolean) => call<null>('live_qa_set_accepting', () => ({ p_session: id, p_accepting: accepting }));
+export const setQuestion = (questionId: string, action: QaAction) => call<null>('live_question_set', () => ({ p_question: questionId, p_action: action }));
+export const redactQuestion = (questionId: string) => call<null>('live_question_redact', () => ({ p_question: questionId }));
+export const takeoverQuestion = (questionId: string, text: string, owner: string, due: string) => call<{ ref: string; code: string }>('live_question_takeover', () => ({
+  p_question: questionId, p_text: text, p_owner: owner, p_due: due || null,
+}));
+/** Ungeprüfte bzw. ausgeblendete Texte nur auf ausdrücklichen Aufruf laden – sie liegen nie im Store */
+export const fetchPending = async (sessionId: string) => one<QaPending[]>(await sb().rpc('live_qa_pending', { p_session: sessionId }));
+export const fetchHidden = async (sessionId: string) => one<QaHidden[]>(await sb().rpc('live_qa_hidden', { p_session: sessionId }));
