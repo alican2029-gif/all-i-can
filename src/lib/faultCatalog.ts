@@ -40,8 +40,8 @@ export function bestMatch(cat: FaultEntry[], text: string, group?: string): Matc
   return best && best.score >= 0.34 ? best : null;
 }
 
-/** KI-Vorschlag für die Erfassung: n8n (falls Webhook) sonst lokale Zuordnung. */
-export async function classify(cat: FaultEntry[], d: { description: string; article: string; group: string }, webhook: string): Promise<{ entry: FaultEntry | null; score: number; mode: AiMode; why: string }> {
+/** KI-Vorschlag für die Erfassung: eingestellte KI (n8n / Ollama), sonst lokale Zuordnung. */
+export async function classify(cat: FaultEntry[], d: { description: string; article: string; group: string }): Promise<{ entry: FaultEntry | null; score: number; mode: AiMode; why: string }> {
   const list = entriesFor(cat, d.group);
   const mode = aiMode();
   if (mode !== 'sim') {

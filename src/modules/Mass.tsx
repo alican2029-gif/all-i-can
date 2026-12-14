@@ -285,7 +285,6 @@ function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll
 }
 
 function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
-  const url = useStore((s) => s.settings.webhookUrl);
   const norms = useStore((s) => s.norms);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -299,7 +298,7 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
         const b = await getFile(cur.file.id);
         if (b) file = { name: cur.file.name, mime: cur.file.mime, base64: await blobToBase64(b) };
       } else if (cur.file) file = { name: DEMO_NAME, mime: 'image/svg+xml', base64: '' };
-      const res = await runDrawingAi(file, url, norms.filter((n) => n.active).map((n) => (n.cls ? `${n.code}-${n.cls}` : n.code)));
+      const res = await runDrawingAi(file, norms.filter((n) => n.active).map((n) => (n.cls ? `${n.code}-${n.cls}` : n.code)));
       if (res.rows.length) {
         const gt = res.generalTol.toUpperCase().includes('2768') ? `ISO 2768-${(res.generalTol.match(/2768\s*-?\s*([fmcv])/i)?.[1] ?? 'm').toLowerCase()}` : res.generalTol;
         actP.addAiDraft(p.id, res.rows, { generalTol: gt, drawingNo: res.drawingNo, drawingRev: res.drawingRev }, res.mode === 'n8n' ? 'n8n' : 'Simulation');
@@ -320,7 +319,7 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
       </div>
       {disabled && <p className="mt-2 text-[11px] text-slate-500">Nur in der Phase „Vorgabe“ (vor „Protokoll generieren“) und für Bearbeiter.</p>}
       {note && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">{note}</div>}
-      {url && <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500"><LuTriangleAlert className="mt-0.5 shrink-0" />Die Zeichnung wird an euren n8n-Workflow geschickt. Geheimhaltung (Kunden-/Lieferanten-NDA, IT-Richtlinie) vorher klären.</p>}
+      {aiMode() === 'n8n' && <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500"><LuTriangleAlert className="mt-0.5 shrink-0" />Die Zeichnung wird an euren n8n-Workflow geschickt. Geheimhaltung (Kunden-/Lieferanten-NDA, IT-Richtlinie) vorher klären.</p>}
       <div className="mt-3"><Collapsible title="Schnittstelle für n8n"><pre className="whitespace-pre-wrap text-[10.5px] leading-snug">{DRAWING_CONTRACT}</pre></Collapsible></div>
     </Card>
   );

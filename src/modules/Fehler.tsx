@@ -163,7 +163,6 @@ function ErrorTypeHint({ text, current, onApply }: { text: string; current: stri
 /** Fehlerbild nur aus dem Katalog (Poka-Yoke) – KI schlägt vor, Mensch bestätigt; Unbekanntes geht als Vorschlag an die QM. */
 function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locked: boolean; setField: <K extends keyof Draft>(k: K, val: Draft[K]) => void; isNew: boolean; err?: string }) {
   const cat = useStore((s) => s.faultCatalog);
-  const webhook = useStore((s) => s.settings.webhookUrl);
   const list = entriesFor(cat, v.productGroup || undefined, v.articleRef);
   const resolved = resolve(cat, v.fehlerbild, v.productGroup || undefined);
   const [other, setOther] = useState(!!v.fehlerbildProposal && !v.fehlerbild);
@@ -187,7 +186,7 @@ function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locke
           </select>
         </label>
         <Btn variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={locked || busy || !v.productGroup || v.description.trim().length < 10} data-testid="classify" onClick={async () => {
-          setBusy(true); const r = await classify(cat, { description: v.description, article: v.article, group: v.productGroup }, webhook); setBusy(false);
+          setBusy(true); const r = await classify(cat, { description: v.description, article: v.article, group: v.productGroup }); setBusy(false);
           if (r.entry) setSug({ name: r.entry.name, score: r.score, why: r.why, mode: r.mode }); else { setSug(null); toast(r.why, 'warn'); }
         }}>KI: Fehlerbild vorschlagen</Btn>
       </div>

@@ -22,7 +22,6 @@ interface Props {
 }
 
 export function AiPanel({ buttons, context, entity, onApply, disabled, disabledReason }: Props) {
-  const url = useStore((s) => s.settings.webhookUrl);
   const [busy, setBusy] = useState<AiAction | null>(null);
   const [list, setList] = useState<Suggestion[]>([]);
   const [note, setNote] = useState<string | undefined>();
@@ -33,7 +32,7 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
   const run = async (action: AiAction) => {
     setBusy(action);
     setNote(undefined);
-    const res = await runAi(action, context, url);
+    const res = await runAi(action, context);
     setMode(res.mode);
     setNote(res.note);
     setList(res.suggestions);
@@ -54,7 +53,7 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
       title="ALL I CAN KI-Assistent"
       icon={<LuSparkles className="text-amber-500" />}
       right={
-        <span className={'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (cfg !== 'sim' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')} title={cfg === 'sim' ? 'Eingebaute Simulation mit QM-Fachwissen' : cfg === 'ollama' ? 'KI läuft lokal auf diesem Rechner – keine Daten verlassen das Gerät' : url}>
+        <span className={'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (cfg !== 'sim' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')} title={cfg === 'sim' ? 'Eingebaute Simulation mit QM-Fachwissen' : cfg === 'ollama' ? 'KI läuft auf dem App-Rechner – keine Daten gehen an externe Anbieter' : 'n8n-Workflow, aufgerufen vom App-Server'}>
           {AI_LABEL[cfg]}
         </span>
       }

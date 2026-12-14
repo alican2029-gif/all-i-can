@@ -8,7 +8,7 @@ import { commit, getState, isCloudSession, setSlices } from './store';
 import { toast } from './toast';
 
 type MD = Pick<AppState, 'departments' | 'storageLocations' | 'settings'>;
-const EMPTY: MD = { settings: { webhookUrl: '' } };
+const EMPTY: MD = { settings: {} };
 /** Sicher auch während der Store-Initialisierung (dann Standardwerte) */
 const st = (): MD => { try { return getState() ?? EMPTY; } catch { return EMPTY; } };
 

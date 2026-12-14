@@ -122,5 +122,5 @@ export const MATRIX: { recht: string; melder: boolean; bearbeiter: boolean; leit
   { recht: 'Wareneingang buchen, Prüfling liefern, umbuchen (je Abteilung)', melder: true, bearbeiter: true, leitung: true, leser: false },
   { recht: 'Prüfentscheidung i.O. / n.i.O., Maßprotokoll (Modul 7)', melder: false, bearbeiter: true, leitung: true, leser: false },
   { recht: 'Sonderfreigabe trotz NON-CONFORM, Normen-Cockpit, Prüfregeln & Lagerplätze ändern', melder: false, bearbeiter: false, leitung: true, leser: false },
-  { recht: 'n8n-Webhook-URL ändern', melder: false, bearbeiter: false, leitung: true, leser: false },
+  { recht: 'KI-Anbindung wählen und n8n testen', melder: false, bearbeiter: false, leitung: true, leser: false },
 ];

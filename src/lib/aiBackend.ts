@@ -1,4 +1,4 @@
-// KI-Anbindung zentral: eingebaute Simulation, lokale KI (Ollama auf diesem Rechner) oder n8n-Webhook.
+// KI-Anbindung zentral: eingebaute Simulation, lokale KI (Ollama auf diesem Rechner) oder n8n (über /api/ai).
 // HAFTUNG: Was hier zurückkommt, ist immer nur ein Entwurf – übernommen wird erst nach „Prüfen & übernehmen“.
 import { REVIEW_SYSTEM, cleanSummary } from './reviewPrompt';
 import { getState } from './store';
@@ -15,12 +15,11 @@ export const ollamaEndpoint = (base: string, name: 'tags' | 'chat') => {
 export const OLLAMA_DEFAULT_MODEL = 'qwen2.5:7b';
 
 export function aiMode(s: Settings = getState().settings): AiMode {
-  const p = s.aiProvider ?? (s.webhookUrl?.trim() ? 'n8n' : 'sim');
-  if (p === 'n8n' && !s.webhookUrl?.trim()) return 'sim';
+  const p = s.aiProvider ?? 'sim';
   if (p === 'ollama' && !(s.ollamaModel ?? OLLAMA_DEFAULT_MODEL)) return 'sim';
   return p;
 }
-export const AI_LABEL: Record<AiMode, string> = { sim: 'Simulationsmodus', n8n: 'n8n-Webhook aktiv', ollama: 'Lokale KI (Ollama)' };
+export const AI_LABEL: Record<AiMode, string> = { sim: 'Simulationsmodus', n8n: 'n8n über den App-Server', ollama: 'Lokale KI (Ollama)' };
 export const AI_SHORT: Record<AiMode, string> = { sim: 'Simulation', n8n: 'n8n', ollama: 'Lokale KI' };
 
 const M7 = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'];
@@ -130,6 +129,24 @@ export function buildOllamaRequest(body: Obj, model: string) {
     messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: `Aufgabe: ${t[0]}\n${t[1]}\n\nKontext aus der App:\n${kontext}` }] };
 }
 
+/** Aufruf von /api/ai mit Anmeldung und gewählter Firma */
+async function serverAi<T>(body: Obj, signal: AbortSignal): Promise<T> {
+  const { api, cloudState } = await import('./db/cloudAuth');
+  const orgId = cloudState().orgId;
+  if (!orgId) throw new Error('n8n braucht die Anmeldung mit Datenbank');
+  return api<T>('/api/ai', { ...body, orgId }, 'POST', signal);
+}
+
+/** Verbindungstest n8n (Verwaltung) */
+export async function pingN8n(): Promise<{ ok: boolean; msg: string }> {
+  try {
+    const r = await serverAi<{ ok?: boolean }>({ action: 'ping' }, AbortSignal.timeout(50000));
+    return r.ok ? { ok: true, msg: 'Verbindung zu n8n steht.' } : { ok: false, msg: 'n8n antwortet, aber nicht wie der ALL-I-CAN-Workflow.' };
+  } catch (e) {
+    return { ok: false, msg: (e as Error).message };
+  }
+}
+
 /** Eine KI-Anfrage an das eingestellte Ziel. Liefert die Antwort im n8n-Format oder wirft einen Fehler. */
 export async function remoteAi(body: Obj, timeoutMs = 120000): Promise<Obj> {
   const s = getState().settings;
@@ -137,12 +154,8 @@ export async function remoteAi(body: Obj, timeoutMs = 120000): Promise<Obj> {
   const ctl = new AbortController();
   const to = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    if (mode === 'n8n') {
-      const res = await fetch(s.webhookUrl.trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const ct = res.headers.get('content-type') || '';
-      return ct.includes('json') ? ((await res.json()) as Obj) : { text: await res.text() };
-    }
+    // n8n nur über den App-Server: Adresse und Geheimnis kennt der Browser nicht
+    if (mode === 'n8n') return await serverAi<Obj>(body, ctl.signal);
     if (mode === 'ollama') {
       const action = String(body.action ?? '');
       const res = await fetch(ollamaEndpoint(s.ollamaUrl ?? OLLAMA_DEFAULT_URL, 'chat'), {

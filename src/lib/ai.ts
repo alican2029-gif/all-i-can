@@ -1,4 +1,4 @@
-// KI-Helfer: n8n-Webhook oder lokaler Simulationsmodus mit QM-Fachwissen.
+// KI-Helfer: n8n (über /api/ai) oder lokaler Simulationsmodus mit QM-Fachwissen.
 // WICHTIG (Haftung): Alles, was hier zurückkommt, ist ein ungeprüfter Entwurf und wird erst nach Klick übernommen.
 import type { Analysis, Defect, FmeaRow, M7Cat, Report8D } from '../types';
 import { checklistSuggestions } from './checklistAi';
@@ -315,7 +315,7 @@ function normalize(action: AiAction, data: unknown): Suggestion[] {
   return txt ? [sug('KI-Vorschlag (n8n)', String(txt), DEFAULT_TARGET[action])] : [];
 }
 
-export async function runAi(action: AiAction, ctx: AiContext, _webhookUrl?: string): Promise<AiResult> {
+export async function runAi(action: AiAction, ctx: AiContext): Promise<AiResult> {
   const mode = aiMode();
   if (mode !== 'sim') {
     try {
@@ -324,22 +324,10 @@ export async function runAi(action: AiAction, ctx: AiContext, _webhookUrl?: stri
       if (!out.length) throw new Error('Antwort ohne verwertbare Vorschläge');
       return { suggestions: out, mode };
     } catch (e) {
-      const why = mode === 'ollama' ? 'Lokale KI (Ollama) nicht erreichbar oder Antwort unbrauchbar' : 'n8n-Webhook nicht erreichbar';
-      return { suggestions: simulate(action, ctx), mode: 'sim', note: `${why} (${(e as Error).message}). Es wird die eingebaute Simulation verwendet.${mode === 'n8n' ? ' Häufige Ursache: fehlende CORS-Freigabe im n8n-Webhook.' : ''}` };
+      const why = mode === 'ollama' ? 'Lokale KI (Ollama) nicht erreichbar oder Antwort unbrauchbar' : 'n8n nicht erreichbar';
+      return { suggestions: simulate(action, ctx), mode: 'sim', note: `${why} (${(e as Error).message}). Es wird die eingebaute Simulation verwendet.` };
     }
   }
   await new Promise((r) => setTimeout(r, 450));
   return { suggestions: simulate(action, ctx), mode: 'sim' };
-}
-
-export async function pingWebhook(url: string): Promise<{ ok: boolean; msg: string }> {
-  try {
-    const ctl = new AbortController();
-    const to = setTimeout(() => ctl.abort(), 10000);
-    const res = await fetch(url.trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'ALL I CAN', ping: true }), signal: ctl.signal });
-    clearTimeout(to);
-    return { ok: res.ok, msg: res.ok ? `Verbindung ok (HTTP ${res.status})` : `Server antwortet mit HTTP ${res.status}` };
-  } catch (e) {
-    return { ok: false, msg: `Keine Verbindung: ${(e as Error).message}. Bei Browser-Aufrufen muss der n8n-Webhook CORS erlauben.` };
-  }
 }

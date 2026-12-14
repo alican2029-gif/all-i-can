@@ -65,10 +65,10 @@ async function token(): Promise<string> {
   return data.session.access_token;
 }
 /** Server-Route aufrufen (JSON); Fehlermeldung der Route als Error */
-export async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
+export async function api<T = unknown>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST', signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { method, headers: { Authorization: `Bearer ${await token()}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    res = await fetch(path, { method, signal, headers: { Authorization: `Bearer ${await token()}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch (e) { throw new Error(dbMessage(e)); }
   const j = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) throw new Error(j.error || `Fehler ${res.status}`);

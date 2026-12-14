@@ -40,7 +40,12 @@ function load(): AppState {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw) as AppState;
-      if (s && s.v === 1 && Array.isArray(s.defects)) return migrate(s);
+      if (s && s.v === 1 && Array.isArray(s.defects)) {
+        const m = migrate(s);
+        // die frühere KI-Adresse sofort auch aus dem Browser-Speicher entfernen
+        if (raw.includes('"webhookUrl"')) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* voll oder gesperrt */ } }
+        return m;
+      }
     }
   } catch { /* ignore */ }
   const s = demoExtras(migrate(seedState()));
@@ -294,14 +299,8 @@ export const act = {
     listeners.forEach((f) => f());
   },
 
-  setWebhook(url: string) {
-    commit((s) => ({ ...s, settings: { ...s.settings, webhookUrl: url } }), {
-      entityType: 'system', entityId: 'settings', ref: 'Einstellungen', text: url ? 'n8n-Webhook-URL hinterlegt' : 'n8n-Webhook-URL entfernt (Simulationsmodus aktiv)',
-    });
-  },
-
   setAi(patch: Partial<Pick<AppState['settings'], 'aiProvider' | 'ollamaUrl' | 'ollamaModel'>>) {
-    const label = { sim: 'eingebaute Simulation', ollama: 'lokale KI (Ollama)', n8n: 'n8n-Webhook' } as const;
+    const label = { sim: 'eingebaute Simulation', ollama: 'lokale KI (Ollama)', n8n: 'n8n (über den App-Server)' } as const;
     commit((s) => ({ ...s, settings: { ...s.settings, ...patch } }), {
       entityType: 'system', entityId: 'settings', ref: 'Einstellungen', text: `KI-Anbindung: ${label[patch.aiProvider ?? 'sim']}${patch.aiProvider === 'ollama' ? ` · Modell ${patch.ollamaModel ?? ''}` : ''}`,
     });

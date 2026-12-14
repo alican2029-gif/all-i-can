@@ -80,7 +80,15 @@ export const reportExtras = (): Omit<Report8D, keyof Report8DCore> => ({
 type Report8DCore = Pick<Report8D, 'id' | 'nr' | 'defectId' | 'analysisId' | 'createdAt' | 'status' | 'd1Leader' | 'd1Team' | 'd1Partner' | 'd2Problem' | 'd3Containment' | 'd3Customer' | 'd4RootCause' | 'd6Method' | 'd6Result' | 'd6Date' | 'd7Text' | 'd8Text' | 'd8Date' | 'approvedBy' | 'approvedAt'>;
 
 /** Füllt fehlende Felder älterer Speicherstände auf. */
+/** AP D3a: Die KI-Webhook-Adresse liegt nur noch auf dem Server. Alte Speicherstände verlieren sie; die Wahl „n8n“ bleibt. */
+function withoutAiWebhook(s: AppState): AppState {
+  const { webhookUrl, ...settings } = (s.settings ?? {}) as AppState['settings'] & { webhookUrl?: string };
+  if (webhookUrl === undefined) return s;
+  return { ...s, settings: { ...settings, aiProvider: settings.aiProvider ?? (webhookUrl.trim() ? 'n8n' : undefined) } };
+}
+
 export function migrate(s: AppState): AppState {
+  s = withoutAiWebhook(s);
   const ex = reportExtras();
   return withSuppliers(withAuditProcesses(withCategories(withArticles(withRisks(withMap(withSkills(withAssets(withDok(withAuth(withProjects(withAudit(withSfm(withPareto(withPruef(withFmea({
     ...s,

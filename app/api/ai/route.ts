@@ -1,0 +1,59 @@
+// KI-Zugang (AP D3a): Der Browser spricht nur mit dieser Route, nie direkt mit n8n.
+//   GET  /api/ai                        → { configured }            (angemeldet)
+//   POST /api/ai { orgId, action, … }   → Antwort des n8n-Workflows  (angemeldet, Mitglied, Recht je Aktion)
+// Adresse und Geheimnis stehen ausschließlich in .env.local (N8N_AI_WEBHOOK_URL, N8N_AI_WEBHOOK_SECRET) und
+// werden nie aus der Anfrage übernommen. Inhalte werden nicht protokolliert, Fehler nach außen sind neutral.
+import { AI_ERROR, AI_SECRET_HEADER, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs } from '../../../src/lib/aiProxyLogic';
+import { HttpError, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+export const maxDuration = 100;
+
+function fail(e: unknown) {
+  if (e instanceof HttpError) return json({ error: e.message }, e.status);
+  const name = e instanceof Error ? e.name : 'Fehler';
+  console.error('[ai]', name);
+  return json({ error: name === 'TimeoutError' ? AI_ERROR.timeout : AI_ERROR.down }, 502);
+}
+
+export async function GET(req: Request) {
+  try {
+    await caller(req);
+    return json({ configured: !!aiConfig(process.env) });
+  } catch (e) { return fail(e); }
+}
+
+export async function POST(req: Request) {
+  try {
+    const c = await caller(req);
+    throttle(`ai:${c.user.id}`, 30);
+    if (Number(req.headers.get('content-length') ?? 0) > aiMaxBytes('drawing_dimensions')) throw new HttpError(413, AI_ERROR.size);
+    const raw = await req.text();
+    const bytes = Buffer.byteLength(raw);
+    if (bytes > aiMaxBytes('drawing_dimensions')) throw new HttpError(413, AI_ERROR.size);
+    let body: Record<string, unknown>;
+    try { body = JSON.parse(raw) as Record<string, unknown>; } catch { throw new HttpError(400, AI_ERROR.invalid); }
+    const action = str(body?.action, 40), orgId = str(body?.orgId, 40);
+    const right = aiRight(action);
+    if (!right) throw new HttpError(400, AI_ERROR.action);
+    if (bytes > aiMaxBytes(action)) throw new HttpError(413, AI_ERROR.size);
+    if (!orgId) throw new HttpError(400, AI_ERROR.invalid);
+
+    // Rechte prüft die Datenbank im Namen der anrufenden Person (Mitgliedschaft, Stufe; Tablet nur mit angemeldetem Werker)
+    const { data: allowed, error } = await userClient(c.token).rpc(right, { p_org: orgId });
+    if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
+
+    const cfg = aiConfig(process.env);
+    if (!cfg) throw new HttpError(503, AI_ERROR.off);
+    const res = await fetch(cfg.url, {
+      method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(aiTimeoutMs(action)),
+      headers: { 'Content-Type': 'application/json', [AI_SECRET_HEADER]: cfg.secret },
+      body: JSON.stringify(aiForwardBody(action, body)),
+    });
+    if (!res.ok) { console.error('[ai]', action, `n8n HTTP ${res.status}`); throw new HttpError(502, AI_ERROR.down); }
+    const text = await res.text();
+    if (!text) throw new HttpError(502, AI_ERROR.down);
+    try { return json(JSON.parse(text)); } catch { return json({ text: text.slice(0, 20_000) }); }
+  } catch (e) { return fail(e); }
+}

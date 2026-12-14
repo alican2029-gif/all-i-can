@@ -249,7 +249,7 @@ export function seedState(): AppState {
     fmea,
     measures,
     audit,
-    settings: { webhookUrl: '' },
+    settings: {},
     counters: { defect: defects.length, analysis: analyses.length, report: reports.length, fmea: fmea.length },
     fmeaProjects: [], fmeaDocs: [], fmeaBlocks: [],
   }) as unknown as AppState;

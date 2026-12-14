@@ -1,6 +1,6 @@
 // KI-Zeichnungsanalyse: n8n-Webhook (Vision-Modell) oder Simulation mit der Demo-Zeichnung.
 // HAFTUNG: Ergebnis ist IMMER ein Entwurf. Die Toleranz-Nachschlagelogik läuft danach deterministisch in der App.
-import { aiMode } from './aiBackend';
+import { aiMode, remoteAi } from './aiBackend';
 import type { DimKind, MassRow } from '../types';
 import { emptyRow, parseNum } from './pruefLogic';
 
@@ -71,29 +71,22 @@ function demo(): Omit<DrawingResult, 'mode'> {
   };
 }
 
-export async function runDrawingAi(file: { name: string; mime: string; base64: string } | null, webhookUrl: string, norms: string[]): Promise<DrawingResult> {
+export async function runDrawingAi(file: { name: string; mime: string; base64: string } | null, norms: string[]): Promise<DrawingResult> {
   const isDemo = !file || file.name === DEMO_NAME;
   const mode = aiMode();
-  if (mode === 'ollama' && !isDemo) return { mode: 'sim', generalTol: '', drawingNo: '', drawingRev: '', rows: [], note: 'Die lokale KI (Ollama) kann keine Zeichnungen lesen. Maße bitte manuell erfassen – oder für das Zeichnungslesen den n8n-Webhook mit einem Bildmodell nutzen.' };
-  if (mode === 'n8n' && webhookUrl.trim() && !isDemo) {
-    const ctl = new AbortController();
-    const to = setTimeout(() => ctl.abort(), 90000);
+  if (mode === 'ollama' && !isDemo) return { mode: 'sim', generalTol: '', drawingNo: '', drawingRev: '', rows: [], note: 'Die lokale KI (Ollama) kann keine Zeichnungen lesen. Maße bitte manuell erfassen – oder für das Zeichnungslesen n8n mit einem Bildmodell nutzen.' };
+  if (mode === 'n8n' && !isDemo) {
     try {
-      const res = await fetch(webhookUrl.trim(), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl.signal,
-        body: JSON.stringify({ app: 'ALL I CAN – QM & QS Suite', version: 1, action: 'drawing_dimensions', language: 'de', file, norms }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const ct = res.headers.get('content-type') || '';
-      const out = fromJson(ct.includes('json') ? await res.json() : await res.text());
+      const data = await remoteAi({ app: 'ALL I CAN – QM & QS Suite', version: 1, action: 'drawing_dimensions', language: 'de', file, norms }, 95000);
+      const out = fromJson(typeof data.text === 'string' && !data.dimensions ? data.text : data);
       if (!out.rows.length) throw new Error('Antwort ohne Maße');
       return { ...out, mode: 'n8n' };
     } catch (e) {
-      return { mode: 'sim', generalTol: '', drawingNo: '', drawingRev: '', rows: [], note: `n8n-Webhook nicht erreichbar oder Antwort unbrauchbar (${(e as Error).message}). Maße bitte manuell erfassen.` };
-    } finally { clearTimeout(to); }
+      return { mode: 'sim', generalTol: '', drawingNo: '', drawingRev: '', rows: [], note: `n8n nicht erreichbar oder Antwort unbrauchbar (${(e as Error).message}). Maße bitte manuell erfassen.` };
+    }
   }
   await new Promise((r) => setTimeout(r, 700));
-  if (!isDemo) return { mode: 'sim', generalTol: '', drawingNo: '', drawingRev: '', rows: [], note: 'Simulationsmodus: Ohne n8n-Webhook kann eine echte Zeichnung nicht gelesen werden. Zum Ausprobieren „Demo-Zeichnung laden“ nutzen oder Webhook in den Einstellungen hinterlegen.' };
+  if (!isDemo) return { mode: 'sim', generalTol: '', drawingNo: '', drawingRev: '', rows: [], note: 'Simulationsmodus: Ohne n8n kann eine echte Zeichnung nicht gelesen werden. Zum Ausprobieren „Demo-Zeichnung laden“ nutzen oder in der Verwaltung n8n wählen.' };
   return { ...demo(), mode: 'sim', note: 'Simulation mit der Demo-Zeichnung (fest hinterlegte Beispielmaße).' };
 }
 

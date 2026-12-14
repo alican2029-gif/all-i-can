@@ -13,7 +13,7 @@
       "parameters": {
         "width": 420,
         "height": 380,
-        "content": "## ALL I CAN – KI-Assistent\n\n1. Bei **Claude fragen** eine Zugangsdaten-Verbindung **Header Auth** anlegen: Name `x-api-key`, Wert = dein Anthropic-API-Schlüssel (nur hier in n8n eintragen).\n2. Workflow **aktivieren**.\n3. Die **Production-URL** des Webhooks kopieren und in ALL I CAN unter Verwaltung → Integrationen eintragen.\n\nAlle Antworten sind Entwürfe – übernommen wird in der App erst nach „Prüfen & übernehmen“.\nModell änderbar in „Anfrage vorbereiten“ (model)."
+        "content": "## ALL I CAN – KI-Assistent\n\n1. **Webhook ALL I CAN**: Zugang „Header Auth“ anlegen – Name `x-allican-secret`, Wert = `N8N_AI_WEBHOOK_SECRET` aus `.env.local`. Ohne richtiges Geheimnis weist n8n den Aufruf ab.\n2. Bei **Claude fragen** eine zweite Verbindung **Header Auth** anlegen: Name `x-api-key`, Wert = Anthropic-API-Schlüssel (nur hier in n8n).\n3. Workflow **aktivieren**, Production-URL als `N8N_AI_WEBHOOK_URL` in `.env.local` eintragen.\n4. Ausführungsdaten werden nicht gespeichert (Workflow-Einstellungen).\n\nAlle Antworten sind Entwürfe – übernommen wird erst nach „Prüfen & übernehmen“.\nModell änderbar in „Anfrage vorbereiten“ (model)."
       }
     },
     {
@@ -30,10 +30,17 @@
         "path": "all-i-can",
         "responseMode": "responseNode",
         "options": {
-          "allowedOrigins": "*"
-        }
+          "allowedOrigins": "http://localhost:3001"
+        },
+        "authentication": "headerAuth"
       },
-      "webhookId": "0b202d8e-efd2-4a5e-9a12-166a927f18e3"
+      "webhookId": "0b202d8e-efd2-4a5e-9a12-166a927f18e3",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "allicanWebhookSecret",
+          "name": "ALL I CAN Webhook-Geheimnis"
+        }
+      }
     },
     {
       "id": "4e0c54d7-6669-4288-8ef4-6c6c421580f8",
@@ -80,16 +87,7 @@
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ ok: true, app: \"ALL I CAN\", mode: \"n8n\" }) }}",
-        "options": {
-          "responseHeaders": {
-            "entries": [
-              {
-                "name": "Access-Control-Allow-Origin",
-                "value": "*"
-              }
-            ]
-          }
-        }
+        "options": {}
       }
     },
     {
@@ -125,14 +123,6 @@
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify({ error: $json.error || (\"Unbekannte Aktion: \" + $json.action) }) }}",
         "options": {
-          "responseHeaders": {
-            "entries": [
-              {
-                "name": "Access-Control-Allow-Origin",
-                "value": "*"
-              }
-            ]
-          },
           "responseCode": 422
         }
       }
@@ -194,16 +184,7 @@
       "parameters": {
         "respondWith": "json",
         "responseBody": "={{ JSON.stringify($json) }}",
-        "options": {
-          "responseHeaders": {
-            "entries": [
-              {
-                "name": "Access-Control-Allow-Origin",
-                "value": "*"
-              }
-            ]
-          }
-        }
+        "options": {}
       }
     }
   ],
@@ -290,7 +271,12 @@
     }
   },
   "settings": {
-    "executionOrder": "v1"
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false
   },
-  "pinData": {}
+  "pinData": {},
+  "id": "allicanKiWorkflow"
 }

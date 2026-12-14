@@ -1,0 +1,57 @@
+// Reine Regeln für die Server-Route /api/ai (AP D3a): welche Aktionen erlaubt sind, wer sie auslösen darf,
+// wie groß eine Anfrage sein darf und was an n8n weitergegeben wird.
+
+/** Aktionen, die auch „Begrenzt bearbeiten“ und angemeldete Werker am Tablet nutzen (Fehler erfassen, LPA) */
+const REPORT_ACTIONS = ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions'] as const;
+const EDIT_ACTIONS = [
+  'why_causes', 'ishikawa_7m', 'd3_containment', 'd5_actions', 'd6_check', 'd7_prevention', 'fmea_risks', 'fmea_detection',
+  'checklist_items', 'map_build', 'lists_build', 'guide_build', 'review_summary', 'proc_build', 'proc_text', 'pareto_top5', 'drawing_dimensions',
+] as const;
+/** Verbindungstest in der Verwaltung */
+const ADMIN_ACTIONS = ['ping'] as const;
+
+export type AiRight = 'can_report' | 'can_edit' | 'can_admin';
+
+export const AI_ACTIONS: readonly string[] = [...REPORT_ACTIONS, ...EDIT_ACTIONS, ...ADMIN_ACTIONS];
+
+/** Datenbank-Funktion, die für diese Aktion „wahr“ liefern muss; null = unbekannte Aktion */
+export function aiRight(action: string): AiRight | null {
+  if ((REPORT_ACTIONS as readonly string[]).includes(action)) return 'can_report';
+  if ((EDIT_ACTIONS as readonly string[]).includes(action)) return 'can_edit';
+  if ((ADMIN_ACTIONS as readonly string[]).includes(action)) return 'can_admin';
+  return null;
+}
+
+/** Größte Anfrage in Bytes. Zeichnungen kommen als Base64-Datei mit. */
+export const aiMaxBytes = (action: string) => (action === 'drawing_dimensions' ? 15_000_000 : 100_000);
+/** Wartezeit auf n8n. Zeichnungen: das Bildmodell liest die ganze Datei, deshalb länger. */
+export const aiTimeoutMs = (action: string) => (action === 'drawing_dimensions' ? 90_000 : 45_000);
+
+/** Nur diese Felder gehen an n8n – alles andere aus dem Browser (auch Firmen-ID oder Adressen) wird verworfen */
+const FIELDS = ['app', 'version', 'language', 'context', 'file', 'norms', 'group', 'article', 'description', 'catalog', 'year', 'items'];
+export function aiForwardBody(action: string, body: Record<string, unknown>): Record<string, unknown> {
+  if (action === 'ping') return { app: 'ALL I CAN', ping: true };
+  const out: Record<string, unknown> = { action };
+  for (const k of FIELDS) if (body[k] !== undefined && (k !== 'file' || action === 'drawing_dimensions')) out[k] = body[k];
+  return out;
+}
+
+export interface AiConfig { url: string; secret: string }
+export const AI_SECRET_MIN = 24;
+/** Ziel und Geheimnis kommen nur aus der Server-Umgebung; unvollständig = nicht eingerichtet */
+export function aiConfig(env: Record<string, string | undefined>): AiConfig | null {
+  const url = (env.N8N_AI_WEBHOOK_URL ?? '').trim(), secret = (env.N8N_AI_WEBHOOK_SECRET ?? '').trim();
+  return /^https?:\/\/\S+$/.test(url) && secret.length >= AI_SECRET_MIN ? { url, secret } : null;
+}
+export const AI_SECRET_HEADER = 'x-allican-secret';
+
+/** Meldungen an den Browser – bewusst ohne Adressen, Schlüssel oder Antworttexte des Ziels */
+export const AI_ERROR = {
+  off: 'n8n ist auf dem Server nicht eingerichtet.',
+  action: 'Unbekannte KI-Aktion.',
+  right: 'Für diese KI-Funktion fehlt das Recht.',
+  size: 'Die Anfrage ist zu groß.',
+  invalid: 'Ungültige Anfrage.',
+  down: 'KI-Dienst nicht erreichbar.',
+  timeout: 'KI-Dienst: Zeitüberschreitung.',
+} as const;
