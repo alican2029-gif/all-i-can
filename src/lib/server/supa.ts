@@ -20,7 +20,10 @@ export const userClient = (accessToken: string): SupabaseClient =>
 /** Client ohne Anmeldung (z. B. Passwort prüfen) */
 export const anonClient = (): SupabaseClient => createClient(url(), publicKey(), opts);
 
-export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
+export class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
+}
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export function fail(e: unknown) {
   if (e instanceof HttpError) { console.error(`[api] ${e.status}`, e.message); return json({ error: e.message }, e.status); }

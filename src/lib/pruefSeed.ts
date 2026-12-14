@@ -76,7 +76,7 @@ export function withPruef(s: AppState): AppState {
     ...s,
     departments, storageLocations,
     dept: s.dept ?? (s.role === 'melder' ? 'WE' : 'QS'),
-    settings: { ...s.settings, processWebhookUrl: s.settings?.processWebhookUrl ?? '' },
+    settings: { ...s.settings },
     routingRules: Array.isArray(s.routingRules) && s.routingRules.length ? s.routingRules : SEED_RULES.map((r) => ({ ...r })),
     norms,
     orders: first ? [...seedOrders(), ...seedSkipHistory()] : s.orders.some((o) => o.id === 'pa6') && !s.orders.some((o) => o.id === 'pah1') ? [...s.orders, ...seedSkipHistory()] : s.orders,

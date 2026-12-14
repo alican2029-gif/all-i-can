@@ -12,6 +12,7 @@ import { alignText, applyFallback, markupText, emptyRow, evalRow, fmtNum, fmtTol
 import { addDays, clip, sha256, todayISO, uid, uuid } from './util';
 import { deptLabel, erpName, locFor, locLabel } from './masterData';
 import { toast } from './toast';
+import type { ProcessEvent } from './processEventLogic';
 import { markupProblem } from './markup';
 import { activeLabelFor, restTypeLabel } from './picklists';
 
@@ -25,15 +26,16 @@ export const PERSON: Record<Dept, string> = { EK: 'K. Vorlage (Einkauf)', WE: 'M
 export const me = () => { const n = currentName(); if (n) return n; const s = getState(); return s.role === 'leitung' ? 'QM-Leitung' : PERSON[s.dept ?? 'QS'] ?? deptLabel(s.dept ?? 'QS'); };
 const tag = () => `[${deptLabel(getState().dept ?? 'QS')}] `;
 
-/** Prozess-Ereignis an n8n (z. B. → ERP-Umbuchung, Teams-Nachricht). Fehler blockieren nie den Ablauf. */
-function emit(event: string, o: PruefAuftrag) {
-  const url = getState().settings.processWebhookUrl?.trim();
-  if (!url) return;
-  fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'ALL I CAN', event, ts: new Date().toISOString(), by: me(), auftrag: o }) })
-    .catch(() => toast('Prozess-Webhook nicht erreichbar – Ereignis nur lokal protokolliert.', 'warn'));
+/** Prozess-Ereignis an andere Systeme – über den App-Server (Adresse und Geheimnis kennt der Browser nicht).
+ *  Ohne Anmeldung mit Datenbank oder ohne Einrichtung auf dem Server passiert nichts. Fehler blockieren nie den Ablauf. */
+function emit(event: ProcessEvent, o: PruefAuftrag) {
+  void import('./db/cloudAuth').then(async ({ api, cloudState }) => {
+    const orgId = cloudState().orgId;
+    if (orgId) await api('/api/process-event', { orgId, event, auftrag: o });
+  }).catch(() => toast('Prozess-Ereignis nicht zugestellt – nur im Audit-Trail festgehalten.', 'warn'));
 }
 
-function moveOrder(id: string, patch: Partial<PruefAuftrag>, text: string, event: string) {
+function moveOrder(id: string, patch: Partial<PruefAuftrag>, text: string, event: ProcessEvent) {
   const o = getState().orders.find((x) => x.id === id);
   if (!o) return;
   const next = { ...o, ...patch, stageAt: new Date().toISOString() };
@@ -47,10 +49,6 @@ export const actP = {
   setDept(d: Dept) {
     commit((s) => ({ ...s, dept: d }));
   },
-  setProcessWebhook(url: string) {
-    commit((s) => ({ ...s, settings: { ...s.settings, processWebhookUrl: url } }), { entityType: 'system', entityId: 'settings', ref: 'Einstellungen', text: url ? 'Prozess-Webhook (n8n) hinterlegt' : 'Prozess-Webhook entfernt' });
-  },
-
   // ---------- Modul 6: Prüfaufträge ----------
   addOrders(list: NewOrder[]): PruefAuftrag[] {
     const s0 = getState();

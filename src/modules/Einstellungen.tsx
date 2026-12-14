@@ -3,7 +3,6 @@ import { act, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { toast } from '../lib/toast';
 import { Btn, Card, Collapsible, Notice, TextField } from '../components/ui';
-import { actP } from '../lib/pruefStore';
 import { DRAWING_CONTRACT } from '../lib/drawingAi';
 import { AI_LABEL, OLLAMA_DEFAULT_MODEL, OLLAMA_DEFAULT_URL, aiMode, pingN8n, pingOllama, type AiMode } from '../lib/aiBackend';
 import { cx } from '../lib/util';
@@ -67,8 +66,6 @@ const STEPS: [string, string, string] = [
 /** Integrationen (n8n) – eingebettet in die Verwaltung */
 export function IntegrationCards() {
   const perm = usePerm();
-  const purl = useStore((s) => s.settings.processWebhookUrl ?? '');
-  const [pval, setPval] = useState(purl);
   const [test, setTest] = useState<{ ok: boolean; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -85,14 +82,13 @@ export function IntegrationCards() {
 
       <Card title="Prozess-Ereignisse an andere Systeme (n8n → ERP, Teams, Mail)">
         <div className="space-y-3">
-          <p className="text-sm text-slate-600">Bei jedem Schritt eines Prüfauftrags schickt die App ein Ereignis an diesen n8n-Webhook. Dort kann n8n z. B. die Umbuchung im ERP auslösen, den Prüfhaken entfernen oder die Logistik in Teams benachrichtigen – statt Checker-Mail.</p>
-          <TextField label="n8n-Webhook für Prozess-Ereignisse" value={pval} onChange={setPval} disabled={!perm.editSettings} placeholder="https://n8n.example.com/webhook/all-i-can-events" hint="Leer = Ereignisse werden nur im Audit-Trail festgehalten." />
-          <Btn disabled={!perm.editSettings} onClick={() => { actP.setProcessWebhook(pval.trim()); toast('Gespeichert'); }}>Speichern</Btn>
+          <p className="text-sm text-slate-600">Bei jedem Schritt eines Prüfauftrags schickt die App ein Ereignis über den App-Server an n8n – z. B. für die Umbuchung im ERP oder eine Nachricht an die Logistik statt Checker-Mail.</p>
+          <p className="text-sm text-slate-600">Adresse und Geheimnis trägt der Betreiber auf dem App-Server ein (<code>.env.local</code>: <code>PROCESS_WEBHOOK_URL</code>, <code>PROCESS_WEBHOOK_SECRET</code>). Ohne beide Werte werden die Ereignisse nur im Audit-Trail festgehalten.</p>
           <Collapsible title="Ereignisse & Nutzlast">
             <ul className="mb-2 list-disc pl-5 text-xs">
-              {['pruefauftrag.angelegt', 'pruefauftrag.eingegangen (gebucht auf Prüfplatz)', 'pruefauftrag.angefordert (QS bestellt)', 'pruefauftrag.an_pruefstelle', 'pruefauftrag.in_pruefung', 'pruefauftrag.abgeschlossen (Ergebnis + Ziel-Lagerplatz)', 'pruefauftrag.umgebucht (Prüfhaken entfernen / bleibt)'].map((e) => <li key={e} className="font-mono">{e}</li>)}
+              {['pruefauftrag.angelegt', 'pruefauftrag.eingegangen (gebucht auf Prüfplatz)', 'pruefauftrag.angefordert (QS bestellt)', 'pruefauftrag.an_pruefstelle', 'pruefauftrag.in_pruefung', 'pruefauftrag.abgeschlossen (Ergebnis + Ziel-Lagerplatz)', 'pruefauftrag.skiplot (ohne Prüfung freigegeben)', 'pruefauftrag.umgebucht (Prüfhaken entfernen / bleibt)'].map((e) => <li key={e} className="font-mono">{e}</li>)}
             </ul>
-            <pre className="whitespace-pre-wrap text-[11px]">{'{ "app": "ALL I CAN", "event": "pruefauftrag.abgeschlossen", "ts": "…", "by": "A. Beispiel (QS)",\n  "auftrag": { "nr": "PA-2026-004", "cat": "G", "orderNo": "…", "articleNo": "…", "bookedPlace": "HRL-PRUEF-SP", "result": "io", "finalPlace": "HRL-FREI (Hochregallager)", … } }'}</pre>
+            <pre className="whitespace-pre-wrap text-[11px]">{'{ "app": "ALL I CAN", "event": "pruefauftrag.abgeschlossen", "ts": "…", "orgId": "…", "by": "A. Beispiel (QS)",\n  "auftrag": { "nr": "PA-2026-004", "cat": "G", "orderNo": "…", "articleNo": "…", "bookedPlace": "HRL-PRUEF-SP", "result": "io", "finalPlace": "HRL-FREI (Hochregallager)", … } }'}</pre>
           </Collapsible>
           <Collapsible title="Schnittstelle KI-Zeichnungsanalyse (n8n für die KI, oben)"><pre className="whitespace-pre-wrap text-[11px]">{DRAWING_CONTRACT}</pre></Collapsible>
         </div>

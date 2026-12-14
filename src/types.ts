@@ -359,8 +359,6 @@ export interface AuditEntry {
 }
 
 export interface Settings {
-  /** n8n-Webhook für Prozess-Ereignisse (Prüfauftrag-Status → ERP / Teams / Mail) */
-  processWebhookUrl?: string;
   /** Welche KI die Vorschläge liefert: eingebaute Simulation, lokale KI (Ollama auf diesem Rechner) oder n8n */
   aiProvider?: 'sim' | 'n8n' | 'ollama';
   ollamaUrl?: string;

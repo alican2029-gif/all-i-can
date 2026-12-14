@@ -1,6 +1,6 @@
 // KI-Bewertung der Managementbewertung (ISO 9001 9.3) über Claude – NUR serverseitig.
 //
-//   POST /api/generate-review   { kennzahlen: {...} }   →   { text, model }
+//   POST /api/generate-review   { orgId, kennzahlen: {...} }   →   { text, model }   (angemeldet, Mitglied, „Bearbeiten“ oder höher)
 //
 // Ablauf: Das Frontend sammelt die Kennzahlen (src/lib/reviewLogic.ts → aiPayload: nur Zahlen, Fehlerarten, Lieferanten – keine Personen)
 // und schickt sie hierher. Die Route prüft und begrenzt die Daten, baut den Auftrag (src/lib/reviewPrompt.ts – dieselbe Datei wie im Browser)
@@ -15,43 +15,45 @@
 //   const client = new Anthropic();   // liest ANTHROPIC_API_KEY
 //   const msg = await client.messages.create({ model, max_tokens: 1200, system: REVIEW_SYSTEM, messages: [{ role: 'user', content: prompt }] });
 //
-// Schutz (die App hat im Prototyp keine Server-Anmeldung): nur gleicher Ursprung, Größenlimit, einfache Drosselung je IP.
-// Beim Umstieg auf Supabase Auth hier zusätzlich das Zugriffstoken prüfen (Rolle mindestens „Bearbeiten“).
+// Schutz wie bei /api/ai: Anmeldung (401), Mitgliedschaft und Recht über die Datenbank (403), Drosselung je Person, Größenlimit.
+import { AI_ERROR, aiRight } from '../../../src/lib/aiProxyLogic';
 import { MAX_PAYLOAD, REVIEW_SYSTEM, cleanSummary, reviewUserPrompt, sanitizePayload } from '../../../src/lib/reviewPrompt';
+import { HttpError, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 const env = (k: string) => (process.env[k] ?? '').trim();
-const hits = new Map<string, number[]>();
-const LIMIT = 10, WINDOW = 10 * 60_000;
 
-function throttled(ip: string): boolean {
-  const now = Date.now();
-  const list = (hits.get(ip) ?? []).filter((t) => now - t < WINDOW);
-  list.push(now);
-  hits.set(ip, list);
-  return list.length > LIMIT;
-}
-function sameOrigin(req: Request): boolean {
-  const origin = req.headers.get('origin');
-  if (!origin) return true; // Aufruf ohne Browser (z. B. curl im Haus) – wird durch Drosselung begrenzt
-  try { return new URL(origin).host === (req.headers.get('x-forwarded-host') ?? req.headers.get('host')); } catch { return false; }
+/** Wirft 401/403/413/400/501, bevor irgendetwas Geld kostet */
+async function gate(req: Request): Promise<{ key: string; kennzahlen: object }> {
+  const c = await caller(req);
+  throttle(`review:${c.user.id}`, 5);
+  if (Number(req.headers.get('content-length') ?? 0) > MAX_PAYLOAD * 2) throw new HttpError(413, 'Kennzahlen zu groß');
+  const raw = await req.text();
+  if (raw.length > MAX_PAYLOAD) throw new HttpError(413, 'Kennzahlen zu groß');
+  let body: { orgId?: unknown; kennzahlen?: unknown } | null;
+  try { body = JSON.parse(raw); } catch { throw new HttpError(400, AI_ERROR.invalid); }
+  const orgId = str(body?.orgId, 40);
+  if (!orgId) throw new HttpError(400, AI_ERROR.invalid);
+  const { data: allowed, error } = await userClient(c.token).rpc(aiRight('review_summary')!, { p_org: orgId });
+  if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
+  const key = env('ANTHROPIC_API_KEY');
+  if (!key) throw new HttpError(501, 'Server-KI nicht eingerichtet (ANTHROPIC_API_KEY fehlt) – die App verwendet die eingebauten Regeln.');
+  const kennzahlen = body?.kennzahlen;
+  if (!kennzahlen || typeof kennzahlen !== 'object') throw new HttpError(400, 'Feld „kennzahlen“ fehlt');
+  return { key, kennzahlen };
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (!sameOrigin(req)) return Response.json({ error: 'Nur aus der App erlaubt' }, { status: 403 });
-  const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'lokal';
-  if (throttled(ip)) return Response.json({ error: 'Zu viele Anfragen – bitte in einigen Minuten erneut versuchen' }, { status: 429 });
-  const key = env('ANTHROPIC_API_KEY');
-  if (!key) return Response.json({ error: 'Server-KI nicht eingerichtet (ANTHROPIC_API_KEY fehlt) – die App verwendet die eingebauten Regeln.' }, { status: 501 });
-  const raw = await req.text();
-  if (raw.length > MAX_PAYLOAD) return Response.json({ error: 'Kennzahlen zu groß' }, { status: 413 });
-  let body: { kennzahlen?: unknown };
-  try { body = JSON.parse(raw); } catch { return Response.json({ error: 'Kein gültiges JSON' }, { status: 400 }); }
-  if (!body.kennzahlen || typeof body.kennzahlen !== 'object') return Response.json({ error: 'Feld „kennzahlen“ fehlt' }, { status: 400 });
-  const payload = sanitizePayload(body.kennzahlen);
+  let key: string, kennzahlen: object;
+  try { ({ key, kennzahlen } = await gate(req)); } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    console.error('[review]', e instanceof Error ? e.name : 'Fehler');
+    return json({ error: 'Serverfehler' }, 500);
+  }
+  const payload = sanitizePayload(kennzahlen);
   const model = env('REVIEW_MODEL') || 'claude-sonnet-5-5';
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {

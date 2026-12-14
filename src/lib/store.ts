@@ -42,8 +42,8 @@ function load(): AppState {
       const s = JSON.parse(raw) as AppState;
       if (s && s.v === 1 && Array.isArray(s.defects)) {
         const m = migrate(s);
-        // die frühere KI-Adresse sofort auch aus dem Browser-Speicher entfernen
-        if (raw.includes('"webhookUrl"')) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* voll oder gesperrt */ } }
+        // frühere Webhook-Adressen sofort auch aus dem Browser-Speicher entfernen
+        if (raw.includes('"webhookUrl"') || raw.includes('"processWebhookUrl"')) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* voll oder gesperrt */ } }
         return m;
       }
     }

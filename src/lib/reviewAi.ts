@@ -1,6 +1,6 @@
 // KI-Bewertung der Managementbewertung. Reihenfolge:
 //   1. In der Verwaltung eingestellte KI (Ollama im Haus oder n8n-Webhook) – Aktion „review_summary“
-//   2. sonst die Server-Route /api/generate-review (Claude über ANTHROPIC_API_KEY auf dem Server – nie im Browser)
+//   2. sonst die Server-Route /api/generate-review (Claude über ANTHROPIC_API_KEY auf dem Server – nie im Browser; nur angemeldet)
 //   3. sonst / bei Fehlern die eingebauten Regeln (ruleSummary) – rechnet nichts hinzu
 // An die KI gehen nur Kennzahlen (aiPayload), keine Personennamen. Jede Antwort wird auf Zahlen geprüft, die nicht in den Kennzahlen stehen.
 import { AI_SHORT, aiMode, remoteAi } from './aiBackend';
@@ -28,7 +28,10 @@ export async function aiReviewSummary(d: ReviewData): Promise<ReviewAiResult> {
     }
   }
   try {
-    const r = await fetch('/api/generate-review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kennzahlen: payload }), signal: AbortSignal.timeout(60000) });
+    const { accessToken, cloudState } = await import('./db/cloudAuth');
+    const orgId = cloudState().orgId;
+    if (!orgId) return rules();   // ohne Anmeldung mit Datenbank gibt es keine Server-KI
+    const r = await fetch('/api/generate-review', { method: 'POST', headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ orgId, kennzahlen: payload }), signal: AbortSignal.timeout(60000) });
     if (r.status === 404 || r.status === 501) return rules();   // Route fehlt (reiner Prototyp) oder kein Schlüssel auf dem Server
     const j = (await r.json().catch(() => ({}))) as { text?: string; model?: string; error?: string };
     if (!r.ok) return rules(`Server-KI: ${j.error ?? r.status}. Es gilt die regelbasierte Bewertung.`);

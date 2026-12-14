@@ -1,0 +1,97 @@
+// Echte Server-Routen gegen eine nachgestellte Supabase- und n8n-Gegenstelle auf 127.0.0.1:
+// ohne Anmeldung 401, ohne Recht bzw. fremde Firma 403, Adresse und Geheimnis nur aus der Umgebung.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { PROCESS_EVENTS } from './processEventLogic.ts';
+
+// Die Routen importieren ohne Dateiendung (Next) – für Node „.ts“ ergänzen
+registerHooks({
+  resolve(spec, context, next) {
+    if (spec.startsWith('.') && !/\.\w+$/.test(spec)) { try { return next(`${spec}.ts`, context); } catch { /* normal weiter */ } }
+    return next(spec, context);
+  },
+});
+
+const SECRET = 's'.repeat(32), ORG = 'org-eigen', FOREIGN = 'org-fremd';
+const hooked: { headers: IncomingMessage['headers']; body: string }[] = [];
+let server: Server, base = '';
+type Route = { POST: (r: Request) => Promise<Response> };
+let review: Route, events: Route, ai: Route;
+
+before(async () => {
+  server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (d) => { body += d; });
+    req.on('end', () => {
+      const send = (status: number, data: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
+      if (req.url === '/hook') { hooked.push({ headers: req.headers, body }); return send(200, { ok: true }); }
+      const token = String(req.headers.authorization ?? '').replace('Bearer ', '');
+      if (token !== 'gut' && token !== 'leser') return send(401, { message: 'invalid' });
+      if (req.url === '/auth/v1/user') return send(200, { id: `user-${token}`, aud: 'authenticated' });
+      if (req.url === '/rest/v1/rpc/actor_name') return send(200, 'M. Muster (QS)');
+      return send(200, token === 'gut' && JSON.parse(body || '{}').p_org === ORG);
+    });
+  });
+  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  Object.assign(process.env, { SUPABASE_URL: base, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'test-public', SUPABASE_SERVICE_ROLE_KEY: 'test-service' });
+  for (const k of ['ANTHROPIC_API_KEY', 'SUPABASE_SECRET_KEY', 'PROCESS_WEBHOOK_URL', 'PROCESS_WEBHOOK_SECRET', 'N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
+  review = await import('../../app/api/generate-review/route.ts');
+  events = await import('../../app/api/process-event/route.ts');
+  ai = await import('../../app/api/ai/route.ts');
+});
+after(() => { server.closeAllConnections(); server.close(); });
+
+const call = (route: Route, body: unknown, token?: string) => route.POST(new Request('http://app.test/api/x', {
+  method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body),
+}));
+const eventBody = (orgId: string) => ({ orgId, event: 'pruefauftrag.angelegt', auftrag: { nr: 'PA-1', geheim: 'x' }, url: 'http://boese', by: 'Gefälscht' });
+
+test('401 ohne oder mit ungültiger Anmeldung', async () => {
+  for (const route of [review, events, ai]) {
+    for (const token of [undefined, 'abgelaufen']) assert.equal((await call(route, eventBody(ORG), token)).status, 401);
+  }
+  assert.equal(hooked.length, 0);
+});
+
+test('403 ohne Recht oder für eine fremde Firma', async () => {
+  for (const [token, org] of [['leser', ORG], ['gut', FOREIGN]]) {
+    assert.equal((await call(review, { orgId: org, kennzahlen: {} }, token)).status, 403);
+    assert.equal((await call(events, eventBody(org), token)).status, 403);
+    assert.equal((await call(ai, { orgId: org, action: 'proc_text' }, token)).status, 403);
+  }
+  assert.equal(hooked.length, 0);
+});
+
+test('Server-KI: berechtigt, aber ohne Schlüssel = 501; ohne Firma = 400', async () => {
+  assert.equal((await call(review, { orgId: ORG, kennzahlen: {} }, 'gut')).status, 501);
+  assert.equal((await call(review, { kennzahlen: {} }, 'gut')).status, 400);
+});
+
+test('Prozess-Ereignis: ohne Einrichtung nichts, mit Einrichtung Geheimnis und Name vom Server', async () => {
+  assert.deepEqual(await (await call(events, eventBody(ORG), 'gut')).json(), { sent: false });
+  process.env.PROCESS_WEBHOOK_URL = `${base}/hook`;
+  process.env.PROCESS_WEBHOOK_SECRET = 'kurz';
+  assert.deepEqual(await (await call(events, eventBody(ORG), 'gut')).json(), { sent: false });
+  process.env.PROCESS_WEBHOOK_SECRET = SECRET;
+  assert.deepEqual(await (await call(events, eventBody(ORG), 'gut')).json(), { sent: true });
+  assert.equal(hooked.length, 1);
+  assert.equal(hooked[0].headers['x-allican-secret'], SECRET);
+  const sent = JSON.parse(hooked[0].body);
+  assert.equal(sent.by, 'M. Muster (QS)');
+  assert.equal(sent.orgId, ORG);
+  assert.deepEqual(sent.auftrag, { nr: 'PA-1' });
+  assert.equal(sent.url, undefined);
+  assert.equal((await call(events, { ...eventBody(ORG), event: 'irgendwas' }, 'gut')).status, 400);
+});
+
+test('jedes Ereignis der App ist dem Server bekannt, keine Webhook-Adresse mehr im Browser', () => {
+  const store = readFileSync(new URL('./pruefStore.ts', import.meta.url), 'utf8');
+  const used = [...new Set(store.match(/'pruefauftrag\.\w+'/g)!.map((x) => x.slice(1, -1)))].sort();
+  assert.deepEqual(used, [...PROCESS_EVENTS].sort());
+  assert.ok(!/processWebhookUrl|fetch\(/.test(store));
+});
