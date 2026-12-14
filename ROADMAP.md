@@ -158,7 +158,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * **bereit:** Alle Live-Tabellen sind mit `live_watch` angeschlossen und in der F5-Zählung enthalten.
 * **fehlt (Bedienung):** Läuft die Zeit bei offener Seite ab, zeigt die Karte „abgelaufen“ und „+30 min“ geht noch; nach dem nächsten Laden ist die Sitzung ohne Hinweis beendet („von System (abgelaufen)“) und nicht mehr verlängerbar. Gäste sehen davor „abgelaufen“, danach „beendet“. Mögliche Abhilfe: Hinweis in der Oberfläche, vor Ablauf verlängern.
 * **4c-2 bereit:** `live_card_group(…, 'ki')`, `group_source`, `groupCards` und Audit-Text „KI-Vorschlag“. **fehlt:** Aufgabe in `ai.ts`/`aiBackend.ts`, Zweig im n8n-KI-Workflow, KI-Vorschläge in „Prüfen & übernehmen“. An die KI gingen nur Kartentexte ohne Teilnehmer-Kennung; Datenschutz Ziffer 9 (und 5a) vorher ergänzen.
-* **4d-1 bereit:** `live_quiz_create` nimmt Fragen als jsonb (1–20, 2–4 Antworten, eine richtig); `live_quiz_template` füllt den Editor als Entwurf. **fehlt:** KI-Aufgabe, n8n-Zweig, Auswahl eines Dokuments (SOP-Text bzw. Bildanleitung, Muster: `guideAi.ts`) und ein ausdrückliches „Prüfen & Übernehmen“.
+* **4d-1: erledigt (D4)** für Bildanleitungen (Aktion `quiz_build`, „Prüfen & übernehmen“). **fehlt:** Quizfragen aus SOP-/Arbeitsanweisungs-Text.
 * **erledigt (D3):** `n8n/ALL-I-CAN_KI-Workflow_n8n.json` kennt `guide_build`, `lists_build`, `checklist_items` und `lpa_actions`.
 
 ### KI-Zugang (Stand D4b, 14.12.2026)
@@ -185,7 +185,18 @@ docker run -d --name n8n --restart always -p 127.0.0.1:5678:5678 -e N8N_SECURE_C
 * n8n speichert beim ALL-I-CAN-Workflow keine Ausführungsdaten (Workflow-Einstellung, nicht Container-Variable); für andere Workflows gilt das nicht. Die Einstellung gilt nur, solange der Workflow so importiert und aktiv ist.
 * Datenschutz Ziffer 9: Platzhalter für n8n-Betreiber, Anthropic, Rechtsgrundlage, Fristen und Löschfrist sind noch offen.
 
-**Erledigt und auf GitHub:** D1 (bd0a11c), D2 (ed00e91), D3a (d5f83ca), D3 (8181d45).
+**Erledigt und auf GitHub:** D1 (bd0a11c), D2 (ed00e91), D3a (d5f83ca), D3 (8181d45), D3b (93751dc), D4 (5048396), D4b (bc01e7e).
+
+### Erkenntnisse D3b, D4, D4b (14.12.2026)
+* **Rechte bei `/api/ollama` weichen bewusst von n8n ab (Vorgabe Inhaber):** pauschal mindestens „Bearbeiten“. `/api/ai` (n8n) unterscheidet je Aktion (`can_report` für Fehlertext, Sperre, Fehlerbild, LPA). Folge: Werker am Tablet und „Begrenzt bearbeiten“ bekommen bei Einstellung Ollama dort die eingebauten Regeln. Angleichen: nicht entschieden.
+* **Ollama ohne Datenbank-Anmeldung** (reiner Prototyp) geht nur über die direkte Adresse `http://localhost:11434`.
+* **n8n:** `quiz_build` fehlt im laufenden Workflow, bis die Datei neu importiert ist (Schritte unter „KI-Zugang“); mit n8n ungeprüft.
+* **`ANTHROPIC_API_KEY` fehlt in `.env.local`:** `/api/generate-review` antwortet Berechtigten mit 501, die App nimmt die eingebauten Regeln; eine Claude-Antwort ist ungeprüft. Davon getrennt fehlt im lokalen n8n der Zugang `x-api-key`.
+* **Prozess-Webhook:** nur gegen einen lokalen Testempfänger geprüft; `PROCESS_WEBHOOK_URL`/`_SECRET` sind nicht gesetzt, es wird derzeit nichts zugestellt.
+* **Quiz-Entwurf:** `audit_ai` protokolliert erst bei „Prüfen & übernehmen“ und nur KI-Entwürfe (ohne Fragentexte), nicht schon das Erzeugen. Falsche Antworten sind teils zu leicht zu erkennen, der Regel-Entwurf ist einfach: vor dem Start lesen.
+* **Lokales Modell (`qwen2.5:7b`):** erster Lauf nach dem Modellstart bis ca. 2,5 Minuten (Zeitlimit 180 s), danach 15–60 s.
+* **Ungeklärt:** Nach einem Neuladen im Entwicklungsserver blieb die App einmal lange bei „Verbindung wird hergestellt“; ein zweites Laden half.
+* **Testsitzung LIVE-2026-015:** siehe „Testdaten“.
 
 ### Offene Punkte aus Phase C
 * Puls-Verlauf in der Managementbewertung: erledigt. Grenzen: Die Karte zeigt nur Runden im Zeitraum der Bewertung (Zeitraum ändern, um mehr zu sehen); Vergleiche gelten je Bereich, „ganze Firma“ und einzelne Bereiche werden nie zusammengerechnet; Mittelwerte stehen ohne überflüssige Nullen (4 statt 4,00), damit die Zahlenprüfung der KI-Texte passt; bei Freigabe wird der Stand der Runden im Zeitraum eingefroren.
@@ -193,6 +204,7 @@ docker run -d --name n8n --restart always -p 127.0.0.1:5678:5678 -e N8N_SECURE_C
 * **Supabase** hat neue Nutzungsbedingungen und DPA angekündigt (für Bestandskunden ab 01.01.2027): nicht bestätigt, vom Inhaber zu prüfen.
 
 ### Noch nicht geprüft
+* D3b/D4/D4b: Tablet (127.0.0.1:3001) und niedrigere Rechte-Stufen im Browser; D3-Aktionen mit dem lokalen Modell; `quiz_build` über n8n; Claude-Antwort bei `/api/generate-review`.
 * Puls-Verlauf (Managementbewertung): Auffälligkeits-Hinweis (Mittelwert < 3,00 / Rückgang ≥ 0,5) und „Als Beschluss vormerken“ im Browser (Testdaten ohne Auffälligkeit; Logik per Test), Freigabe mit eingefrorenem Puls-Stand, Darstellung bei Leser-Stufe und am Tablet.
 * Echtes Handy (4b–4e-2); Beamer-Ansicht als eigener Tab auf zweitem Bildschirm; niedrigere Rechte-Stufen und Tablet bei Board/Quiz/Q&A/Puls-Check im Browser (SQL-Tests decken sie ab).
 
