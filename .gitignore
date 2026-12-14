@@ -13,3 +13,6 @@ public/vendor
 .vendor-defekt
 .sb-test.tgz
 public/_sql/
+
+# Zwischenstand des TypeScript-Compilers
+tsconfig.tsbuildinfo
