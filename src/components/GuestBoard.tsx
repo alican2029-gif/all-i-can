@@ -54,6 +54,7 @@ export function GuestBoard({ board, send }: Props) {
               </div>
             </fieldset>
             <label className="block"><span className="mb-1 block text-sm font-semibold text-slate-700">Deine Karte</span>
+              <span className="mb-1 block text-sm text-amber-900" data-testid="guest-no-personal">Bitte keine Namen oder persönlichen Angaben eintippen.</span>
               <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={CARD_MAX} rows={3} className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-lg" data-testid="guest-text" />
               <span className="block text-right text-xs text-slate-600">{text.length} / {CARD_MAX}</span></label>
             <button type="submit" disabled={busy || !cleanText(text)} className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand-700 text-lg font-semibold text-white disabled:bg-slate-300 disabled:text-slate-700" data-testid="guest-send"><LuSend aria-hidden /> Karte senden</button>

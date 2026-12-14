@@ -115,9 +115,10 @@ export function MitmachenPage({ code }: { code?: string }) {
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
             <button type="submit" disabled={busy} className={`${big} bg-brand-700 text-white disabled:bg-slate-300`} data-testid="join-submit">{busy ? 'Einen Moment …' : 'Beitreten'}</button>
             {resume && <button type="button" onClick={() => { setError(''); setState(null); setGuest(resume); }} className={`${big} border border-slate-300 bg-white text-slate-800`} data-testid="join-resume">Zurück zu meiner Sitzung</button>}
+            <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900" data-testid="join-no-personal">Bitte keine Namen oder persönlichen Angaben (z. B. zur Gesundheit) eintippen.</p>
             <div className="space-y-1 text-xs text-slate-600" data-testid="join-privacy">
               <p>Kein Konto nötig. Beim Beitritt gespeichert: dein Spitzname und der Zeitpunkt, danach deine Beiträge (Karten, Punkte, Antworten, Fragen, Stimmen). Keine IP- oder Gerätedaten, keine Cookies. Auf diesem Handy bleibt ein Anmelde-Token, bis du die Sitzung verlässt.</p>
-              <p>Board, Quiz und Q&amp;A sind für die anderen anonym, in der Datenbank aber pseudonym (mit Spitzname). Der Puls-Check speichert nur deine Teilnahme und zählt Antworten ohne Zuordnung. Bitte keine Namen anderer Personen schreiben. <a href="#/datenschutz" target="_blank" rel="noreferrer noopener" className="underline">Datenschutzerklärung (Punkt 5a)</a></p>
+              <p>Board, Quiz und Q&amp;A sind für die anderen anonym, in der Datenbank aber pseudonym (mit Spitzname). Der Puls-Check speichert nur deine Teilnahme und zählt Antworten ohne Zuordnung. <a href="#/datenschutz" target="_blank" rel="noreferrer noopener" className="underline">Datenschutzerklärung (Punkt 5a)</a></p>
             </div>
           </form>
         ) : state?.state === 'offen' ? (
