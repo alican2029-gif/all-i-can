@@ -188,7 +188,7 @@ docker run -d --name n8n --restart always -p 127.0.0.1:5678:5678 -e N8N_SECURE_C
 **Erledigt und auf GitHub:** D1 (bd0a11c), D2 (ed00e91), D3a (d5f83ca), D3 (8181d45), D3b (93751dc), D4 (5048396), D4b (bc01e7e).
 
 ### Erkenntnisse D3b, D4, D4b (14.12.2026)
-* **Rechte bei `/api/ollama` weichen bewusst von n8n ab (Vorgabe Inhaber):** pauschal mindestens „Bearbeiten“. `/api/ai` (n8n) unterscheidet je Aktion (`can_report` für Fehlertext, Sperre, Fehlerbild, LPA). Folge: Werker am Tablet und „Begrenzt bearbeiten“ bekommen bei Einstellung Ollama dort die eingebauten Regeln. Angleichen: nicht entschieden.
+* **Rechte bei `/api/ollama`: angeglichen (14.12.2026, Entscheidung Inhaber).** Je Aktion wie `/api/ai` (`aiRight`): „Begrenzt bearbeiten“ und Werker am Tablet nutzen Ollama für Fehlertext, Sperre, Fehlerbild und LPA, alles andere verlangt „Bearbeiten“. Der Browser schickt an die eigene Weiterleitung nur Aktion und Daten, den Prompt baut der Server (`aiPromptLogic.ts`); die Modell-Liste (Verbindungstest) bleibt bei „Bearbeiten“. Damit ist die „Folge“ unter D4b überholt.
 * **Ollama ohne Datenbank-Anmeldung** (reiner Prototyp) geht nur über die direkte Adresse `http://localhost:11434`.
 * **n8n:** `quiz_build` fehlt im laufenden Workflow, bis die Datei neu importiert ist (Schritte unter „KI-Zugang“); mit n8n ungeprüft.
 * **`ANTHROPIC_API_KEY` fehlt in `.env.local`:** `/api/generate-review` antwortet Berechtigten mit 501, die App nimmt die eingebauten Regeln; eine Claude-Antwort ist ungeprüft. Davon getrennt fehlt im lokalen n8n der Zugang `x-api-key`.

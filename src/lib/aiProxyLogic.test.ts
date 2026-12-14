@@ -7,7 +7,7 @@ const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('jede Aktion der App ist in der Server-Liste', () => {
   const union = src('./ai.ts').split('export type AiAction =')[1].split(';')[0].match(/'(\w+)'/g)!.map((x) => x.slice(1, -1));
-  const tasks = src('./aiBackend.ts').split('const TASK')[1].split('\n};')[0].match(/^ {2}(\w+):/gm)!.map((x) => x.trim().slice(0, -1));
+  const tasks = src('./aiPromptLogic.ts').split('const TASK')[1].split('\n};')[0].match(/^ {2}(\w+):/gm)!.map((x) => x.trim().slice(0, -1));
   for (const a of [...union, ...tasks, 'drawing_dimensions', 'ping']) assert.ok(AI_ACTIONS.includes(a), a);
 });
 

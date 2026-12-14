@@ -7,7 +7,7 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { PROCESS_EVENTS } from './processEventLogic.ts';
-import { isOwnOllamaProxy } from './aiProxyLogic.ts';
+import { AI_ACTIONS, aiRight, isOwnOllamaProxy } from './aiProxyLogic.ts';
 
 // Die Routen importieren ohne Dateiendung (Next) – für Node „.ts“ ergänzen
 registerHooks({
@@ -24,6 +24,7 @@ type Route = { POST: (r: Request) => Promise<Response> };
 let review: Route, events: Route, ai: Route;
 type Ollama = Record<'GET' | 'POST', (r: Request, ctx: { params: Promise<{ name: string }> }) => Promise<Response>>;
 let ollama: Ollama;
+let canOllama: (action: string) => boolean;
 const ollamaSeen: { url: string; auth: unknown; body: string }[] = [];
 const rpcSeen: string[] = [];
 
@@ -37,10 +38,12 @@ before(async () => {
       if (req.url?.startsWith('/rest/v1/rpc/')) rpcSeen.push(req.url.slice('/rest/v1/rpc/'.length));
       if (req.url === '/hook') { hooked.push({ headers: req.headers, body }); return send(200, { ok: true }); }
       const token = String(req.headers.authorization ?? '').replace('Bearer ', '');
-      if (token !== 'gut' && token !== 'leser') return send(401, { message: 'invalid' });
+      if (!['gut', 'leser', 'melder'].includes(token)) return send(401, { message: 'invalid' });
       if (req.url === '/auth/v1/user') return send(200, { id: `user-${token}`, aud: 'authenticated' });
       if (req.url === '/rest/v1/rpc/actor_name') return send(200, 'M. Muster (QS)');
-      return send(200, token === 'gut' && JSON.parse(body || '{}').p_org === ORG);
+      // „melder“ = „Begrenzt bearbeiten“: nur can_report
+      const own = JSON.parse(body || '{}').p_org === ORG;
+      return send(200, own && (token === 'gut' || (token === 'melder' && req.url === '/rest/v1/rpc/can_report')));
     });
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
@@ -51,6 +54,7 @@ before(async () => {
   events = await import('../../app/api/process-event/route.ts');
   ai = await import('../../app/api/ai/route.ts');
   ollama = await import('../../app/api/ollama/[name]/route.ts');
+  ({ canOllama } = await import('./aiPromptLogic.ts'));
 });
 after(() => { server.closeAllConnections(); server.close(); });
 
@@ -104,7 +108,7 @@ test('jedes Ereignis der App ist dem Server bekannt, keine Webhook-Adresse mehr 
   assert.ok(!/processWebhookUrl|fetch\(/.test(store));
 });
 
-const local = (name: string, token?: string, org?: string, body = '{"model":"m","messages":[],"url":"http://boese"}') => {
+const local = (name: string, token?: string, org?: string, body = JSON.stringify({ action: 'proc_text', model: 'm', context: { a: 1 }, messages: [{ role: 'user', content: 'UNTERGESCHOBEN' }], url: 'http://boese' })) => {
   const method = name === 'chat' ? 'POST' : 'GET';
   return ollama[method](new Request(`http://app.test/api/ollama/${name}`, {
     method, ...(method === 'POST' ? { body } : {}),
@@ -122,15 +126,33 @@ test('lokale KI: 401 ohne Anmeldung, 403 ohne Firma, fremde Firma oder zu wenig 
   assert.equal(ollamaSeen.length, 0);
 });
 
-test('lokale KI: berechtigt wird weitergeleitet – nur erlaubte Felder, ohne Anmeldung', async () => {
+test('lokale KI: berechtigt wird weitergeleitet – Prompt vom Server, ohne Anmeldung', async () => {
   rpcSeen.length = 0;
   assert.equal((await local('tags', 'gut', ORG)).status, 200);
   assert.equal((await local('chat', 'gut', ORG)).status, 200);
   assert.deepEqual(rpcSeen, ['can_edit', 'can_edit']);
   assert.deepEqual(ollamaSeen.map((x) => [x.url, x.auth]), [['/api/tags', undefined], ['/api/chat', undefined]]);
-  assert.deepEqual(JSON.parse(ollamaSeen[1].body), { model: 'm', messages: [], stream: false });
+  const sent = JSON.parse(ollamaSeen[1].body);
+  assert.deepEqual([sent.model, sent.stream, sent.messages.length], ['m', false, 2]);
+  assert.match(sent.messages[1].content, /Arbeitsanweisung/);
+  assert.ok(!/UNTERGESCHOBEN|boese/.test(ollamaSeen[1].body));
   assert.equal((await local('chat', 'gut', ORG, 'x'.repeat(100_001))).status, 413);
   assert.equal((await local('pull', 'gut', ORG)).status, 404);
+  for (const action of ['ping', 'drawing_dimensions', '__proto__', 'irgendwas']) assert.equal((await local('chat', 'gut', ORG, JSON.stringify({ action }))).status, 400, action);
+});
+
+test('lokale KI: Recht je Aktion wie bei /api/ai', async () => {
+  for (const action of AI_ACTIONS.filter(canOllama)) {
+    const body = JSON.stringify({ action, model: 'm' });
+    const expected = aiRight(action) === 'can_report' ? 200 : 403;
+    rpcSeen.length = 0;
+    assert.equal((await local('chat', 'melder', ORG, body)).status, expected, action);
+    assert.deepEqual(rpcSeen, [aiRight(action)], action);
+    assert.equal((await call(ai, { orgId: ORG, action }, 'melder')).status === 403, expected === 403, action);
+  }
+  for (const action of ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions']) assert.equal(aiRight(action), 'can_report');
+  for (const action of ['review_summary', 'quiz_build']) assert.equal(aiRight(action), 'can_edit');
+  assert.equal((await local('tags', 'melder', ORG)).status, 403);
 });
 
 test('Anmeldung geht nur an die eigene Weiterleitung', () => {
