@@ -26,7 +26,13 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 
 ## 4. Tests (PG16)
 - Lokal PostgreSQL 16 (Socket `/tmp/pg`, Port 5544, Benutzer `postgres`); `supabase/tests/run.sh` baut die Datenbank „test“ neu auf und läuft komplett: Neuinstallation, zweiter Lauf, Verhaltenstests, Lauf auf befüllter DB, Parallelbetrieb, Manipulationsprüfung.
+- Auf dem Mac im Docker-Container `allican-pg16`: `docker exec -u postgres allican-pg16 bash /work/supabase/tests/run.sh`. `run.sh` bricht bei Testfehlern nicht ab: Ausgabe nach `ERROR|FEHL|NEIN` durchsuchen.
 - Erst wenn der Gesamttest grün ist, wird eingespielt. Zusätzlich `npx tsc --noEmit` und die Logik-Tests müssen grün sein.
+
+### Live-Sitzungen (Gäste ohne Konto)
+- Gäste nur über `/api/live/*` (`service_role`); nie Teilnehmer-Kennungen nach außen, keine Gast-Texte im Audit.
+- Neue Sitzungsart: `live_sessions_kind_check` auch in den älteren Live-Migrationen ergänzen (Wiederholbarkeit); `live_state` in der neuen Migration mit allen Arten neu definieren.
+- Neue Tabellen: `live_watch`, `LIVE_AREAS` und die Anzahl in `F5_live_test.sql` nachziehen.
 
 ## 5. Supabase-Einspielen (SQL-Editor)
 - Projekt `mruutkgopivtomxzthoy`: Migration im SQL-Editor ausführen (Warndialog „destructive“ mit „Run query“ bestätigen), danach in `supabase_migrations.schema_migrations` eintragen (version, name) und per Abfrage prüfen.
