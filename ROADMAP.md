@@ -135,6 +135,9 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 
 ## Hinweise & bekannte Grenzen
 
+### Lokale Geräteeinstellungen (mehrere Tabs/Fenster)
+* Lokale Geräteeinstellungen (localStorage) können bei mehreren offenen Tabs/Fenstern gegenseitig überschrieben werden (letzter Schreiber gewinnt).
+
 ### Vor Echtbetrieb mit Gästen (offen)
 * **Datenschutzseite: erledigt (4f-1, 14.12.2026):** Abschnitt 5a zur Teilnahme ohne Konto (pseudonym bzw. Puls anonym), Hinweis auf `#/mitmachen`; Aufbewahrung dort als Platzhalter mit Richtwert 12 Monate für pseudonyme Sitzungsdaten.
 * **Datenschutz-Voraussetzung für Phase D: erledigt (D2).** Firmenschalter, Bestätigung mit Vorschau und Zusatzfilter für Live-Inhalte sind gebaut (D5).
