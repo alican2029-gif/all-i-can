@@ -273,7 +273,7 @@ export interface FmeaRow {
 }
 
 export interface LiveSession {
-  id: string; nr: string; kind: 'warteraum' | 'board'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
+  id: string; nr: string; kind: 'warteraum' | 'board' | 'quiz'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
   maxParticipants: number; createdAt: string; createdBy: string; endedAt: string | null; endedBy: string; joinLocked: boolean;
 }
 /** Karte im Workshop-Board – bewusst ohne Verfasser */
@@ -289,6 +289,23 @@ export type BoardPhase = 'sammeln' | 'aufgedeckt' | 'punkte' | 'ergebnis';
 /** Sicht auf ein Board, wie sie die Datenbank liefert (verdeckte Karten sind dort schon gefiltert) */
 export interface BoardView { phase: BoardPhase; layout: 'spalten'; columns: string[]; points: number; counts: number[]; cards: LiveCard[]; votes?: number; left?: number }
 export type LiveBoard = BoardView & { sessionId: string };
+// ---------- Live-Quiz (4d-1) ----------
+/** correct: 1-basiert, 0 = noch nicht gewählt */
+export interface QuizQuestionDraft { text: string; options: string[]; correct: number }
+export type QuizPhase = 'bereit' | 'laeuft' | 'ergebnis' | 'abgebrochen';
+/** Geöffnete Frage; correct / counts kommen erst, wenn sie geschlossen ist */
+export interface QuizCurrent { id: string; no: number; text: string; options: string[]; open: boolean; correct?: number; counts?: number[]; answered?: number; mine?: number | null }
+export interface QuizResult {
+  nr: string; title: string; trainingSessionId: string | null; attempt: number; threshold: number; participants: number;
+  correct: number; possible: number; rate: number; passed: boolean; personsPassed: number; finishedAt: string; finishedBy: string;
+  questions: { no: number; text: string; options: string[]; correct: number; counts: number[]; unanswered: number }[];
+}
+/** Sicht der Moderation; die Gast-Seite bekommt statt Termin und Gesamtauswertung nur das eigene Ergebnis (own) */
+export interface QuizView {
+  phase: QuizPhase; threshold: number; total: number; participants: number | null; current: QuizCurrent | null;
+  trainingSessionId?: string | null; attempt?: number; result?: QuizResult | null; resultHash?: string | null; own?: number;
+}
+export type LiveQuiz = QuizView & { sessionId: string };
 export interface LiveParticipant { id: string; sessionId: string; no: number; nickname: string; joinedAt: string; leftAt: string | null; removedAt: string | null }
 
 export interface AuditEntry {
@@ -458,6 +475,7 @@ export interface AppState {
   liveSessions?: LiveSession[];
   liveParticipants?: LiveParticipant[];
   liveBoards?: LiveBoard[];
+  liveQuizzes?: LiveQuiz[];
   /** nur mit Supabase; lokal rechnet der Browser aus lpaRuns */
   lpaReport?: LpaReport;
   /** Benachrichtigungen (AP 5j): Glocke der angemeldeten Person – nie gelöscht, nur gelesen bzw. erledigt */

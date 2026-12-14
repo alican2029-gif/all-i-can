@@ -1,24 +1,28 @@
-// Live-Sitzungen (Phase C, 4b/4c-1): Sitzung starten, QR zeigen, Warteraum und Workshop-Board moderieren. Beitritt ohne Konto: modules/Mitmachen.
+// Live-Sitzungen (Phase C, 4b–4d-1): Sitzung starten, QR zeigen, Warteraum, Workshop-Board und Quiz moderieren. Beitritt ohne Konto: modules/Mitmachen.
 import { useEffect, useState } from 'react';
 import { LuCheck, LuClock, LuLock, LuLockOpen, LuPlus, LuRadio, LuRefreshCw, LuSparkles, LuSquare, LuUserMinus, LuUsers, LuX } from 'react-icons/lu';
-import type { AppState, BoardPhase, BoardView, LiveCard, LiveSession } from '../types';
+import type { AppState, BoardPhase, BoardView, LiveCard, LiveSession, QuizView } from '../types';
 import { useStore } from '../lib/store';
 import { normBase, isLocalOnly } from '../lib/assetLogic';
 import { backendOf } from '../lib/db/adapter';
-import { advanceBoard, createBoard, createSession, endSession, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
+import { advanceBoard, createBoard, createSession, closeQuestion, createQuiz, endSession, fetchQuizTemplate, finishQuiz, openQuestion, startQuiz, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
 import { BOARD_TEMPLATES, COLUMN_MAX, columnsError, DEFAULT_POINTS, MAX_COLUMNS, MAX_POINTS, MIN_COLUMNS, nextPhase, phaseInfo, suggestGroups } from '../lib/liveBoardLogic';
 import { LiveBoard } from '../components/LiveBoard';
+import { QuizPanel } from '../components/QuizPanel';
+import { QuizEditor } from '../components/QuizEditor';
+import { cleanQuestions, DEFAULT_THRESHOLD, emptyQuestion, MAX_THRESHOLD, MIN_THRESHOLD, quizError, resultLine, thresholdOk } from '../lib/liveQuizLogic';
 import { TakeoverDialog } from '../components/TakeoverDialog';
 import { DURATIONS, EXTEND_MINUTES, formatCode, joinUrl, remainingText, sessionState } from '../lib/liveSessionLogic';
 import { toast } from '../lib/toast';
 import { fmtDateTime, todayISO } from '../lib/util';
+import { fmtD } from '../lib/skillLogic';
 import { ToolFrame } from '../components/ToolFrame';
 import { Ampel, Btn, Card, Dialog, Empty } from '../components/ui';
 import { QrSvg } from './AnlagenEtiketten';
 
 const STEPS: [string, string, string] = [
   'Eine Sitzung starten, damit ein Team mit dem eigenen Handy teilnimmt – ohne Konto, ohne App.',
-  'Warteraum oder Workshop-Board wählen, dann QR-Code zeigen. Beim Board: Spalten festlegen; gesammelt wird verdeckt und ohne Namen.',
+  'Warteraum, Workshop-Board oder Quiz wählen, dann QR-Code zeigen. Board: gesammelt wird verdeckt und ohne Namen. Quiz: ab 3 Teilnehmenden, die Lösung erscheint erst nach dem Schließen der Frage.',
   '„Beenden“ sperrt den Zugang sofort. Spätestens nach der gewählten Zeit läuft die Sitzung von selbst ab.',
 ];
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
@@ -44,6 +48,11 @@ export function LiveSitzungenPage() {
   const [past, setPast] = useState<{ session: LiveSession; board: BoardView } | null>(null);
   const [take, setTake] = useState<{ sessionId: string; nr: string; card: LiveCard } | null>(null);
   const colError = kind === 'board' ? columnsError(columns) : '';
+  const [questions, setQuestions] = useState(() => [emptyQuestion()]);
+  const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
+  const [training, setTraining] = useState('');
+  const [pastQuiz, setPastQuiz] = useState<{ session: LiveSession; quiz: QuizView } | null>(null);
+  const qError = kind !== 'quiz' ? '' : !thresholdOk(threshold) ? `Zielquote: ${MIN_THRESHOLD} bis ${MAX_THRESHOLD} %.` : quizError(questions);
   const [base, setBase] = useState(() => s.settings.labelBaseUrl || normBase(`${location.origin}${location.pathname}`) || '');
   const [, setTick] = useState(0);
   useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 15000); return () => clearInterval(t); }, []);
@@ -52,6 +61,13 @@ export function LiveSitzungenPage() {
   const open = sessions.filter((x) => x.status === 'offen');
   const ended = sessions.filter((x) => x.status === 'beendet').slice(0, 10);
   const url = normBase(base);
+  const quizOf = (id: string) => (s.liveQuizzes ?? []).find((q) => q.sessionId === id);
+  const planned = (s.trainingSessions ?? []).filter((t) => t.status === 'geplant').slice().sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const trainingLabel = (id: string) => {
+    const t = (s.trainingSessions ?? []).find((x) => x.id === id);
+    return t ? `${fmtD(t.date)} ${t.time} · ${(s.skills ?? []).find((k) => k.id === t.skillId)?.name ?? ''}` : '';
+  };
+  const templates = sessions.filter((x) => x.kind === 'quiz' && x.status === 'beendet');
   const suggestions = ideas(s);
   // Vorschläge für Doppelte – dieselbe Schnittstelle nutzt später die KI
   const groupIdeas = open.flatMap((x) => {
@@ -75,8 +91,11 @@ export function LiveSitzungenPage() {
     setBusy(false);
   };
   const start = () => run(async () => {
-    const r = kind === 'board' ? await createBoard(title.trim(), minutes, columns, points) : await createSession(title.trim(), minutes);
+    const r = kind === 'board' ? await createBoard(title.trim(), minutes, columns, points)
+      : kind === 'quiz' ? await createQuiz(title.trim(), minutes, cleanQuestions(questions), threshold, training)
+        : await createSession(title.trim(), minutes);
     codes.set(r.id, r.code); setTitle('');
+    if (kind === 'quiz') { setQuestions([emptyQuestion()]); setTraining(''); }
   }, 'Live-Sitzung gestartet.');
 
   if (backendOf('sitzungen') !== 'supabase') return <ToolFrame title="Live-Sitzungen" icon={<LuRadio />} steps={STEPS}><Empty>Live-Sitzungen brauchen die Anmeldung über den Server (Supabase).</Empty></ToolFrame>;
@@ -110,10 +129,10 @@ export function LiveSitzungenPage() {
       }>
       <Card title="Neue Sitzung" icon={<LuRadio />} className="no-print">
         <div className="grid gap-3 sm:grid-cols-[12rem_1fr_10rem_auto] sm:items-end">
-          <label><span className={lbl}>Art</span><select value={kind} onChange={(e) => setKind(e.target.value as LiveSession['kind'])} className={inp} data-testid="live-kind"><option value="warteraum">Warteraum</option><option value="board">Workshop-Board</option></select></label>
+          <label><span className={lbl}>Art</span><select value={kind} onChange={(e) => setKind(e.target.value as LiveSession['kind'])} className={inp} data-testid="live-kind"><option value="warteraum">Warteraum</option><option value="board">Workshop-Board</option><option value="quiz">Quiz</option></select></label>
           <label><span className={lbl}>Titel *</span><input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className={inp} data-testid="live-title" /></label>
           <label><span className={lbl}>Läuft ab nach</span><select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={inp} data-testid="live-minutes">{DURATIONS.map((d) => <option key={d.minutes} value={d.minutes}>{d.label}</option>)}</select></label>
-          <Btn icon={<LuRadio />} disabled={busy || title.trim().length < 3 || !!colError} onClick={start} data-testid="live-start">Starten</Btn>
+          <Btn icon={<LuRadio />} disabled={busy || title.trim().length < 3 || !!colError || !!qError} onClick={start} data-testid="live-start">Starten</Btn>
         </div>
         {kind === 'board' && (
           <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
@@ -133,6 +152,17 @@ export function LiveSitzungenPage() {
             {colError && <p className="text-xs font-semibold text-amber-800">{colError}</p>}
           </div>
         )}
+        {kind === 'quiz' && (
+          <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
+            <div className="grid gap-3 sm:grid-cols-[1fr_9rem_1fr]">
+              <label><span className={lbl}>Schulungstermin (freiwillig)</span><select value={training} onChange={(e) => { setTraining(e.target.value); if (!title.trim() && e.target.value) setTitle(trainingLabel(e.target.value).split(' · ')[1]?.slice(0, 120) ?? ''); }} className={inp} data-testid="quiz-training"><option value="">ohne Termin</option>{planned.map((t) => <option key={t.id} value={t.id}>{trainingLabel(t.id)}</option>)}</select></label>
+              <label><span className={lbl}>Zielquote in %</span><input type="number" min={MIN_THRESHOLD} max={MAX_THRESHOLD} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className={inp} data-testid="quiz-threshold" /></label>
+              <label><span className={lbl}>Fragen übernehmen aus</span><select value="" disabled={busy || !templates.length} onChange={(e) => { const id = e.target.value; if (id) void run(async () => setQuestions(await fetchQuizTemplate(id)), 'Fragen übernommen – bitte prüfen.'); }} className={inp} data-testid="quiz-template"><option value="">{templates.length ? 'früherem Quiz …' : 'noch kein beendetes Quiz'}</option>{templates.map((x) => <option key={x.id} value={x.id}>{x.nr} · {x.title}</option>)}</select></label>
+            </div>
+            <QuizEditor questions={questions} onChange={setQuestions} />
+            {qError && <p className="text-xs font-semibold text-amber-800" data-testid="quiz-error">{qError}</p>}
+          </div>
+        )}
       </Card>
 
       {!open.length && <Empty>Keine offene Sitzung.</Empty>}
@@ -143,6 +173,8 @@ export function LiveSitzungenPage() {
         const people = all.filter((p) => !p.removedAt && !p.leftAt);
         const board = (s.liveBoards ?? []).find((b) => b.sessionId === x.id);
         const next = board && nextPhase(board.phase);
+        const quiz = quizOf(x.id);
+        const started = !!quiz && quiz.phase !== 'bereit';
         return (
           <Card key={x.id} title={`${x.nr} · ${x.title}`} icon={<LuUsers />} right={<Ampel status={state === 'offen' ? 'freigegeben' : 'in_arbeit'} label={state === 'offen' ? remainingText(x.expiresAt) : 'abgelaufen'} />}>
             <div className="grid gap-5 lg:grid-cols-[minmax(0,18rem)_1fr]" data-testid="live-session">
@@ -158,18 +190,19 @@ export function LiveSitzungenPage() {
                 {url && isLocalOnly(url) && <p className="text-left text-xs font-semibold text-amber-800">Diese Adresse gilt nur auf diesem Rechner. Für Handys die Adresse im WLAN oder die öffentliche Adresse eintragen.</p>}
               </div>
               <div className="space-y-3">
-                <p className="text-sm font-semibold text-slate-800" data-testid="live-count">{people.length} im Warteraum</p>
+                {quiz?.trainingSessionId && <p className="text-sm text-slate-700">Schulung: {trainingLabel(quiz.trainingSessionId)} · Versuch {quiz.attempt}</p>}
+                <p className="text-sm font-semibold text-slate-800" data-testid="live-count">{people.length} {started ? 'verbunden' : 'im Warteraum'}</p>
                 <ul className="flex flex-wrap gap-2">
                   {people.map((p) => (
                     <li key={p.id} className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1 text-sm">
                       <span>{p.nickname || `Teilnehmer ${p.no}`}</span>
-                      <button type="button" disabled={busy} onClick={() => run(() => removeParticipant(p.id), 'Entfernt.')} className="rounded-full p-1.5 text-slate-600 hover:bg-red-50 hover:text-red-700" aria-label={`${p.nickname || `Teilnehmer ${p.no}`} entfernen`} data-testid="live-remove"><LuUserMinus aria-hidden /></button>
+                      {!started && <button type="button" disabled={busy} onClick={() => run(() => removeParticipant(p.id), 'Entfernt.')} className="rounded-full p-1.5 text-slate-600 hover:bg-red-50 hover:text-red-700" aria-label={`${p.nickname || `Teilnehmer ${p.no}`} entfernen`} data-testid="live-remove"><LuUserMinus aria-hidden /></button>}
                     </li>
                   ))}
                 </ul>
                 <div className="no-print flex flex-wrap gap-2">
-                  <Btn small variant="ghost" icon={<LuRefreshCw />} disabled={busy} onClick={() => run(async () => { const r = await newSessionCode(x.id); codes.set(r.id, r.code); }, 'Neuer Code erzeugt.')} data-testid="live-newcode">Neuer Code</Btn>
-                  <Btn small variant={x.joinLocked ? 'warn' : 'ghost'} icon={x.joinLocked ? <LuLock /> : <LuLockOpen />} disabled={busy} aria-pressed={x.joinLocked} onClick={() => run(() => setJoinLock(x.id, !x.joinLocked), x.joinLocked ? 'Beitritt wieder offen.' : 'Beitritt gesperrt.')} data-testid="live-lock">{x.joinLocked ? 'Beitritt gesperrt' : 'Beitritt sperren'}</Btn>
+                  {!started && <><Btn small variant="ghost" icon={<LuRefreshCw />} disabled={busy} onClick={() => run(async () => { const r = await newSessionCode(x.id); codes.set(r.id, r.code); }, 'Neuer Code erzeugt.')} data-testid="live-newcode">Neuer Code</Btn>
+                  <Btn small variant={x.joinLocked ? 'warn' : 'ghost'} icon={x.joinLocked ? <LuLock /> : <LuLockOpen />} disabled={busy} aria-pressed={x.joinLocked} onClick={() => run(() => setJoinLock(x.id, !x.joinLocked), x.joinLocked ? 'Beitritt wieder offen.' : 'Beitritt gesperrt.')} data-testid="live-lock">{x.joinLocked ? 'Beitritt gesperrt' : 'Beitritt sperren'}</Btn></>}
                   <Btn small variant="ghost" icon={<LuClock />} disabled={busy} onClick={() => run(() => extendSession(x.id, EXTEND_MINUTES), 'Verlängert.')}>+{EXTEND_MINUTES} min</Btn>
                   <Btn small variant="danger" icon={<LuSquare />} disabled={busy} onClick={() => setEnd(x)} data-testid="live-end">Beenden</Btn>
                 </div>
@@ -179,6 +212,9 @@ export function LiveSitzungenPage() {
             {board && <div className="mt-4"><LiveBoard board={board} busy={busy} onAdvance={next ? () => setAdvance({ id: x.id, to: next }) : undefined} onHide={(id, hidden) => void run(() => setCardHidden(id, hidden))}
               onGroup={(ids) => void run(() => groupCards(x.id, ids, 'manuell'), 'Zusammengelegt.')} onUngroup={(id) => void run(() => ungroupCard(id), 'Getrennt.')}
               onQuadrant={(id, q) => void run(() => setQuadrant(id, q))} onTakeover={(card) => setTake({ sessionId: x.id, nr: x.nr, card })} /></div>}
+            {quiz && <div className="mt-4 border-t border-slate-200 pt-4"><QuizPanel quiz={quiz} busy={busy} waiting={people.length}
+              onStart={() => void run(() => startQuiz(x.id), 'Quiz gestartet.')} onOpen={(no) => void run(() => openQuestion(x.id, no))}
+              onClose={(no) => void run(() => closeQuestion(x.id, no))} onFinish={() => void run(() => finishQuiz(x.id), 'Ausgewertet.')} /></div>}
           </Card>
         );
       })}
@@ -186,7 +222,8 @@ export function LiveSitzungenPage() {
       {!!ended.length && (
         <Card title="Beendet" icon={<LuSquare />}>
           <ul className="space-y-1 text-sm text-slate-700">
-            {ended.map((x) => <li key={x.id}>{x.nr} · {x.title} <span className="text-slate-500">– beendet {x.endedAt ? fmtDateTime(x.endedAt) : ''} von {x.endedBy}</span>{x.kind === 'board' && <button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => run(async () => setPast({ session: x, board: await fetchBoard(x.id) }))} data-testid="board-past">Board ansehen</button>}</li>)}
+            {ended.map((x) => <li key={x.id}>{x.nr} · {x.title} <span className="text-slate-500">– beendet {x.endedAt ? fmtDateTime(x.endedAt) : ''} von {x.endedBy}</span>{x.kind === 'board' && <button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => run(async () => setPast({ session: x, board: await fetchBoard(x.id) }))} data-testid="board-past">Board ansehen</button>}
+              {x.kind === 'quiz' && (() => { const q = quizOf(x.id); return q ? <> · {q.trainingSessionId ? `Versuch ${q.attempt}: ` : ''}{q.result ? resultLine(q.result) : 'abgebrochen'}<button type="button" className="ml-2 text-sm font-semibold text-brand-700 hover:underline" onClick={() => setPastQuiz({ session: x, quiz: q })} data-testid="quiz-past">Quiz ansehen</button></> : null; })()}</li>)}
           </ul>
         </Card>
       )}
@@ -194,6 +231,12 @@ export function LiveSitzungenPage() {
       {past && (
         <Card title={`${past.session.nr} · ${past.session.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPast(null)}>Schließen</Btn>}>
           <LiveBoard board={past.board} busy={busy} onTakeover={(card) => setTake({ sessionId: past.session.id, nr: past.session.nr, card })} />
+        </Card>
+      )}
+
+      {pastQuiz && (
+        <Card title={`${pastQuiz.session.nr} · ${pastQuiz.session.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPastQuiz(null)}>Schließen</Btn>}>
+          <QuizPanel quiz={pastQuiz.quiz} />
         </Card>
       )}
 
@@ -215,6 +258,7 @@ export function LiveSitzungenPage() {
         <Dialog label="Sitzung beenden" onClose={() => setEnd(null)}>
           <h2 className="text-lg font-semibold">Sitzung beenden?</h2>
           <p className="mt-1 text-sm text-slate-700">„{end.title}“: Der Code wird sofort ungültig, alle Handys zeigen das Ende an. Die Sitzung lässt sich nicht wieder öffnen.</p>
+          {['bereit', 'laeuft'].includes(quizOf(end.id)?.phase ?? '') && <p className="mt-2 text-sm font-semibold text-amber-800">Das Quiz ist noch nicht ausgewertet: Es wird als „abgebrochen“ festgehalten.</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Btn variant="ghost" onClick={() => setEnd(null)}>Abbrechen</Btn>
             <Btn variant="danger" disabled={busy} data-testid="live-end-confirm" onClick={() => { const id = end.id; setEnd(null); codes.delete(id); void run(() => endSession(id), 'Sitzung beendet.'); }}>Beenden</Btn>

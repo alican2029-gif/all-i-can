@@ -1,8 +1,9 @@
 // Bereich „sitzungen“ (4b): Live-Sitzungen aus Supabase (supabase/migrations/*_live_sessions.sql).
+//   Live-Quiz (4d-1): nur über live_quiz_view; richtige Antworten erst nach Schließen der Frage.
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
 //   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
-import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, Quadrant } from '../../types';
+import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, Quadrant, QuizQuestionDraft, QuizView } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
@@ -30,9 +31,12 @@ async function load(orgId: string): Promise<Partial<AppState>> {
   const people = open.length ? one<PRow[]>(await c.from('live_participants').select(PARTICIPANT_COLS).in('session_id', open).order('no').limit(1000)) : [];
   const boards = await Promise.all(list.filter((x) => x.status === 'offen' && x.kind === 'board')
     .map(async (x) => ({ ...one<BoardView>(await c.rpc('live_board_view', { p_session: x.id })), sessionId: x.id })));
-  return { liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
+  // Quiz: offene und die zuletzt beendeten (abgebrochene Versuche bleiben im Verlauf sichtbar)
+  const quizzes = await Promise.all(list.filter((x) => x.kind === 'quiz').slice(0, 20)
+    .map(async (x) => ({ ...one<QuizView>(await c.rpc('live_quiz_view', { p_session: x.id })), sessionId: x.id })));
+  return { liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
 }
-registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'serverAudit'], load });
+registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'liveQuizzes', 'serverAudit'], load });
 
 const orgId = (): string => { const o = getActiveOrg(); if (!o) throw new Error('Keine Firma gewählt – bitte neu anmelden.'); return o; };
 /** Ausführen, Fehler weiterreichen, danach den Bereich neu laden */
@@ -64,3 +68,12 @@ export interface Takeover { target: 'massnahme' | '8d'; text: string; owner: str
 export const takeoverCard = (cardId: string, t: Takeover) => call<{ target: string; ref: string }>('live_card_takeover', () => ({
   p_card: cardId, p_target: t.target, p_text: t.text, p_owner: t.owner, p_due: t.due || null, p_report: t.reportId || null,
 }));
+
+export const createQuiz = (title: string, minutes: number, questions: QuizQuestionDraft[], threshold: number, trainingSessionId: string) =>
+  call<{ id: string; nr: string; code: string }>('live_quiz_create', () => ({ p_org: orgId(), p_title: title, p_minutes: minutes, p_questions: questions, p_threshold: threshold, p_training: trainingSessionId || null }));
+export const startQuiz = (id: string) => call<number>('live_quiz_start', () => ({ p_session: id }));
+export const openQuestion = (id: string, no: number) => call<null>('live_quiz_open', () => ({ p_session: id, p_no: no }));
+export const closeQuestion = (id: string, no: number) => call<null>('live_quiz_close', () => ({ p_session: id, p_no: no }));
+export const finishQuiz = (id: string) => call<unknown>('live_quiz_finish', () => ({ p_session: id }));
+/** Fragen eines beendeten Quiz als Entwurf übernehmen */
+export const fetchQuizTemplate = async (sessionId: string) => one<QuizQuestionDraft[]>(await sb().rpc('live_quiz_template', { p_session: sessionId }));

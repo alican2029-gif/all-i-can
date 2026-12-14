@@ -15,7 +15,7 @@ select id as org_a from public.organizations where slug = 'muster-fertigung' \gs
 \set ORG_A '''':org_a''''
 select 'org:' || :ORG_A as topic_a \gset
 
-select public.t_ok((select count(*) = 89 and bool_and(n = 2) from (select t.tgrelid, count(*) as n from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+select public.t_ok((select count(*) = 92 and bool_and(n = 2) from (select t.tgrelid, count(*) as n from pg_trigger t join pg_proc p on p.oid = t.tgfoid
   where p.proname = 'live_signal' and not t.tgisinternal group by t.tgrelid) x), 'alle Tabellen, je Anlegen und Ändern');
 select public.t_ok(not exists (select 1 from pg_trigger t join pg_proc p on p.oid = t.tgfoid
   where p.proname = 'live_signal' and t.tgrelid in ('public.audit_log'::regclass, 'public.employee_pins'::regclass, 'public.worker_sessions'::regclass, 'public.org_counters'::regclass)),

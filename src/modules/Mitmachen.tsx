@@ -5,6 +5,7 @@ import { formatCode, GUEST_END_TEXT, NICKNAME_MAX, normalizeCode, POLL_MS, type 
 import { go } from '../lib/router';
 import { LogoMark } from '../components/Logo';
 import { GuestBoard } from '../components/GuestBoard';
+import { GuestQuiz } from '../components/GuestQuiz';
 import { LegalFooter } from './Legal';
 
 const KEY = 'allican.live.guest';
@@ -89,7 +90,11 @@ export function MitmachenPage({ code }: { code?: string }) {
     setBusy(false);
   };
   const reset = useCallback(() => { write(null); setGuest(null); setState(null); setTyped(''); setError(''); go('/mitmachen'); }, []);
+  // Frühere Anmeldung auf diesem Handy (z. B. neuer QR-Code, während der Beitritt schon gesperrt ist)
+  const resume = !guest ? read() : null;
   const leave = async () => {
+    const quiz = state?.state === 'offen' ? state.quiz : undefined;
+    if (quiz?.phase === 'laeuft' && !window.confirm('Das Quiz läuft. Nach dem Verlassen kannst du nicht zurück. Wirklich verlassen?')) return;
     if (guest) await post('/api/live/leave', { token: guest.token }).catch(() => undefined);
     reset();
   };
@@ -107,17 +112,19 @@ export function MitmachenPage({ code }: { code?: string }) {
               <input value={nick} onChange={(e) => setNick(e.target.value)} className={inp} maxLength={NICKNAME_MAX} autoComplete="off" data-testid="join-nick" /></label>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</p>}
             <button type="submit" disabled={busy} className={`${big} bg-brand-700 text-white disabled:bg-slate-300`} data-testid="join-submit">{busy ? 'Einen Moment …' : 'Beitreten'}</button>
+            {resume && <button type="button" onClick={() => { setError(''); setState(null); setGuest(resume); }} className={`${big} border border-slate-300 bg-white text-slate-800`} data-testid="join-resume">Zurück zu meiner Sitzung</button>}
             <p className="text-xs text-slate-600">Kein Konto nötig. Gespeichert werden nur dein Spitzname und der Zeitpunkt des Beitritts.</p>
           </form>
         ) : state?.state === 'offen' ? (
           <div className="space-y-5 text-center" data-testid="join-waiting">
-            {!state.board && <LuCircleCheck className="mx-auto text-emerald-600" size={64} aria-hidden />}
-            {!state.board && <h1 className="text-2xl font-semibold">Du bist dabei</h1>}
+            {!state.board && !state.quiz && <LuCircleCheck className="mx-auto text-emerald-600" size={64} aria-hidden />}
+            {!state.board && !state.quiz && <h1 className="text-2xl font-semibold">Du bist dabei</h1>}
             <p className="text-lg font-semibold text-slate-900">{state.title}</p>
-            <p className="text-slate-700">Du bist Nummer {state.no}{state.nickname ? ` („${state.nickname}“)` : ''}. {state.board ? '' : ' Warte, bis es losgeht.'}</p>
+            <p className="text-slate-700">Du bist Nummer {state.no}{state.nickname ? ` („${state.nickname}“)` : ''}. {state.board || state.quiz ? '' : ' Warte, bis es losgeht.'}</p>
             <p className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 font-semibold text-slate-800"><LuUsers aria-hidden /> {state.count} im Raum</p>
             {offline && <p role="status" className="text-sm font-semibold text-amber-800">Verbindung unterbrochen – es wird weiter versucht.</p>}
             {state.board && <GuestBoard board={state.board} send={send} />}
+            {state.quiz && <GuestQuiz key={state.quiz.current?.id ?? state.quiz.phase} quiz={state.quiz} send={send} />}
             <button type="button" onClick={leave} className={`${big} border border-slate-300 bg-white text-slate-800`} data-testid="join-leave"><LuLogOut aria-hidden /> Verlassen</button>
           </div>
         ) : state ? (
