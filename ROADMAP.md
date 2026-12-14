@@ -145,6 +145,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * **Supabase** hat neue Nutzungsbedingungen und DPA angekündigt (für Bestandskunden ab 01.01.2027): nicht bestätigt, vom Inhaber zu prüfen.
 
 ### Noch nicht geprüft
+* Puls-Verlauf (Managementbewertung): Auffälligkeits-Hinweis (Mittelwert < 3,00 / Rückgang ≥ 0,5) und „Als Beschluss vormerken“ im Browser (Testdaten ohne Auffälligkeit; Logik per Test), Freigabe mit eingefrorenem Puls-Stand, Darstellung bei Leser-Stufe und am Tablet.
 * Echtes Handy (4b–4e-2); Beamer-Ansicht als eigener Tab auf zweitem Bildschirm; niedrigere Rechte-Stufen und Tablet bei Board/Quiz/Q&A/Puls-Check im Browser (SQL-Tests decken sie ab).
 
 ### Testdaten (Test-Firma „ALL I CAN“, bleiben stehen)
@@ -154,5 +155,6 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * Maßnahmen „Q&A: Gibt es neue Leitern …“ und aus 4c-2; in 8D-2026-001 eine Testzeile an D4.
 
 ### Spätere TODOs
+* **Git-Ordner aufräumen:** Aus Sitzungen ohne Löschrecht liegen in `.git/` umbenannte Lock-Reste (`stale-*.lock-*`). Sie sind harmlos und können gelöscht werden (`rm .git/stale-*`), wenn kein git-Befehl läuft.
 * **Sicherung:** kein Git-Remote; letztes Bundle auf der externen Platte reicht bis 4b.
 * `tsconfig.tsbuildinfo` ist versioniert und ständig geändert: aus Git nehmen.
