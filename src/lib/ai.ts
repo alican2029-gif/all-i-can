@@ -320,7 +320,9 @@ export async function runAi(action: AiAction, ctx: AiContext): Promise<AiResult>
   if (mode !== 'sim') {
     try {
       const data = await remoteAi({ app: 'ALL I CAN – QM & QS Suite', version: 1, action, context: ctx, language: 'de' }, mode === 'ollama' ? 120000 : 25000);
-      const out = normalize(action, data);
+      let out = normalize(action, data);
+      // LPA: nur Maßnahmen, die zu einer genannten Abweichung gehören
+      if (action === 'lpa_actions') out = out.filter((s) => ctx.lpa?.findings.some((f) => f.itemId === s.extra?.itemId));
       if (!out.length) throw new Error('Antwort ohne verwertbare Vorschläge');
       return { suggestions: out, mode };
     } catch (e) {
