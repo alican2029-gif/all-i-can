@@ -101,7 +101,7 @@ export const dokKindsFromRow = (r: OrgSettingsRow | null | undefined): Partial<R
 // ein Eintrag wie im lokalen Audit-Trail (entityType 'system', entityId wie bisher in masterData/shifts/dokKinds).
 const DEPT_FIELD: Record<string, string> = { name: 'Name', active: 'Status' };
 const LOC_FIELD: Record<string, string> = { name: 'Name', kind: 'Art', test_prefix: 'Prüfplatz-Präfix', release_place: 'Freigabeplatz', block_place: 'Sperrplatz', dept_code: 'Umbuchung durch', active: 'Status' };
-const SETTINGS_FIELD: Record<string, string> = { erp_name: 'ERP-System', company_address: 'Anschrift', claim: 'Claim', timezone: 'Zeitzone', security: 'Sicherheitsregeln', industry: 'Branche', setup_at: 'Einrichtung', demo_data: 'Demo-Daten' };
+const SETTINGS_FIELD: Record<string, string> = { erp_name: 'ERP-System', company_address: 'Anschrift', claim: 'Claim', timezone: 'Zeitzone', security: 'Sicherheitsregeln', industry: 'Branche', setup_at: 'Einrichtung', demo_data: 'Demo-Daten', ai_live_content: 'KI darf Live-Inhalte auswerten' };
 const SKIP = new Set(['id', 'org_id', 'code', 'sort_order', 'source', 'system']);
 
 const hm = (m: unknown) => { const n = Number(m); return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };

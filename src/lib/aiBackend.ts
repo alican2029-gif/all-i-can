@@ -79,6 +79,27 @@ export async function remoteAi(body: Obj, timeoutMs = 120000): Promise<Obj> {
   } finally { clearTimeout(to); }
 }
 
+/** KI-Gruppenvorschläge (D5): nur über die App-Routen – sie holen die Karten selbst und prüfen Schalter und Bestätigung */
+export async function remoteGroupAi(sessionId: string, cardIds: string[]): Promise<Obj> {
+  const s = getState().settings;
+  const mode = aiMode(s);
+  const body = { action: 'live_group', sessionId, cardIds, confirmed: true };
+  const signal = AbortSignal.timeout(mode === 'ollama' ? OLLAMA_TIMEOUT_MS + 10_000 : 50_000);
+  if (mode === 'n8n') return serverAi<Obj>(body, signal);
+  if (mode === 'ollama') {
+    const url = ollamaEndpoint(s.ollamaUrl ?? OLLAMA_DEFAULT_URL, 'chat');
+    if (!isOwnOllamaProxy(url, window.location.origin)) throw new Error('Gruppenvorschläge gehen nur über die Ollama-Weiterleitung der App (Adresse /api/ollama).');
+    const res = await fetch(url, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(await ollamaHeaders(url)) }, signal,
+      body: JSON.stringify({ ...body, model: s.ollamaModel || OLLAMA_DEFAULT_MODEL }),
+    });
+    const j = (await res.json().catch(() => ({}))) as Obj;
+    if (!res.ok) throw new Error(String(j.error ?? `Ollama antwortet mit HTTP ${res.status}`));
+    return j;
+  }
+  throw new Error('Keine KI eingestellt');
+}
+
 /** Lokale KI prüfen: läuft Ollama, welche Modelle gibt es? */
 export async function pingOllama(url: string): Promise<{ ok: boolean; msg: string; models: string[] }> {
   try {

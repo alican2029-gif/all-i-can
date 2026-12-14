@@ -3,7 +3,8 @@
 import type { Analysis, Defect, FmeaRow, M7Cat, Report8D } from '../types';
 import { checklistSuggestions } from './checklistAi';
 import { addDays, fmtDate, uid } from './util';
-import { aiMode, remoteAi, type AiMode } from './aiBackend';
+import { aiMode, remoteAi, remoteGroupAi, type AiMode } from './aiBackend';
+import type { GroupSuggestion } from './liveBoardLogic';
 
 export type AiAction =
   | 'defect_text' | 'defect_sperre'
@@ -332,4 +333,10 @@ export async function runAi(action: AiAction, ctx: AiContext): Promise<AiResult>
   }
   await new Promise((r) => setTimeout(r, 450));
   return { suggestions: simulate(action, ctx), mode: 'sim' };
+}
+
+/** KI-Gruppenvorschläge für ein Workshop-Board (Aktion live_group, D5). Keine Simulation: ohne KI gelten die Regel-Vorschläge. */
+export async function runGroupAi(sessionId: string, cardIds: string[]): Promise<GroupSuggestion[]> {
+  const data = await remoteGroupAi(sessionId, cardIds);
+  return Array.isArray(data.groups) ? (data.groups as GroupSuggestion[]) : [];
 }

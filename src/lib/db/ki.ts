@@ -13,7 +13,7 @@ import { sb } from './client';
 const AREA_OF: Partial<Record<AuditEntry['entityType'], DataArea>> = {
   defect: 'fehler', analysis: 'fehler', '8d': 'fehler', fmea: 'fmea', fmeadoc: 'fmea', measure: 'massnahmen', pruef: 'pruefen', mass: 'pruefen', norm: 'pruefen',
   rule: 'pruefen', pareto: 'pareto', sfm: 'shopfloor', qaudit: 'audits', projekt: 'projekte', dok: 'dokumente', asset: 'anlagen', schulung: 'schulungen',
-  struktur: 'struktur', risiko: 'risiken', review: 'risiken', lieferant: 'lieferanten', uebergabe: 'uebergabe', checklist: 'checklisten', lpa: 'lpa',
+  struktur: 'struktur', risiko: 'risiken', review: 'risiken', lieferant: 'lieferanten', uebergabe: 'uebergabe', checklist: 'checklisten', lpa: 'lpa', live: 'sitzungen',
 };
 const COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash';
 

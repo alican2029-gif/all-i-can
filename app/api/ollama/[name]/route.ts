@@ -3,7 +3,9 @@
 // nutzen die KI des Rechners. Erlaubt sind nur „tags“ und „chat“.
 // Zugang wie bei /api/ai (AP D4b): Anmeldung, Firma (Kopfzeile x-allican-org) und Recht je Aktion (aiRight).
 // Der Prompt entsteht hier aus Aktion und Daten; fertige Nachrichten aus dem Browser werden nie weitergereicht.
-import { buildOllamaRequest, canOllama } from '../../../../src/lib/aiPromptLogic';
+import { buildOllamaRequest, canOllama, parseJson } from '../../../../src/lib/aiPromptLogic';
+import { checkGroupAnswer } from '../../../../src/lib/liveAiLogic';
+import { liveGroupInput } from '../../../../src/lib/server/liveGroup';
 import { AI_ERROR, OLLAMA_MAX_BYTES, OLLAMA_TAGS_RIGHT, OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, aiRight, type AiRight } from '../../../../src/lib/aiProxyLogic';
 import { HttpError, caller, json, str, throttle, userClient } from '../../../../src/lib/server/supa';
 
@@ -39,8 +41,15 @@ async function forward(req: Request, name: string) {
     if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
 
     const init: RequestInit = { method: req.method, headers: { 'Content-Type': 'application/json' }, redirect: 'error', cache: 'no-store' };
-    if (name === 'chat') init.body = JSON.stringify(buildOllamaRequest(aiForwardBody(action, body), str(body.model, 100)));
+    // Live-Inhalte (D5): Karten, Firmenschalter und Bestätigung prüft der Server; Kartendaten aus der Anfrage zählen nicht
+    const live = action === 'live_group' ? await liveGroupInput(userClient(c.token), orgId, body) : null;
+    if (name === 'chat') init.body = JSON.stringify(buildOllamaRequest(aiForwardBody(action, live?.forward ?? body), str(body.model, 100)));
     const r = await fetch(`${host()}/api/${name}`, { ...init, signal: AbortSignal.timeout(name === 'chat' ? OLLAMA_TIMEOUT_MS : 10_000) });
+    if (live) {
+      if (!r.ok) throw new HttpError(502, 'Die lokale KI konnte die Anfrage nicht bearbeiten.');
+      const j = (await r.json()) as { message?: { content?: string } };
+      return json({ groups: checkGroupAnswer(parseJson(j.message?.content ?? ''), live.ids) });
+    }
     return new Response(await r.text(), { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);

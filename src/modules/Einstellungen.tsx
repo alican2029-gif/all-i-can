@@ -6,6 +6,33 @@ import { Btn, Card, Collapsible, Notice, TextField } from '../components/ui';
 import { DRAWING_CONTRACT } from '../lib/drawingAi';
 import { AI_LABEL, OLLAMA_DEFAULT_MODEL, OLLAMA_DEFAULT_URL, aiMode, pingN8n, pingOllama, type AiMode } from '../lib/aiBackend';
 import { cx } from '../lib/util';
+import { cloudEnabled } from '../lib/db/env';
+import { setAiLiveContent } from '../lib/db/konto';
+
+/** Firmenschalter für Live-Inhalte (D5) – gilt für alle Geräte der Firma, der Server prüft ihn bei jedem Aufruf */
+function AiLiveCard() {
+  const perm = usePerm();
+  const on = useStore((s) => !!s.aiLive);
+  const [busy, setBusy] = useState(false);
+  const change = async (next: boolean) => {
+    setBusy(true);
+    try { await setAiLiveContent(next); toast(next ? 'KI darf Live-Inhalte auswerten.' : 'KI-Auswertung von Live-Inhalten ausgeschaltet.'); }
+    catch (e) { toast((e as { message?: string }).message ?? 'Nicht gespeichert.', 'warn'); }
+    setBusy(false);
+  };
+  return (
+    <Card title="KI und Live-Sitzungen">
+      <div className="space-y-2" data-testid="ai-live">
+        <label className="flex items-start gap-3 text-sm font-semibold text-slate-900">
+          <input type="checkbox" role="switch" checked={on} disabled={!perm.editSettings || busy} onChange={(e) => void change(e.target.checked)} className="mt-0.5 size-5" data-testid="ai-live-toggle" />
+          KI darf Live-Inhalte auswerten
+        </label>
+        <p className="text-sm text-slate-600">Standard: aus. Eingeschaltet kann die Moderation für Workshop-Boards Gruppenvorschläge anfordern und muss jeden Versand bestätigen. Gesendet werden nur Kartentexte mit Spalte und laufender Nummer. Q&amp;A und Puls-Check gehen nie an eine KI.</p>
+        <p className="text-sm text-slate-600">Vor dem Einschalten: Datenschutzhinweise (Ziffer 9) und die Vereinbarung mit dem KI-Anbieter prüfen. Jedes Umschalten steht im Audit-Trail.</p>
+      </div>
+    </Card>
+  );
+}
 
 /** Welche KI liefert die Vorschläge? Simulation · lokale KI (Ollama) · n8n */
 function AiProviderCard() {
@@ -72,6 +99,7 @@ export function IntegrationCards() {
   return (
     <>
       <AiProviderCard />
+      {cloudEnabled && <AiLiveCard />}
 
       <Card title="n8n für die KI (optional)">
         <div className="space-y-3" data-testid="n8n-server">

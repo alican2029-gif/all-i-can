@@ -8,6 +8,7 @@ import { backendOf } from '../lib/db/adapter';
 import { advanceBoard, createBoard, createPulse, createQa, createSession, closeQuestion, createQuiz, endSession, fetchQuizTemplate, finishQuiz, openQuestion, startQuiz, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
 import { BOARD_TEMPLATES, COLUMN_MAX, columnsError, DEFAULT_POINTS, MAX_COLUMNS, MAX_POINTS, MIN_COLUMNS, nextPhase, phaseInfo, suggestGroups } from '../lib/liveBoardLogic';
 import { LiveBoard } from '../components/LiveBoard';
+import { LiveAiGroups } from '../components/LiveAiGroups';
 import { QaPanel } from '../components/QaPanel';
 import { PulseEditor } from '../components/PulseEditor';
 import { PulseHistory, PulsePanel } from '../components/PulsePanel';
@@ -250,7 +251,8 @@ export function LiveSitzungenPage() {
             </div>
             {board && <div className="mt-4"><LiveBoard board={board} busy={busy} onAdvance={next ? () => setAdvance({ id: x.id, to: next }) : undefined} onHide={(id, hidden) => void run(() => setCardHidden(id, hidden))}
               onGroup={(ids) => void run(() => groupCards(x.id, ids, 'manuell'), 'Zusammengelegt.')} onUngroup={(id) => void run(() => ungroupCard(id), 'Getrennt.')}
-              onQuadrant={(id, q) => void run(() => setQuadrant(id, q))} onTakeover={(card) => setTake({ sessionId: x.id, nr: x.nr, card })} /></div>}
+              onQuadrant={(id, q) => void run(() => setQuadrant(id, q))} onTakeover={(card) => setTake({ sessionId: x.id, nr: x.nr, card })} />
+              <LiveAiGroups sessionId={x.id} nr={x.nr} board={board} /></div>}
             {quiz && <div className="mt-4 border-t border-slate-200 pt-4"><QuizPanel quiz={quiz} busy={busy} waiting={people.length}
               onStart={() => void run(() => startQuiz(x.id), 'Quiz gestartet.')} onOpen={(no) => void run(() => openQuestion(x.id, no))}
               onClose={(no) => void run(() => closeQuestion(x.id, no))} onFinish={() => void run(() => finishQuiz(x.id), 'Ausgewertet.')} /></div>}

@@ -523,6 +523,8 @@ export interface AppState {
   notifications?: AppNotification[];
   /** Benachrichtigungs-Einstellungen der Firma (org_settings.notify) */
   notify?: NotifySettings;
+  /** Firmenschalter „KI darf Live-Inhalte auswerten“ (org_settings.ai_live_content, D5); verbindlich prüft der Server */
+  aiLive?: boolean;
 }
 
 // ===== Audits ====================================================================================

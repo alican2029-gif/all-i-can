@@ -4,6 +4,8 @@
 // Adresse und Geheimnis stehen ausschließlich in .env.local (N8N_AI_WEBHOOK_URL, N8N_AI_WEBHOOK_SECRET) und
 // werden nie aus der Anfrage übernommen. Inhalte werden nicht protokolliert, Fehler nach außen sind neutral.
 import { AI_ERROR, AI_SECRET_HEADER, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs } from '../../../src/lib/aiProxyLogic';
+import { checkGroupAnswer } from '../../../src/lib/liveAiLogic';
+import { liveGroupInput } from '../../../src/lib/server/liveGroup';
 import { HttpError, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
@@ -44,16 +46,21 @@ export async function POST(req: Request) {
     const { data: allowed, error } = await userClient(c.token).rpc(right, { p_org: orgId });
     if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
 
+    // Live-Inhalte (D5): Karten, Firmenschalter und Bestätigung prüft der Server; Kartendaten aus der Anfrage zählen nicht
+    const live = action === 'live_group' ? await liveGroupInput(userClient(c.token), orgId, body) : null;
+
     const cfg = aiConfig(process.env);
     if (!cfg) throw new HttpError(503, AI_ERROR.off);
     const res = await fetch(cfg.url, {
       method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(aiTimeoutMs(action)),
       headers: { 'Content-Type': 'application/json', [AI_SECRET_HEADER]: cfg.secret },
-      body: JSON.stringify(aiForwardBody(action, body)),
+      body: JSON.stringify(aiForwardBody(action, live?.forward ?? body)),
     });
     if (!res.ok) { console.error('[ai]', action, `n8n HTTP ${res.status}`); throw new HttpError(502, AI_ERROR.down); }
     const text = await res.text();
     if (!text) throw new HttpError(502, AI_ERROR.down);
-    try { return json(JSON.parse(text)); } catch { return json({ text: text.slice(0, 20_000) }); }
+    let answer: unknown;
+    try { answer = JSON.parse(text); } catch { return live ? json({ groups: [] }) : json({ text: text.slice(0, 20_000) }); }
+    return json(live ? { groups: checkGroupAnswer(answer, live.ids) } : answer);
   } catch (e) { return fail(e); }
 }

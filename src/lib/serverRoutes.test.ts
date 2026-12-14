@@ -27,6 +27,11 @@ let ollama: Ollama;
 let canOllama: (action: string) => boolean;
 const ollamaSeen: { url: string; auth: unknown; body: string }[] = [];
 const rpcSeen: string[] = [];
+let groupInput: unknown = null;
+const n8nSeen: string[] = [];
+const CARDS = [{ id: '11111111-1111-4111-8111-111111111111', column: 'A', text: 'Material fehlt, Tel. 4711', nickname: 'Kolibri' }, { id: '22222222-2222-4222-8222-222222222222', column: 'B', text: 'mail an x@muster.at' }];
+const SESSION = '33333333-3333-4333-8333-333333333333';
+const ANSWER = { groups: [{ cards: [2, 1, 9], reason: 'gleich' }, { cards: [1] }] };
 
 before(async () => {
   server = createServer((req, res) => {
@@ -34,12 +39,14 @@ before(async () => {
     req.on('data', (d) => { body += d; });
     req.on('end', () => {
       const send = (status: number, data: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
-      if (req.url === '/api/tags' || req.url === '/api/chat') { ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { models: [] }); }
+      if (req.url === '/api/tags' || req.url === '/api/chat') { ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { models: [], message: { content: JSON.stringify(ANSWER) } }); }
+      if (req.url === '/ki') { n8nSeen.push(body); return send(200, ANSWER); }
       if (req.url?.startsWith('/rest/v1/rpc/')) rpcSeen.push(req.url.slice('/rest/v1/rpc/'.length));
       if (req.url === '/hook') { hooked.push({ headers: req.headers, body }); return send(200, { ok: true }); }
       const token = String(req.headers.authorization ?? '').replace('Bearer ', '');
       if (!['gut', 'leser', 'melder'].includes(token)) return send(401, { message: 'invalid' });
       if (req.url === '/auth/v1/user') return send(200, { id: `user-${token}`, aud: 'authenticated' });
+      if (req.url === '/rest/v1/rpc/live_group_input') return send(200, groupInput);
       if (req.url === '/rest/v1/rpc/actor_name') return send(200, 'M. Muster (QS)');
       // „melder“ = „Begrenzt bearbeiten“: nur can_report
       const own = JSON.parse(body || '{}').p_org === ORG;
@@ -153,6 +160,35 @@ test('lokale KI: Recht je Aktion wie bei /api/ai', async () => {
   for (const action of ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions']) assert.equal(aiRight(action), 'can_report');
   for (const action of ['review_summary', 'quiz_build']) assert.equal(aiRight(action), 'can_edit');
   assert.equal((await local('tags', 'melder', ORG)).status, 403);
+});
+
+test('Gruppenvorschläge: Schalter, Bestätigung und Datensparsamkeit am Server – n8n und lokal', async () => {
+  Object.assign(process.env, { N8N_AI_WEBHOOK_URL: `${base}/ki`, N8N_AI_WEBHOOK_SECRET: SECRET });
+  const request = { action: 'live_group', sessionId: SESSION, cardIds: [CARDS[1].id, CARDS[0].id], confirmed: true, context: { karten: [{ nr: 1, text: 'UNTERGESCHOBEN' }] } };
+  const paths = [
+    (b: Record<string, unknown>) => call(ai, { orgId: ORG, ...b }, 'gut'),
+    (b: Record<string, unknown>) => local('chat', 'gut', ORG, JSON.stringify({ model: 'm', ...b })),
+  ];
+  for (const send of paths) {
+    n8nSeen.length = 0; ollamaSeen.length = 0;
+    const refused = async (status: number, patch: Record<string, unknown> = {}) => assert.equal((await send({ ...request, ...patch })).status, status);
+    groupInput = { result: 'aus' }; await refused(403);
+    groupInput = { result: 'recht' }; await refused(403);
+    groupInput = { result: 'phase' }; await refused(409);
+    groupInput = { result: 'ok', cards: CARDS };
+    await refused(400, { confirmed: undefined });
+    await refused(400, { sessionId: 'x' });
+    await refused(409, { cardIds: [CARDS[0].id] });
+    assert.equal(n8nSeen.length + ollamaSeen.length, 0);
+    const res = await send(request);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { groups: [{ cards: [CARDS[1].id, CARDS[0].id], source: 'ki', reason: 'gleich' }] });
+    const sent = n8nSeen[0] ?? ollamaSeen[0].body;
+    assert.match(sent, /Material fehlt, Tel\. \[Telefon entfernt\]/);
+    assert.match(sent, /\[E-Mail entfernt\]/);
+    assert.ok(!/UNTERGESCHOBEN|Kolibri|4711|muster\.at|1111|2222|3333/.test(sent), sent);
+  }
+  for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
 });
 
 test('Anmeldung geht nur an die eigene Weiterleitung', () => {
