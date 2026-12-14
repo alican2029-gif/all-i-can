@@ -5,7 +5,7 @@
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
 //   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
-import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, PulseQuestionDraft, PulseRound, PulseView, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizView } from '../../types';
+import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, PulseQuestionDraft, PulseRound, PulseView, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizSource, QuizView } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
@@ -79,8 +79,13 @@ export const takeoverCard = (cardId: string, t: Takeover) => call<{ target: stri
   p_card: cardId, p_target: t.target, p_text: t.text, p_owner: t.owner, p_due: t.due || null, p_report: t.reportId || null,
 }));
 
-export const createQuiz = (title: string, minutes: number, questions: QuizQuestionDraft[], threshold: number, trainingSessionId: string) =>
-  call<{ id: string; nr: string; code: string }>('live_quiz_create', () => ({ p_org: orgId(), p_title: title, p_minutes: minutes, p_questions: questions, p_threshold: threshold, p_training: trainingSessionId || null }));
+export const createQuiz = (title: string, minutes: number, questions: QuizQuestionDraft[], threshold: number, trainingSessionId: string, source?: { documentId: string; revision: number } | null) =>
+  call<{ id: string; nr: string; code: string }>(source ? 'live_quiz_create_from_guide' : 'live_quiz_create', () => ({
+    p_org: orgId(), p_title: title, p_minutes: minutes, p_questions: questions, p_threshold: threshold, p_training: trainingSessionId || null,
+    ...(source ? { p_document: source.documentId, p_revision: source.revision } : {}),
+  }));
+export const fetchQuizSource = async (sessionId: string) => one<QuizSource | null>(await sb().rpc('live_quiz_source', { p_session: sessionId }));
+export const unlinkQuizSource = (sessionId: string) => call<null>('live_quiz_unlink_source', () => ({ p_session: sessionId }));
 export const startQuiz = (id: string) => call<number>('live_quiz_start', () => ({ p_session: id }));
 export const openQuestion = (id: string, no: number) => call<null>('live_quiz_open', () => ({ p_session: id, p_no: no }));
 export const closeQuestion = (id: string, no: number) => call<null>('live_quiz_close', () => ({ p_session: id, p_no: no }));

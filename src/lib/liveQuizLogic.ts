@@ -78,3 +78,6 @@ export function evidenceHints(r: Pick<QuizResult, 'passed' | 'personsPassed' | '
   if (newerExists) out.push('Es gibt einen neueren ausgewerteten Versuch.');
   return out;
 }
+
+/** Herkunftsangabe im Protokoll und an der Sitzung (D4) */
+export const sourceLine = (s: { nr: string; title: string; revision: number }) => `Erstellt auf Basis von Anleitung ${s.nr} „${s.title}“ (Rev. ${s.revision})`;

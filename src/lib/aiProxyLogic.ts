@@ -5,7 +5,7 @@
 const REPORT_ACTIONS = ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions'] as const;
 const EDIT_ACTIONS = [
   'why_causes', 'ishikawa_7m', 'd3_containment', 'd5_actions', 'd6_check', 'd7_prevention', 'fmea_risks', 'fmea_detection',
-  'checklist_items', 'map_build', 'lists_build', 'guide_build', 'review_summary', 'proc_build', 'proc_text', 'pareto_top5', 'drawing_dimensions',
+  'checklist_items', 'map_build', 'lists_build', 'guide_build', 'quiz_build', 'review_summary', 'proc_build', 'proc_text', 'pareto_top5', 'drawing_dimensions',
 ] as const;
 /** Verbindungstest in der Verwaltung */
 const ADMIN_ACTIONS = ['ping'] as const;

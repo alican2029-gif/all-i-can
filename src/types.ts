@@ -340,7 +340,10 @@ export interface ReviewPulseRound { sessionId: string; nr: string; title: string
 export interface QuizAttempt {
   sessionId: string; nr: string; attempt: number; phase: QuizPhase; threshold: number; participants: number | null;
   result: QuizResult | null; resultHash: string | null; intact: boolean;
+  /** Freigegebene Bildanleitung, aus der die Fragen stammen (D4) */
+  source?: QuizSource | null;
 }
+export interface QuizSource { documentId: string; nr: string; title: string; revision: number }
 export interface QuizConfirmation { quizSessionId: string; attended: number; participants: number; passed: boolean; reason: string; by: string; at: string }
 export interface TrainingQuizOverview { attempts: QuizAttempt[]; confirmation: QuizConfirmation | null }
 export interface LiveParticipant { id: string; sessionId: string; no: number; nickname: string; joinedAt: string; leftAt: string | null; removedAt: string | null }

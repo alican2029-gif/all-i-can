@@ -1,6 +1,6 @@
 // Abschnitt „Wirksamkeitsprüfung (Quiz)“ im Schulungsprotokoll (4d-2): Gesamtwerte, keine Spitznamen, keine Einzelantworten.
 import type { TrainingQuizOverview } from '../types';
-import { evidenceHints, finishedAttempts, optionLetter, percent } from '../lib/liveQuizLogic';
+import { evidenceHints, finishedAttempts, optionLetter, percent, sourceLine } from '../lib/liveQuizLogic';
 import { fmtDateTime } from '../lib/util';
 import { DocSection } from './PrintDoc';
 
@@ -42,6 +42,9 @@ export function QuizProtocol({ overview, attended, done }: { overview: TrainingQ
         ) : (
           <p>{done ? `Die Wirksamkeit wurde ohne Bezug auf ein Quiz bestätigt (${attended} anwesend).` : 'Noch nicht bestätigt.'}</p>
         )}
+        {attempts.filter((a) => a.source).map((a) => (
+          <p key={a.sessionId} data-testid="protocol-quiz-source">{a.nr} · Versuch {a.attempt}: {sourceLine(a.source!)}</p>
+        ))}
         <table className="w-full border-collapse text-[11px]">
           <thead><tr><th className={TH}>Alle Versuche</th><th className={TH}>Stand</th><th className={TH}>Quote / Ziel</th><th className={TH}>Teilnahmen</th></tr></thead>
           <tbody>{attempts.map((a) => (

@@ -13,6 +13,7 @@ import { PulseEditor } from '../components/PulseEditor';
 import { PulseHistory, PulsePanel } from '../components/PulsePanel';
 import { cleanPulseQuestions, emptyPulseQuestion, LOW_ROUND_TEXT, PULSE_MIN_N, pulseError } from '../lib/livePulseLogic';
 import { QuizPanel } from '../components/QuizPanel';
+import { QuizFromGuide, QuizSourceNote, type GuideOrigin } from '../components/QuizFromGuide';
 import { QuizEditor } from '../components/QuizEditor';
 import { cleanQuestions, DEFAULT_THRESHOLD, emptyQuestion, MAX_THRESHOLD, MIN_THRESHOLD, quizError, resultLine, thresholdOk } from '../lib/liveQuizLogic';
 import { TakeoverDialog } from '../components/TakeoverDialog';
@@ -59,6 +60,7 @@ export function LiveSitzungenPage() {
   const [questions, setQuestions] = useState(() => [emptyQuestion()]);
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
   const [training, setTraining] = useState('');
+  const [source, setSource] = useState<GuideOrigin | null>(null);
   const [pastQuiz, setPastQuiz] = useState<{ session: LiveSession; quiz: QuizView } | null>(null);
   const pError = kind === 'puls' ? pulseError(pulse) : '';
   const qError = kind !== 'quiz' ? '' : !thresholdOk(threshold) ? `Zielquote: ${MIN_THRESHOLD} bis ${MAX_THRESHOLD} %.` : quizError(questions);
@@ -109,10 +111,10 @@ export function LiveSitzungenPage() {
     const r = kind === 'board' ? await createBoard(title.trim(), minutes, columns, points)
       : kind === 'qa' ? await createQa(title.trim(), minutes, moderated)
       : kind === 'puls' ? await createPulse(title.trim(), minutes, cleanPulseQuestions(pulse), dept)
-      : kind === 'quiz' ? await createQuiz(title.trim(), minutes, cleanQuestions(questions), threshold, training)
+      : kind === 'quiz' ? await createQuiz(title.trim(), minutes, cleanQuestions(questions), threshold, training, source)
         : await createSession(title.trim(), minutes);
     codes.set(r.id, r.code); setTitle('');
-    if (kind === 'quiz') { setQuestions([emptyQuestion()]); setTraining(''); }
+    if (kind === 'quiz') { setQuestions([emptyQuestion()]); setTraining(''); setSource(null); }
     if (kind === 'puls') { setPulse([emptyPulseQuestion()]); setDept(''); }
   }, 'Live-Sitzung gestartet.');
 
@@ -190,8 +192,9 @@ export function LiveSitzungenPage() {
             <div className="grid gap-3 sm:grid-cols-[1fr_9rem_1fr]">
               <label><span className={lbl}>Schulungstermin (freiwillig)</span><select value={training} onChange={(e) => { setTraining(e.target.value); if (!title.trim() && e.target.value) setTitle(trainingLabel(e.target.value).split(' · ')[1]?.slice(0, 120) ?? ''); }} className={inp} data-testid="quiz-training"><option value="">ohne Termin</option>{planned.map((t) => <option key={t.id} value={t.id}>{trainingLabel(t.id)}</option>)}</select></label>
               <label><span className={lbl}>Zielquote in %</span><input type="number" min={MIN_THRESHOLD} max={MAX_THRESHOLD} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className={inp} data-testid="quiz-threshold" /></label>
-              <label><span className={lbl}>Fragen übernehmen aus</span><select value="" disabled={busy || !templates.length} onChange={(e) => { const id = e.target.value; if (id) void run(async () => setQuestions(await fetchQuizTemplate(id)), 'Fragen übernommen – bitte prüfen.'); }} className={inp} data-testid="quiz-template"><option value="">{templates.length ? 'früherem Quiz …' : 'noch kein beendetes Quiz'}</option>{templates.map((x) => <option key={x.id} value={x.id}>{x.nr} · {x.title}</option>)}</select></label>
+              <label><span className={lbl}>Fragen übernehmen aus</span><select value="" disabled={busy || !templates.length} onChange={(e) => { const id = e.target.value; if (id) void run(async () => { setQuestions(await fetchQuizTemplate(id)); setSource(null); }, 'Fragen übernommen – bitte prüfen.'); }} className={inp} data-testid="quiz-template"><option value="">{templates.length ? 'früherem Quiz …' : 'noch kein beendetes Quiz'}</option>{templates.map((x) => <option key={x.id} value={x.id}>{x.nr} · {x.title}</option>)}</select></label>
             </div>
+            <QuizFromGuide source={source} onUnlink={() => setSource(null)} onApply={(q, src) => { setQuestions(q); setSource(src); if (!title.trim()) setTitle(src.title.slice(0, 120)); }} />
             <QuizEditor questions={questions} onChange={setQuestions} />
             {qError && <p className="text-xs font-semibold text-amber-800" data-testid="quiz-error">{qError}</p>}
           </div>
@@ -226,6 +229,7 @@ export function LiveSitzungenPage() {
               </div>
               <div className="space-y-3">
                 {quiz?.trainingSessionId && <p className="text-sm text-slate-700">Schulung: {trainingLabel(quiz.trainingSessionId)} · Versuch {quiz.attempt}</p>}
+                {quiz && <QuizSourceNote sessionId={x.id} canUnlink={quiz.phase === 'bereit' || quiz.phase === 'laeuft'} />}
                 <p className="text-sm font-semibold text-slate-800" data-testid="live-count">{people.length} {started || qa || pulseView ? 'verbunden' : 'im Warteraum'}</p>
                 <ul className="flex flex-wrap gap-2">
                   {people.map((p) => (

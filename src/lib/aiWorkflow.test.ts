@@ -29,7 +29,7 @@ const used = () => {
 test('jede Aktion der App kennt der n8n-Workflow und die lokale KI', () => {
   const local = readFileSync(new URL('./aiBackend.ts', import.meta.url), 'utf8').split('const TASK')[1].split('\n};')[0];
   const actions = used();
-  for (const a of ['guide_build', 'lists_build', 'checklist_items', 'lpa_actions', 'proc_build', 'pareto_top5']) assert.ok(actions.includes(a), `${a} wird gefunden`);
+  for (const a of ['quiz_build', 'guide_build', 'lists_build', 'checklist_items', 'lpa_actions', 'proc_build', 'pareto_top5']) assert.ok(actions.includes(a), `${a} wird gefunden`);
   for (const action of actions) {
     const p = prepare(aiForwardBody(action, { context: {}, file: { base64: 'eA==', mime: 'application/pdf' } }));
     assert.ok(p.request, `n8n: ${action}`);
@@ -38,6 +38,7 @@ test('jede Aktion der App kennt der n8n-Workflow und die lokale KI', () => {
 });
 
 test('n8n formt die vier nachgezogenen Aktionen richtig', () => {
+  assert.deepEqual(shape('quiz_build', { data: { questions: [1] } }), { questions: [1] });
   assert.deepEqual(shape('guide_build', { steps: [{ title: 'Teil einlegen' }] }), { steps: [{ title: 'Teil einlegen' }] });
   assert.deepEqual(shape('lists_build', { data: { suggestions: { teams: [] } } }), { suggestions: { teams: [] } });
   const c = shape('checklist_items', { suggestions: [{ title: 'Punkt', text: 'Ist der Platz sauber?' }] }) as { suggestions: { target: string }[] };
