@@ -251,10 +251,10 @@ const pad = (n: number) => String(n).padStart(3, '0');
 const setIn = <T extends { id: string }>(arr: T[], id: string, f: (x: T) => T) => arr.map((x) => (x.id === id ? f(x) : x));
 
 /** Audit-Trail-Typ einer Maßnahmen-Quelle (Audit-Maßnahmen laufen im Trail des Audits) */
-const et = (r: Measure['refType']): AuditEntry['entityType'] => (r === 'audit' ? 'qaudit' : r);
+const et = (r: Measure['refType']): AuditEntry['entityType'] => (r === 'audit' ? 'qaudit' : r === 'workshop' ? 'live' : r);
 
 /** Herkunftsdokument einer Maßnahme (für Audit-Referenz) */
-const docOf = (m: Pick<Measure, 'refType' | 'refId'>): { nr: string } | undefined => (m.refType === 'lieferant' ? (() => { const x = (state.suppliers ?? []).find((y) => y.id === m.refId); return x ? { nr: x.name } : undefined; })() : m.refType === 'risiko' ? (state.risks ?? []).find((x) => x.id === m.refId) : m.refType === 'review' ? (state.reviews ?? []).find((x) => x.id === m.refId) : m.refType === 'analysis' ? state.analyses.find((x) => x.id === m.refId) : m.refType === '8d' ? state.reports.find((x) => x.id === m.refId) : m.refType === 'sfm' ? state.sfmPoints.find((x) => x.id === m.refId) : m.refType === 'audit' ? state.audits.find((x) => x.id === m.refId) : state.fmea.find((x) => x.id === m.refId));
+const docOf = (m: Pick<Measure, 'refType' | 'refId'>): { nr: string } | undefined => (m.refType === 'workshop' ? (state.liveSessions ?? []).find((x) => x.id === m.refId) : m.refType === 'lieferant' ? (() => { const x = (state.suppliers ?? []).find((y) => y.id === m.refId); return x ? { nr: x.name } : undefined; })() : m.refType === 'risiko' ? (state.risks ?? []).find((x) => x.id === m.refId) : m.refType === 'review' ? (state.reviews ?? []).find((x) => x.id === m.refId) : m.refType === 'analysis' ? state.analyses.find((x) => x.id === m.refId) : m.refType === '8d' ? state.reports.find((x) => x.id === m.refId) : m.refType === 'sfm' ? state.sfmPoints.find((x) => x.id === m.refId) : m.refType === 'audit' ? state.audits.find((x) => x.id === m.refId) : state.fmea.find((x) => x.id === m.refId));
 
 /** Kurzer Weg: Meldung ist erst erledigt, wenn alle Maßnahmen der Analyse erledigt sind */
 function syncShortPath(analysisId: string) {

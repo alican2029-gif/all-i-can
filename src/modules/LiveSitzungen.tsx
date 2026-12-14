@@ -1,13 +1,14 @@
 // Live-Sitzungen (Phase C, 4b/4c-1): Sitzung starten, QR zeigen, Warteraum und Workshop-Board moderieren. Beitritt ohne Konto: modules/Mitmachen.
 import { useEffect, useState } from 'react';
-import { LuCheck, LuClock, LuPlus, LuRadio, LuRefreshCw, LuSparkles, LuSquare, LuUserMinus, LuUsers, LuX } from 'react-icons/lu';
-import type { AppState, BoardPhase, BoardView, LiveSession } from '../types';
+import { LuCheck, LuClock, LuLock, LuLockOpen, LuPlus, LuRadio, LuRefreshCw, LuSparkles, LuSquare, LuUserMinus, LuUsers, LuX } from 'react-icons/lu';
+import type { AppState, BoardPhase, BoardView, LiveCard, LiveSession } from '../types';
 import { useStore } from '../lib/store';
 import { normBase, isLocalOnly } from '../lib/assetLogic';
 import { backendOf } from '../lib/db/adapter';
-import { advanceBoard, createBoard, createSession, endSession, extendSession, fetchBoard, newSessionCode, removeParticipant, setCardHidden } from '../lib/db/sitzungen';
-import { BOARD_TEMPLATES, COLUMN_MAX, columnsError, DEFAULT_POINTS, MAX_COLUMNS, MAX_POINTS, MIN_COLUMNS, nextPhase, phaseInfo } from '../lib/liveBoardLogic';
+import { advanceBoard, createBoard, createSession, endSession, extendSession, fetchBoard, groupCards, newSessionCode, removeParticipant, setCardHidden, setJoinLock, setQuadrant, takeoverCard, ungroupCard, type Takeover } from '../lib/db/sitzungen';
+import { BOARD_TEMPLATES, COLUMN_MAX, columnsError, DEFAULT_POINTS, MAX_COLUMNS, MAX_POINTS, MIN_COLUMNS, nextPhase, phaseInfo, suggestGroups } from '../lib/liveBoardLogic';
 import { LiveBoard } from '../components/LiveBoard';
+import { TakeoverDialog } from '../components/TakeoverDialog';
 import { DURATIONS, EXTEND_MINUTES, formatCode, joinUrl, remainingText, sessionState } from '../lib/liveSessionLogic';
 import { toast } from '../lib/toast';
 import { fmtDateTime, todayISO } from '../lib/util';
@@ -41,6 +42,7 @@ export function LiveSitzungenPage() {
   const [points, setPoints] = useState(DEFAULT_POINTS);
   const [advance, setAdvance] = useState<{ id: string; to: BoardPhase } | null>(null);
   const [past, setPast] = useState<{ session: LiveSession; board: BoardView } | null>(null);
+  const [take, setTake] = useState<{ sessionId: string; nr: string; card: LiveCard } | null>(null);
   const colError = kind === 'board' ? columnsError(columns) : '';
   const [base, setBase] = useState(() => s.settings.labelBaseUrl || normBase(`${location.origin}${location.pathname}`) || '');
   const [, setTick] = useState(0);
@@ -51,6 +53,20 @@ export function LiveSitzungenPage() {
   const ended = sessions.filter((x) => x.status === 'beendet').slice(0, 10);
   const url = normBase(base);
   const suggestions = ideas(s);
+  // Vorschläge für Doppelte – dieselbe Schnittstelle nutzt später die KI
+  const groupIdeas = open.flatMap((x) => {
+    const b = (s.liveBoards ?? []).find((y) => y.sessionId === x.id);
+    return !b || b.phase === 'sammeln' ? [] : suggestGroups(b.cards).map((g) => ({ ...g, session: x, texts: g.cards.map((id) => b.cards.find((c) => c.id === id)?.text ?? '') }));
+  });
+  const submitTakeover = async (t: Takeover) => {
+    if (!take) return;
+    const { sessionId, card } = take;
+    await run(async () => {
+      await takeoverCard(card.id, t);
+      setTake(null);
+      if (past?.session.id === sessionId) setPast({ session: past.session, board: await fetchBoard(sessionId) });
+    }, t.target === '8d' ? 'Als Ursache in den 8D-Report übernommen.' : 'Maßnahme angelegt.');
+  };
 
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true);
@@ -69,6 +85,17 @@ export function LiveSitzungenPage() {
     <ToolFrame title="Live-Sitzungen" icon={<LuRadio />} subtitle="Mitmachen per QR-Code, ohne Konto" steps={STEPS} audit={{ type: 'live', id: '*' }}
       ai={
         <Card tone="ai" title="KI-Assistent: Vorschläge" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+          {groupIdeas.length > 0 && (
+            <ul className="mb-3 space-y-2 text-xs" data-testid="group-ideas">
+              {groupIdeas.map((g) => (
+                <li key={g.cards.join()} className="rounded-lg border border-slate-200 bg-white p-2">
+                  <span className="font-semibold text-slate-600">Doppelt? {g.reason}</span>
+                  <ul className="my-1 list-disc pl-4 text-slate-900">{g.texts.map((t, i) => <li key={g.cards[i]} className="break-words">{t}</li>)}</ul>
+                  <Btn small variant="success" disabled={busy} icon={<LuCheck />} onClick={() => run(() => groupCards(g.session.id, g.cards, g.source), 'Zusammengelegt.')} data-testid="group-accept">Prüfen &amp; übernehmen</Btn>
+                </li>
+              ))}
+            </ul>
+          )}
           {suggestions.length ? (
             <ul className="space-y-2 text-xs">
               {suggestions.map((x) => (
@@ -78,7 +105,7 @@ export function LiveSitzungenPage() {
                 </li>
               ))}
             </ul>
-          ) : <p className="text-xs text-slate-600">Noch keine Vorschläge: Sie entstehen aus Schulungen, die heute geplant sind.</p>}
+          ) : !groupIdeas.length && <p className="text-xs text-slate-600">Noch keine Vorschläge: Titel entstehen aus Schulungen von heute, Gruppen aus ähnlichen Karten eines aufgedeckten Boards.</p>}
         </Card>
       }>
       <Card title="Neue Sitzung" icon={<LuRadio />} className="no-print">
@@ -142,13 +169,16 @@ export function LiveSitzungenPage() {
                 </ul>
                 <div className="no-print flex flex-wrap gap-2">
                   <Btn small variant="ghost" icon={<LuRefreshCw />} disabled={busy} onClick={() => run(async () => { const r = await newSessionCode(x.id); codes.set(r.id, r.code); }, 'Neuer Code erzeugt.')} data-testid="live-newcode">Neuer Code</Btn>
+                  <Btn small variant={x.joinLocked ? 'warn' : 'ghost'} icon={x.joinLocked ? <LuLock /> : <LuLockOpen />} disabled={busy} aria-pressed={x.joinLocked} onClick={() => run(() => setJoinLock(x.id, !x.joinLocked), x.joinLocked ? 'Beitritt wieder offen.' : 'Beitritt gesperrt.')} data-testid="live-lock">{x.joinLocked ? 'Beitritt gesperrt' : 'Beitritt sperren'}</Btn>
                   <Btn small variant="ghost" icon={<LuClock />} disabled={busy} onClick={() => run(() => extendSession(x.id, EXTEND_MINUTES), 'Verlängert.')}>+{EXTEND_MINUTES} min</Btn>
                   <Btn small variant="danger" icon={<LuSquare />} disabled={busy} onClick={() => setEnd(x)} data-testid="live-end">Beenden</Btn>
                 </div>
                 <p className="text-xs text-slate-500">Gestartet {fmtDateTime(x.createdAt)} von {x.createdBy}. Höchstens {x.maxParticipants} Teilnehmende.</p>
               </div>
             </div>
-            {board && <div className="mt-4"><LiveBoard board={board} busy={busy} onAdvance={next ? () => setAdvance({ id: x.id, to: next }) : undefined} onHide={(id, hidden) => void run(() => setCardHidden(id, hidden))} /></div>}
+            {board && <div className="mt-4"><LiveBoard board={board} busy={busy} onAdvance={next ? () => setAdvance({ id: x.id, to: next }) : undefined} onHide={(id, hidden) => void run(() => setCardHidden(id, hidden))}
+              onGroup={(ids) => void run(() => groupCards(x.id, ids, 'manuell'), 'Zusammengelegt.')} onUngroup={(id) => void run(() => ungroupCard(id), 'Getrennt.')}
+              onQuadrant={(id, q) => void run(() => setQuadrant(id, q))} onTakeover={(card) => setTake({ sessionId: x.id, nr: x.nr, card })} /></div>}
           </Card>
         );
       })}
@@ -163,14 +193,17 @@ export function LiveSitzungenPage() {
 
       {past && (
         <Card title={`${past.session.nr} · ${past.session.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPast(null)}>Schließen</Btn>}>
-          <LiveBoard board={past.board} />
+          <LiveBoard board={past.board} busy={busy} onTakeover={(card) => setTake({ sessionId: past.session.id, nr: past.session.nr, card })} />
         </Card>
       )}
+
+      {take && <TakeoverDialog key={take.card.id} card={take.card} nr={take.nr} busy={busy} onClose={() => setTake(null)} onSubmit={submitTakeover} />}
 
       {advance && (
         <Dialog label={phaseInfo(advance.to).action} onClose={() => setAdvance(null)}>
           <h2 className="text-lg font-semibold">{phaseInfo(advance.to).action}?</h2>
           <p className="mt-1 text-sm text-slate-700">{phaseInfo(advance.to).hint} Zurück zur vorherigen Phase geht es nicht.</p>
+          {advance.to === 'punkte' && !sessions.find((x) => x.id === advance.id)?.joinLocked && <p className="mt-2 text-sm font-semibold text-amber-800">Tipp: „Beitritt sperren“, damit niemand neu beitritt und wieder Punkte bekommt.</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Btn variant="ghost" onClick={() => setAdvance(null)}>Abbrechen</Btn>
             <Btn disabled={busy} data-testid="board-next-confirm" onClick={() => { const a = advance; setAdvance(null); void run(() => advanceBoard(a.id, a.to)); }}>{phaseInfo(advance.to).action}</Btn>

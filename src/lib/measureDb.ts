@@ -91,7 +91,7 @@ export interface MeasureLookup {
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
 const FIELD: Record<string, string> = { title: 'Maßnahme', owner: 'Verantwortlich', due: 'Frist' };
 /** Eintragstyp des Bezugs (wie et() in store.ts) */
-export const refEntityType = (r: MeasureRefType): AuditEntry['entityType'] => (r === 'audit' ? 'qaudit' : r);
+export const refEntityType = (r: MeasureRefType): AuditEntry['entityType'] => (r === 'audit' ? 'qaudit' : r === 'workshop' ? 'live' : r);
 
 /** Ein Eintrag aus audit_trail_v (source 'audit', entity_type 'measure') → Eintrag für den Audit-Trail; null = nicht anzeigen */
 export function measureAuditEntry(r: AuditTrailRow, look: MeasureLookup): AuditEntry | null {

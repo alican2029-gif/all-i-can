@@ -146,9 +146,9 @@ export interface Measure {
   due: string; // yyyy-mm-dd
   done: boolean;
   doneAt: string | null;
-  refType: '8d' | 'fmea' | 'pareto' | 'sfm' | 'audit' | 'analysis' | 'risiko' | 'review' | 'lieferant' | 'lpa';
+  refType: '8d' | 'fmea' | 'pareto' | 'sfm' | 'audit' | 'analysis' | 'risiko' | 'review' | 'lieferant' | 'lpa' | 'workshop';
   refId: string; // lpaRunId | reportId | fmeaId | paretoSheetId | sfmPointId | riskId | reviewId | supplierId
-  phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review' | 'Lieferant' | 'LPA';
+  phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review' | 'Lieferant' | 'LPA' | 'Workshop';
   createdAt: string;
 }
 
@@ -274,10 +274,17 @@ export interface FmeaRow {
 
 export interface LiveSession {
   id: string; nr: string; kind: 'warteraum' | 'board'; title: string; status: 'offen' | 'beendet'; expiresAt: string;
-  maxParticipants: number; createdAt: string; createdBy: string; endedAt: string | null; endedBy: string;
+  maxParticipants: number; createdAt: string; createdBy: string; endedAt: string | null; endedBy: string; joinLocked: boolean;
 }
 /** Karte im Workshop-Board – bewusst ohne Verfasser */
-export interface LiveCard { id: string; column: number; text: string; hidden?: boolean; points?: number; is_mine?: boolean; voted?: boolean }
+export interface LiveCard {
+  id: string; column: number; text: string; hidden?: boolean; points?: number; is_mine?: boolean; voted?: boolean;
+  /** Gruppe: diese Karte gibt den Titel, die übrigen hängen darunter */
+  members?: { id: string; column: number; text: string; is_mine?: boolean }[];
+  source?: 'manuell' | 'regel' | 'ki'; quadrant?: Quadrant;
+  links?: { target: 'massnahme' | '8d'; ref: string; label: string | null }[];
+}
+export type Quadrant = 'schnell' | 'gross' | 'neben' | 'vermeiden';
 export type BoardPhase = 'sammeln' | 'aufgedeckt' | 'punkte' | 'ergebnis';
 /** Sicht auf ein Board, wie sie die Datenbank liefert (verdeckte Karten sind dort schon gefiltert) */
 export interface BoardView { phase: BoardPhase; layout: 'spalten'; columns: string[]; points: number; counts: number[]; cards: LiveCard[]; votes?: number; left?: number }

@@ -51,6 +51,7 @@ export function measureOrigin(s: AppState, refType: string, refId: string): { o:
   if (refType === 'sfm') { const p = s.sfmPoints.find((x) => x.id === refId); return { o: p?.nr ?? 'Shopfloor', to: p ? `/sfm/${p.id}` : '/sfm' }; }
   if (refType === 'audit') { const a = s.audits.find((x) => x.id === refId); return { o: a?.nr ?? 'Audit', to: a ? `/audit/${a.id}` : '/audit' }; }
   if (refType === 'pareto') return { o: `Pareto ${refId}`, to: `/pareto/${refId}` };
+  if (refType === 'workshop') { const x = (s.liveSessions ?? []).find((y) => y.id === refId); return { o: x?.nr ?? 'Workshop', to: '/live' }; }
   if (refType === 'lieferant') { const x = (s.suppliers ?? []).find((y) => y.id === refId); return { o: x?.name ?? 'Lieferant', to: x ? `/lieferanten/${x.id}` : '/lieferanten' }; }
   if (refType === 'risiko') { const r = (s.risks ?? []).find((x) => x.id === refId); return { o: r?.nr ?? 'Risiko', to: r ? `/risiken/matrix/${r.id}` : '/risiken' }; }
   if (refType === 'review') { const r = (s.reviews ?? []).find((x) => x.id === refId); return { o: r?.nr ?? 'Managementbewertung', to: r ? `/managementbewertung/${r.id}` : '/managementbewertung' }; }

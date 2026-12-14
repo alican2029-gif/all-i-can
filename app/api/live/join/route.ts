@@ -18,8 +18,9 @@ export async function POST(req: Request) {
     const code = normalizeCode(str(b.code, 20));
     if (!code) { gate.fail(ip); throw new HttpError(400, INVALID); }
     const token = newToken();
-    const d = await liveRpc<{ result: 'ok' | 'voll' | 'ungueltig'; title?: string; no?: number }>('live_join',
+    const d = await liveRpc<{ result: 'ok' | 'voll' | 'ungueltig' | 'gesperrt'; title?: string; no?: number }>('live_join',
       { p_code: code, p_token_hash: tokenHash(token), p_nickname: cleanNickname(str(b.nickname, 100)) });
+    if (d.result === 'gesperrt') throw new HttpError(403, 'Der Beitritt ist gesperrt – bitte bei der Moderation melden.');
     if (d.result === 'voll') throw new HttpError(409, 'Die Sitzung ist voll.');
     if (d.result !== 'ok') { gate.fail(ip); throw new HttpError(400, INVALID); }
     return json({ token, title: d.title, no: d.no });

@@ -1,19 +1,19 @@
 // Bereich „sitzungen“ (4b): Live-Sitzungen aus Supabase (supabase/migrations/*_live_sessions.sql).
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
-//   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_set_hidden. Gäste laufen getrennt über /api/live/*.
-import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession } from '../../types';
+//   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
+import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, Quadrant } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
 
 const AREA = 'sitzungen' as const;
 const AUDIT_COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash';
-const SESSION_COLS = 'id, nr, kind, title, status, expires_at, max_participants, created_at, created_by, ended_at, ended_by';
+const SESSION_COLS = 'id, nr, kind, title, status, expires_at, max_participants, created_at, created_by, ended_at, ended_by, join_locked';
 const PARTICIPANT_COLS = 'id, session_id, no, nickname, joined_at, left_at, removed_at';
-interface SRow { id: string; nr: string; kind: LiveSession['kind']; title: string; status: 'offen' | 'beendet'; expires_at: string; max_participants: number; created_at: string; created_by: string; ended_at: string | null; ended_by: string }
+interface SRow { id: string; nr: string; kind: LiveSession['kind']; title: string; status: 'offen' | 'beendet'; expires_at: string; max_participants: number; created_at: string; created_by: string; ended_at: string | null; ended_by: string; join_locked: boolean }
 interface PRow { id: string; session_id: string; no: number; nickname: string; joined_at: string; left_at: string | null; removed_at: string | null }
-const session = (r: SRow): LiveSession => ({ id: r.id, nr: r.nr, kind: r.kind, title: r.title, status: r.status, expiresAt: r.expires_at, maxParticipants: r.max_participants, createdAt: r.created_at, createdBy: r.created_by, endedAt: r.ended_at, endedBy: r.ended_by });
+const session = (r: SRow): LiveSession => ({ id: r.id, nr: r.nr, kind: r.kind, title: r.title, status: r.status, expiresAt: r.expires_at, maxParticipants: r.max_participants, createdAt: r.created_at, createdBy: r.created_by, endedAt: r.ended_at, endedBy: r.ended_by, joinLocked: r.join_locked });
 const participant = (r: PRow): LiveParticipant => ({ id: r.id, sessionId: r.session_id, no: r.no, nickname: r.nickname, joinedAt: r.joined_at, leftAt: r.left_at, removedAt: r.removed_at });
 const entry = (r: AuditTrailRow): AuditEntry => ({ id: `al-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, hash: r.hash, entityType: 'live', entityId: r.entity_id, ref: r.ref ?? '', text: r.text });
 const one = <T>(r: { data: unknown; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
@@ -54,3 +54,13 @@ export const advanceBoard = (sessionId: string, to: BoardPhase) => call<BoardPha
 export const setCardHidden = (cardId: string, hidden: boolean) => call<null>('live_card_set_hidden', () => ({ p_card: cardId, p_hidden: hidden }));
 /** Ergebnis einer beendeten Sitzung nachlesen */
 export const fetchBoard = async (sessionId: string) => one<BoardView>(await sb().rpc('live_board_view', { p_session: sessionId }));
+
+export const setJoinLock = (id: string, locked: boolean) => call<null>('live_session_set_join_lock', () => ({ p_session: id, p_locked: locked }));
+/** Eine Schnittstelle für Hand, Regel und später KI: die erste Karte gibt den Titel */
+export const groupCards = (sessionId: string, cardIds: string[], source: 'manuell' | 'regel' | 'ki') => call<string>('live_card_group', () => ({ p_session: sessionId, p_cards: cardIds, p_source: source }));
+export const ungroupCard = (cardId: string) => call<null>('live_card_ungroup', () => ({ p_card: cardId }));
+export const setQuadrant = (cardId: string, quadrant: Quadrant | null) => call<null>('live_card_set_quadrant', () => ({ p_card: cardId, p_quadrant: quadrant }));
+export interface Takeover { target: 'massnahme' | '8d'; text: string; owner: string; due: string; reportId: string }
+export const takeoverCard = (cardId: string, t: Takeover) => call<{ target: string; ref: string }>('live_card_takeover', () => ({
+  p_card: cardId, p_target: t.target, p_text: t.text, p_owner: t.owner, p_due: t.due || null, p_report: t.reportId || null,
+}));

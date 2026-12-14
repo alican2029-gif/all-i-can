@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { LuCircleCheck, LuCircle, LuSend, LuUndo2 } from 'react-icons/lu';
 import type { BoardView, LiveCard } from '../types';
-import { CARD_MAX, cardsOf, cleanText, phaseInfo, ranking } from '../lib/liveBoardLogic';
+import { CARD_MAX, cardsOf, cleanText, phaseInfo, quadrantLabel, ranking } from '../lib/liveBoardLogic';
 
 interface Props {
   board: BoardView;
@@ -31,7 +31,8 @@ export function GuestBoard({ board, send }: Props) {
   const card = (c: LiveCard, extra?: React.ReactNode) => (
     <li key={c.id} className={`rounded-2xl border bg-white p-3 ${c.is_mine ? 'border-brand-600' : 'border-slate-200'}`} data-testid="guest-card">
       <p className="break-words text-slate-900">{c.text}</p>
-      <p className="mt-1 text-xs text-slate-600">{board.columns[c.column - 1]}{c.is_mine ? ' · deine Karte' : ''}</p>
+      {c.members?.map((m) => <p key={m.id} className="mt-1 break-words border-l-2 border-slate-200 pl-2 text-sm text-slate-700">{m.text}</p>)}
+      <p className="mt-1 text-xs text-slate-600">{board.columns[c.column - 1]}{c.is_mine ? (c.members ? ' · mit deiner Karte' : ' · deine Karte') : ''}{c.quadrant ? ` · ${quadrantLabel(c.quadrant)}` : ''}</p>
       {extra}
     </li>
   );

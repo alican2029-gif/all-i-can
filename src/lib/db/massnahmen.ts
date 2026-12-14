@@ -23,6 +23,7 @@ function refLabel(s: AppState, refType: MeasureRefType, refId: string): string {
     case 'sfm': return s.sfmPoints.find((x) => x.id === refId)?.nr ?? 'Shopfloor';
     case 'audit': return s.audits.find((x) => x.id === refId)?.nr ?? 'Audit';
     case 'pareto': return `Pareto ${refId}`;
+    case 'workshop': return (s.liveSessions ?? []).find((x) => x.id === refId)?.nr ?? 'Workshop';
     case 'lpa': return (s.lpaRuns ?? []).find((x) => x.id === refId)?.nr ?? 'LPA';
     case 'lieferant': return (s.suppliers ?? []).find((x) => x.id === refId)?.name ?? 'Lieferant';
     case 'fmea': {

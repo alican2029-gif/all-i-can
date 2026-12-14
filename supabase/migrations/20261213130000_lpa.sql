@@ -126,9 +126,9 @@ create trigger ab_guard before insert or update on public.lpa_answers for each r
 
 -- ---------- Maßnahmen: Bezug „lpa“ ----------
 alter table public.measures drop constraint if exists measures_ref_type_check;
-alter table public.measures add constraint measures_ref_type_check check (ref_type in ('8d', 'analysis', 'sfm', 'fmea', 'pareto', 'audit', 'lieferant', 'lpa'));
+alter table public.measures add constraint measures_ref_type_check check (ref_type in ('8d', 'analysis', 'sfm', 'fmea', 'pareto', 'audit', 'lieferant', 'lpa', 'workshop'));
 alter table public.measures drop constraint if exists measures_phase_check;
-alter table public.measures add constraint measures_phase_check check (phase in ('D5', 'D7', 'Analyse', 'Shopfloor', 'FMEA', 'Pareto', 'Audit', 'Lieferant', 'LPA'));
+alter table public.measures add constraint measures_phase_check check (phase in ('D5', 'D7', 'Analyse', 'Shopfloor', 'FMEA', 'Pareto', 'Audit', 'Lieferant', 'LPA', 'Workshop'));
 alter table public.measures drop constraint if exists measures_lpa_phase;
 alter table public.measures add constraint measures_lpa_phase check ((ref_type = 'lpa') = (phase = 'LPA'));
 
