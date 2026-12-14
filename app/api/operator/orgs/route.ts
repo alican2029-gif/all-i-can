@@ -6,7 +6,7 @@
 //                               demoData?: { groups, products, variants, rules, norms } }
 //     → { orgId, host: 'invited' | 'added', setup, demo }
 // Ablauf: Host einladen bzw. vorhandenes Konto finden → org_create → org_setup (Startwerte + Branchen-Vorlage) →
-// optional demo_seed + demo_seed_content (AP 1k: alle Fachbereiche) + demo_seed_suppliers (AP 3g) + demo_seed_ap5 (AP 5g) + demo_seed_phase_a (AP 5l) + demo_seed_phase_b (B12). Nichts wird gelöscht: Bricht ein Schritt ab, bleibt die Firma „Einrichtung unvollständig“ und
+// optional demo_seed + demo_seed_content (AP 1k: alle Fachbereiche) + demo_seed_suppliers (AP 3g) + demo_seed_ap5 (AP 5g) + demo_seed_phase_a (AP 5l) + demo_seed_phase_b (B12) + demo_seed_phase_c (4f). Nichts wird gelöscht: Bricht ein Schritt ab, bleibt die Firma „Einrichtung unvollständig“ und
 // derselbe Aufruf mit demselben Kürzel setzt die Einrichtung fort (jeder Schritt ist wiederholbar).
 import { EMAIL_RE, HttpError, adminClient, caller, fail, isOperator, json, readJson, str, throttle } from '../../../../src/lib/server/supa';
 
@@ -118,7 +118,10 @@ export async function POST(req: Request) {
       // B12: LPA, Schulungstermin, Abschluss-Feedback, Team-Board, Lehrlingsplan
       const pb = await a.rpc('demo_seed_phase_b', { p_org: orgId });
       if (pb.error) throw new HttpError(400, `Firma eingerichtet, Demo-Daten Phase B unvollständig (erneut „Anlegen“ setzt fort): ${pb.error.message}`);
-      demo = { artikel: data, bereiche: c.data, lieferanten: l.data, ap5: a5.data, phaseA: pa.data, phaseB: pb.data };
+      // 4f: Workshop-Board, Quiz, Q&A und zwei Puls-Checks (fiktive Spitznamen)
+      const pc = await a.rpc('demo_seed_phase_c', { p_org: orgId });
+      if (pc.error) throw new HttpError(400, `Firma eingerichtet, Demo-Daten Phase C unvollständig (erneut „Anlegen“ setzt fort): ${pc.error.message}`);
+      demo = { artikel: data, bereiche: c.data, lieferanten: l.data, ap5: a5.data, phaseA: pa.data, phaseB: pb.data, phaseC: pc.data };
     }
     return json({ orgId, host: hostStatus, setup: res, demo });
   } catch (e) { return fail(e); }

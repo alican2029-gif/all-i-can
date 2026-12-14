@@ -23,6 +23,9 @@ const one = <T>(r: { data: unknown; error: unknown }): T => { if (r.error) throw
 
 async function load(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
+  // 4f: abgelaufene, nicht beendete Sitzungen der eigenen Firma werden hier geschlossen (ohne Berechtigung: 0, kein Fehler).
+  // Der Server wertet sie aus: Puls unter 3 Abgaben „zu wenig Beteiligung“, nicht ausgewertetes Quiz „abgebrochen“.
+  await c.rpc('live_sessions_close_expired', { p_org: orgId }).then(() => undefined, () => undefined);
   const [sessions, audit] = await Promise.all([
     c.from('live_sessions').select(SESSION_COLS).eq('org_id', orgId).order('created_at', { ascending: false }).limit(50),
     c.from('audit_trail_v').select(AUDIT_COLS).eq('org_id', orgId).eq('entity_type', 'live').order('at', { ascending: false }).limit(300),
