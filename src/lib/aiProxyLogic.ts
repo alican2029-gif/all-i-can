@@ -70,3 +70,11 @@ export function isOwnOllamaProxy(url: string, origin: string): boolean {
     return u.origin === new URL(origin).origin && u.pathname.startsWith('/api/ollama/');
   } catch { return false; }
 }
+
+// ---------- KI-Einstellung je Firma (D5b) ----------
+/** Erlaubte Modellnamen (wie der Constraint org_settings_ai_check) – keine Adressen, keine Leerzeichen */
+export const AI_MODEL_RE = /^[a-zA-Z0-9._:-]{1,80}$/;
+/** Anbieter und Modell der Firma gehen den Geräte-Einstellungen vor; die Ollama-Adresse bleibt je Gerät */
+export function effectiveAiSettings<T extends object>(device: T, firm?: { provider: 'sim' | 'n8n' | 'ollama'; model: string }) {
+  return firm ? { ...device, aiProvider: firm.provider, ollamaModel: firm.model } : device;
+}

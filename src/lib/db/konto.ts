@@ -17,7 +17,7 @@ export interface MembershipRow {
 export interface MemberViewRow extends MembershipRow { email: string | null; last_sign_in_at: string | null }
 export interface OrgSettingsRow {
   org_id: string; erp_name: string; industry: 'metall' | 'kunststoff' | 'lebensmittel' | null; timezone: string; company_address: string; claim: string;
-  security: { minPw: number; sessionMin: number; requireMixed: boolean; pinLen?: number; pinMaxFailed?: number; pinLockMin?: number; workerIdleMin?: number; workerMaxH?: number }; notify?: { handoverRemindMin: number; mail: boolean; handoverTo: string[] }; setup_at: string | null; demo_data: boolean; ai_live_content?: boolean; updated_at: string; updated_by: string;   // updated_by setzt die Datenbank
+  security: { minPw: number; sessionMin: number; requireMixed: boolean; pinLen?: number; pinMaxFailed?: number; pinLockMin?: number; workerIdleMin?: number; workerMaxH?: number }; notify?: { handoverRemindMin: number; mail: boolean; handoverTo: string[] }; setup_at: string | null; demo_data: boolean; ai_live_content?: boolean; ai_provider?: 'sim' | 'n8n' | 'ollama'; ai_model?: string; updated_at: string; updated_by: string;   // updated_by setzt die Datenbank
 }
 export interface OrgMeta { orgId: string; slug: string; timezone: string; industry: OrgSettingsRow['industry']; demoData: boolean; setupAt: string | null; siteId: string | null }
 
@@ -66,10 +66,10 @@ async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   meta = { orgId, slug: o.slug, timezone: s?.timezone ?? 'Europe/Vienna', industry: s?.industry ?? null, demoData: !!s?.demo_data, setupAt: s?.setup_at ?? null, siteId: st?.id ?? null };
   setOrgTimeZone(meta.timezone);   // Tag/Schicht einer Meldung in der Zeitzone der Firma (wie fsk_counts in der Datenbank)
   const company: Company = { name: o.name, site: st?.name ?? '', address: s?.company_address || st?.address || '', claim: s?.claim ?? DEFAULT_CLAIM };
-  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify), aiLive: !!s?.ai_live_content, serverAudit: { ki: await loadKiEntries(orgId) } };
+  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify), aiLive: !!s?.ai_live_content, aiConfig: s?.ai_provider ? { provider: s.ai_provider, model: s.ai_model ?? '' } : undefined, serverAudit: { ki: await loadKiEntries(orgId) } };
 }
 
-registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify', 'aiLive', 'serverAudit'], load: loadKonto });
+registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify', 'aiLive', 'aiConfig', 'serverAudit'], load: loadKonto });
 
 /** Firmenschalter „KI darf Live-Inhalte auswerten“ – ändern dürfen nur Host und Administratoren (RLS), Protokoll per Trigger */
 export const setAiLiveContent = (on: boolean) => runQueued('konto', async () => {
@@ -79,4 +79,13 @@ export const setAiLiveContent = (on: boolean) => runQueued('konto', async () => 
   if (r.error) throw r.error;
   if (!r.data?.length) throw new Error('Keine Berechtigung (nur Host und Administratoren).');
   await reloadArea('konto').catch(() => undefined);
+});
+
+/** KI-Anbieter und Ollama-Modell der Firma (D5b) – ändern dürfen nur Host und Administratoren (RLS), Protokoll per Trigger */
+export const setAiConfig = (provider: 'sim' | 'n8n' | 'ollama', model: string) => runQueued('konto', async () => {
+  const orgId = getActiveOrg();
+  if (!orgId) throw new Error('Keine Firma gewählt – bitte neu anmelden.');
+  const r = await sb().from('org_settings').update({ ai_provider: provider, ai_model: model }).eq('org_id', orgId).select('org_id');
+  if (r.error) throw r.error;
+  if (!r.data?.length) throw new Error('Keine Berechtigung (nur Host und Administratoren).');
 });

@@ -26,6 +26,7 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
   const [list, setList] = useState<Suggestion[]>([]);
   const [note, setNote] = useState<string | undefined>();
   useStore((s) => s.settings);
+  useStore((s) => s.aiConfig);
   const cfg = aiMode();
   const [mode, setMode] = useState<AiMode>(cfg);
 

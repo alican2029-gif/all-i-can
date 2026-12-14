@@ -14,7 +14,9 @@ import { Btn, Dialog, Notice } from './ui';
 
 export function LiveAiGroups({ sessionId, nr, board }: { sessionId: string; nr: string; board: BoardView }) {
   const enabled = useStore((s) => !!s.aiLive);
-  const mode = aiMode(useStore((s) => s.settings));
+  useStore((s) => s.settings);
+  useStore((s) => s.aiConfig);
+  const mode = aiMode();
   const [ask, setAsk] = useState(false);
   const [running, setRunning] = useState(false);
   const [ideas, setIdeas] = useState<GroupSuggestion[] | null>(null);

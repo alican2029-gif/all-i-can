@@ -2,7 +2,7 @@
 // HAFTUNG: Was hier zurückkommt, ist immer nur ein Entwurf – übernommen wird erst nach „Prüfen & übernehmen“.
 import { buildOllamaRequest, parseJson, shapeAnswer } from './aiPromptLogic';
 import { getState } from './store';
-import { OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, isOwnOllamaProxy } from './aiProxyLogic';
+import { OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, effectiveAiSettings, isOwnOllamaProxy } from './aiProxyLogic';
 import type { Settings } from '../types';
 
 type Obj = Record<string, unknown>;
@@ -16,7 +16,10 @@ export const ollamaEndpoint = (base: string, name: 'tags' | 'chat') => {
 };
 export const OLLAMA_DEFAULT_MODEL = 'qwen2.5:7b';
 
-export function aiMode(s: Settings = getState().settings): AiMode {
+/** Gültige KI-Einstellung: Anbieter/Modell der Firma (Datenbank), sonst die dieses Geräts. Wer neu zeichnen muss, abonniert settings und aiConfig. */
+export const aiSettings = (): Settings => effectiveAiSettings(getState().settings, getState().aiConfig);
+
+export function aiMode(s: Settings = aiSettings()): AiMode {
   const p = s.aiProvider ?? 'sim';
   if (p === 'ollama' && !(s.ollamaModel ?? OLLAMA_DEFAULT_MODEL)) return 'sim';
   return p;
@@ -53,7 +56,7 @@ export async function pingN8n(): Promise<{ ok: boolean; msg: string }> {
 
 /** Eine KI-Anfrage an das eingestellte Ziel. Liefert die Antwort im n8n-Format oder wirft einen Fehler. */
 export async function remoteAi(body: Obj, timeoutMs = 120000): Promise<Obj> {
-  const s = getState().settings;
+  const s = aiSettings();
   const mode = aiMode(s);
   const ctl = new AbortController();
   // Lokal rechnen dauert, beim ersten Lauf nach dem Modellstart besonders (etwas länger als der Server wartet)
@@ -81,7 +84,7 @@ export async function remoteAi(body: Obj, timeoutMs = 120000): Promise<Obj> {
 
 /** KI-Gruppenvorschläge (D5): nur über die App-Routen – sie holen die Karten selbst und prüfen Schalter und Bestätigung */
 export async function remoteGroupAi(sessionId: string, cardIds: string[]): Promise<Obj> {
-  const s = getState().settings;
+  const s = aiSettings();
   const mode = aiMode(s);
   const body = { action: 'live_group', sessionId, cardIds, confirmed: true };
   const signal = AbortSignal.timeout(mode === 'ollama' ? OLLAMA_TIMEOUT_MS + 10_000 : 50_000);

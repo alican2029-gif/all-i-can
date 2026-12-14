@@ -34,6 +34,10 @@ export function withFmea(s: AppState): AppState {
     };
   }
 
+  // Ohne Beispiel-Zeilen nichts anlegen: Speicherstände einer Firma mit Datenbank haben leere Listen – das Anlegen
+  // brach dort ab, der gespeicherte Stand samt Geräte-Einstellungen ging bei jedem Neuladen verloren.
+  if (!s.fmea?.length) return { ...s, fmea: [], fmeaBlocks: s.fmeaBlocks ?? [], fmeaDocs: s.fmeaDocs ?? [], fmeaProjects: s.fmeaProjects ?? [] };
+
   const P1 = 'prj1', P2 = 'prj2';
   const projects = [
     { id: P1, nr: 'PRJ-2026-001', name: 'Getriebegehäuse-Fertigung Werk Nord', customer: 'Intern – Fertigung', product: 'Getriebegehäuse GG-200', description: 'Prozess-FMEAs der Getriebegehäuse-Fertigung inkl. Familien- und Variantenstruktur.', createdAt: iso(60) },

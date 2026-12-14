@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { act, useStore } from '../lib/store';
+import { useEffect, useState } from 'react';
+import { act, getState, setSlices, useStore } from '../lib/store';
+import { backendOf } from '../lib/db/adapter';
+import { AI_MODEL_RE } from '../lib/aiProxyLogic';
 import { usePerm } from '../lib/perm';
 import { toast } from '../lib/toast';
 import { Btn, Card, Collapsible, Notice, TextField } from '../components/ui';
 import { DRAWING_CONTRACT } from '../lib/drawingAi';
-import { AI_LABEL, OLLAMA_DEFAULT_MODEL, OLLAMA_DEFAULT_URL, aiMode, pingN8n, pingOllama, type AiMode } from '../lib/aiBackend';
+import { AI_LABEL, OLLAMA_DEFAULT_MODEL, OLLAMA_DEFAULT_URL, aiMode, aiSettings, pingN8n, pingOllama, type AiMode } from '../lib/aiBackend';
 import { cx } from '../lib/util';
 import { cloudEnabled } from '../lib/db/env';
-import { setAiLiveContent } from '../lib/db/konto';
+import { setAiConfig, setAiLiveContent } from '../lib/db/konto';
 
 /** Firmenschalter für Live-Inhalte (D5) – gilt für alle Geräte der Firma, der Server prüft ihn bei jedem Aufruf */
 function AiLiveCard() {
@@ -37,8 +39,11 @@ function AiLiveCard() {
 /** Welche KI liefert die Vorschläge? Simulation · lokale KI (Ollama) · n8n */
 function AiProviderCard() {
   const perm = usePerm();
-  const st = useStore((s) => s.settings);
+  useStore((s) => s.settings);
+  useStore((s) => s.aiConfig);
+  const st = aiSettings();
   const cur = aiMode(st);
+  const firm = backendOf('konto') === 'supabase';   // mit Datenbank gelten Anbieter und Modell für die ganze Firma (D5b)
   const [prov, setProv] = useState<AiMode>(st.aiProvider ?? cur);
   const [oUrl, setOUrl] = useState(st.ollamaUrl ?? OLLAMA_DEFAULT_URL);
   const [model, setModel] = useState(st.ollamaModel ?? OLLAMA_DEFAULT_MODEL);
@@ -51,14 +56,26 @@ function AiProviderCard() {
   ];
   const [testing, setTesting] = useState(false);
   const test = async () => { setTesting(true); const r = await pingOllama(oUrl); setTesting(false); setRes(r); setModels(r.models); if (r.models.length && !r.models.includes(model)) setModel(r.models[0]); };
-  const save = () => {
-    act.setAi({ aiProvider: prov, ollamaUrl: oUrl.trim() || OLLAMA_DEFAULT_URL, ollamaModel: model.trim() || OLLAMA_DEFAULT_MODEL });
+  const [saving, setSaving] = useState(false);
+  // Die Firmen-Einstellung kommt erst nach dem Laden bzw. ändert sich an einem anderen Gerät
+  useEffect(() => { setProv(st.aiProvider ?? cur); setModel(st.ollamaModel ?? OLLAMA_DEFAULT_MODEL); }, [st.aiProvider, st.ollamaModel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = async () => {
+    const url = oUrl.trim() || OLLAMA_DEFAULT_URL, m = model.trim() || OLLAMA_DEFAULT_MODEL;
+    if (!AI_MODEL_RE.test(m)) { toast('Modellname: nur Buchstaben, Ziffern und . _ : - (höchstens 80 Zeichen).', 'warn'); return; }
+    if (!firm) act.setAi({ aiProvider: prov, ollamaUrl: url, ollamaModel: m });
+    else {
+      setSlices({ settings: { ...getState().settings, ollamaUrl: url } });   // Adresse bleibt an diesem Gerät
+      setSaving(true);
+      const ok = await setAiConfig(prov, m).then(() => true, () => false);   // Fehlermeldung zeigt die Adapter-Schicht
+      setSaving(false);
+      if (!ok) return;
+    }
     toast(`KI-Anbindung: ${AI_LABEL[prov]}`);
   };
   return (
     <Card title="KI-Anbindung">
       <div className="space-y-3" data-testid="ai-provider">
-        <p className="text-sm text-slate-700">Aktiv: <b>{AI_LABEL[cur]}</b>. Fällt die gewählte KI aus, nutzt die App automatisch die eingebaute Simulation. Vorschläge bleiben immer Entwürfe.</p>
+        <p className="text-sm text-slate-700">Aktiv: <b>{AI_LABEL[cur]}</b>. Fällt die gewählte KI aus, nutzt die App automatisch die eingebaute Simulation. Vorschläge bleiben immer Entwürfe.{firm ? ' Anbieter und Modell gelten für alle Geräte der Firma (ändern: Host und Administratoren), die Ollama-Adresse nur für dieses Gerät.' : ''}</p>
         <div className="grid gap-2 md:grid-cols-3" role="radiogroup" aria-label="KI-Anbindung">
           {OPTS.map((o) => (
             <button key={o.k} type="button" role="radio" aria-checked={prov === o.k} disabled={!perm.editSettings} onClick={() => setProv(o.k)} data-prov={o.k}
@@ -79,7 +96,7 @@ function AiProviderCard() {
           </div>
         )}
         {res && prov === 'ollama' && <Notice kind={res.ok ? 'ok' : 'err'}>{res.msg}</Notice>}
-        <Btn disabled={!perm.editSettings} onClick={save} data-testid="ai-save">Speichern</Btn>
+        <Btn disabled={!perm.editSettings || saving} onClick={save} data-testid="ai-save">Speichern</Btn>
       </div>
     </Card>
   );
