@@ -29,7 +29,7 @@ const used = () => {
 test('jede Aktion der App kennt der n8n-Workflow und die lokale KI', () => {
   const local = readFileSync(new URL('./aiPromptLogic.ts', import.meta.url), 'utf8').split('const TASK')[1].split('\n};')[0];
   const actions = used();
-  for (const a of ['quiz_build', 'guide_build', 'lists_build', 'checklist_items', 'lpa_actions', 'proc_build', 'pareto_top5']) assert.ok(actions.includes(a), `${a} wird gefunden`);
+  for (const a of ['quiz_build', 'guide_build', 'lists_build', 'checklist_items', 'lpa_actions', 'proc_build', 'pareto_top5', 'import_checklist', 'import_process']) assert.ok(actions.includes(a), `${a} wird gefunden`);
   for (const action of actions) {
     const p = prepare(aiForwardBody(action, { context: {}, file: { base64: 'eA==', mime: 'application/pdf' } }));
     assert.ok(p.request, `n8n: ${action}`);

@@ -13,7 +13,7 @@ export async function aiGuideSteps(text: string): Promise<GuideAiResult> {
   if (mode === 'sim') { await pause(); return rules(); }
   try {
     const data = await remoteAi({ app: 'ALL I CAN – QM & QS Suite', version: 1, action: 'guide_build', language: 'de',
-      context: { text: t, piktogramme: PICTO_KEYS.map((k) => ({ key: k, bedeutung: GUIDE_PICTOS[k].label })) } }, mode === 'ollama' ? 150000 : 45000);
+      context: { text: t, piktogramme: PICTO_KEYS.map((k) => ({ key: k, bedeutung: GUIDE_PICTOS[k].label })) } }, mode === 'ollama' ? 150000 : 100000);
     const steps = checkGuideDraft(data);
     if (!steps.length) throw new Error('keine verwertbaren Schritte');
     return { steps, mode, note: `Vorschlag von ${AI_SHORT[mode]} – jeden Schritt prüfen.` };

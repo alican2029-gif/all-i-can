@@ -1,6 +1,6 @@
 // Prozess- & SOP-Generator – reine Logik: eine Datenstruktur (ProcFlow), daraus Anordnung, Nummerierung, RACI-Regeln, Wächter und KI-Helfer.
 import type { ProcEdge, ProcFlow, ProcKind, ProcNode, ProcRole, Raci } from '../types';
-import { uid } from './util';
+import { uid } from './util.ts';
 
 export const isActivity = (k: ProcKind) => k === 'step' || k === 'decision' || k === 'sub';
 export const outEdges = (f: ProcFlow, id: string) => f.edges.filter((e) => e.from === id);

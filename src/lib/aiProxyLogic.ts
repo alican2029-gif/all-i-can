@@ -5,7 +5,7 @@
 const REPORT_ACTIONS = ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions'] as const;
 const EDIT_ACTIONS = [
   'why_causes', 'ishikawa_7m', 'd3_containment', 'd5_actions', 'd6_check', 'd7_prevention', 'fmea_risks', 'fmea_detection',
-  'checklist_items', 'map_build', 'lists_build', 'guide_build', 'quiz_build', 'live_group', 'review_summary', 'proc_build', 'proc_text', 'pareto_top5', 'drawing_dimensions',
+  'checklist_items', 'import_checklist', 'import_process', 'map_build', 'lists_build', 'guide_build', 'quiz_build', 'live_group', 'review_summary', 'proc_build', 'proc_text', 'pareto_top5', 'drawing_dimensions',
 ] as const;
 /** Verbindungstest in der Verwaltung */
 const ADMIN_ACTIONS = ['ping'] as const;
@@ -24,8 +24,20 @@ export function aiRight(action: string): AiRight | null {
 
 /** Größte Anfrage in Bytes. Zeichnungen kommen als Base64-Datei mit. */
 export const aiMaxBytes = (action: string) => (action === 'drawing_dimensions' ? 15_000_000 : 100_000);
+/** Aktionen mit langem Text bzw. Datei: längere Wartezeit, die lokale KI bekommt den Text ungekürzt */
+export const LONG_ACTIONS: readonly string[] = ['import_checklist', 'import_process', 'guide_build'];
 /** Wartezeit auf n8n. Zeichnungen: das Bildmodell liest die ganze Datei, deshalb länger. */
-export const aiTimeoutMs = (action: string) => (action === 'drawing_dimensions' ? 90_000 : 45_000);
+export const aiTimeoutMs = (action: string) => (action === 'drawing_dimensions' || LONG_ACTIONS.includes(action) ? 90_000 : 45_000);
+
+/** Feste Zeichengrenze für den Datei-Import (6a-1) – gilt in der App und in beiden Server-Routen */
+export const IMPORT_MAX_CHARS = 12_000;
+/** Bildanleitung (guide_build) nimmt weniger */
+export const IMPORT_GUIDE_MAX_CHARS = 6_000;
+export function importTooLong(action: string, body: Record<string, unknown>): boolean {
+  if (!action.startsWith('import_')) return false;
+  const text = (body.context as { text?: unknown } | undefined)?.text;
+  return typeof text !== 'string' || text.length > IMPORT_MAX_CHARS;
+}
 
 /** Nur diese Felder gehen an n8n – alles andere aus dem Browser (auch Firmen-ID oder Adressen) wird verworfen */
 const FIELDS = ['app', 'version', 'language', 'context', 'file', 'norms', 'group', 'article', 'description', 'catalog', 'year', 'items'];

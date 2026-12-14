@@ -198,3 +198,18 @@ test('Anmeldung geht nur an die eigene Weiterleitung', () => {
   for (const url of ['http://boese.test/api/ollama/chat', '//boese.test/api/ollama/chat', 'http://localhost:11434/api/chat', '/api/ai']) assert.ok(!isOwnOllamaProxy(url, origin), url);
 });
 
+test('Datei-Import: Recht wie beim Bearbeiten, feste Zeichengrenze in beiden Routen', async () => {
+  const send = (text: string, token: string) => call(ai, { action: 'import_checklist', orgId: ORG, context: { text } }, token);
+  assert.equal((await send('kurz', 'melder')).status, 403);
+  assert.equal((await send('x'.repeat(12_001), 'gut')).status, 413);
+  const local = (text: string) => ollama.POST(new Request('http://app.test/api/ollama/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer gut', 'x-allican-org': ORG },
+    body: JSON.stringify({ action: 'import_process', context: { text }, model: 'm' }),
+  }), { params: Promise.resolve({ name: 'chat' }) });
+  assert.equal((await local('x'.repeat(12_001))).status, 413);
+  const before = ollamaSeen.length;
+  assert.equal((await local('Zeile\n'.repeat(1900) + 'SCHLUSS')).status, 200);
+  const sent = JSON.parse(ollamaSeen[before].body) as { options: { num_ctx?: number }; messages: { content: string }[] };
+  assert.equal(sent.options.num_ctx, 16384);
+  assert.match(sent.messages[1].content, /SCHLUSS/);
+});

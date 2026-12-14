@@ -6,7 +6,7 @@
 import { buildOllamaRequest, canOllama, parseJson } from '../../../../src/lib/aiPromptLogic';
 import { checkGroupAnswer } from '../../../../src/lib/liveAiLogic';
 import { liveGroupInput } from '../../../../src/lib/server/liveGroup';
-import { AI_ERROR, OLLAMA_MAX_BYTES, OLLAMA_TAGS_RIGHT, OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, aiRight, type AiRight } from '../../../../src/lib/aiProxyLogic';
+import { AI_ERROR, OLLAMA_MAX_BYTES, OLLAMA_TAGS_RIGHT, OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, aiRight, importTooLong, type AiRight } from '../../../../src/lib/aiProxyLogic';
 import { HttpError, caller, json, str, throttle, userClient } from '../../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
@@ -39,6 +39,7 @@ async function forward(req: Request, name: string) {
     }
     const { data: allowed, error } = await userClient(c.token).rpc(right, { p_org: orgId });
     if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
+    if (name === 'chat' && importTooLong(action, body)) throw new HttpError(413, AI_ERROR.size);
 
     const init: RequestInit = { method: req.method, headers: { 'Content-Type': 'application/json' }, redirect: 'error', cache: 'no-store' };
     // Live-Inhalte (D5): Karten, Firmenschalter und Bestätigung prüft der Server; Kartendaten aus der Anfrage zählen nicht

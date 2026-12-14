@@ -1,6 +1,6 @@
 // Checklisten-Editor (AP B1): Liste und Editor. Entwurf ab „Bearbeiten“, Freigabe (unveränderliche Version) ab „Bearbeiten & Freigeben“.
 import { useState } from 'react';
-import { LuArrowDown, LuArrowUp, LuCircleCheck, LuPlus, LuSquareCheckBig, LuTrash2 } from 'react-icons/lu';
+import { LuArrowDown, LuArrowUp, LuCircleCheck, LuFileUp, LuPlus, LuSquareCheckBig, LuTrash2 } from 'react-icons/lu';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
@@ -13,6 +13,7 @@ import { toast } from '../lib/toast';
 import { fmtDateTime, uuid } from '../lib/util';
 import type { Checklist, ChecklistItem, ChecklistKind, ChecklistVersion, GuidePicto, Status } from '../types';
 import { PictoIcon } from './Anleitung';
+import { DocImportPage } from './DocImport';
 
 const AMPEL: Record<ChecklistState, Status> = { entwurf: 'in_arbeit', geaendert: 'in_pruefung', freigegeben: 'freigegeben', deaktiviert: 'offen' };
 const STEPS: [string, string, string] = [
@@ -26,6 +27,7 @@ const field = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text
 export function ChecklistenPage({ param }: { param?: string }) {
   const list = useStore((s) => s.checklists);
   const c = param ? (list ?? []).find((x) => x.id === param) : undefined;
+  if (param === 'import') return <DocImportPage preset="checkliste" />;
   if (param && !c) return <Empty>Checkliste nicht gefunden. <Link to="/checklisten" className="underline">Zur Übersicht</Link></Empty>;
   return c ? <Editor c={c} /> : <Overview />;
 }
@@ -45,7 +47,8 @@ function Overview() {
     if (r.ok && r.id) go(`/checklisten/${r.id}`);
   };
   return (
-    <ToolFrame title="Checklisten" icon={<LuSquareCheckBig />} steps={STEPS} subtitle="LPA- und allgemeine Checklisten">
+    <ToolFrame title="Checklisten" icon={<LuSquareCheckBig />} steps={STEPS} subtitle="LPA- und allgemeine Checklisten"
+      headerExtra={canEditChecklists() ? <Btn variant="soft" icon={<LuFileUp />} onClick={() => go('/checklisten/import')} data-testid="cl-import">Aus Datei importieren</Btn> : undefined}>
       {canEditChecklists() && (
         <Card title="Neue Checkliste" icon={<LuPlus />}>
           <div className="grid items-end gap-3 sm:grid-cols-[1fr_240px_auto]">

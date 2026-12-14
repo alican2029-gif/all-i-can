@@ -3,7 +3,7 @@
 //   POST /api/ai { orgId, action, … }   → Antwort des n8n-Workflows  (angemeldet, Mitglied, Recht je Aktion)
 // Adresse und Geheimnis stehen ausschließlich in .env.local (N8N_AI_WEBHOOK_URL, N8N_AI_WEBHOOK_SECRET) und
 // werden nie aus der Anfrage übernommen. Inhalte werden nicht protokolliert, Fehler nach außen sind neutral.
-import { AI_ERROR, AI_SECRET_HEADER, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs } from '../../../src/lib/aiProxyLogic';
+import { AI_ERROR, AI_SECRET_HEADER, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs, importTooLong } from '../../../src/lib/aiProxyLogic';
 import { checkGroupAnswer } from '../../../src/lib/liveAiLogic';
 import { liveGroupInput } from '../../../src/lib/server/liveGroup';
 import { HttpError, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
@@ -45,6 +45,7 @@ export async function POST(req: Request) {
     // Rechte prüft die Datenbank im Namen der anrufenden Person (Mitgliedschaft, Stufe; Tablet nur mit angemeldetem Werker)
     const { data: allowed, error } = await userClient(c.token).rpc(right, { p_org: orgId });
     if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
+    if (importTooLong(action, body)) throw new HttpError(413, AI_ERROR.size);
 
     // Live-Inhalte (D5): Karten, Firmenschalter und Bestätigung prüft der Server; Kartendaten aus der Anfrage zählen nicht
     const live = action === 'live_group' ? await liveGroupInput(userClient(c.token), orgId, body) : null;
