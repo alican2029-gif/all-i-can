@@ -127,6 +127,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * **Datenschutzseite: erledigt (4f-1, 14.12.2026):** Abschnitt 5a zur Teilnahme ohne Konto (pseudonym bzw. Puls anonym), Hinweis auf `#/mitmachen`; Aufbewahrung dort als Platzhalter mit Richtwert 12 Monate für pseudonyme Sitzungsdaten.
 * **Aufbewahrungsfrist** festlegen (offen: Platzhalter in `Legal.tsx`, Abschnitt 5a); Supabase-Sicherungen enthalten auch geschwärzte Texte bis zu ihrem Ablauf.
 * **Schwärzen** gibt es nur für Q&A-Fragen, nicht für Board-Karten und Spitznamen: bewusst nicht nachgerüstet (Entscheidung 14.12.2026, in 5a dokumentiert).
+* **Übrige Platzhalter** in `Legal.tsx` und `legal.ts` ausfüllen (u. a. Verantwortlicher, Hosting, Rechtsgrundlagen, Auftragsverarbeitung, weitere Fristen, Stand): Aufgabe des Inhabers.
 * App unter **HTTPS** bereitstellen.
 
 ### Bekannte Grenzen (Live)
@@ -144,7 +145,7 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * **bereit:** Alle Gast-Funktionen verlangen `is_operator` und sind für `anon`/`authenticated` entzogen. **fehlt:** ausdrücklicher Test „`authenticated` abgelehnt“ für `live_state`, `live_leave`, `live_card_withdraw`, `live_vote`, `live_question_vote`, `live_question_withdraw`.
 * **bereit:** Phasen-, Statuswechsel und Ende stehen im Audit-Trail, ohne Karten-, Fragen- oder Antworttexte (Sitzungstitel und Board-Spaltennamen stehen darin).
 * **bereit:** Alle Live-Tabellen sind mit `live_watch` angeschlossen und in der F5-Zählung enthalten.
-* **fehlt (Bedienung):** Läuft die Zeit bei offener Seite ab, zeigt die Karte „abgelaufen“ und „+30 min“ geht noch; nach dem nächsten Laden ist die Sitzung ohne Hinweis beendet („von System (abgelaufen)“) und nicht mehr verlängerbar. Gäste sehen davor „abgelaufen“, danach „beendet“.
+* **fehlt (Bedienung):** Läuft die Zeit bei offener Seite ab, zeigt die Karte „abgelaufen“ und „+30 min“ geht noch; nach dem nächsten Laden ist die Sitzung ohne Hinweis beendet („von System (abgelaufen)“) und nicht mehr verlängerbar. Gäste sehen davor „abgelaufen“, danach „beendet“. Mögliche Abhilfe: Hinweis in der Oberfläche, vor Ablauf verlängern.
 * **4c-2 bereit:** `live_card_group(…, 'ki')`, `group_source`, `groupCards` und Audit-Text „KI-Vorschlag“. **fehlt:** Aufgabe in `ai.ts`/`aiBackend.ts`, Zweig im n8n-KI-Workflow, KI-Vorschläge in „Prüfen & übernehmen“. An die KI gingen nur Kartentexte ohne Teilnehmer-Kennung; Datenschutz Ziffer 9 (und 5a) vorher ergänzen.
 * **4d-1 bereit:** `live_quiz_create` nimmt Fragen als jsonb (1–20, 2–4 Antworten, eine richtig); `live_quiz_template` füllt den Editor als Entwurf. **fehlt:** KI-Aufgabe, n8n-Zweig, Auswahl eines Dokuments (SOP-Text bzw. Bildanleitung, Muster: `guideAi.ts`) und ein ausdrückliches „Prüfen & Übernehmen“.
 * **fehlt:** `n8n/ALL-I-CAN_KI-Workflow_n8n.json` kennt `guide_build` und `lists_build` noch nicht (vor Phase D prüfen).
