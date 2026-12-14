@@ -46,6 +46,12 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Browser sieht nur `NEXT_PUBLIC_SUPABASE_URL` und den publishable Key.
 - Keine Tracker, keine Cookies, keine fremden Cloud-Dienste außer Supabase und n8n. Mail nur über n8n mit eigenem SMTP.
 
+### KI-Zugang
+- Browser ruft KI über n8n nur über `/api/ai`; Ziel und Geheimnis ausschließlich aus `.env.local` (`N8N_AI_WEBHOOK_URL`, `N8N_AI_WEBHOOK_SECRET`), nie aus der Anfrage. Server-Routen, die Geld kosten oder Daten weitergeben, prüfen Anmeldung, Firma und Recht.
+- Neue KI-Aktion: `aiBackend.ts` (TASK), `aiProxyLogic.ts` (Recht), n8n-Workflow (beide Code-Knoten); `aiWorkflow.test.ts` muss grün sein.
+- Geheimnisse und API-Schlüssel nur in `.env.local` bzw. n8n-Zugängen, nie im Workflow-JSON; n8n-Webhooks mit Geheimnis, ohne gespeicherte Ausführungsdaten.
+- Live-Inhalte erst an eine KI, wenn Firmenschalter (Standard aus) und Bestätigung der Moderation auf dem Server erzwungen werden (Datenschutz Ziffer 9); Q&A und Puls-Check nie.
+
 ## 7. UI-Muster
 - Jedes Werkzeug: oben Kurzanleitung + Ampel, Mitte Arbeitsbereich, rechts KI-Assistent + Audit-Trail.
 - KI-Vorschläge immer als Entwurf, verbindlich erst mit „Prüfen & Übernehmen“.
