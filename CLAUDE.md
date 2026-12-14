@@ -31,6 +31,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 
 ### Live-Sitzungen (Gäste ohne Konto)
 - Gäste nur über `/api/live/*` (`service_role`); nie Teilnehmer-Kennungen nach außen, keine Gast-Texte im Audit.
+- Ungeprüfte/verdeckte Inhalte sieht die Moderation nur als Anzahl, Texte nur über eigene Funktionen. Nie löschen: `revoked_at`, Status, Schwärzen (Platzhalter + `redacted_at`).
 - Neue Sitzungsart: `live_sessions_kind_check` auch in den älteren Live-Migrationen ergänzen (Wiederholbarkeit); `live_state` in der neuen Migration mit allen Arten neu definieren.
 - Neue Tabellen: `live_watch`, `LIVE_AREAS` und die Anzahl in `F5_live_test.sql` nachziehen.
 
