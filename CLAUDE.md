@@ -61,6 +61,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 ### Feature-Flags je Firma (Module & Funktionen)
 - Ein Schalterweg: `org_settings.feature_flags` (+ die KI-Spalten `ai_live_content`/`ai_asset_chat`), geändert nur über `feature_flag_set` (Host/Admin, nie Tablet; Audit mit altem/neuem Zustand), gelesen über `feature_on`/`feature_flags_get`. Standard: Module an, KI aus. Flags löschen oder verändern nie Daten; `audit_visible` nie einschränken.
 - Neues Modul/Bereich = Eintrag in `app_areas` UND in `feature_catalog()` (SQL) plus `featureLogic.ts` (schaltbar oder Nie-aus, Abhängigkeiten); der Test `featureLogic.test.ts` vergleicht beide. Neue Fachtabelle eines schaltbaren Moduls: `aa_feature_guard`-Trigger. Neue KI-Aktion = Eintrag in `AI_ACTION_FEATURES`. Neue Server-Route mit Modulbezug ruft `requireFeatures` nach der Rechteprüfung.
+- Grenzen merken: Module ohne Datentabellen-Sperre sind nur in UI/Route ausgeblendet; die KI-Schalter-Spalten haben einen direkten Spaltenweg ohne Abhängigkeitsprüfung (Server prüft Schalter + Modul); Betreiber-Demo-Befüllung scheitert bei ausgeschaltetem Modul; `asset_ai_log_expire` hat noch keinen Cron-Lauf (Frist offen), Details in ROADMAP „Erkenntnisse 7a“.
 
 ## 7. UI-Muster
 - Jedes Werkzeug: oben Kurzanleitung + Ampel, Mitte Arbeitsbereich, rechts KI-Assistent + Audit-Trail.
