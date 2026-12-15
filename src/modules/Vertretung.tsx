@@ -1,17 +1,18 @@
 // Vertreterregelung (E3-3): Verwaltung → „Vertretungen“ (Host/Administrator, alle Personen) und die Karte „Ich bin abwesend“ in Meine Aufgaben
 // (jede Person für die eigene Abwesenheit). Die Vertretung ändert nur die Zustellung, nie die Rechte; Server prüft Rechte, Zeitraum, Ketten und
 // Überschneidung verbindlich, jede Änderung steht im Audit-Trail. Nie vom Tablet. Nur mit Datenbank (Supabase).
-import { useMemo, useState } from 'react';
-import { LuCalendarOff, LuCheck, LuUserRoundCheck, LuX } from 'react-icons/lu';
+import { useEffect, useMemo, useState } from 'react';
+import { LuCalendarOff, LuCheck, LuClipboardList, LuUserRoundCheck, LuX } from 'react-icons/lu';
 import { dbMessage } from '../lib/db/client';
-import { revokeDeputyCloud, saveDeputyCloud } from '../lib/db/vertretung';
+import { loadDeputyActsCloud, returnSeenCloud, revokeDeputyCloud, saveDeputyCloud } from '../lib/db/vertretung';
 import {
-  DEPUTY_MAX_DAYS, DEPUTY_NOTE_MAX, DEPUTY_STATE_LABEL, LEVEL_LABEL, checkDeputyInput, levelWarning, myDeputy, rangeLabel, representing, type DeputyRow, type DeputyState,
+  DEPUTY_MAX_DAYS, DEPUTY_NOTE_MAX, DEPUTY_STATE_LABEL, LEVEL_LABEL, actLine, checkDeputyInput, levelWarning, myDeputy, rangeLabel, representing, unseenReturns,
+  type DeputyActRow, type DeputyRow, type DeputyState,
 } from '../lib/deputyLogic';
 import { useDeputies } from '../lib/vertretungStore';
 import { Btn, Card, Notice } from '../components/ui';
 import { toast } from '../lib/toast';
-import { cx } from '../lib/util';
+import { cx, fmtDateTime } from '../lib/util';
 
 const STATE_CLS: Record<DeputyState, string> = { aktiv: 'bg-emerald-100 text-emerald-800', geplant: 'bg-brand-50 text-brand-800', abgelaufen: 'bg-slate-100 text-slate-600', beendet: 'bg-slate-100 text-slate-600' };
 const addDaysISO = (iso: string, n: number) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -81,6 +82,27 @@ function DeputyForm({ admin }: { admin: boolean }) {
   );
 }
 
+/** Handlungen „im Auftrag“ einer Vertretung (Host/Administrator und die Beteiligten sehen sie; Server-RLS) */
+function ActsList({ rows }: { rows: DeputyActRow[] }) {
+  if (!rows.length) return <p className="text-xs text-slate-500">Keine Handlungen im Auftrag protokolliert.</p>;
+  return <ul className="space-y-0.5 text-xs text-slate-700" data-testid="acts-list">{rows.map((a, i) => <li key={i}><span className="text-slate-500">{fmtDateTime(a.at)}</span> · {actLine(a)}</li>)}</ul>;
+}
+function ActsToggle({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const [acts, setActs] = useState<DeputyActRow[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!open || acts) return;
+    loadDeputyActsCloud(id).then(setActs).catch((e) => setErr(dbMessage(e)));
+  }, [open, acts, id]);
+  return (
+    <div className="mt-1">
+      <button type="button" className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="acts-toggle"><LuClipboardList /> Im Auftrag erledigt</button>
+      {open && <div className="mt-1">{err ? <span className="text-xs text-red-700">{err}</span> : acts ? <ActsList rows={acts} /> : <span className="text-xs text-slate-500">Lädt …</span>}</div>}
+    </div>
+  );
+}
+
 function DeputyTable({ rows, me, admin, onRevoke, busy }: { rows: DeputyRow[]; me: string | null; admin: boolean; onRevoke: (r: DeputyRow) => void; busy: boolean }) {
   if (!rows.length) return <p className="text-sm text-slate-500" data-testid="deputy-empty">Keine Vertretungen.</p>;
   return (
@@ -93,7 +115,7 @@ function DeputyTable({ rows, me, admin, onRevoke, busy }: { rows: DeputyRow[]; m
             return (
               <tr key={r.id} className="border-b border-slate-100 align-top" data-deputy={r.id}>
                 <td className="py-2 pr-3 font-medium text-slate-900">{r.absentName}{r.absentUser === me && <span className="ml-1 text-xs text-slate-500">(du)</span>}</td>
-                <td className="pr-3">{r.deputyName}{r.deputyUser === me && <span className="ml-1 text-xs text-slate-500">(du)</span>}{r.note && <div className="text-xs text-slate-500">{r.note}</div>}</td>
+                <td className="pr-3">{r.deputyName}{r.deputyUser === me && <span className="ml-1 text-xs text-slate-500">(du)</span>}{r.note && <div className="text-xs text-slate-500">{r.note}</div>}{r.state !== 'geplant' && <ActsToggle id={r.id} />}</td>
                 <td className="pr-3 whitespace-nowrap">{rangeLabel(r.from, r.to)}</td>
                 <td className="pr-3"><span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', STATE_CLS[r.state])}>{DEPUTY_STATE_LABEL[r.state]}</span>{r.revokedBy && <div className="text-[11px] text-slate-500">beendet von {r.revokedBy}</div>}</td>
                 <td className="text-right">{canEnd && <Btn small variant="ghost" icon={<LuX />} disabled={busy} onClick={() => onRevoke(r)} data-testid="deputy-revoke">Beenden</Btn>}</td>
@@ -160,6 +182,13 @@ export function AbsenceCard() {
   const [open, setOpen] = useState(false);
   const list = d.list;
   const mine = useMemo(() => (list ? list.rows.filter((r) => r.absentUser === list.me && (r.state === 'aktiv' || r.state === 'geplant')) : []), [list]);
+  const back = useMemo(() => unseenReturns(d.returns), [d.returns]);
+  const [seenBusy, setSeenBusy] = useState(false);
+  const seen = async (id: string) => {
+    setSeenBusy(true);
+    try { await returnSeenCloud(id); await d.reload(); } catch (e) { toast(dbMessage(e), 'warn'); }
+    setSeenBusy(false);
+  };
   if (!d.enabled) return null;
   if (!list) return d.error ? <Notice kind="err">{d.error}</Notice> : null;
   const cover = representing(list);
@@ -170,9 +199,19 @@ export function AbsenceCard() {
       <div className="space-y-3" data-testid="absence-card">
         {mineNow && <Notice kind="info">Du wirst bis {rangeLabel(mineNow.to, mineNow.to)} von <b>{mineNow.deputyName}</b> vertreten. Deine Aufgaben erscheinen dort zusätzlich, deine Benachrichtigungen kommen als Kopie dorthin.</Notice>}
         {cover.map((r) => <Notice key={r.id} kind="info">Du vertrittst <b>{r.absentName}</b> bis {rangeLabel(r.to, r.to)}: Aufgaben siehst du unten in der Gruppe „In Vertretung“.</Notice>)}
+        {back.map((r) => (
+          <div key={r.id} className="rounded-2xl border border-brand-200 bg-brand-50/60 p-3" data-testid="return-overview" data-return={r.id}>
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="text-sm text-slate-900">Während deiner Abwesenheit ({rangeLabel(r.from, r.to)})</b>
+              <span className="text-xs text-slate-600">vertreten von {r.deputyName}</span>
+              {!device && <Btn small variant="ghost" icon={<LuCheck />} disabled={seenBusy} onClick={() => void seen(r.id)} className="ml-auto" data-testid="return-seen">Gesehen</Btn>}
+            </div>
+            <div className="mt-1.5"><ActsList rows={r.acts} /></div>
+          </div>
+        ))}
         {open && !device && <DeputyForm admin={false} />}
         {mine.length > 0 && <DeputyTable rows={mine} me={list.me} admin={false} onRevoke={(r) => void revoke(r)} busy={busy} />}
-        {!mineNow && !cover.length && !mine.length && !open && <p className="text-xs text-slate-500">Keine Abwesenheit eingetragen. Wenn du ausfällst, lege hier eine Vertretung an – deine Aufgaben und Benachrichtigungen gehen währenddessen zusätzlich an sie.</p>}
+        {!mineNow && !cover.length && !mine.length && !back.length && !open && <p className="text-xs text-slate-500">Keine Abwesenheit eingetragen. Wenn du ausfällst, lege hier eine Vertretung an – deine Aufgaben und Benachrichtigungen gehen währenddessen zusätzlich an sie.</p>}
       </div>
     </Card>
   );

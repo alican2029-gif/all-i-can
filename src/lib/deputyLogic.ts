@@ -104,3 +104,10 @@ export const rangeLabel = (from: string, to: string): string => {
   const f = (s: string) => s.split('-').reverse().join('.');
   return from === to ? f(from) : `${f(from)} – ${f(to)}`;
 };
+
+/** Rückkehr-Übersicht: ungesehene Zeiträume der eigenen Abwesenheit, die schon begonnen haben und beendet/abgelaufen sind oder Handlungen enthalten */
+export const unseenReturns = (rows: readonly DeputyReturn[]): DeputyReturn[] =>
+  rows.filter((r) => !r.seenAt && r.state !== 'geplant' && (r.state === 'abgelaufen' || r.state === 'beendet' || r.acts.length > 0));
+/** Zeile je Handlung: „Maßnahme · M-12 Titel – erledigt“ */
+export const actLine = (a: Pick<DeputyActRow, 'refType' | 'label' | 'action'>): string =>
+  `${ACT_REF_LABEL[a.refType] ?? a.refType}${a.label ? ` · ${a.label}` : ''} – ${ACT_ACTION_LABEL[a.action as ActAction] ?? a.action}`;

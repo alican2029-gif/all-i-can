@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   ACT_ACTIONS, ACT_REF_TYPES, DEPUTY_MAX_DAYS, DEPUTY_NOTE_MAX, actRefOf, checkDeputyInput, daysBetween, isDeputizableTask, levelWarning, myDeputy, representing, stateOf,
-  type DeputyRow,
+  actLine, unseenReturns, type DeputyReturn, type DeputyRow,
 } from './deputyLogic.ts';
 
 const SQL = readFileSync(new URL('../../supabase/migrations/20261215170000_vertretung.sql', import.meta.url), 'utf8');
@@ -82,4 +82,12 @@ test('Zustand, Zusammenführung, Rechte-Hinweis', () => {
   assert.equal(levelWarning('bearbeiten', 'freigabe'), null);
   assert.equal(levelWarning('bearbeiten', 'bearbeiten'), null);
   assert.equal(levelWarning(null, 'lesen'), null);
+});
+
+test('Rückkehr-Übersicht: nur ungesehene, begonnene Zeiträume; Zeilen je Handlung', () => {
+  const r = (o: Partial<DeputyReturn>): DeputyReturn => ({ id: 'r', from: '2026-12-01', to: '2026-12-10', deputyName: 'B. B', revokedAt: null, seenAt: null, state: 'abgelaufen', acts: [], ...o });
+  const a = { refType: 'massnahme', refId: 'm1', label: 'M-1 Schrauben', action: 'erledigt', at: '2026-12-05T08:00:00Z' };
+  assert.deepEqual(unseenReturns([r({ id: '1' }), r({ id: '2', seenAt: 'x' }), r({ id: '3', state: 'geplant' }), r({ id: '4', state: 'aktiv' }), r({ id: '5', state: 'aktiv', acts: [a] }), r({ id: '6', state: 'beendet' })]).map((x) => x.id), ['1', '5', '6']);
+  assert.equal(actLine(a), 'Maßnahme · M-1 Schrauben – erledigt');
+  assert.equal(actLine({ refType: 'sfm', label: '', action: 'zurueckgewiesen' }), 'Shopfloor-Punkt – zurückgewiesen');
 });
