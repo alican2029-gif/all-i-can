@@ -19,7 +19,7 @@ import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
 import { Ampel, Btn, Card, Dialog, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
 import { useRequiredLevels } from '../lib/requiredStore';
-import { missingRequired } from '../lib/requiredLogic';
+import { isRequired, missingRequired } from '../lib/requiredLogic';
 import { setSpeechConsent, speechConsent } from '../lib/legal';
 
 const STEPS: [string, string, string] = [
@@ -255,6 +255,7 @@ export function FehlerEditor({ id }: { id?: string }) {
   const bindSel = (k: 'errorType' | 'location') => ({ value: v[k], disabled: locked, onChange: (x: string) => setField(k, x) });
 
   const reqLevels = useRequiredLevels('defect');
+  const rq = (f: string) => isRequired(reqLevels, f);
   const errors = useMemo(() => {
     const e: Partial<Record<keyof Draft, string>> = {};
     const row = { article: v.article, batch: v.batch, error_type: v.errorType, location: v.location, blocked: v.blocked, description: v.description, qty: v.qty === '' ? null : Number(v.qty), origin: v.origin, product_group: v.productGroup, fehlerbild: v.fehlerbild, fehlerbild_proposal: v.fehlerbildProposal, delivery_date: v.deliveryDate };
@@ -346,20 +347,20 @@ export function FehlerEditor({ id }: { id?: string }) {
 
       <Card title="Fehlerdaten" icon={<LuClipboardList />}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <ArticlePicker label="Artikel / Bauteil" required value={v.article} articleRef={v.articleRef} disabled={locked} error={eff('article')} live={isNew} testId="defect-article"
+          <ArticlePicker label="Artikel / Bauteil" required={rq('article')} value={v.article} articleRef={v.articleRef} disabled={locked} error={eff('article')} live={isNew} testId="defect-article"
             onPick={(h) => setArticle(hitLabel(h), h.ref)} onText={(t) => setArticle(t, refForText(t))} />
-          <TextField label="Charge / Auftrag" required placeholder="z. B. Auftrag 4500123 / Charge WA-24-1187" error={eff('batch')} {...bindText('batch')} />
+          <TextField label="Charge / Auftrag" required={rq('batch')} placeholder="z. B. Auftrag 4500123 / Charge WA-24-1187" error={eff('batch')} {...bindText('batch')} />
           <div className="sm:col-span-2 space-y-2">
             <div className="relative">
-              <TextField label="Fehlerbeschreibung – einfach eintippen oder einsprechen" required multiline rows={4} placeholder="Was ist der Fehler? Wo am Teil? Wie viele Teile? Soll-Ist?" error={eff('description')} hint="Mindestens 15 Zeichen. Die KI schlägt daraus die Fehlerart vor." {...bindText('description')} />
+              <TextField label="Fehlerbeschreibung – einfach eintippen oder einsprechen" required={rq('description')} multiline rows={4} placeholder="Was ist der Fehler? Wo am Teil? Wie viele Teile? Soll-Ist?" error={eff('description')} hint="Mindestens 15 Zeichen. Die KI schlägt daraus die Fehlerart vor." {...bindText('description')} />
               {!locked && <MicButton onText={(t) => setField('description', (v.description ? v.description.trim() + ' ' : '') + t)} />}
             </div>
             {!locked && <ErrorTypeHint text={`${v.description} ${v.fehlerbild}`} current={v.errorType} onApply={(t) => setField('errorType', t)} />}
           </div>
           <SelectField label="Fehlerart" required options={pickOptions('fehlerarten', v.errorType)} error={eff('errorType')} {...bindSel('errorType')} />
-          <SelectField label="Fehlerort (wo entdeckt?)" required options={pickOptions('fehlerorte', v.location)} error={eff('location')} {...bindSel('location')} />
-          <YesNo label="Sofort-Sperre der Ware?" required value={v.blocked} onChange={(x) => setField('blocked', x)} disabled={locked} error={eff('blocked')} />
-          <TextField label="Betroffene Menge (Stück)" type="number" min="1" placeholder="optional" error={eff('qty')} {...bindText('qty')} />
+          <SelectField label="Fehlerort (wo entdeckt?)" required={rq('location')} options={pickOptions('fehlerorte', v.location)} error={eff('location')} {...bindSel('location')} />
+          <YesNo label="Sofort-Sperre der Ware?" required={rq('blocked')} value={v.blocked} onChange={(x) => setField('blocked', x)} disabled={locked} error={eff('blocked')} />
+          <TextField label="Betroffene Menge (Stück)" required={rq('qty')} type="number" min="1" placeholder={rq('qty') ? undefined : 'optional'} error={eff('qty')} {...bindText('qty')} />
           <SupplierPicker label="Lieferant (bei Zukaufteilen)" value={v.supplier} supplierId={v.supplierId} disabled={locked} live={isNew} testId="defect-supplier" hint="Optional – zählt für PPM und Lieferantenbewertung."
             onChange={(name, supplierId) => { if (isNew) setDraft((d) => ({ ...d, supplier: name, supplierId })); else act.updateDefect(defect!.id, { supplier: name, supplierId }); }} />
         </div>
@@ -369,8 +370,8 @@ export function FehlerEditor({ id }: { id?: string }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label="Herkunft" value={v.origin} placeholder="" disabled={locked} options={[{ value: 'intern', label: 'Interner Fehler (Produktion / Wareneingang)' }, { value: 'reklamation', label: 'Kundenreklamation' }]} onChange={(x) => setOrigin(x as Draft['origin'])} />
           {v.origin === 'reklamation' && <>
-            <SelectField label="Produktgruppe" required value={v.productGroup} disabled={locked} options={groups.filter((g) => g.active !== false || g.code === v.productGroup).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}` }))} onChange={(x) => setField('productGroup', x)} error={eff('productGroup')} />
-            <TextField label="Lieferdatum der Ware" required type="date" value={v.deliveryDate} disabled={locked} {...(isNew ? { onChange: (x: string) => setField('deliveryDate', x) } : { onCommit: (x: string) => setField('deliveryDate', x) })} error={eff('deliveryDate')} hint="Statistik nach Lieferdatum – nicht nach Reklamationsdatum (FB-PA-01)." />
+            <SelectField label="Produktgruppe" required={rq('product_group')} value={v.productGroup} disabled={locked} options={groups.filter((g) => g.active !== false || g.code === v.productGroup).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}` }))} onChange={(x) => setField('productGroup', x)} error={eff('productGroup')} />
+            <TextField label="Lieferdatum der Ware" required={rq('delivery_date')} type="date" value={v.deliveryDate} disabled={locked} {...(isNew ? { onChange: (x: string) => setField('deliveryDate', x) } : { onCommit: (x: string) => setField('deliveryDate', x) })} error={eff('deliveryDate')} hint="Statistik nach Lieferdatum – nicht nach Reklamationsdatum (FB-PA-01)." />
             <FehlerbildPicker v={v} locked={locked} setField={setField} isNew={isNew} err={eff('fehlerbild')} />
             <SelectField label="Abrechnung" value={v.settlement} placeholder="" disabled={locked} options={[{ value: '', label: 'normal bewerten' }, { value: 'kulanz', label: 'Kulanz (nicht bewertet)' }, { value: 'verrechnet', label: 'Reklamation verrechnet (nicht bewertet)' }]} onChange={(x) => setField('settlement', x as Draft['settlement'])} />
           </>}
