@@ -11,6 +11,7 @@
 import type { AppState, PickItem, PickListKey } from '../../types';
 import { registerAuswahllistenWriter } from '../cloudWrite';
 import type { ListPlan, TemplatePlan } from '../industryTemplates';
+import type { PackKey, PackPayload, PackResult } from '../picklistPacks';
 import type { AuditTrailRow, OrgSettingsRow } from '../masterDataDb';
 import {
   aiExtrasArgs, listInitPayload, listPayload, picklistAuditEntry, picklistsFromRows, pickItemToInsert, pickItemToUpdate, templateApplyArgs,
@@ -109,6 +110,15 @@ registerAuswahllistenWriter({
     await templateApply({ ...args, p_shifts: withShifts ? args.p_shifts : null });
     // Schichten und der Protokolleintrag „Branchen-Vorlage“ gehören zum Bereich „stammdaten“
     await reloadArea('stammdaten');
+  }),
+
+  applyPack: (pack: PackKey, lists: PackPayload, moduleOn: (list: PickListKey) => boolean) => runQueued(AREA, async () => {
+    const o = org();
+    // Listen, die in der Datenbank noch fehlen, zuerst mit Startwerten anlegen – sonst entstünde nur das Paket ohne die übrigen Startwerte
+    for (const k of Object.keys(lists) as PickListKey[]) if (moduleOn(k)) await ensureList(o, k);
+    const { data, error } = await sb().rpc('picklist_pack_apply', { p_org: o, p_pack: pack, p_lists: lists });
+    if (error) throw error;
+    return data as PackResult;
   }),
 
   applyExtras: (plans: ListPlan[]) => runQueued(AREA, async () => {

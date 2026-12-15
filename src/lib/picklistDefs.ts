@@ -1,7 +1,7 @@
 // Auswahllisten je Firma: Definition (Titel, Modul, Merkmale) und neutrale Startwerte (Muster Fertigung GmbH).
 // Rein – ohne Store-Zugriff, damit Seeds und Migration die Startwerte beim Laden nutzen können.
 // Startwerte bekommen eine feste, lesbare id (Listenschlüssel + Kurzform des Namens), neue Einträge eine zufällige.
-import { FEHLERARTEN, FEHLERORTE, REQ_CATS, SFM_AREAS, SFM_TEAMS, type AppState, type PickItem, type PickListKey } from '../types';
+import { FEHLERARTEN, FEHLERORTE, REQ_CATS, SFM_AREAS, SFM_TEAMS, type AppState, type PickItem, type PickListKey } from '../types.ts';
 
 export interface PickFlagDef { key: string; label: string; hint: string }
 export interface PickListDef {

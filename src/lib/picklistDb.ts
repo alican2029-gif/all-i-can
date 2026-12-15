@@ -5,6 +5,7 @@
 // das Frontend schickt nur den neuen Namen. created_by / updated_by setzt seit AP 1c die Datenbank (actor_name).
 import type { AuditEntry, PickItem, PickListKey } from '../types';
 import { ALL_DEFAULT_PICKLISTS, PICKLIST_DEFS, defaultItems } from './picklistDefs';
+import type { PackResult } from './picklistPacks';
 import type { IndustryKey, ListPlan, TemplatePlan } from './industryTemplates';
 import { auditRoleOf, shiftsPayload, type AuditTrailRow, type ShiftPayload } from './masterDataDb';
 
@@ -30,6 +31,8 @@ export interface PicklistDatabase {
       /** p_by_name ist seit AP 1c ohne Wirkung (Name setzt der Server) – das Frontend übergibt null */
       picklist_init: { Args: { p_org: string; p_lists: Partial<Record<PickListKey, InitItem[]>>; p_by_name: string | null }; Returns: Partial<Record<PickListKey, number>> };
       template_apply: { Args: { p_org: string; p_industry: IndustryKey | null; p_lists: Partial<Record<PickListKey, TemplateItem[]>>; p_shifts: ShiftPayload[] | null; p_by_name: string | null }; Returns: { lists: Partial<Record<PickListKey, number>>; shifts: number; industry: IndustryKey | null } };
+      /** Vorlagenpaket (Phase E): nur Host/Administrator, legt ausschließlich fehlende Einträge an (Antwort siehe PackResult) */
+      picklist_pack_apply: { Args: { p_org: string; p_pack: string; p_lists: Record<string, { id: string; label: string; flags?: string[] }[]> }; Returns: PackResult };
       picklist_reorder: { Args: { p_org: string; p_list: PickListKey; p_keys: string[] }; Returns: number };
     };
     Enums: Record<string, never>;

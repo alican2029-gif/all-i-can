@@ -4,6 +4,7 @@
 // Ablauf in der Cloud: Prüfungen wie lokal → Store sofort ändern (setSlices, ohne lokalen Audit-Eintrag – den schreibt die
 // Datenbank) → im Hintergrund speichern. Lehnt der Server ab, erscheint „Nicht gespeichert: …“ und der Bereich wird neu geladen.
 import type { ListPlan, TemplatePlan } from './industryTemplates';
+import type { PackKey, PackPayload, PackResult } from './picklistPacks';
 import type { SupplierImportRow } from './supplierDb';
 import type { ImportOpPayload } from './articleDb';
 import type { AssetPatch } from './assetDb';
@@ -56,6 +57,8 @@ export interface AuswahllistenWriter {
   saveList(key: PickListKey, next: PickItem[]): Promise<void>;
   /** Branchen-Vorlage (Paket 4a); withShifts = Schichtmodell mitschreiben (nur wenn „stammdaten“ auch über Supabase läuft) */
   applyTemplate(plan: TemplatePlan, withShifts: boolean): Promise<void>;
+  /** Vorlagenpaket (Phase E): Server entscheidet verbindlich (neu/vorhanden/Modul aus); legt fehlende Listen vorher mit Startwerten an */
+  applyPack(pack: PackKey, lists: PackPayload, moduleOn: (list: PickListKey) => boolean): Promise<PackResult>;
   /** KI-Vorschlag (Paket 4b): nur neue Einträge */
   applyExtras(plans: ListPlan[]): Promise<void>;
 }

@@ -9,6 +9,8 @@ import { PICKLIST_DEFS, defOf, defaultItems, type CatListKey } from './picklistD
 import { auswahllistenCloud, background, type AuswahllistenWriter } from './cloudWrite';
 import { commit, getState, setSlices } from './store';
 import { toast } from './toast';
+import { LIST_MODULE, PACKS, applyPackLocal, packAuditText, packOf, packPayload, type PackKey, type PackResult } from './picklistPacks';
+import { featureOn } from './featureLogic';
 import { uid } from './util';
 
 type PS = Pick<AppState, 'picklists'>;
@@ -178,3 +180,29 @@ export const actPL = {
 };
 
 export { PICKLIST_DEFS };
+
+// ---------- Vorlagenpakete (Phase E, E1-3) ----------
+/** Nur Host und Administrator (nie Tablet, nie QM-Leitung allein) */
+export const canApplyPacks = () => { const l = getState().userLevel; return l === 'host' || l === 'admin'; };
+
+export const actPack = {
+  /** Legt fehlende Einträge des Pakets an (ändert, deaktiviert, löscht nie). `excluded` = abgewählte „liste|id“. null bei fehlendem Recht oder Fehler. */
+  async apply(pack: PackKey, excluded: ReadonlySet<string> = new Set()): Promise<PackResult | null> {
+    if (!canApplyPacks()) { toast('Vorlagenpakete übernehmen dürfen nur Host und Administrator.', 'warn'); return null; }
+    if (!PACKS.some((p) => p.key === pack)) return null;
+    const s = getState();
+    const w = auswahllistenCloud();
+    if (w) {
+      try {
+        const lists = packPayload(pack, excluded);
+        return await w.applyPack(pack, lists, (k) => featureOn(s.features, LIST_MODULE[k]));
+      } catch (e) {
+        toast(e instanceof Error ? e.message : 'Vorlagenpaket nicht übernommen.', 'warn');
+        return null;
+      }
+    }
+    const { picklists, result } = applyPackLocal(s, pack, s.features, excluded);
+    commit((x) => ({ ...x, picklists }), { entityType: 'system', entityId: `picklist_pack:${pack}`, ref: `Auswahllisten-Paket ${packOf(pack).label}`, text: packAuditText(packOf(pack).label, result.created, result.skipped_existing, result.skipped_module) });
+    return result;
+  },
+};
