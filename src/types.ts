@@ -354,7 +354,7 @@ export interface AuditEntry {
   role: Role;
   /** Angemeldete Person (seit Login-Funktion) */
   user?: string;
-  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist' | 'teampost' | 'lehrling' | 'live' | 'massenbearbeitung';
+  entityType: 'lpa' | 'defect' | 'analysis' | '8d' | 'fmea' | 'fmeadoc' | 'measure' | 'system' | 'pruef' | 'mass' | 'norm' | 'rule' | 'pareto' | 'sfm' | 'qaudit' | 'projekt' | 'dok' | 'asset' | 'schulung' | 'struktur' | 'risiko' | 'review' | 'lieferant' | 'uebergabe' | 'checklist' | 'teampost' | 'lehrling' | 'live';
   entityId: string;
   ref: string;
   text: string;

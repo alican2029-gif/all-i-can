@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { LuBuilding2, LuCheck, LuCopy, LuDatabase, LuDownload, LuKeyRound, LuLock, LuLockOpen, LuPencil, LuPlug, LuPlus, LuShieldCheck, LuTrash2, LuUpload, LuUserCheck, LuUserRound, LuUserX, LuUsers, LuX, LuNetwork, LuHash, LuListChecks, LuToggleRight, LuTabletSmartphone, LuBell, LuUserRoundCheck } from 'react-icons/lu';
+import { LuBuilding2, LuCheck, LuCopy, LuDatabase, LuDownload, LuKeyRound, LuLock, LuLockOpen, LuPencil, LuPlug, LuPlus, LuShieldCheck, LuTrash2, LuUpload, LuUserCheck, LuUserRound, LuUserX, LuUsers, LuX, LuNetwork, LuHash, LuListChecks, LuToggleRight, LuTabletSmartphone, LuBell, LuUserRoundCheck, LuLayers } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL, LEVEL_ROLE, type AccessLevel, type Department, type Dept, type SecurityPolicy, type User } from '../types';
 import { actM, allDepartments, deptLabel, departments, erpName } from '../lib/masterData';
 import { act, factoryReset, getState, useStore } from '../lib/store';
@@ -21,6 +21,7 @@ import { ModuleTab } from './ModuleFunktionen';
 import { NumberTab } from './Nummernkreise';
 import { RequiredTab } from './Pflichtfelder';
 import { DeputyTab } from './Vertretung';
+import { BulkTab } from './Massenbearbeitung';
 
 const STEPS: [string, string, string] = [
   'Zentrale Verwaltung: Benutzerkonten mit Rechte-Stufen, Unternehmensdaten, Sicherheitsrichtlinie, Integrationen und Datensicherung.',
@@ -31,7 +32,7 @@ const STEPS: [string, string, string] = [
 ];
 const LEVELS: AccessLevel[] = ['host', 'admin', 'freigabe', 'bearbeiten', 'begrenzt', 'lesen'];
 const LEVEL_CLS: Record<AccessLevel, string> = { host: 'bg-orange-100 text-orange-900', admin: 'bg-violet-100 text-violet-800', freigabe: 'bg-emerald-100 text-emerald-800', bearbeiten: 'bg-brand-50 text-brand-800', begrenzt: 'bg-sky-100 text-sky-800', lesen: 'bg-slate-100 text-slate-700' };
-const TABS: [string, string, ReactNode][] = [['benutzer', 'Benutzer', <LuUsers key="u" />], ['rechte', 'Rechte-Stufen', <LuShieldCheck key="r" />], ['unternehmen', 'Unternehmen', <LuBuilding2 key="c" />], ['module', 'Module & Funktionen', <LuToggleRight key="f" />], ['stammdaten', 'Abteilungen & Stammdaten', <LuNetwork key="m" />], ['nummern', 'Nummernkreise', <LuHash key="n" />], ['pflicht', 'Pflichtfelder', <LuListChecks key="p" />], ['vertretung', 'Vertretungen', <LuUserRoundCheck key="v" />], ['sicherheit', 'Sicherheit', <LuLock key="s" />], ['tablets', 'Tablets & PIN', <LuTabletSmartphone key="t" />], ['benachrichtigungen', 'Benachrichtigungen', <LuBell key="b" />], ['integrationen', 'Integrationen', <LuPlug key="i" />], ['daten', 'Daten & Sicherung', <LuDatabase key="d" />]];
+const TABS: [string, string, ReactNode][] = [['benutzer', 'Benutzer', <LuUsers key="u" />], ['rechte', 'Rechte-Stufen', <LuShieldCheck key="r" />], ['unternehmen', 'Unternehmen', <LuBuilding2 key="c" />], ['module', 'Module & Funktionen', <LuToggleRight key="f" />], ['stammdaten', 'Abteilungen & Stammdaten', <LuNetwork key="m" />], ['nummern', 'Nummernkreise', <LuHash key="n" />], ['pflicht', 'Pflichtfelder', <LuListChecks key="p" />], ['vertretung', 'Vertretungen', <LuUserRoundCheck key="v" />], ['massen', 'Massenbearbeitung', <LuLayers key="x" />], ['sicherheit', 'Sicherheit', <LuLock key="s" />], ['tablets', 'Tablets & PIN', <LuTabletSmartphone key="t" />], ['benachrichtigungen', 'Benachrichtigungen', <LuBell key="b" />], ['integrationen', 'Integrationen', <LuPlug key="i" />], ['daten', 'Daten & Sicherung', <LuDatabase key="d" />]];
 export const LevelBadge = ({ l }: { l: AccessLevel }) => <span className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold', LEVEL_CLS[l])}>{LEVEL_LABEL[l]}</span>;
 const Avatar = ({ u, size = 36 }: { u: User; size?: number }) => <span className="flex shrink-0 items-center justify-center rounded-full font-extrabold text-white" style={{ background: u.color, width: size, height: size, fontSize: size * 0.36 }}>{initials(u)}</span>;
 const genPw = () => `Start-${Math.random().toString(36).slice(2, 6).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
@@ -57,6 +58,7 @@ export function VerwaltungPage({ tab }: { tab?: string }) {
       {t === 'nummern' && <NumberTab />}
       {t === 'pflicht' && <RequiredTab />}
       {t === 'vertretung' && <DeputyTab />}
+      {t === 'massen' && <BulkTab />}
       {t === 'integrationen' && <IntegrationCards />}
       {t === 'daten' && <DataTab />}
     </ToolFrame>

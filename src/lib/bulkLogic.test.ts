@@ -103,7 +103,8 @@ test('Sammel-Eintrag erscheint in der Historie jedes betroffenen Datensatzes', (
   const changes = { area: 'anlagen', action: 'deactivate', count: 2, reason: 'Außer Betrieb', items: [{ id: 'a1', label: 'AN-1 · Presse', old: 'aktiv', new: 'inaktiv' }, { id: 'a2', label: 'AN-2 · Fräse', old: 'aktiv', new: 'inaktiv' }] };
   const out = bulkAuditEntries([row({ changes }), row({ id: 8, changes: { ...changes, area: 'lieferanten' } })], ['anlagen', 'pruefmittel'], ROLE);
   assert.equal(out.length, 3);                                   // Lauf + 2 Datensätze (Lieferanten-Lauf gehört nicht dazu)
-  assert.equal(out[0].entityType, 'massenbearbeitung');
+  assert.equal(out[0].entityType, 'system');
+  assert.equal(out[0].entityId, 'massenbearbeitung');
   assert.deepEqual(out.slice(1).map((e) => [e.entityType, e.entityId]), [['asset', 'a1'], ['asset', 'a2']]);
   assert.match(out[1].text, /ausgeschieden \(aktiv → inaktiv\) · Grund: Außer Betrieb/);
   assert.equal(out[1].hash, 'h1');

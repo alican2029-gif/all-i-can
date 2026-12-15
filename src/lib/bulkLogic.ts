@@ -118,7 +118,7 @@ interface BulkChanges { area?: string; action?: string; count?: number; reason?:
 
 /**
  * Sammel-Einträge (audit_trail_v, entity_type 'massenbearbeitung') für die genannten Bereiche:
- * je Lauf ein Eintrag (entityType 'massenbearbeitung') und – wo es eine Einzel-Historie gibt – je Datensatz
+ * je Lauf ein Eintrag (entityType 'system' – erscheint im Audit-Trail der Verwaltung) und – wo es eine Einzel-Historie gibt – je Datensatz
  * ein Eintrag mit dem Entitätstyp und der Kennung des Datensatzes, damit die Historie des Datensatzes den Lauf findet.
  */
 export function bulkAuditEntries(rows: readonly AuditTrailRow[], areas: readonly BulkArea[], roleOf: (level: string | null) => AuditEntry['role']): AuditEntry[] {
@@ -131,7 +131,7 @@ export function bulkAuditEntries(rows: readonly AuditTrailRow[], areas: readonly
     const def = bulkAreaDef(area);
     const ts = new Date(r.at).toISOString();
     const base = { ts, role: roleOf(r.by_level), user: r.by_name, hash: r.hash ?? '' };
-    out.push({ ...base, id: `bulk-${r.source}-${r.id}`, entityType: 'massenbearbeitung', entityId: area, ref: def?.label ?? area, text: r.text });
+    out.push({ ...base, id: `bulk-${r.source}-${r.id}`, entityType: 'system', entityId: 'massenbearbeitung', ref: def?.label ?? area, text: r.text });
     const et = BULK_ENTITY[area];
     const verb = actionVerb(area, ch.action === 'activate' ? 'activate' : 'deactivate');
     if (et) for (const it of ch.items ?? []) {
