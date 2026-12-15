@@ -6,8 +6,9 @@
 import { buildOllamaRequest, canOllama, parseJson } from '../../../../src/lib/aiPromptLogic';
 import { checkGroupAnswer } from '../../../../src/lib/liveAiLogic';
 import { liveGroupInput } from '../../../../src/lib/server/liveGroup';
+import { runAssetChat } from '../../../../src/lib/server/assetChat';
 import { AI_ERROR, OLLAMA_MAX_BYTES, OLLAMA_NO_VISION, OLLAMA_TAGS_RIGHT, ollamaMaxBytes, scanInvalid, OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, aiRight, importTooLong, type AiRight } from '../../../../src/lib/aiProxyLogic';
-import { HttpError, caller, json, str, throttle, userClient } from '../../../../src/lib/server/supa';
+import { HttpError, adminClient, caller, json, str, throttle, userClient } from '../../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,6 +51,19 @@ async function forward(req: Request, name: string) {
       const info = await fetch(`${host()}/api/show`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model }), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10_000) });
       const caps = info.ok ? ((await info.json()) as { capabilities?: string[] }).capabilities : undefined;
       if (!Array.isArray(caps) || !caps.includes('vision')) throw new HttpError(422, OLLAMA_NO_VISION(model));
+    }
+
+    // Anlagen-KI (D8b): Auszug, Sperre und Qualifikation holt der Server selbst; fällt Ollama aus, gibt es die feste Meldung (HTTP 200)
+    if (name === 'chat' && action === 'asset_chat') {
+      const model = str(body.model, 100);
+      return json(await runAssetChat(userClient(c.token), adminClient(), orgId, body, 'ollama', async (forward) => {
+        const r = await fetch(`${host()}/api/chat`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(OLLAMA_TIMEOUT_MS),
+          body: JSON.stringify(buildOllamaRequest(aiForwardBody(action, forward), model)),
+        });
+        if (!r.ok) return null;
+        return parseJson(((await r.json()) as { message?: { content?: string } }).message?.content ?? '');
+      }));
     }
 
     const init: RequestInit = { method: req.method, headers: { 'Content-Type': 'application/json' }, redirect: 'error', cache: 'no-store' };

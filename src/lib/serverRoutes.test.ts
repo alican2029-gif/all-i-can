@@ -32,6 +32,11 @@ const n8nSeen: string[] = [];
 const CARDS = [{ id: '11111111-1111-4111-8111-111111111111', column: 'A', text: 'Material fehlt, Tel. 4711', nickname: 'Kolibri' }, { id: '22222222-2222-4222-8222-222222222222', column: 'B', text: 'mail an x@muster.at' }];
 const SESSION = '33333333-3333-4333-8333-333333333333';
 const ANSWER = { groups: [{ cards: [2, 1, 9], reason: 'gleich' }, { cards: [1] }] };
+// Anlagen-KI (D8b): Antwort der Datenbank-Funktion, Antwort der KI und Protokoll-Aufrufe der Gegenstelle
+let assetCtx: unknown = null;
+let kiAnswer: unknown = null;
+let kiDown = false, logDown = false;
+const logSeen: Record<string, unknown>[] = [];
 
 before(async () => {
   server = createServer((req, res) => {
@@ -39,19 +44,22 @@ before(async () => {
     req.on('data', (d) => { body += d; });
     req.on('end', () => {
       const send = (status: number, data: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
-      if (req.url === '/api/tags' || req.url === '/api/chat') { ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { models: [], message: { content: JSON.stringify(ANSWER) } }); }
+      if (req.url === '/api/tags' || req.url === '/api/chat') { ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); if (kiDown) return send(500, { error: 'aus' }); return send(200, { models: [], message: { content: JSON.stringify(kiAnswer ?? ANSWER) } }); }
       if (req.url === '/api/show') { const m = (JSON.parse(body || '{}') as { model?: string }).model; ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { capabilities: m === 'sieht' ? ['completion', 'vision'] : ['completion', 'tools'] }); }
-      if (req.url === '/ki') { n8nSeen.push(body); return send(200, ANSWER); }
+      if (req.url === '/ki') { n8nSeen.push(body); if (kiDown) return send(500, { error: 'aus' }); return send(200, kiAnswer ?? ANSWER); }
       if (req.url?.startsWith('/rest/v1/rpc/')) rpcSeen.push(req.url.slice('/rest/v1/rpc/'.length));
       if (req.url === '/hook') { hooked.push({ headers: req.headers, body }); return send(200, { ok: true }); }
       const token = String(req.headers.authorization ?? '').replace('Bearer ', '');
-      if (!['gut', 'leser', 'melder'].includes(token)) return send(401, { message: 'invalid' });
+      if (!/^(gut|leser|melder\d*|test-service)$/.test(token)) return send(401, { message: 'invalid' });
       if (req.url === '/auth/v1/user') return send(200, { id: `user-${token}`, aud: 'authenticated' });
       if (req.url === '/rest/v1/rpc/live_group_input') return send(200, groupInput);
+      if (req.url === '/rest/v1/rpc/asset_ai_context') return send(200, assetCtx);
+      // das Protokoll darf nur der Server mit dem Betreiber-Schlüssel schreiben
+      if (req.url === '/rest/v1/rpc/asset_ai_log_write') { if (token !== 'test-service') return send(403, { message: 'nur service_role' }); logSeen.push(JSON.parse(body)); return logDown ? send(500, { message: 'Protokoll aus' }) : send(200, null); }
       if (req.url === '/rest/v1/rpc/actor_name') return send(200, 'M. Muster (QS)');
       // „melder“ = „Begrenzt bearbeiten“: nur can_report
       const own = JSON.parse(body || '{}').p_org === ORG;
-      return send(200, own && (token === 'gut' || (token === 'melder' && req.url === '/rest/v1/rpc/can_report')));
+      return send(200, own && (token === 'gut' || (token.startsWith('melder') && req.url === '/rest/v1/rpc/can_report')));
     });
   });
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
@@ -152,13 +160,14 @@ test('lokale KI: berechtigt wird weitergeleitet – Prompt vom Server, ohne Anme
 test('lokale KI: Recht je Aktion wie bei /api/ai', async () => {
   for (const action of AI_ACTIONS.filter(canOllama)) {
     const body = JSON.stringify({ action, model: 'm' });
-    const expected = aiRight(action) === 'can_report' ? 200 : 403;
+    // Anlagen-KI braucht zusätzlich Anlage und Frage: mit Recht, aber ohne beides 400 (nach der Rechteprüfung)
+    const expected = aiRight(action) === 'can_report' ? (action === 'asset_chat' ? 400 : 200) : 403;
     rpcSeen.length = 0;
     assert.equal((await local('chat', 'melder', ORG, body)).status, expected, action);
     assert.deepEqual(rpcSeen, [aiRight(action)], action);
     assert.equal((await call(ai, { orgId: ORG, action }, 'melder')).status === 403, expected === 403, action);
   }
-  for (const action of ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions']) assert.equal(aiRight(action), 'can_report');
+  for (const action of ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions', 'asset_chat']) assert.equal(aiRight(action), 'can_report');
   for (const action of ['review_summary', 'quiz_build']) assert.equal(aiRight(action), 'can_edit');
   assert.equal((await local('tags', 'melder', ORG)).status, 403);
 });
@@ -249,4 +258,198 @@ test('Foto/Scan (D7b): große Anfrage geht durch, Bilder werden geprüft, Recht 
   const sent = JSON.parse(chat.body) as { messages: { images?: string[] }[] };
   assert.equal(sent.messages[1].images?.length, 5);
   for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
+});
+
+// ---------- Anlagen-KI (D8b) ----------
+const ASSET = '44444444-4444-4444-8444-444444444444';
+const EXC = 'Betriebsdruck: Der Hydraulikdruck beträgt 120 bar (Toleranz ±5 bar). Die Schutzhaube muss beim Rüsten geschlossen sein.';
+const okCtx = (patch: Record<string, unknown> = {}) => ({ result: 'ok', asset: { nr: 'M-1', name: 'Presse' }, ampel: 'gruen', qual: 'darf', block: null, has_source: true, excerpt: { rev: 3, sha256: 'a'.repeat(64), text: EXC }, guides: [], ...patch });
+const GOOD = { found: true, answer: 'Der Hydraulikdruck beträgt 120 bar.', quote: 'Der Hydraulikdruck beträgt 120 bar (Toleranz ±5 bar).', safety_unclear: false };
+const chatBody = (extra: Record<string, unknown> = {}) => ({ assetId: ASSET, question: 'Wie hoch ist der Druck?', language: 'tr', ...extra });
+// jedes Konto darf je Minute nur 30-mal fragen: jeder Test nimmt ein eigenes „melder…“-Konto
+let tok = 'melder';
+const viaAi = (extra: Record<string, unknown> = {}, token = tok) => call(ai, { orgId: ORG, action: 'asset_chat', ...chatBody(), ...extra }, token);
+const viaOllama = (extra: Record<string, unknown> = {}, token = tok) => local('chat', token, ORG, JSON.stringify({ action: 'asset_chat', model: 'm', ...chatBody(), ...extra }));
+const routes: [string, (e?: Record<string, unknown>, t?: string) => Promise<Response>][] = [['n8n', viaAi], ['ollama', viaOllama]];
+const reset = () => { n8nSeen.length = 0; ollamaSeen.length = 0; logSeen.length = 0; rpcSeen.length = 0; kiAnswer = null; kiDown = false; logDown = false; assetCtx = okCtx(); };
+const kiCalls = () => n8nSeen.length + ollamaSeen.filter((x) => x.url === '/api/chat').length;
+
+test('Anlagen-KI: Recht „Melden“ wird vor allem anderen geprüft, Schalter und Anlage am Server', async () => {
+  tok = 'melder1';
+  Object.assign(process.env, { N8N_AI_WEBHOOK_URL: `${base}/ki`, N8N_AI_WEBHOOK_SECRET: SECRET });
+  for (const [, send] of routes) {
+    reset();
+    assert.equal((await send({}, 'leser')).status, 403);
+    assert.deepEqual(rpcSeen, ['can_report'], 'ohne Recht keine weitere Abfrage');
+    assert.equal((await send({}, 'abgelaufen')).status, 401);
+    for (const [result, status] of [['recht', 403], ['aus', 403], ['keine_anlage', 404]] as const) {
+      reset(); assetCtx = { result };
+      const r = await send();
+      assert.equal(r.status, status, result);
+      if (result === 'aus') assert.equal(((await r.json()) as { error: string }).error, 'Die Anlagen-KI ist für diese Firma nicht eingeschaltet.');
+      assert.equal(kiCalls(), 0); assert.equal(logSeen.length, 0);
+    }
+    reset();
+    for (const bad of [{ assetId: 'x' }, { assetId: undefined }, { question: '   ' }, { question: undefined }, { question: 42 }]) assert.equal((await send(bad)).status, 400, JSON.stringify(bad));
+    assert.equal(kiCalls(), 0);
+    assert.equal(rpcSeen.filter((x) => x === 'asset_ai_context').length, 0, 'ungültige Anfrage kommt nicht bis zur Datenbank');
+  }
+  for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
+});
+
+test('Anlagen-KI: Sperre und fehlende Freigabe – kein KI-Aufruf, nur die feste Meldung, Protokoll „blocked“', async () => {
+  tok = 'melder2';
+  Object.assign(process.env, { N8N_AI_WEBHOOK_URL: `${base}/ki`, N8N_AI_WEBHOOK_SECRET: SECRET });
+  const T = (await import('./assetChatLogic.ts')).TEXTS;
+  for (const [, send] of routes) {
+    for (const [patch, key, warning] of [[{ qual: 'nicht_freigegeben', block: 'nicht_freigegeben' }, 'blockedQual', true], [{ ampel: 'rot', block: 'gesperrt' }, 'blockedLocked', false], [{ ampel: 'rot', qual: 'nicht_freigegeben', block: 'gesperrt' }, 'blockedLocked', true]] as const) {
+      reset(); kiAnswer = GOOD; assetCtx = okCtx(patch);
+      const r = await send();
+      assert.equal(r.status, 200);
+      const j = (await r.json()) as { outcome: string; blocks: { kind: string; text: string }[] };
+      assert.equal(j.outcome, 'blocked');
+      assert.deepEqual(j.blocks.map((b) => [b.kind, b.text]), [['warn', T.tr[key]]]);
+      assert.ok(!JSON.stringify(j).includes('120 bar'));
+      assert.equal(kiCalls(), 0, 'kein KI-Aufruf');
+      assert.equal(logSeen.length, 1);
+      assert.deepEqual([logSeen[0].p_outcome, logSeen[0].p_qual_warning], ['blocked', warning]);
+    }
+    reset(); assetCtx = okCtx({ block: 'kein_auszug', has_source: false, excerpt: null });
+    const r = await send({ language: 'de' });
+    const j = (await r.json()) as { outcome: string; blocks: { text: string }[] };
+    assert.equal(j.outcome, 'no_excerpt');
+    assert.match(j.blocks[0].text, /Kein Handbuch-Auszug hinterlegt/);
+    assert.equal(kiCalls(), 0);
+    assert.equal(logSeen[0].p_outcome, 'no_excerpt');
+  }
+  for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
+});
+
+test('Anlagen-KI: Frage an die KI – nur Auszug, Frage, Sprache, Status; Antwort wird geprüft und protokolliert', async () => {
+  tok = 'melder3';
+  Object.assign(process.env, { N8N_AI_WEBHOOK_URL: `${base}/ki`, N8N_AI_WEBHOOK_SECRET: SECRET });
+  for (const [provider, send] of routes) {
+    reset(); kiAnswer = GOOD;
+    const r = await send({ question: 'Wie hoch ist der Druck? Mail x@muster.at', userId: 'UNTERGESCHOBEN', context: { excerpt: 'UNTERGESCHOBEN' }, employeeId: 'E-77', url: 'http://boese' });
+    assert.equal(r.status, 200);
+    const j = (await r.json()) as Record<string, unknown> & { blocks: { kind: string; text: string; label?: string }[] };
+    assert.deepEqual(Object.keys(j).sort(), ['ampel', 'block', 'blocks', 'lang', 'outcome', 'qual', 'truncated']);
+    assert.equal(j.outcome, 'answered');
+    assert.deepEqual(j.blocks.map((b) => b.kind), ['answer', 'quote', 'footer']);
+    assert.equal(j.blocks[0].text, GOOD.answer);
+    assert.deepEqual([j.lang, j.qual, j.ampel, j.block, j.truncated], ['tr', 'darf', 'gruen', null, false]);
+    assert.ok(!new RegExp(`${ASSET}|${ORG}|user-melder|test-service`).test(JSON.stringify(j)), 'keine Kennungen an den Browser');
+    // an die KI gehen nur Auszug, Frage, Sprache und der abstrakte Status
+    const sent = provider === 'n8n' ? n8nSeen[0] : ollamaSeen.find((x) => x.url === '/api/chat')!.body;
+    assert.ok(!new RegExp(`${ASSET}|${ORG}|user-melder|UNTERGESCHOBEN|E-77|boese|muster\\.at`).test(sent), sent);
+    assert.match(sent, /\[E-Mail entfernt\]/);
+    assert.match(sent, /Hydraulikdruck beträgt 120 bar/);
+    if (provider === 'n8n') assert.deepEqual(JSON.parse(sent), { action: 'asset_chat', language: 'tr', context: { excerpt: EXC, question: 'Wie hoch ist der Druck? Mail [E-Mail entfernt]', truncated: false, qual: 'darf' } });
+    else {
+      const o = JSON.parse(sent) as { options: { temperature: number }; messages: { content: string }[] };
+      assert.equal(o.options.temperature, 0.1);
+      assert.match(o.messages[0].content, /AUSSCHLIESSLICH aus dem Handbuch-Auszug/);
+      assert.match(o.messages[1].content, /Türkisch \(tr\)/);
+    }
+    // Protokoll: Betreiber-Schlüssel, nur anlagenbezogene Felder
+    assert.equal(logSeen.length, 1);
+    assert.deepEqual(Object.keys(logSeen[0]).sort(), ['p_answer', 'p_asset', 'p_excerpt_rev', 'p_excerpt_sha', 'p_lang', 'p_org', 'p_outcome', 'p_provider', 'p_qual_warning', 'p_question', 'p_truncated']);
+    assert.deepEqual([logSeen[0].p_org, logSeen[0].p_asset, logSeen[0].p_lang, logSeen[0].p_outcome, logSeen[0].p_provider, logSeen[0].p_qual_warning, logSeen[0].p_excerpt_rev, logSeen[0].p_truncated], [ORG, ASSET, 'tr', 'answered', provider, false, 3, false]);
+    assert.equal(logSeen[0].p_question, 'Wie hoch ist der Druck? Mail [E-Mail entfernt]');
+    assert.equal(logSeen[0].p_answer, GOOD.answer);
+    // unbekannte Sprache = Deutsch
+    reset(); kiAnswer = GOOD;
+    assert.equal(((await (await send({ language: 'xx' })).json()) as { lang: string }).lang, 'de');
+  }
+  for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
+});
+
+test('Anlagen-KI: bald ablaufend → Hinweis voran, keine Vorgabe → grau; erfundene Zahl, falsches Zitat, Unsicherheit → feste Meldung', async () => {
+  tok = 'melder4';
+  Object.assign(process.env, { N8N_AI_WEBHOOK_URL: `${base}/ki`, N8N_AI_WEBHOOK_SECRET: SECRET });
+  const T = (await import('./assetChatLogic.ts')).TEXTS;
+  for (const [, send] of routes) {
+    reset(); kiAnswer = GOOD; assetCtx = okCtx({ qual: 'bald_ablaufend' });
+    let j = (await (await send({ language: 'de' })).json()) as { outcome: string; blocks: { kind: string; text: string; tone?: string }[] };
+    assert.deepEqual(j.blocks.map((b) => b.kind), ['warn', 'answer', 'quote', 'footer']);
+    assert.deepEqual([j.blocks[0].text, j.blocks[0].tone], [T.de.expiring, 'yellow']);
+    reset(); kiAnswer = GOOD; assetCtx = okCtx({ qual: 'keine_vorgabe' });
+    j = (await (await send({ language: 'de' })).json()) as typeof j;
+    assert.deepEqual([j.blocks[0].kind, j.blocks[0].tone, j.blocks[0].text], ['note', 'grey', 'Freigabe nicht prüfbar, Schichtleiter fragen.']);
+    reset(); kiAnswer = GOOD; assetCtx = okCtx({ qual: 'unbekannt' });
+    j = (await (await send({ language: 'de' })).json()) as typeof j;
+    assert.equal(j.blocks[0].text, 'Qualifikation nicht geprüft.');
+    // KI-Antworten, die nicht standhalten
+    for (const [bad, outcome, key] of [
+      [{ ...GOOD, answer: 'Der Hydraulikdruck beträgt 150 bar.' }, 'rejected_by_check', 'rejected'],
+      [{ ...GOOD, quote: 'Der Hydraulikdruck beträgt 150 bar im Betrieb.' }, 'rejected_by_check', 'rejected'],
+      [{ ...GOOD, found: false }, 'not_in_manual', 'notInManual'],
+      [{ ...GOOD, safety_unclear: true }, 'safety_unclear', 'safetyUnclear'],
+      [{ nonsense: true }, 'not_in_manual', 'notInManual'],
+    ] as const) {
+      reset(); kiAnswer = bad;
+      const r = (await (await send({ language: 'es' })).json()) as { outcome: string; blocks: { kind: string; text: string }[] };
+      assert.equal(r.outcome, outcome);
+      assert.deepEqual(r.blocks.map((b) => [b.kind, b.text]), [['warn', T.es[key]]]);
+      assert.ok(!JSON.stringify(r).includes('150 bar') && !JSON.stringify(r).includes('120 bar'), 'KI-Text wird nicht angezeigt');
+      assert.equal(logSeen[0].p_outcome, outcome);
+      assert.equal(logSeen[0].p_answer, T.es[key], 'im Protokoll nur der feste Text');
+    }
+  }
+  for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
+});
+
+test('Anlagen-KI: KI fällt aus → HTTP 200 mit fester Meldung, Protokoll „unavailable“; Protokollfehler blockiert nie', async () => {
+  tok = 'melder5';
+  const T = (await import('./assetChatLogic.ts')).TEXTS;
+  // n8n nicht eingerichtet (kein Webhook, kein Geheimnis)
+  reset();
+  let r = await viaAi({ language: 'ru' });
+  assert.equal(r.status, 200);
+  let j = (await r.json()) as { outcome: string; blocks: { text: string }[] };
+  assert.deepEqual([j.outcome, j.blocks[0].text], ['unavailable', T.ru.unavailable]);
+  assert.equal(logSeen[0].p_outcome, 'unavailable');
+  Object.assign(process.env, { N8N_AI_WEBHOOK_URL: `${base}/ki`, N8N_AI_WEBHOOK_SECRET: SECRET });
+  for (const [provider, send] of routes) {
+    reset(); kiDown = true;
+    r = await send({ language: 'ar' });
+    assert.equal(r.status, 200, provider);
+    j = (await r.json()) as typeof j;
+    assert.deepEqual([j.outcome, j.blocks[0].text], ['unavailable', T.ar.unavailable]);
+    assert.deepEqual([logSeen[0].p_outcome, logSeen[0].p_provider], ['unavailable', provider]);
+    // Protokoll nicht erreichbar: die Antwort kommt trotzdem
+    reset(); kiAnswer = GOOD; logDown = true;
+    r = await send();
+    assert.equal(r.status, 200);
+    assert.equal(((await r.json()) as { outcome: string }).outcome, 'answered');
+  }
+  // lokale KI nicht erreichbar (Verbindung abgelehnt)
+  const saved = process.env.OLLAMA_HOST;
+  process.env.OLLAMA_HOST = 'http://127.0.0.1:9';
+  reset();
+  r = await viaOllama();
+  assert.equal(r.status, 200);
+  assert.equal(((await r.json()) as { outcome: string }).outcome, 'unavailable');
+  process.env.OLLAMA_HOST = saved;
+  for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
+});
+
+test('Anlagen-KI: Quellcode – Rechteprüfung vor asset_chat, im Protokoll und in forward kein Bezug zur Person', () => {
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  for (const [file, marker] of [['../../app/api/ai/route.ts', 'runAssetChat('], ['../../app/api/ollama/[name]/route.ts', 'runAssetChat(']] as const) {
+    const src = read(file);
+    assert.ok(src.indexOf('.rpc(right') > 0 && src.indexOf('.rpc(right') < src.indexOf(marker), `${file}: Rechteprüfung zuerst`);
+  }
+  const chat = read('./server/assetChat.ts');
+  assert.ok(!/employee|worker|device|session|\buser|werker|benutzer|gerät|sitzung|\bpin\b|actor|member/i.test(chat), 'assetChat.ts nennt keine Person');
+  assert.match(chat, /asset_ai_context/);
+  assert.match(chat, /asset_ai_log_write/);
+  assert.ok(chat.indexOf('adminClient') < 0 || !/adminClient\(/.test(chat), 'Betreiber-Client kommt von der Route, nicht aus dieser Datei');
+  // Protokollaufruf: genau die anlagenbezogenen Felder
+  const call = chat.split("rpc('asset_ai_log_write', {")[1].split('});')[0];
+  assert.deepEqual([...call.matchAll(/\bp_\w+/g)].map((m) => m[0]).sort(), ['p_answer', 'p_asset', 'p_excerpt_rev', 'p_excerpt_sha', 'p_lang', 'p_org', 'p_outcome', 'p_provider', 'p_qual_warning', 'p_question', 'p_truncated']);
+  // der Client schickt nur Anlage, Frage, Sprache
+  const client = read('./assetChatClient.ts');
+  assert.match(client, /assetId, question, language: lang/);
+  assert.ok(!/employee|worker|werker|pin\b/i.test(client.replace(/\/\/.*$/gm, '')), 'Browser-Anfrage ohne Personenbezug');
 });

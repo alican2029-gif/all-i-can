@@ -59,3 +59,12 @@ test('Foto/Scan (D7b): Bilder nur bei import_scan weitergeben, Grenzen, Recht', 
   for (const bad of [undefined, [], Array(SCAN_MAX_PAGES + 1).fill('/9j/QUJD'), ['QUJD'], ['/9j/QUJD<script>'], [1]]) assert.equal(scanInvalid('import_scan', { images: bad }), true);
   assert.equal(scanInvalid('import_scan', { images: ['/9j/' + 'A'.repeat(SCAN_MAX_CHARS)] }), true);
 });
+
+test('Anlagen-KI (D8b): Recht „Melden“, lange Wartezeit, nur Sprache und Kontext werden weitergegeben', () => {
+  assert.equal(aiRight('asset_chat'), 'can_report');
+  assert.ok(AI_ACTIONS.includes('asset_chat'));
+  assert.equal(aiTimeoutMs('asset_chat'), 90_000);
+  assert.equal(aiMaxBytes('asset_chat'), 100_000);
+  const body = { assetId: 'a', question: 'q', language: 'tr', orgId: 'o', userId: 'u', employeeId: 'e', context: { excerpt: 'E', question: 'q', truncated: false, qual: 'darf' } };
+  assert.deepEqual(aiForwardBody('asset_chat', body), { action: 'asset_chat', language: 'tr', context: body.context });
+});

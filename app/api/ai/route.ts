@@ -4,9 +4,11 @@
 // Adresse und Geheimnis stehen ausschließlich in .env.local (N8N_AI_WEBHOOK_URL, N8N_AI_WEBHOOK_SECRET) und
 // werden nie aus der Anfrage übernommen. Inhalte werden nicht protokolliert, Fehler nach außen sind neutral.
 import { AI_ERROR, AI_SECRET_HEADER, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs, importTooLong, scanInvalid } from '../../../src/lib/aiProxyLogic';
+import { parseJson } from '../../../src/lib/aiPromptLogic';
 import { checkGroupAnswer } from '../../../src/lib/liveAiLogic';
+import { runAssetChat } from '../../../src/lib/server/assetChat';
 import { liveGroupInput } from '../../../src/lib/server/liveGroup';
-import { HttpError, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
+import { HttpError, adminClient, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -47,6 +49,21 @@ export async function POST(req: Request) {
     if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
     if (importTooLong(action, body)) throw new HttpError(413, AI_ERROR.size);
     if (scanInvalid(action, body)) throw new HttpError(413, AI_ERROR.scan);
+
+    // Anlagen-KI (D8b): Auszug, Sperre und Qualifikation holt der Server selbst; fällt die KI aus, gibt es die feste Meldung (HTTP 200)
+    if (action === 'asset_chat') {
+      return json(await runAssetChat(userClient(c.token), adminClient(), orgId, body, 'n8n', async (forward) => {
+        const cfg = aiConfig(process.env);
+        if (!cfg) return null;
+        const res = await fetch(cfg.url, {
+          method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(aiTimeoutMs(action)),
+          headers: { 'Content-Type': 'application/json', [AI_SECRET_HEADER]: cfg.secret },
+          body: JSON.stringify(aiForwardBody(action, forward)),
+        });
+        if (!res.ok) { console.error('[ai]', action, `n8n HTTP ${res.status}`); return null; }
+        return parseJson(await res.text());
+      }));
+    }
 
     // Live-Inhalte (D5): Karten, Firmenschalter und Bestätigung prüft der Server; Kartendaten aus der Anfrage zählen nicht
     const live = action === 'live_group' ? await liveGroupInput(userClient(c.token), orgId, body) : null;

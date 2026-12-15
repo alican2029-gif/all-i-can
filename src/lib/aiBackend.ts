@@ -28,7 +28,7 @@ export const AI_LABEL: Record<AiMode, string> = { sim: 'Simulationsmodus', n8n: 
 export const AI_SHORT: Record<AiMode, string> = { sim: 'Simulation', n8n: 'n8n', ollama: 'Lokale KI' };
 
 /** Anmeldung und Firma für die eigene Ollama-Weiterleitung; bei direkter Ollama-Adresse bleibt beides im Browser */
-async function ollamaHeaders(url: string): Promise<Record<string, string>> {
+export async function ollamaHeaders(url: string): Promise<Record<string, string>> {
   if (!isOwnOllamaProxy(url, window.location.origin)) return {};
   const { accessToken, cloudState } = await import('./db/cloudAuth');
   const orgId = cloudState().orgId;

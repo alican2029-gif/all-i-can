@@ -1,8 +1,8 @@
 // Reine Regeln für die Server-Route /api/ai (AP D3a): welche Aktionen erlaubt sind, wer sie auslösen darf,
 // wie groß eine Anfrage sein darf und was an n8n weitergegeben wird.
 
-/** Aktionen, die auch „Begrenzt bearbeiten“ und angemeldete Werker am Tablet nutzen (Fehler erfassen, LPA) */
-const REPORT_ACTIONS = ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions'] as const;
+/** Aktionen, die auch „Begrenzt bearbeiten“ und angemeldete Werker am Tablet nutzen (Fehler erfassen, LPA, Anlagen-KI) */
+const REPORT_ACTIONS = ['defect_text', 'defect_sperre', 'classify_fehlerbild', 'lpa_actions', 'asset_chat'] as const;
 const EDIT_ACTIONS = [
   'why_causes', 'ishikawa_7m', 'd3_containment', 'd5_actions', 'd6_check', 'd7_prevention', 'fmea_risks', 'fmea_detection',
   'checklist_items', 'import_checklist', 'import_process', 'import_scan', 'map_build', 'lists_build', 'guide_build', 'quiz_build', 'live_group', 'review_summary', 'proc_build', 'proc_text', 'pareto_top5', 'drawing_dimensions',
@@ -25,7 +25,7 @@ export function aiRight(action: string): AiRight | null {
 /** Größte Anfrage in Bytes. Zeichnungen kommen als Base64-Datei mit. */
 export const aiMaxBytes = (action: string) => (action === 'drawing_dimensions' ? 15_000_000 : action === 'import_scan' ? SCAN_MAX_BODY_BYTES : 100_000);
 /** Aktionen mit langem Text bzw. Datei: längere Wartezeit, die lokale KI bekommt den Text ungekürzt */
-export const LONG_ACTIONS: readonly string[] = ['import_checklist', 'import_process', 'guide_build'];
+export const LONG_ACTIONS: readonly string[] = ['import_checklist', 'import_process', 'guide_build', 'asset_chat'];
 /** Wartezeit auf n8n. Zeichnungen: das Bildmodell liest die ganze Datei, deshalb länger. */
 export const aiTimeoutMs = (action: string) => (action === 'drawing_dimensions' || action === 'import_scan' || LONG_ACTIONS.includes(action) ? 90_000 : 45_000);
 
