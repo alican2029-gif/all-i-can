@@ -4,6 +4,7 @@
 // aus der Anfrage übernommen. Ohne beide Werte: { sent: false }. Inhalte werden nicht protokolliert.
 import { AI_ERROR, AI_SECRET_HEADER } from '../../../src/lib/aiProxyLogic';
 import { PROCESS_MAX_BYTES, isProcessEvent, processConfig, processForwardBody } from '../../../src/lib/processEventLogic';
+import { requireFeatures } from '../../../src/lib/server/features';
 import { HttpError, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
     const db = userClient(c.token);
     const { data: allowed, error } = await db.rpc('can_report', { p_org: orgId });
     if (error || allowed !== true) throw new HttpError(403, 'Für diese Aktion fehlt das Recht.');
+    await requireFeatures(db, orgId, ['pruef']);   // Modul an (7a)
 
     const cfg = processConfig(process.env);
     if (!cfg) return json({ sent: false });

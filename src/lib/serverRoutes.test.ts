@@ -28,6 +28,8 @@ let canOllama: (action: string) => boolean;
 const ollamaSeen: { url: string; auth: unknown; body: string }[] = [];
 const rpcSeen: string[] = [];
 let groupInput: unknown = null;
+const offKeys = new Set<string>();   // ausgeschaltete Module (feature_on liefert false)
+let featureDown = false;
 const n8nSeen: string[] = [];
 const CARDS = [{ id: '11111111-1111-4111-8111-111111111111', column: 'A', text: 'Material fehlt, Tel. 4711', nickname: 'Kolibri' }, { id: '22222222-2222-4222-8222-222222222222', column: 'B', text: 'mail an x@muster.at' }];
 const SESSION = '33333333-3333-4333-8333-333333333333';
@@ -47,11 +49,12 @@ before(async () => {
       if (req.url === '/api/tags' || req.url === '/api/chat') { ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); if (kiDown) return send(500, { error: 'aus' }); return send(200, { models: [], message: { content: JSON.stringify(kiAnswer ?? ANSWER) } }); }
       if (req.url === '/api/show') { const m = (JSON.parse(body || '{}') as { model?: string }).model; ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { capabilities: m === 'sieht' ? ['completion', 'vision'] : ['completion', 'tools'] }); }
       if (req.url === '/ki') { n8nSeen.push(body); if (kiDown) return send(500, { error: 'aus' }); return send(200, kiAnswer ?? ANSWER); }
-      if (req.url?.startsWith('/rest/v1/rpc/')) rpcSeen.push(req.url.slice('/rest/v1/rpc/'.length));
+      if (req.url?.startsWith('/rest/v1/rpc/') && req.url !== '/rest/v1/rpc/feature_on') rpcSeen.push(req.url.slice('/rest/v1/rpc/'.length));
       if (req.url === '/hook') { hooked.push({ headers: req.headers, body }); return send(200, { ok: true }); }
       const token = String(req.headers.authorization ?? '').replace('Bearer ', '');
       if (!/^(gut|leser|melder\d*|test-service)$/.test(token)) return send(401, { message: 'invalid' });
       if (req.url === '/auth/v1/user') return send(200, { id: `user-${token}`, aud: 'authenticated' });
+      if (req.url === '/rest/v1/rpc/feature_on') { if (featureDown) return send(500, { message: 'aus' }); const j = JSON.parse(body || '{}'); return send(200, j.p_org === ORG && !offKeys.has(j.p_key)); }
       if (req.url === '/rest/v1/rpc/live_group_input') return send(200, groupInput);
       if (req.url === '/rest/v1/rpc/asset_ai_context') return send(200, assetCtx);
       // das Protokoll darf nur der Server mit dem Betreiber-Schlüssel schreiben
@@ -452,4 +455,55 @@ test('Anlagen-KI: Quellcode – Rechteprüfung vor asset_chat, im Protokoll und 
   const client = read('./assetChatClient.ts');
   assert.match(client, /assetId, question, language: lang/);
   assert.ok(!/employee|worker|werker|pin\b/i.test(client.replace(/\/\/.*$/gm, '')), 'Browser-Anfrage ohne Personenbezug');
+});
+
+// ---- 7a: Module je Firma ----
+test('Modul aus (7a): KI-Aktion, lokale KI, Bewertung und Prüf-Ereignis werden mit 403 abgelehnt – ohne Weiterleitung', async () => {
+  reset(); offKeys.clear(); hooked.length = 0;
+  process.env.N8N_AI_WEBHOOK_URL = `${base}/ki`; process.env.N8N_AI_WEBHOOK_SECRET = SECRET;
+  process.env.PROCESS_WEBHOOK_URL = `${base}/hook`; process.env.PROCESS_WEBHOOK_SECRET = SECRET;
+  const aiBody = { orgId: ORG, action: 'why_causes', context: { a: 1 }, messages: [{ role: 'user', content: 'x' }] };
+  // an: läuft durch
+  assert.equal((await call(ai, aiBody, 'gut')).status, 200);
+  offKeys.add('analyse');
+  let r = await call(ai, aiBody, 'gut');
+  assert.equal(r.status, 403);
+  assert.equal(((await r.json()) as { error: string }).error, 'Dieses Modul ist für Ihre Firma nicht aktiviert.');
+  assert.equal(n8nSeen.length, 1, 'nur der erste Aufruf ging an n8n');
+  r = await local('chat', 'gut', ORG, JSON.stringify({ action: 'why_causes', model: 'm', context: { a: 1 }, messages: [{ role: 'user', content: 'x' }] }));
+  assert.equal(r.status, 403);
+  assert.equal(ollamaSeen.filter((x) => x.url === '/api/chat').length, 0);
+  // ein anderes Modul bleibt unberührt
+  assert.equal((await call(ai, { ...aiBody, action: 'd3_containment' }, 'gut')).status, 200);
+  // Bewertung und Prüf-Ereignis
+  offKeys.add('managementbewertung'); offKeys.add('pruef');
+  assert.equal((await call(review, { orgId: ORG, kennzahlen: { a: 1 } }, 'gut')).status, 403);
+  assert.equal((await call(events, eventBody(ORG), 'gut')).status, 403);
+  assert.equal(hooked.length, 0, 'kein Webhook bei ausgeschaltetem Modul');
+  // Recht zuerst: ohne Recht bleibt es bei der Rechte-Meldung, die Modulprüfung verrät nichts
+  r = await call(ai, aiBody, 'leser');
+  assert.equal(((await r.json()) as { error: string }).error, 'Für diese KI-Funktion fehlt das Recht.');
+  offKeys.clear();
+  assert.equal((await call(events, eventBody(ORG), 'gut')).status, 200);
+});
+
+test('Modul aus (7a): Anlagen-KI und Live-Gruppen nennen ihre eigene Meldung; Prüfung nicht erreichbar = abgelehnt', async () => {
+  reset(); offKeys.clear();
+  process.env.N8N_AI_WEBHOOK_URL = `${base}/ki`; process.env.N8N_AI_WEBHOOK_SECRET = SECRET;
+  offKeys.add('ai_asset_chat');
+  let r = await viaAi({}, 'gut');
+  assert.equal(r.status, 403);
+  assert.equal(((await r.json()) as { error: string }).error, 'Die Anlagen-KI ist für diese Firma nicht eingeschaltet.');
+  assert.equal(kiCalls(), 0);
+  offKeys.clear(); offKeys.add('anlagen');
+  assert.equal((await viaOllama({}, 'gut')).status, 403);
+  assert.equal(kiCalls(), 0);
+  offKeys.clear(); offKeys.add('ai_live_content');
+  r = await call(ai, { orgId: ORG, action: 'live_group', sessionId: SESSION, confirmed: true }, 'gut');
+  assert.equal(r.status, 403);
+  assert.equal(((await r.json()) as { error: string }).error, 'Die Firma hat „KI darf Live-Inhalte auswerten“ nicht eingeschaltet.');
+  offKeys.clear(); featureDown = true;
+  r = await call(ai, { orgId: ORG, action: 'why_causes', context: {}, messages: [{ role: 'user', content: 'x' }] }, 'gut');
+  assert.equal(r.status, 503);
+  featureDown = false;
 });

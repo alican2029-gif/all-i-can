@@ -18,6 +18,7 @@
 // Schutz wie bei /api/ai: Anmeldung (401), Mitgliedschaft und Recht über die Datenbank (403), Drosselung je Person, Größenlimit.
 import { AI_ERROR, aiRight } from '../../../src/lib/aiProxyLogic';
 import { MAX_PAYLOAD, REVIEW_SYSTEM, cleanSummary, reviewUserPrompt, sanitizePayload } from '../../../src/lib/reviewPrompt';
+import { requireFeatures } from '../../../src/lib/server/features';
 import { HttpError, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
@@ -39,6 +40,7 @@ async function gate(req: Request): Promise<{ key: string; kennzahlen: object }> 
   if (!orgId) throw new HttpError(400, AI_ERROR.invalid);
   const { data: allowed, error } = await userClient(c.token).rpc(aiRight('review_summary')!, { p_org: orgId });
   if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
+  await requireFeatures(userClient(c.token), orgId, ['managementbewertung']);   // Modul an (7a)
   const key = env('ANTHROPIC_API_KEY');
   if (!key) throw new HttpError(501, 'Server-KI nicht eingerichtet (ANTHROPIC_API_KEY fehlt) – die App verwendet die eingebauten Regeln.');
   const kennzahlen = body?.kennzahlen;

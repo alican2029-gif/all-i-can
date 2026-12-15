@@ -8,6 +8,7 @@ import { BOARD_ERRORS } from '../liveBoardLogic.ts';
 import { PULSE_ERRORS } from '../livePulseLogic.ts';
 import { QA_ERRORS } from '../liveQaLogic.ts';
 import { QUIZ_ERRORS } from '../liveQuizLogic.ts';
+import { FEATURE_OFF } from '../featureLogic.ts';
 import { HttpError, adminClient, json, serverReady } from './supa';
 
 export const newToken = () => randomBytes(32).toString('base64url');
@@ -17,6 +18,8 @@ export const clientIp = (req: Request) => (req.headers.get('x-forwarded-for') ??
 export async function liveRpc<T>(fn: 'live_join' | 'live_state' | 'live_leave' | 'live_card_add' | 'live_card_withdraw' | 'live_vote' | 'live_quiz_answer' | 'live_question_add' | 'live_question_withdraw' | 'live_question_vote' | 'live_pulse_submit', args: Record<string, string | number | boolean | (number | null)[]>): Promise<T> {
   if (!serverReady()) throw new HttpError(503, 'Beitritt ist auf diesem Server nicht eingerichtet.');
   const { data, error } = await adminClient().rpc(fn, args);
+  // Modul „Live“ für die Firma aus (7a): der Trigger feature_table_guard meldet AF001 – verständliche Meldung statt 502
+  if (error?.code === 'AF001') throw new HttpError(403, FEATURE_OFF);
   if (error) { console.error(`[live] ${fn}`, error.message); throw new HttpError(502, 'Gerade nicht erreichbar – bitte erneut versuchen.'); }
   return data as T;
 }

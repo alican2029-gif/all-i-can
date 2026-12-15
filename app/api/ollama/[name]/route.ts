@@ -8,6 +8,8 @@ import { checkGroupAnswer } from '../../../../src/lib/liveAiLogic';
 import { liveGroupInput } from '../../../../src/lib/server/liveGroup';
 import { runAssetChat } from '../../../../src/lib/server/assetChat';
 import { AI_ERROR, OLLAMA_MAX_BYTES, OLLAMA_NO_VISION, OLLAMA_TAGS_RIGHT, ollamaMaxBytes, scanInvalid, OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, aiRight, importTooLong, type AiRight } from '../../../../src/lib/aiProxyLogic';
+import { aiActionFeatures } from '../../../../src/lib/featureLogic';
+import { requireFeatures } from '../../../../src/lib/server/features';
 import { HttpError, adminClient, caller, json, str, throttle, userClient } from '../../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
@@ -43,6 +45,7 @@ async function forward(req: Request, name: string) {
     }
     const { data: allowed, error } = await userClient(c.token).rpc(right, { p_org: orgId });
     if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
+    if (name === 'chat') await requireFeatures(userClient(c.token), orgId, aiActionFeatures(action));   // Modul der Aktion an (7a)
     if (name === 'chat' && importTooLong(action, body)) throw new HttpError(413, AI_ERROR.size);
     if (name === 'chat' && scanInvalid(action, body)) throw new HttpError(413, AI_ERROR.scan);
     // Fotos und Scans: nur mit einem Modell, das Bilder lesen kann – sonst klare Meldung statt eines kryptischen Fehlers

@@ -8,6 +8,8 @@ import { parseJson } from '../../../src/lib/aiPromptLogic';
 import { checkGroupAnswer } from '../../../src/lib/liveAiLogic';
 import { runAssetChat } from '../../../src/lib/server/assetChat';
 import { liveGroupInput } from '../../../src/lib/server/liveGroup';
+import { aiActionFeatures } from '../../../src/lib/featureLogic';
+import { requireFeatures } from '../../../src/lib/server/features';
 import { HttpError, adminClient, caller, json, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
@@ -47,6 +49,8 @@ export async function POST(req: Request) {
     // Rechte prüft die Datenbank im Namen der anrufenden Person (Mitgliedschaft, Stufe; Tablet nur mit angemeldetem Werker)
     const { data: allowed, error } = await userClient(c.token).rpc(right, { p_org: orgId });
     if (error || allowed !== true) throw new HttpError(403, AI_ERROR.right);
+    // Modul der Aktion muss für die Firma an sein (7a); die Meldung verrät nichts über Rechte, da das Recht vorher geprüft wurde
+    await requireFeatures(userClient(c.token), orgId, aiActionFeatures(action));
     if (importTooLong(action, body)) throw new HttpError(413, AI_ERROR.size);
     if (scanInvalid(action, body)) throw new HttpError(413, AI_ERROR.scan);
 
