@@ -12,6 +12,10 @@ import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Stat } from '../components/ui';
 import { toast } from '../lib/toast';
 import { AbsenceCard } from './Vertretung';
+import { useDeputies } from '../lib/vertretungStore';
+import { actRefOf, isDeputizableTask, rangeLabel, representing, type DeputyRow } from '../lib/deputyLogic';
+import { logDeputyActCloud } from '../lib/db/vertretung';
+import { dbMessage } from '../lib/db/client';
 
 const STEPS: [string, string, string] = [
   'Deine persönliche offene Punkteliste: Alles, wofür du verantwortlich bist – Maßnahmen aus 8D, FMEA, Pareto, Shopfloor und Audits, Arbeitspakete und Meilensteine aus Projekten, Sofortmaßnahmen, Audits, Termine und Prüfaufträge deiner Abteilung – an einem Ort.',
@@ -39,6 +43,10 @@ export function AufgabenPage() {
   const late = open.filter((t) => bucketOf(t) === 'ueberfaellig');
   const week = open.filter((t) => ['heute', 'woche'].includes(bucketOf(t)));
   const sources = Array.from(new Set(open.map((t) => t.source)));
+  // Vertretung (E3-4): Aufgaben der heute vertretenen Personen zusätzlich, nur in der eigenen Liste; Rechte bleiben die eigenen
+  const dep = useDeputies();
+  const covers = useMemo(() => (mine && dep.list ? representing(dep.list) : []), [mine, dep.list]);
+  const covered = useMemo(() => covers.map((r) => ({ r, tasks: tasksFor(s, r.absentName).filter(isDeputizableTask).sort((a, c) => (a.due || '9').localeCompare(c.due || '9')) })), [covers, s]);
 
   const can = (t: Task) => !!t.action && (t.action.kind === 'measure' ? perm.editCapa : t.action.kind === 'sofort' ? perm.raiseSfm : t.action.kind === 'ptask' || t.action.kind === 'pms' ? perm.editProject : t.action.kind === 'dokread' ? false : perm.editAudit);
   const tick = (t: Task) => {
@@ -49,6 +57,16 @@ export function AufgabenPage() {
     else if (t.action.kind === 'pms') actP.toggleMilestone(t.action.pid!, t.action.id);
     else actA.toggleEvent(t.action.id);
     toast(t.done ? 'Wieder geöffnet.' : 'Erledigt – im Ursprung protokolliert.');
+  };
+  // In Vertretung: erst „im Auftrag“ protokollieren (der Server prüft die gültige Vertretung), dann die eigentliche Aktion – schlägt das Protokoll fehl, passiert nichts
+  const tickFor = async (r: DeputyRow, t: Task) => {
+    if (!t.action) return;
+    const ref = actRefOf(t.action.kind);
+    if (!ref) { toast('Diese Aufgabe ist nicht vertretbar.', 'warn'); return; }
+    try { await logDeputyActCloud(r.absentUser, ref, t.action.id, t.title, t.done ? 'bearbeitet' : 'erledigt'); }
+    catch (e) { toast(dbMessage(e), 'warn'); return; }
+    tick(t);
+    toast(`${t.done ? 'Wieder geöffnet' : 'Erledigt'} im Auftrag von ${r.absentName} – protokolliert.`);
   };
   const ics = () => {
     const blob = new Blob([toIcs(person, open)], { type: 'text/calendar;charset=utf-8' });
@@ -102,6 +120,17 @@ export function AufgabenPage() {
           </div>
         )}
       </Card>
+
+      {covered.map(({ r, tasks }) => (
+        <Card key={r.id} title={`In Vertretung für ${r.absentName}`} icon={<LuUsers />} right={<span className="text-xs text-slate-500">bis {rangeLabel(r.to, r.to)} · Rechte bleiben deine eigenen</span>}>
+          <div data-testid={`deputy-group-${r.absentUser}`}>
+            {tasks.length === 0 ? <Empty>Keine offenen Aufgaben von {r.absentName}.</Empty> : (
+              <ul className="space-y-2">{tasks.map((t) => <TaskRow key={t.id} t={t} canTick={can(t)} onTick={() => void tickFor(r, t)} />)}</ul>
+            )}
+            <p className="mt-2 text-[11px] text-slate-500">Erledigtes wird „im Auftrag von {r.absentName}“ im Audit-Trail und in der Rückkehr-Übersicht protokolliert. Lesebestätigungen, Unterweisungen und Schulungen bleiben bei {r.absentName}.</p>
+          </div>
+        </Card>
+      ))}
 
       {(perm.editCapa || perm.role === 'leitung') && <TeamOverview people={people} current={person} />}
     </ToolFrame>
