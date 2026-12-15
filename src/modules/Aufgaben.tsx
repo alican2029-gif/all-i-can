@@ -11,6 +11,7 @@ import { BUCKET_LABEL, allPeople, bucketOf, defaultMe, overdueDays, personKey, t
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Stat } from '../components/ui';
 import { toast } from '../lib/toast';
+import { AbsenceCard } from './Vertretung';
 
 const STEPS: [string, string, string] = [
   'Deine persönliche offene Punkteliste: Alles, wofür du verantwortlich bist – Maßnahmen aus 8D, FMEA, Pareto, Shopfloor und Audits, Arbeitspakete und Meilensteine aus Projekten, Sofortmaßnahmen, Audits, Termine und Prüfaufträge deiner Abteilung – an einem Ort.',
@@ -72,6 +73,7 @@ export function AufgabenPage() {
       </>}
       ai={<FocusCard tasks={open} />}
     >
+      {mine && <AbsenceCard />}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Offen" value={open.length} tone="amber" />
         <Stat label="Überfällig" value={late.length} tone={late.length ? 'red' : 'green'} sub={late.length ? `ältestes ${Math.max(...late.map((t) => overdueDays(t)))} Tage` : 'alles im Plan'} />
