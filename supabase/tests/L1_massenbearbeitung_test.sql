@@ -188,6 +188,14 @@ select public.t_ok((select count(*) from public.master_data_log where org_id = :
 :AS_ADMIN
 select public.bulk_preview(:ORG_A, 'auswahllisten', array[:'p2']::uuid[], 'deactivate') as pl2 \gset
 select public.t_ok((select count(*) from public.picklist_items where org_id = :ORG_A and list_key = 'teams' and active) >= 1, 'Liste hat weiterhin aktive Einträge');
+-- Alle aktiven Einträge einer Liste: die Vorschau urteilt je Datensatz einzeln (ok), der Lauf scheitert am letzten – alles oder nichts, nichts bleibt geändert
+select (select array_agg(id) from public.picklist_items where org_id = :ORG_A and list_key = 'teams' and active) as teams_ids \gset
+select (select count(*) from public.picklist_items where org_id = :ORG_A and list_key = 'teams' and active) as teams_n \gset
+select public.bulk_preview(:ORG_A, 'auswahllisten', :'teams_ids'::uuid[], 'deactivate') as pt \gset
+select public.t_ok((:'pt'::jsonb->>'total')::int = :teams_n, 'Vorschau über die ganze Liste erstellt');
+select public.t_err('select public.bulk_apply(' || :ORGQ || ', ''auswahllisten'', ' || quote_literal(:'teams_ids') || '::uuid[], ''deactivate'', '''', ' || quote_literal(:'pt'::jsonb->>'check') || ', true)', 'Mindestens ein Eintrag', 'Ganze Liste deaktivieren: Lauf scheitert, alles oder nichts');
+:OP
+select public.t_ok((select count(*) from public.picklist_items where org_id = :ORG_A and list_key = 'teams' and active) = :teams_n, 'nach dem Scheitern ist kein Eintrag der Liste geändert');
 
 -- ---------- 8. Modul aus ----------
 :OP
