@@ -182,7 +182,7 @@ export function LiveSitzungenPage() {
         {kind === 'puls' && (
           <div className="mt-3 space-y-3 border-t border-slate-200 pt-3">
             <label className="block sm:max-w-xs"><span className={lbl}>Bereich / Abteilung (freiwillig)</span><select value={dept} onChange={(e) => setDept(e.target.value)} className={inp} data-testid="pulse-dept"><option value="">ohne Bezug</option>{(s.departments ?? []).filter((d) => d.active).map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select></label>
-            {!(s.departments ?? []).some((d) => d.active) && <p className="text-xs text-slate-600">Noch keine Abteilung angelegt (Verwaltung → Abteilungen &amp; ERP).</p>}
+            {!(s.departments ?? []).some((d) => d.active) && <p className="text-xs text-slate-600">Noch keine Abteilung angelegt (Verwaltung → Abteilungen &amp; Stammdaten).</p>}
             <PulseEditor questions={pulse} onChange={setPulse} />
             <p className="text-xs text-slate-600">Antworten werden nur gezählt, ohne Bezug zur Person. Ergebnis erst nach dem Beenden und je Frage ab {PULSE_MIN_N} Antworten.</p>
             {pError && <p className="text-xs font-semibold text-amber-800" data-testid="pulse-error">{pError}</p>}
