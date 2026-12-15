@@ -10,6 +10,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Keine Platzhalter, keine leeren TODOs: lieber kleines, vollständiges, typisiertes Teilfeature.
 - Sprache: Oberfläche und Doku Deutsch; Code, Variablen, DB-Spalten Englisch. Kurz, direkt, ohne Floskeln.
 - Läuft die Supabase-Anmeldung der Test-Firma im Browser ab, kann nur der Inhaber sie erneuern: nicht raten oder umgehen, sondern im lokalen Prototyp-Modus auf 127.0.0.1:3001 testen (Dev-Server mit leeren `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`) und das in der ROADMAP vermerken.
+- **Grundsatz: kein Input von außen.** ALL I CAN importiert nie Daten aus anderen Systemen (kein ERP-Import, keine Lagerstandsprüfung, keine Artikel-/Auftragsimporte); nur interne Werkzeuge, höchstens einseitige Exporte. Bestehende Ausnahmen (CSV-Import Artikel/Lieferanten, KI-Datei-Import mit Vorschau) nicht ausbauen.
 - Demo- und Testdaten nur fiktiv und branchenneutral („Muster Fertigung GmbH“); keine realen Firmen/Personen, keine Sonnenschutz-Begriffe.
 
 ## 2. Stack
@@ -23,6 +24,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - **`anon` hat nie Zugriff:** `revoke execute … from public, anon`, nur `authenticated` bzw. `service_role` gezielt freigeben; Trigger-Funktionen nicht direkt aufrufbar. Neue Tabellen: RLS an, keine Policy für `anon`.
 - Nie löschen: `no_delete`-Trigger, nur deaktivieren/archivieren. Freigegebenes ist unveränderlich (`rpc_only_guard`, `qual_begin`/`qual_end`, SHA-256).
 - Audit-Trail: jede Änderung über `audit_append`/`audit_row` (Zeitstempel, Name, Rolle, Hash-Kette). Rechte über `can_report`/`can_edit`/`can_admin`/`area_allowed`; 6 Rechte-Stufen.
+- **Auswahllisten-Pakete (E1):** nur `picklist_pack_apply` (Host/Administrator, `can_admin`, nie Tablet), nur über `picklist_items`, legt nur fehlende Einträge an (Vergleich über `norm_label()`/`normLabel()` auch gegen frühere Namen; feste Codes `liste:code` bleiben), Liste → Modul über `picklist_list_module()` (Modul aus = Liste übersprungen), ein Audit-Eintrag je Lauf. `template_apply` nur Host/Administrator (Ausnahme: eine einzelne Liste durch QM-Leitung). Regeln stehen in SQL und `picklistPacks.ts`, `picklistPacks.test.ts` gleicht sie ab. Die `demo_seed_*`-Funktionen überspringen ausgeschaltete Module (`skipped_modules`).
 - Betreiber-Funktionen nur für `service_role` (`is_operator()`), Server-Routen mit `CRON_SECRET` (Bearer, `timingSafeEqual`).
 
 ## 4. Tests (PG16)
