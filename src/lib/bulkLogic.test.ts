@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  ACTION_LABEL, BULK_AREAS, BULK_ENTITY, BULK_MAX, BULK_REASON_MAX, BULK_REASON_MIN, actionButton, actionVerb, actionsOf, bulkAuditEntries, canRun, previewLine, reasonError,
+  ACTION_LABEL, BULK_AREAS, BULK_ENTITY, BULK_MOVES, modeLabel, modesOf, parseMode, BULK_MAX, BULK_REASON_MAX, BULK_REASON_MIN, actionButton, actionVerb, actionsOf, bulkAuditEntries, canRun, previewLine, reasonError,
   refsText, selectAll, toggleSelection, visibleAreas, withoutBlocked, type BulkItem, type BulkPreview,
 } from './bulkLogic.ts';
 import { FEATURE_CATALOG, featureOn } from './featureLogic.ts';
@@ -117,4 +117,40 @@ test('Bereiche ohne Einzel-Historie bekommen nur den Lauf-Eintrag; fremde Eintr�
   assert.equal(bulkAuditEntries([row({ changes: ch, entity_type: 'lieferant' })], ['artikel'], ROLE).length, 0);
   assert.equal(bulkAuditEntries([row({ changes: null })], ['artikel'], ROLE).length, 0);
   assert.deepEqual(Object.keys(BULK_ENTITY).sort(), ['anlagen', 'lieferanten', 'pruefmittel', 'qualifikationen']);
+});
+
+test('Umhängen: Felder stimmen mit bulk_move_catalog() überein', () => {
+  const M = readFileSync(new URL('../../supabase/migrations/20261216100000_massenbearbeitung_umhaengen.sql', import.meta.url), 'utf8');
+  const block = M.match(/create or replace function public\.bulk_move_catalog\(\)[\s\S]*?\) v \(field, area, label, module, tbl, col\)/)?.[0] ?? '';
+  const rows = [...block.matchAll(/\('([^']+)',\s+'([^']+)',\s+'([^']+)',\s+'([^']+)',\s+'([^']+)',\s+'([^']+)'\)/g)].map((m) => ({ field: m[1], area: m[2], label: m[3], module: m[4] }));
+  assert.deepEqual(rows, BULK_MOVES.map((m) => ({ ...m })));
+  const keys = new Set(FEATURE_CATALOG.map((f) => f.key));
+  for (const m of BULK_MOVES) {
+    assert.ok(keys.has(m.module));
+    assert.equal(BULK_AREAS.find((a) => a.area === m.area)?.module, m.module, 'Modul des Felds = Modul des Bereichs');
+  }
+  assert.match(M, /cardinality\(v_ids\) > 200 then raise exception 'Höchstens 200 Datensätze je Lauf'/);
+});
+
+test('Aktionsauswahl: Status plus Umhängen-Felder, nur bei Anlagen und Artikeln', () => {
+  assert.deepEqual(modesOf('anlagen'), ['deactivate', 'move:owner', 'move:workplace']);
+  assert.deepEqual(modesOf('artikel'), ['deactivate', 'activate', 'move:group']);
+  assert.deepEqual(modesOf('lieferanten'), ['deactivate', 'activate']);
+  assert.deepEqual(modesOf('pruefmittel'), ['deactivate']);
+  assert.deepEqual(parseMode('move:group'), { kind: 'move', field: 'group' });
+  assert.deepEqual(parseMode('activate'), { kind: 'status', action: 'activate' });
+  assert.equal(modeLabel('anlagen', 'move:owner'), 'Verantwortlicher ändern');
+});
+
+test('Umhängen: kein Grund nötig, Zusammenfassung, Historie je Anlage', () => {
+  const mv = (items: BulkItem[]): BulkPreview => ({ ...prev(items, 'anlagen'), action: 'move', field: 'owner', target: 'A. Kahya', targetLabel: 'A. Kahya' });
+  assert.equal(canRun(mv([item('a', 'ok')]), false, '').ok, true);          // Anlagen verlangen den Grund nur beim Ausscheiden
+  assert.equal(canRun(mv([item('a', 'ok'), item('b', 'blocked')]), false, '').ok, false);
+  assert.equal(canRun(mv([item('a', 'unchanged')]), false, '').ok, false);
+  assert.equal(previewLine(mv([item('a', 'ok'), item('b', 'unchanged'), item('c', 'blocked')])), '3 gewählt: 1 werden umgehängt auf „A. Kahya“, 1 stehen schon so, 1 blockiert');
+  const ch = { area: 'anlagen', action: 'move', field: 'owner', count: 1, items: [{ id: 'a1', label: 'AN-1 · Presse', old: 'M. Muster', new: 'A. Kahya' }] };
+  const out = bulkAuditEntries([row({ changes: ch, action: 'update' })], ['anlagen'], ROLE);
+  assert.equal(out.length, 2);
+  assert.match(out[1].text, /Verantwortlicher geändert \(M\. Muster → A\. Kahya\)/);
+  assert.equal(out[1].entityType, 'asset');
 });

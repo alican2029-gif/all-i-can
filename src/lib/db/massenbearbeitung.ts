@@ -2,7 +2,7 @@
 // Lesen/Schreiben ausschließlich über RPC (bulk_overview, bulk_list, bulk_preview, bulk_apply) – Rechte, Modul-Schalter,
 // Prüfwert, Alles-oder-nichts und Audit prüft der Server. Nach einem Lauf lädt runQueued den betroffenen Bereich neu.
 import type { AuditEntry } from '../../types';
-import { bulkAuditEntries, type BulkAction, type BulkArea, type BulkList, type BulkOverview, type BulkPreview, type BulkResult } from '../bulkLogic';
+import { bulkAuditEntries, type BulkAction, type BulkArea, type BulkList, type BulkMoveField, type BulkOverview, type BulkPreview, type BulkResult, moveDef } from '../bulkLogic';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, runQueued } from './adapter';
 import type { DataArea } from './backends';
@@ -50,3 +50,22 @@ export async function loadBulkAuditCloud(orgId: string, areas: BulkArea[]): Prom
   if (r.error) throw r.error;
   return bulkAuditEntries((r.data ?? []) as unknown as AuditTrailRow[], areas, auditRoleOf);
 }
+
+// ---------- Umhängen (E4-5) ----------
+export interface BulkMoveOption { value: string; label: string }
+export async function loadMoveOptionsCloud(field: BulkMoveField): Promise<BulkMoveOption[]> {
+  const r = await sb().rpc('bulk_move_options', { p_org: orgOrThrow(), p_field: field });
+  if (r.error) throw r.error;
+  return (Array.isArray(r.data) ? r.data : []) as BulkMoveOption[];
+}
+export async function previewMoveCloud(field: BulkMoveField, ids: string[], target: string): Promise<BulkPreview> {
+  const r = await sb().rpc('bulk_move_preview', { p_org: orgOrThrow(), p_field: field, p_ids: ids, p_target: target });
+  if (r.error) throw r.error;
+  return r.data as BulkPreview;
+}
+export const applyMoveCloud = (field: BulkMoveField, ids: string[], target: string, check: string) =>
+  runQueued(BULK_RELOAD[moveDef(field)?.area ?? 'anlagen'], async () => {
+    const r = await sb().rpc('bulk_move_apply', { p_org: orgOrThrow(), p_field: field, p_ids: ids, p_target: target, p_check: check });
+    if (r.error) throw r.error;
+    return r.data as BulkResult;
+  });

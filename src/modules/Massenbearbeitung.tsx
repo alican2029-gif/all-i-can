@@ -6,10 +6,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LuEye, LuLayers, LuPlay, LuTriangleAlert } from 'react-icons/lu';
 import { dbMessage } from '../lib/db/client';
 import { cloudEnabled } from '../lib/db/env';
-import { applyBulkCloud, loadBulkListCloud, loadBulkOverviewCloud, previewBulkCloud } from '../lib/db/massenbearbeitung';
+import { applyBulkCloud, applyMoveCloud, loadBulkListCloud, loadBulkOverviewCloud, loadMoveOptionsCloud, previewBulkCloud, previewMoveCloud, type BulkMoveOption } from '../lib/db/massenbearbeitung';
 import {
-  ACTION_LABEL, BULK_MAX, VERDICT_LABEL, actionButton, actionVerb, actionsOf, bulkAreaDef, canRun, previewLine, reasonError, refsText, selectAll, toggleSelection, withoutBlocked,
-  type BulkAction, type BulkArea, type BulkList, type BulkOverview, type BulkPreview, type BulkVerdict,
+  ACTION_LABEL, BULK_MAX, VERDICT_LABEL, actionButton, actionVerb, bulkAreaDef, canRun, modeLabel, modesOf, moveDef, parseMode, previewLine, reasonError, refsText, selectAll, toggleSelection, withoutBlocked,
+  type BulkArea, type BulkList, type BulkMode, type BulkOverview, type BulkPreview, type BulkVerdict,
 } from '../lib/bulkLogic';
 import { Btn, Card, Notice } from '../components/ui';
 import { toast } from '../lib/toast';
@@ -38,7 +38,9 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
   const areas = ov.areas.filter((a) => a.on);
   const off = ov.areas.filter((a) => !a.on);
   const [area, setArea] = useState<BulkArea | ''>(areas[0]?.area ?? '');
-  const [action, setAction] = useState<BulkAction>('deactivate');
+  const [mode, setMode] = useState<BulkMode>('deactivate');
+  const [target, setTarget] = useState('');
+  const [options, setOptions] = useState<BulkMoveOption[]>([]);
   const [search, setSearch] = useState('');
   const [state, setState] = useState<StateFilter>('aktiv');
   const [list, setList] = useState<BulkList | null>(null);
@@ -53,6 +55,8 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
   const seq = useRef(0);
 
   const def = area ? bulkAreaDef(area) : undefined;
+  const pm = parseMode(mode);
+  const isMove = pm.kind === 'move';
   const invalidate = () => { setPreview(null); setAck(false); setError(''); };
 
   const reloadList = useCallback(async () => {
@@ -65,36 +69,45 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
   }, [area, search, state]);
   useEffect(() => { const t = setTimeout(() => void reloadList(), 200); return () => clearTimeout(t); }, [reloadList]);
 
-  const pickArea = (a: BulkArea) => { setArea(a); setAction('deactivate'); setSel([]); setReason(''); setSearch(''); setState('aktiv'); setList(null); setDone(''); setNotice(''); invalidate(); };
-  const pickAction = (a: BulkAction) => { setAction(a); setState(a === 'activate' ? 'inaktiv' : 'aktiv'); setSel([]); setDone(''); invalidate(); };
+  const pickArea = (a: BulkArea) => { setArea(a); setMode('deactivate'); setTarget(''); setOptions([]); setSel([]); setReason(''); setSearch(''); setState('aktiv'); setList(null); setDone(''); setNotice(''); invalidate(); };
+  const pickMode = (m: BulkMode) => { setMode(m); setTarget(''); setOptions([]); setState(m === 'activate' ? 'inaktiv' : 'aktiv'); setSel([]); setDone(''); invalidate(); };
+  useEffect(() => {
+    if (pm.kind !== 'move') return;
+    let alive = true;
+    loadMoveOptionsCloud(pm.field).then((o) => { if (alive) setOptions(o); }).catch((e) => { if (alive) setError(dbMessage(e)); });
+    return () => { alive = false; };
+  }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (id: string) => { const r = toggleSelection(sel, id); setSel(r.sel); setNotice(r.notice ?? ''); invalidate(); };
   const all = () => { const r = selectAll(sel, (list?.rows ?? []).map((x) => x.id)); setSel(r.sel); setNotice(r.notice ?? ''); invalidate(); };
   const none = () => { setSel([]); setNotice(''); invalidate(); };
 
   const labelOf = useMemo(() => new Map((list?.rows ?? []).map((r) => [r.id, r.label])), [list]);
-  const reasonErr = area ? reasonError(area, reason) : null;
+  const reasonErr = area && !isMove ? reasonError(area, reason) : null;
 
   const runPreview = async () => {
     if (!area || !sel.length) return;
     setBusy(true); setError(''); setDone('');
-    try { setPreview(await previewBulkCloud(area, sel, action, reason)); setAck(false); } catch (e) { setError(dbMessage(e)); setPreview(null); }
+    try { setPreview(pm.kind === 'move' ? await previewMoveCloud(pm.field, sel, target) : await previewBulkCloud(area, sel, pm.action, reason)); setAck(false); } catch (e) { setError(dbMessage(e)); setPreview(null); }
     setBusy(false);
   };
   const dropBlocked = () => { if (!preview) return; setSel(withoutBlocked(sel, preview)); invalidate(); };
   const run = async () => {
     if (!area || !preview) return;
-    const irreversible = area === 'anlagen' || area === 'pruefmittel';
+    const irreversible = !isMove && (area === 'anlagen' || area === 'pruefmittel');
     const n = preview.ok + preview.warn;
-    const q = irreversible
+    const q = pm.kind === 'move'
+      ? `${n} Datensätze (${def?.label}): ${moveDef(pm.field)?.label} auf „${preview.targetLabel ?? target}“ setzen? Es wird nichts gelöscht; ein Sammel-Eintrag im Audit-Trail.`
+      : irreversible
       ? `${n} ${def?.label} ausscheiden? Das ist unumkehrbar (kein Wiederaktivieren), die Datensätze bleiben mit Historie erhalten.`
-      : `${n} Datensätze (${def?.label}) ${actionVerb(area, action)}? Es wird nichts gelöscht; ein Sammel-Eintrag im Audit-Trail.`;
+      : `${n} Datensätze (${def?.label}) ${actionVerb(area, pm.kind === 'status' ? pm.action : 'deactivate')}? Es wird nichts gelöscht; ein Sammel-Eintrag im Audit-Trail.`;
     if (!window.confirm(q)) return;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setDone('');
     try {
-      const r = await applyBulkCloud(area, sel, action, reason, preview.check, ack);
-      setDone(`${r.changed} ${actionVerb(area, action)}${r.unchanged ? `, ${r.unchanged} unverändert` : ''}. Ein Sammel-Eintrag steht im Audit-Trail.`);
+      const r = pm.kind === 'move' ? await applyMoveCloud(pm.field, sel, target, preview.check) : await applyBulkCloud(area, sel, pm.action, reason, preview.check, ack);
+      const what = pm.kind === 'move' ? `umgehängt (${moveDef(pm.field)?.label})` : actionVerb(area, pm.action);
+      setDone(`${r.changed} ${what}${r.unchanged ? `, ${r.unchanged} unverändert` : ''}. Ein Sammel-Eintrag steht im Audit-Trail.`);
       toast('Massenbearbeitung ausgeführt.');
-      setSel([]); setReason(''); invalidate();
+      setSel([]); setReason(''); setTarget(''); invalidate();
       await reloadList();
     } catch (e) { setError(dbMessage(e)); setPreview(null); setAck(false); }
     setBusy(false);
@@ -108,7 +121,7 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
     <div className="space-y-4" data-testid="bulk-tab">
       <Notice kind="info">
         Mehrere Datensätze gemeinsam deaktivieren oder wieder aktivieren – höchstens {ov.max} je Lauf, alles oder nichts, <b>nichts wird gelöscht</b>. Erst die Vorschau (ändert nichts), dann Ausführen.
-        Anlagen und Prüfmittel scheiden dabei aus (unumkehrbar, mit Grund). Im Audit-Trail steht ein Sammel-Eintrag je Lauf mit allen Datensätzen.
+        Anlagen und Prüfmittel scheiden dabei aus (unumkehrbar, mit Grund). Außerdem lassen sich bei Anlagen der Verantwortliche und der Arbeitsplatz, bei Artikeln die Artikelgruppe gemeinsam umhängen (nur auf aktive Ziele). Im Audit-Trail steht ein Sammel-Eintrag je Lauf mit allen Datensätzen.
       </Notice>
       {off.length > 0 && <p className="text-xs text-slate-500" data-testid="bulk-off">Ausgeblendet, weil das Modul ausgeschaltet ist: {off.map((a) => a.label).join(', ')}.</p>}
       <nav className="flex flex-wrap gap-1.5" aria-label="Bereich" data-testid="bulk-areas">
@@ -122,10 +135,18 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
         <Card title={`${def.label} auswählen`} icon={<LuLayers />} right={<span className="text-xs font-semibold text-slate-600" data-testid="bulk-count">{sel.length} von {ov.max} gewählt</span>}>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">Aktion
-              <select value={action} onChange={(e) => pickAction(e.target.value as BulkAction)} className={input} data-testid="bulk-action" aria-label="Aktion">
-                {actionsOf(area).map((a) => <option key={a} value={a}>{def.canActivate ? ACTION_LABEL[a] : actionButton(area, a)}</option>)}
+              <select value={mode} onChange={(e) => pickMode(e.target.value as BulkMode)} className={input} data-testid="bulk-action" aria-label="Aktion">
+                {modesOf(area).map((m) => <option key={m} value={m}>{m === 'activate' || m === 'deactivate' ? (def.canActivate ? ACTION_LABEL[m] : actionButton(area, m)) : modeLabel(area, m)}</option>)}
               </select>
             </label>
+            {isMove && (
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">Neues Ziel
+                <select value={target} onChange={(e) => { setTarget(e.target.value); invalidate(); }} className={input} data-testid="bulk-target" aria-label="Neues Ziel">
+                  <option value="">– bitte wählen –</option>
+                  {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Suchen …" aria-label="Suchen" className={cx(input, 'min-w-0 flex-1 sm:max-w-xs')} data-testid="bulk-search" />
             <select value={state} onChange={(e) => { setState(e.target.value as StateFilter); setSel([]); invalidate(); }} className={input} aria-label="Zustand" data-testid="bulk-state">
               <option value="aktiv">Nur aktive</option><option value="inaktiv">Nur inaktive</option><option value="alle">Alle</option>
@@ -150,13 +171,13 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
               <p className="mt-1 text-[11px] text-slate-500">{list.total > rows.length ? `Die ersten ${rows.length} von ${list.total} Treffern – Suche eingrenzen für den Rest.` : `${list.total} Treffer.`}</p>
             </>
           )}
-          {def.needsReason && (
+          {def.needsReason && !isMove && (
             <label className="mt-3 block text-xs font-semibold text-slate-600">Grund (Pflicht, im Verlauf jeder Anlage)
               <textarea value={reason} onChange={(e) => { setReason(e.target.value); invalidate(); }} rows={2} maxLength={300} className={cx(input, 'mt-1 w-full')} data-testid="bulk-reason" placeholder="z. B. Außer Betrieb genommen, ersetzt durch …" />
             </label>
           )}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Btn icon={<LuEye />} onClick={() => void runPreview()} disabled={busy || !sel.length || sel.length > BULK_MAX || !!reasonErr} data-testid="bulk-preview">Vorschau erstellen</Btn>
+            <Btn icon={<LuEye />} onClick={() => void runPreview()} disabled={busy || !sel.length || sel.length > BULK_MAX || !!reasonErr || (isMove && !target)} data-testid="bulk-preview">Vorschau erstellen</Btn>
             {reasonErr && sel.length > 0 && <span className="text-xs text-amber-800">{reasonErr}</span>}
           </div>
         </Card>
@@ -175,7 +196,7 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
                     <tr key={i.id} className="border-t border-slate-100 align-top" data-verdict={i.verdict} data-id={i.id}>
                       <td className="px-3 py-1.5 font-medium text-slate-900">{i.label || labelOf.get(i.id) || i.id}{i.detail && <span className="ml-2 text-xs font-normal text-slate-500">{i.detail}</span>}</td>
                       <td className="px-2 py-1.5"><span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', VERDICT_CLS[i.verdict])}>{VERDICT_LABEL[i.verdict]}</span></td>
-                      <td className="px-2 py-1.5 text-xs text-slate-700">{i.reason}{Object.keys(i.refs ?? {}).length > 0 && <div className="text-slate-500">{refsText(i.refs)}</div>}</td>
+                      <td className="px-2 py-1.5 text-xs text-slate-700">{i.reason}{Object.keys(i.refs ?? {}).length > 0 && <div className="text-slate-500">{refsText(i.refs)}</div>}{preview.action === 'move' && i.verdict === 'ok' && <div className="text-slate-600">{i.old || '–'} → {preview.targetLabel}</div>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -194,8 +215,8 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
               </label>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <Btn variant={area === 'anlagen' || area === 'pruefmittel' ? 'danger' : 'primary'} icon={<LuPlay />} onClick={() => void run()} disabled={busy || !verdict.ok} data-testid="bulk-run">
-                {actionButton(area, action)} ({preview.ok + preview.warn})
+              <Btn variant={preview.action !== 'move' && (area === 'anlagen' || area === 'pruefmittel') ? 'danger' : 'primary'} icon={<LuPlay />} onClick={() => void run()} disabled={busy || !verdict.ok} data-testid="bulk-run">
+                {preview.action === 'move' ? 'Umhängen' : actionButton(area, preview.action)} ({preview.ok + preview.warn})
               </Btn>
               {!verdict.ok && <span className="text-xs text-slate-600" data-testid="bulk-why">{verdict.why}</span>}
             </div>
