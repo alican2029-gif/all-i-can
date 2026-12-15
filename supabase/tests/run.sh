@@ -72,6 +72,7 @@ $P -f tests/L1_massenbearbeitung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|e
 $P -f tests/L2_umhaengen_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests E4-5 Umhängen: /"
 $P -f tests/M1_auth_users_exposed_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Sicherheit auth_users_exposed: /"
 $P -f tests/N1_end_to_end_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests E2E vor Phase F: /"
+$P -f tests/O1_branding_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests 7b-1 Erscheinungsbild: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL
