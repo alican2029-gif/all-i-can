@@ -40,6 +40,7 @@ before(async () => {
     req.on('end', () => {
       const send = (status: number, data: unknown) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(data)); };
       if (req.url === '/api/tags' || req.url === '/api/chat') { ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { models: [], message: { content: JSON.stringify(ANSWER) } }); }
+      if (req.url === '/api/show') { const m = (JSON.parse(body || '{}') as { model?: string }).model; ollamaSeen.push({ url: req.url, auth: req.headers.authorization, body }); return send(200, { capabilities: m === 'sieht' ? ['completion', 'vision'] : ['completion', 'tools'] }); }
       if (req.url === '/ki') { n8nSeen.push(body); return send(200, ANSWER); }
       if (req.url?.startsWith('/rest/v1/rpc/')) rpcSeen.push(req.url.slice('/rest/v1/rpc/'.length));
       if (req.url === '/hook') { hooked.push({ headers: req.headers, body }); return send(200, { ok: true }); }
@@ -212,4 +213,40 @@ test('Datei-Import: Recht wie beim Bearbeiten, feste Zeichengrenze in beiden Rou
   const sent = JSON.parse(ollamaSeen[before].body) as { options: { num_ctx?: number }; messages: { content: string }[] };
   assert.equal(sent.options.num_ctx, 16384);
   assert.match(sent.messages[1].content, /SCHLUSS/);
+});
+
+test('Foto/Scan (D7b): große Anfrage geht durch, Bilder werden geprüft, Recht ab Bearbeiten, lokales Modell braucht Vision', async () => {
+  Object.assign(process.env, { N8N_AI_WEBHOOK_URL: `${base}/ki`, N8N_AI_WEBHOOK_SECRET: SECRET });
+  const jpeg = (n: number) => '/9j/' + 'QUJD'.repeat(Math.ceil(n / 4));
+  const imgs = (k: number, each: number) => Array.from({ length: k }, () => jpeg(each));
+  const viaAi = (images: unknown, token = 'gut', extra: Record<string, unknown> = {}) => call(ai, { action: 'import_scan', orgId: ORG, images, ...extra }, token);
+  const viaLocal = (images: unknown, model: string, token = 'gut') => ollama.POST(new Request('http://app.test/api/ollama/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-allican-org': ORG }, body: JSON.stringify({ action: 'import_scan', images, model }),
+  }), { params: Promise.resolve({ name: 'chat' }) });
+  // 5 Seiten à 1,2 MB (Base64) = 6 MB: über der Text-Grenze von 100 KB, unter der Bild-Grenze
+  const big = imgs(5, 1_200_000);
+  n8nSeen.length = 0;
+  assert.equal((await viaAi(big, 'melder')).status, 403);
+  assert.equal((await viaAi(big)).status, 200);
+  const fwd = JSON.parse(n8nSeen[0]) as { action: string; images: string[]; file?: unknown };
+  assert.equal(fwd.action, 'import_scan'); assert.equal(fwd.images.length, 5); assert.equal(fwd.file, undefined);
+  // Bilder nur bei import_scan weitergeben
+  assert.equal((await call(ai, { action: 'import_checklist', orgId: ORG, images: big, context: { text: 'kurz' } }, 'gut')).status, 413);
+  // unzulässig: keine, zu viele, kein JPEG, zu groß
+  for (const bad of [undefined, [], imgs(6, 1000), ['iVBORw0KGgo='], [42], imgs(5, 1_400_000)]) assert.equal((await viaAi(bad)).status, 413, JSON.stringify(bad)?.slice(0, 30));
+  assert.equal((await viaAi(imgs(1, 1000), 'gut', { filler: 'x'.repeat(2_000_000), images: undefined })).status, 413);
+  // lokale KI: ohne Vision klare Meldung (422), mit Vision wird weitergeleitet, Bilder zählen nicht gegen die Text-Grenze
+  ollamaSeen.length = 0;
+  const no = await viaLocal(big, 'm');
+  assert.equal(no.status, 422);
+  assert.match(((await no.json()) as { error: string }).error, /kann keine Bilder lesen[\s\S]*n8n/);
+  assert.equal(ollamaSeen.filter((x) => x.url === '/api/chat').length, 0);
+  assert.equal((await viaLocal(big, 'sieht', 'melder')).status, 403);
+  assert.equal((await viaLocal(imgs(6, 1000), 'sieht')).status, 413);
+  const ok = await viaLocal(big, 'sieht');
+  assert.equal(ok.status, 200);
+  const chat = ollamaSeen.find((x) => x.url === '/api/chat')!;
+  const sent = JSON.parse(chat.body) as { messages: { images?: string[] }[] };
+  assert.equal(sent.messages[1].images?.length, 5);
+  for (const k of ['N8N_AI_WEBHOOK_URL', 'N8N_AI_WEBHOOK_SECRET']) delete process.env[k];
 });

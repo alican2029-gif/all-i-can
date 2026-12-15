@@ -15,12 +15,12 @@ export const IMPORT_ACCEPT = '.docx,.xlsx,.csv,.txt,.pdf';
 /** PDF (D7a): höchstens so viele Seiten werden gelesen, der Rest fehlt (sichtbarer Hinweis) */
 export const PDF_MAX_PAGES = 10;
 
-export type FileKind = 'docx' | 'xlsx' | 'csv' | 'txt' | 'pdf';
+export type FileKind = 'docx' | 'xlsx' | 'csv' | 'txt' | 'pdf' | 'scan';
 export interface FileText { text: string; kind: FileKind }
 /** Meldung für die Oberfläche */
 export class ImportError extends Error {}
 /** PDF ohne auslesbare Textebene (reiner Scan): die Oberfläche bietet den Scan-Weg an */
-export class ScanPdfError extends ImportError {}
+export class ScanPdfError extends ImportError { pages = 0 }
 
 const BROKEN = 'Die Datei ist beschädigt oder keine gültige Word- bzw. Excel-Datei.';
 const PROTECTED = 'Die Datei ist kennwortgeschützt. Bitte ohne Kennwort speichern und erneut wählen.';

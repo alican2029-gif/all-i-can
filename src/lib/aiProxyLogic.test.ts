@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AI_ACTIONS, AI_ERROR, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs } from './aiProxyLogic.ts';
+import { AI_ACTIONS, AI_ERROR, SCAN_MAX_CHARS, SCAN_MAX_PAGES, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs, importTooLong, ollamaMaxBytes, scanInvalid } from './aiProxyLogic.ts';
 
 const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -42,4 +42,20 @@ test('Größe, Wartezeit und neutrale Meldungen', () => {
   assert.ok(aiTimeoutMs('drawing_dimensions') > 45_000);
   assert.ok(aiMaxBytes('drawing_dimensions') > aiMaxBytes('defect_text'));
   for (const m of Object.values(AI_ERROR)) assert.ok(!/https?:|webhook|secret|token/i.test(m), m);
+});
+
+test('Foto/Scan (D7b): Bilder nur bei import_scan weitergeben, Grenzen, Recht', () => {
+  const images = ['/9j/QUJD'];
+  assert.deepEqual(aiForwardBody('import_scan', { images, file: { base64: 'x' }, orgId: 'o' }), { action: 'import_scan', images });
+  assert.equal(aiForwardBody('import_checklist', { images, context: {} }).images, undefined);
+  assert.equal(aiRight('import_scan'), 'can_edit');
+  assert.ok(aiMaxBytes('import_scan') >= 6_000_000 && aiMaxBytes('import_scan') <= 8_000_000);
+  assert.ok(aiTimeoutMs('import_scan') > 45_000);
+  assert.equal(ollamaMaxBytes('import_scan'), aiMaxBytes('import_scan'));
+  assert.equal(ollamaMaxBytes('proc_text'), 100_000);
+  assert.equal(importTooLong('import_scan', {}), false);
+  assert.equal(scanInvalid('proc_text', {}), false);
+  assert.equal(scanInvalid('import_scan', { images }), false);
+  for (const bad of [undefined, [], Array(SCAN_MAX_PAGES + 1).fill('/9j/QUJD'), ['QUJD'], ['/9j/QUJD<script>'], [1]]) assert.equal(scanInvalid('import_scan', { images: bad }), true);
+  assert.equal(scanInvalid('import_scan', { images: ['/9j/' + 'A'.repeat(SCAN_MAX_CHARS)] }), true);
 });

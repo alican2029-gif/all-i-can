@@ -29,9 +29,9 @@ const used = () => {
 test('jede Aktion der App kennt der n8n-Workflow und die lokale KI', () => {
   const local = readFileSync(new URL('./aiPromptLogic.ts', import.meta.url), 'utf8').split('const TASK')[1].split('\n};')[0];
   const actions = used();
-  for (const a of ['quiz_build', 'guide_build', 'lists_build', 'checklist_items', 'lpa_actions', 'proc_build', 'pareto_top5', 'import_checklist', 'import_process']) assert.ok(actions.includes(a), `${a} wird gefunden`);
+  for (const a of ['quiz_build', 'guide_build', 'lists_build', 'checklist_items', 'lpa_actions', 'proc_build', 'pareto_top5', 'import_checklist', 'import_process', 'import_scan']) assert.ok(actions.includes(a), `${a} wird gefunden`);
   for (const action of actions) {
-    const p = prepare(aiForwardBody(action, { context: {}, file: { base64: 'eA==', mime: 'application/pdf' } }));
+    const p = prepare(aiForwardBody(action, { context: {}, file: { base64: 'eA==', mime: 'application/pdf' }, images: ['/9j/QUJD'] }));
     assert.ok(p.request, `n8n: ${action}`);
     if (action !== 'drawing_dimensions') assert.match(local, new RegExp(`^  ${action}: \\[`, 'm'), `Ollama: ${action}`);
   }
@@ -51,4 +51,15 @@ test('Webhook verlangt das Geheimnis und speichert keine Ausführungsdaten', () 
   assert.equal(node('Webhook ALL I CAN').authentication, 'headerAuth');
   assert.equal(flow.settings.saveDataSuccessExecution, 'none');
   assert.equal(flow.settings.saveDataErrorExecution, 'none');
+});
+
+test('n8n: Foto/Scan schickt die Bilder als JPEG an Claude und gibt nur Text zurück', () => {
+  const p = prepare(aiForwardBody('import_scan', { images: ['/9j/QUJD', 'kein jpeg', '/9j/REVG'] })) as { request: { max_tokens: number; messages: { content: { type: string; source?: { media_type: string; data: string }; text?: string }[] }[] } };
+  const c = p.request.messages[0].content;
+  assert.deepEqual(c.filter((x) => x.type === 'image').map((x) => [x.source!.media_type, x.source!.data]), [['image/jpeg', '/9j/QUJD'], ['image/jpeg', '/9j/REVG']]);
+  assert.ok(!JSON.stringify(c.filter((x) => x.type === 'text')).includes('QUJD'), 'Bilddaten nicht noch einmal im Text');
+  assert.ok(p.request.max_tokens >= 6000);
+  assert.equal((prepare({ action: 'import_scan', images: [] }) as { error?: string }).error, 'Keine Bilder übergeben');
+  assert.deepEqual(shape('import_scan', { text: ' Zeile 1\nZeile 2 ', extra: 'x' }), { text: 'Zeile 1\nZeile 2' });
+  assert.equal((shape('import_scan', { text: 'x'.repeat(13_000) }) as { text: string }).text.length, 12_000);
 });

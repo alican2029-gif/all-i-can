@@ -5,12 +5,13 @@ import { loadPage, openPdf } from './pdf/pdf';
 
 export interface PdfRead extends PdfTextResult { kind: 'pdf' }
 
+// pdf.js übernimmt den Puffer und leert ihn – deshalb arbeiten beide Wege mit einer Kopie
 export async function readPdfImport(bytes: Uint8Array): Promise<PdfRead> {
   if (!bytes.length) throw new ImportError('Die Datei ist leer.');
   if (bytes.length > IMPORT_MAX_BYTES) throw new ImportError('Die Datei ist größer als 5 MB.');
   if (String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') throw new ImportError('Die Datei ist keine gültige PDF-Datei.');
   let file;
-  try { file = await openPdf(bytes); } catch (e) { throw new ImportError((e as Error).message); }
+  try { file = await openPdf(bytes.slice()); } catch (e) { throw new ImportError((e as Error).message); }
   const n = Math.min(file.pages, PDF_MAX_PAGES);
   const pages: PdfPageInput[] = [];
   try {
@@ -22,7 +23,9 @@ export async function readPdfImport(bytes: Uint8Array): Promise<PdfRead> {
   const r = pdfPagesText(pages, file.pages);
   r.text = cleanImportText(r.text);
   if (!r.text) {
-    throw new ScanPdfError('Diese PDF enthält keine auslesbare Textebene (vermutlich ein Scan oder ein Foto als PDF). Sie lässt sich nur als Bild auswerten.');
+    const e = new ScanPdfError('Diese PDF enthält keine auslesbare Textebene (vermutlich ein Scan oder ein Foto als PDF). Sie lässt sich nur als Bild auswerten.');
+    e.pages = file.pages;
+    throw e;
   }
   return { ...r, kind: 'pdf' };
 }
