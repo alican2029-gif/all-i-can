@@ -186,6 +186,10 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 
 ## Hinweise & bekannte Grenzen
 
+### Sicherheitswarnung „auth_users_exposed“ (Supabase, 15.12.2026)
+* Die Warnung betraf die frühere Sicht `members_v` (las `auth.users` als Besitzer); sie wurde bereits mit `20261213090000_member_contacts.sql` entfernt (Ersatz: RPC `member_contacts`, nur Host/Administrator der Firma). Stand live am 15.12.2026: keine Sicht liest `auth.*`, alle 10 Sichten im Schema `public` mit `security_invoker = true`, `anon` ohne Zugriff, `anon`/`authenticated` ohne Recht auf `auth.users`; Security Advisor: 0 Fehler (Linter neu gestartet). Die Meldung war eine ältere Benachrichtigung. Keine neue Migration nötig.
+* Dauerhafte Absicherung: PG16-Test `M1_auth_users_exposed_test.sql` (Abhängigkeiten auf `auth.users`, `security_invoker`, Rechte, Verhalten als `anon`, fremde und angemeldete Person; Gegenprobe mit absichtlich undichter Sicht schlägt fehl).
+
 ### Lokale Geräteeinstellungen (mehrere Tabs/Fenster)
 * Lokale Geräteeinstellungen (localStorage) können bei mehreren offenen Tabs/Fenstern gegenseitig überschrieben werden (letzter Schreiber gewinnt).
 
