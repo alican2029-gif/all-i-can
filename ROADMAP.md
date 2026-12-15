@@ -150,7 +150,14 @@ Eine gemeinsame technische Basis-Komponente (QR-Code-Beitritt am Handy ohne Acco
 * **Verwaltungsfunktionen (vereinbart 13.12.2026; Grundsatz 15.12.2026: ALL I CAN holt nie Daten von außen – kein ERP-Import, keine Lagerstandsprüfung, keine Artikel- oder Auftragsimporte; höchstens einseitige Exporte):**
   * ~~**Auswahllisten vorbefüllen:**~~ erledigt als E1 (Vorlagenpakete Allgemein/Fertigung/Qualitätssicherung mit Vorschau, nur fehlende Einträge, Modul-Prüfung, Audit; Demo-Befüllung überspringt ausgeschaltete Module). Schichten und Dokumentarten sind bewusst nicht Teil der Pakete.
   * **Nummernkreise und Pflichtfelder je Firma:** Einstellbare Nummernkreise (Präfix, Stellen, Jahreswechsel) und Pflichtfelder je Firma und Formular, geprüft in App und Server.
-  * **Vertreterregelung bei Abwesenheit:** Vertretung je Person mit Zeitraum; Aufgaben, Freigaben und Benachrichtigungen gehen währenddessen an die Vertretung, jede Umleitung im Audit-Trail.
+  * **Vertreterregelung bei Abwesenheit (E3, Plan: `docs/E3_Vertretung_Plan.md`):** Vertretung je Person mit Zeitraum; Aufgaben und Benachrichtigungen gehen währenddessen zusätzlich an die Vertretung, Rechte ändern sich nie, jede Handlung „im Auftrag“ im Audit-Trail; keine Ketten, Vier-Augen bleibt.
+    * [x] **E3-0** Bestandsaufnahme und Plan.
+    * [x] **E3-1** Migration `20261215170000_vertretung.sql` + `K1_vertretung_test.sql`: Tabellen `deputies` (höchstens 84 Tage, nie löschen, nur beenden; keine Überschneidung, keine Ketten) und `deputy_acts` (nur anhängen); RPC `deputy_save`, `deputy_revoke`, `deputies_list`, `deputy_act_log`, `deputy_returns`, `deputy_return_seen`; intern `deputy_of`, `member_label`. Anlegen Host/Administrator für alle, jede Person für die eigene Abwesenheit, nie Tablet, nie anon; Vier-Augen: selbst erstellte Fassung gibt die Vertretung nicht „im Auftrag“ frei; Lesebestätigung/Unterweisung/Schulung nicht vertretbar. PG16-Gesamttest grün, in Supabase eingespielt (schema_migrations `20261215170000`), Prüfabfrage: 2 Tabellen mit RLS, 8 Funktionen, `anon` ohne Zugriff. Kein Funktionsschalter-Eintrag (Teil von Verwaltung und Meine Aufgaben, beide nie aus). Oberfläche folgt (E3-3).
+    * [ ] **E3-2** `deputyLogic.ts` + Test, Adapter `db/vertretung.ts`, Store.
+    * [ ] **E3-3** Verwaltung „Vertretungen“ und „Ich bin abwesend“.
+    * [ ] **E3-4** Gruppe „In Vertretung für …“ in den Aufgaben, Aktionen mit „im Auftrag“-Protokoll.
+    * [ ] **E3-5** Benachrichtigungen: Kopie an die Vertretung (`notify_push`).
+    * [ ] **E3-6** Rückkehr-Übersicht, Doku in CLAUDE.md.
   * **Massenbearbeitung in den Stammdaten:** Mehrere Datensätze auswählen und gemeinsam ändern, deaktivieren oder archivieren (nie löschen); Vorschau der Änderung, ein Audit-Eintrag je Datensatz.
   * **Geschlossener End-to-End-Test vor dem Echtstart:** Ein durchgehender Testlauf über alle Module (Meldung → Analyse → 8D → Maßnahme → Dokument → Audit → Schulung → Übergabe → Benachrichtigung) in einer frischen Firma, als automatisierter PG16-Gesamttest plus festes Browser-Protokoll; Voraussetzung für Phase F.
 
