@@ -30,6 +30,8 @@ import { PkCard, PkEditor, PkRegister, PkResults, PkSide, PkSpecTable, Scaled, u
 import { Btn, Card, Dialog, Empty, LockBanner, Notice, SelectField, TextField } from '../components/ui';
 import { backendOf } from '../lib/db/adapter';
 import { useRequiredLevels } from '../lib/requiredStore';
+import { useDeputies } from '../lib/vertretungStore';
+import { docApprovalGuard, representing } from '../lib/deputyLogic';
 import { isRequired, missingRequired } from '../lib/requiredLogic';
 
 const KINDS = DOK_KINDS;
@@ -413,6 +415,8 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
   const people = useMemo(() => personNames(s), [s]);
   const aud = useMemo(() => audienceOptions(s), [s]);
   const reqLevels = useRequiredLevels('document');
+  const dep = useDeputies();
+  const covers = useMemo(() => (dep.list ? representing(dep.list) : []), [dep.list]);
 
   if (!d) return <Empty>Dokument nicht gefunden. <Link to="/dokumente" className="font-semibold text-brand-700 underline">Zum Register</Link></Empty>;
   const v = validRev(d);
@@ -426,6 +430,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
   const blockers = r.status === 'entwurf' || r.status === 'in_pruefung' ? releaseBlockers(d, r, reqLevels) : [];
   const stats = readStats(s, d);
   const own = personKey(me) === personKey(r.createdBy);
+  const deputyGuard = docApprovalGuard(own, covers);
   const status: Status = r.status === 'gueltig' ? 'freigegeben' : r.status === 'in_pruefung' ? 'in_pruefung' : r.status === 'entwurf' ? 'in_arbeit' : 'offen';
   const statusLabel = r.status === 'gueltig' ? `Gültig · Rev. ${r.rev}` : r.status === 'in_pruefung' ? `Rev. ${r.rev} in Prüfung` : r.status === 'entwurf' ? `Entwurf · Rev. ${r.rev}` : 'Zurückgezogen';
   const um = (p: Parameters<typeof actD.updateMeta>[1]) => actD.updateMeta(d.id, p);
@@ -615,13 +620,14 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
             {v && <li>Rev. {v.rev} wird ungültig und wandert ins Archiv.</li>}
             <li>{readers_text(stats.total, d)}</li>
           </ul>
-          {own && (
+          {deputyGuard.blocked && <p className="mt-3 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-900" role="alert" data-testid="approve-deputy-block">{deputyGuard.message}</p>}
+          {own && !deputyGuard.blocked && (
             <label className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
               <input type="checkbox" checked={selfOk} onChange={(e) => setSelfOk(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#b45309]" data-testid="self-ok" />
               <span><b>Du hast diese Fassung selbst erstellt.</b> Üblich ist das Vier-Augen-Prinzip. Ich gebe trotzdem frei, weil keine zweite Person zur Verfügung steht – das wird im Audit-Trail vermerkt.</span>
             </label>
           )}
-          <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="ghost" onClick={() => setDlg(null)}>Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={own && !selfOk} data-testid="approve-ok" onClick={() => { if (actD.approve(d.id, selfOk)) { setDlg(null); toast(`${d.nr} Rev. ${r.rev} ist jetzt gültig.`); go(`/dokumente/${d.id}`); } }}>Freigeben</Btn></div>
+          <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="ghost" onClick={() => setDlg(null)}>Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={deputyGuard.blocked || (own && !selfOk)} data-testid="approve-ok" onClick={() => { if (actD.approve(d.id, selfOk)) { setDlg(null); toast(`${d.nr} Rev. ${r.rev} ist jetzt gültig.`); go(`/dokumente/${d.id}`); } }}>Freigeben</Btn></div>
         </Dialog>
       )}
     </ToolFrame>

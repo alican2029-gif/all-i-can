@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   ACT_ACTIONS, ACT_REF_TYPES, DEPUTY_MAX_DAYS, DEPUTY_NOTE_MAX, actRefOf, checkDeputyInput, daysBetween, isDeputizableTask, levelWarning, myDeputy, representing, stateOf,
-  actLine, unseenReturns, type DeputyReturn, type DeputyRow,
+  actLine, docApprovalGuard, unseenReturns, type DeputyReturn, type DeputyRow,
 } from './deputyLogic.ts';
 
 const SQL = readFileSync(new URL('../../supabase/migrations/20261215170000_vertretung.sql', import.meta.url), 'utf8');
@@ -90,4 +90,13 @@ test('Rückkehr-Übersicht: nur ungesehene, begonnene Zeiträume; Zeilen je Hand
   assert.deepEqual(unseenReturns([r({ id: '1' }), r({ id: '2', seenAt: 'x' }), r({ id: '3', state: 'geplant' }), r({ id: '4', state: 'aktiv' }), r({ id: '5', state: 'aktiv', acts: [a] }), r({ id: '6', state: 'beendet' })]).map((x) => x.id), ['1', '5', '6']);
   assert.equal(actLine(a), 'Maßnahme · M-1 Schrauben – erledigt');
   assert.equal(actLine({ refType: 'sfm', label: '', action: 'zurueckgewiesen' }), 'Shopfloor-Punkt – zurückgewiesen');
+});
+
+test('Vier-Augen in Vertretung: selbst erstellte Dokumentfassung bleibt gesperrt', () => {
+  assert.deepEqual(docApprovalGuard(false, [{ absentName: 'A. A' }]), { blocked: false, message: null });
+  assert.deepEqual(docApprovalGuard(true, []), { blocked: false, message: null });
+  const g = docApprovalGuard(true, [{ absentName: 'A. A' }, { absentName: 'C. C' }]);
+  assert.equal(g.blocked, true);
+  assert.match(g.message!, /A\. A, C\. C/);
+  assert.match(g.message!, /dritte Person/);
 });

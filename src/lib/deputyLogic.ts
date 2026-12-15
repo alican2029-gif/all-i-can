@@ -94,6 +94,13 @@ export function representing(list: Pick<DeputyList, 'me' | 'rows' | 'today'>): D
   return list.rows.filter((r) => r.deputyUser === list.me && !r.revokedAt && r.from <= list.today && r.to >= list.today)
     .filter((r) => (seen.has(r.absentUser) ? false : (seen.add(r.absentUser), true)));
 }
+/** Vier-Augen bei Dokumentfreigabe (wie `deputy_act_log`): Wer heute jemanden vertritt, gibt eine selbst erstellte Fassung nicht frei –
+ *  auch nicht mit dem Vermerk „keine zweite Person“; es braucht eine dritte Person. Ohne Vertretung bleibt der bekannte Hinweis. */
+export function docApprovalGuard(own: boolean, covers: readonly Pick<DeputyRow, 'absentName'>[]): { blocked: boolean; message: string | null } {
+  if (!own || covers.length === 0) return { blocked: false, message: null };
+  const names = covers.map((c) => c.absentName).join(', ');
+  return { blocked: true, message: `Du vertrittst derzeit ${names} und hast diese Fassung selbst erstellt. In Vertretung gilt das Vier-Augen-Prinzip ohne Ausnahme: Eine dritte Person muss freigeben.` };
+}
 /** Meine heutige Vertretung als abwesende Person (für den Hinweis „Du wirst vertreten von …“) */
 export function myDeputy(list: Pick<DeputyList, 'me' | 'rows' | 'today'>): DeputyRow | null {
   if (!list.me) return null;
