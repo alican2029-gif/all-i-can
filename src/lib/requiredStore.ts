@@ -10,6 +10,9 @@ let inflight: Promise<RequiredFormRow[]> | null = null;
 export const resetRequiredCache = () => { cache = null; inflight = null; };
 export const setRequiredCache = (rows: RequiredFormRow[]) => { cache = rows; };
 
+/** Stufen ohne React (für Store-Aktionen): aus dem Zwischenspeicher; ohne geladene Daten = Standard */
+export const requiredLevelsNow = (form: string): Record<string, RequiredLevel> => levelsOf(form, cache?.filter((r) => r.active));
+
 export function useRequiredLevels(form: string): Record<string, RequiredLevel> {
   const [rows, setRows] = useState<RequiredFormRow[] | null>(cache);
   useEffect(() => {

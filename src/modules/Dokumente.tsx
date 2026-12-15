@@ -29,6 +29,8 @@ import { DocSection, PrintDoc } from '../components/PrintDoc';
 import { PkCard, PkEditor, PkRegister, PkResults, PkSide, PkSpecTable, Scaled, usePhotoUrl } from './Pruefkarte';
 import { Btn, Card, Dialog, Empty, LockBanner, Notice, SelectField, TextField } from '../components/ui';
 import { backendOf } from '../lib/db/adapter';
+import { useRequiredLevels } from '../lib/requiredStore';
+import { isRequired, missingRequired } from '../lib/requiredLogic';
 
 const KINDS = DOK_KINDS;
 const STEPS_REGISTER: [string, string, string] = [
@@ -307,14 +309,19 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
   const guess = guessKind(f.title);
   const people = useMemo(() => personNames(s), [s]);
   const aud = useMemo(() => audienceOptions(s), [s]);
+  const reqLevels = useRequiredLevels('document');
+  const rq = (k: string) => isRequired(reqLevels, k);
   if (!perm.editDok) return <Empty>Dokumente anlegen dürfen Bearbeiter und die QM-Leitung.</Empty>;
 
+  // Pflichtfelder nach den Stufen der Firma (E2-8): Titel und Dokumentart sind fest, Verantwortlich/Herausgeber/Prozess je nach Stufe
+  const miss = new Set(missingRequired('document', 'anlegen', { title: f.title, kind: f.kind, owner: f.owner, issuer: f.issuer, process: f.process }, reqLevels, { tbl: 'documents' }).map((m) => m.field));
   const err = {
     kind: !f.kind && 'Bitte die Dokumentart wählen',
     title: f.title.trim().length < 4 && 'Titel fehlt (mindestens 4 Zeichen)',
-    owner: !f.owner.trim() && 'Wer ist für den Inhalt verantwortlich?',
+    owner: miss.has('owner') && 'Wer ist für den Inhalt verantwortlich?',
+    process: miss.has('process') && 'Bitte Prozess / Bereich angeben',
     nr: !!f.nr.trim() && nrTaken(s, f.nr) && 'Diese Nummer ist schon vergeben',
-    issuer: f.kind === 'EXT' && !f.issuer.trim() && 'Von wem stammt das Dokument?',
+    issuer: miss.has('issuer') && 'Von wem stammt das Dokument?',
     review: !(Number(f.reviewMonths) >= 1 && Number(f.reviewMonths) <= 60) && '1 bis 60 Monate',
   };
   const ok = !Object.values(err).some(Boolean);
@@ -361,9 +368,9 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
               ))}
             </div>
           </div>
-          <TextField label="Prozess / Bereich" value={f.process} onChange={(v) => set('process', v)} placeholder="z. B. Wareneingang, Montage" />
-          <SelectField label="Verantwortlich für den Inhalt" required value={f.owner} options={people.includes(f.owner) || !f.owner ? people : [f.owner, ...people]} onChange={(v) => set('owner', v)} error={e('owner')} hint="Bekommt die regelmäßige Überprüfung als Aufgabe." />
-          {f.kind === 'EXT' && <div className="sm:col-span-2"><TextField label="Herausgeber" required value={f.issuer} onChange={(v) => set('issuer', v)} error={e('issuer')} placeholder="z. B. Kunde, Normungsinstitut, Lieferant" /></div>}
+          <TextField label="Prozess / Bereich" required={rq('process')} error={e('process')} value={f.process} onChange={(v) => set('process', v)} placeholder="z. B. Wareneingang, Montage" />
+          <SelectField label="Verantwortlich für den Inhalt" required={rq('owner')} value={f.owner} options={people.includes(f.owner) || !f.owner ? people : [f.owner, ...people]} onChange={(v) => set('owner', v)} error={e('owner')} hint="Bekommt die regelmäßige Überprüfung als Aufgabe." />
+          {f.kind === 'EXT' && <div className="sm:col-span-2"><TextField label="Herausgeber" required={rq('issuer')} value={f.issuer} onChange={(v) => set('issuer', v)} error={e('issuer')} placeholder="z. B. Kunde, Normungsinstitut, Lieferant" /></div>}
           <div className="sm:col-span-2">
             <span className="mb-1 block text-xs font-semibold text-slate-700">Wer muss das Dokument lesen und bestätigen?</span>
             <AudiencePicker value={f.audience} options={aud} onChange={(v) => set('audience', v)} />
@@ -405,6 +412,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
   const [procSel, setProcSel] = useState<string | null>(null);
   const people = useMemo(() => personNames(s), [s]);
   const aud = useMemo(() => audienceOptions(s), [s]);
+  const reqLevels = useRequiredLevels('document');
 
   if (!d) return <Empty>Dokument nicht gefunden. <Link to="/dokumente" className="font-semibold text-brand-700 underline">Zum Register</Link></Empty>;
   const v = validRev(d);
@@ -415,7 +423,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
   const showDraft = !!o && perm.editDok && (sub === 'entwurf' || !v);
   const r = showDraft ? o! : v ?? latestRev(d);
   const edit = perm.editDok && r.status === 'entwurf';
-  const blockers = r.status === 'entwurf' || r.status === 'in_pruefung' ? releaseBlockers(d, r) : [];
+  const blockers = r.status === 'entwurf' || r.status === 'in_pruefung' ? releaseBlockers(d, r, reqLevels) : [];
   const stats = readStats(s, d);
   const own = personKey(me) === personKey(r.createdBy);
   const status: Status = r.status === 'gueltig' ? 'freigegeben' : r.status === 'in_pruefung' ? 'in_pruefung' : r.status === 'entwurf' ? 'in_arbeit' : 'offen';
@@ -486,10 +494,10 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2"><TextField label="Titel" required value={d.title} disabled={!edit} onCommit={(x) => (x.trim().length >= 4 ? um({ title: x }) : toast('Titel zu kurz.', 'warn'))} hint={metaEdit && !edit ? 'Der Titel gehört zum Inhalt – ändern über eine neue Revision.' : undefined} /></div>
           <SelectField label="Dokumentart" required value={d.kind} disabled={!edit || d.revisions.length > 1} options={KINDS.map((k) => ({ value: k, label: kindOption(k) }))} onCommit={(x) => x && um({ kind: x as DokKind })} hint={DOK_KIND_HINT[d.kind]} />
-          <TextField label="Prozess / Bereich" value={d.process} disabled={!metaEdit} onCommit={(x) => um({ process: x })} />
-          <SelectField label="Verantwortlich für den Inhalt" required value={d.owner} disabled={!metaEdit} options={people.includes(d.owner) || !d.owner ? people : [d.owner, ...people]} onCommit={(x) => x && um({ owner: x })} />
+          <TextField label="Prozess / Bereich" required={isRequired(reqLevels, 'process')} value={d.process} disabled={!metaEdit} onCommit={(x) => um({ process: x })} />
+          <SelectField label="Verantwortlich für den Inhalt" required={isRequired(reqLevels, 'owner')} value={d.owner} disabled={!metaEdit} options={people.includes(d.owner) || !d.owner ? people : [d.owner, ...people]} onCommit={(x) => x && um({ owner: x })} />
           <TextField label="Überprüfung alle … Monate" required type="number" min="1" max="60" value={String(d.reviewMonths)} disabled={!metaEdit} onCommit={(x) => (Number(x) >= 1 && Number(x) <= 60 ? um({ reviewMonths: Math.round(Number(x)) }) : toast('Bitte 1 bis 60 Monate eintragen.', 'warn'))} />
-          {d.kind === 'EXT' && <TextField label="Herausgeber" required value={d.issuer} disabled={!metaEdit} onCommit={(x) => um({ issuer: x })} />}
+          {d.kind === 'EXT' && <TextField label="Herausgeber" required={isRequired(reqLevels, 'issuer')} value={d.issuer} disabled={!metaEdit} onCommit={(x) => um({ issuer: x })} />}
           {d.kind === 'EXT' && <TextField label="Ausgabe des Herausgebers" value={r.extVersion} disabled={!edit} onCommit={(x) => ur({ extVersion: x })} placeholder="z. B. B oder 2026-03" hint="Stand, den der Herausgeber selbst angibt." />}
           <div className="sm:col-span-2">
             <span className="mb-1 block text-xs font-semibold text-slate-700">Wer muss lesen und bestätigen?</span>
@@ -651,12 +659,14 @@ function TextContent({ d, r, edit, whoOptions }: { d: Dokument; r: DokRevision; 
   const patch = (i: number, k: 'text' | 'who' | 'note', val: string) => setSteps(r.steps.map((x, j) => (j === i ? { ...x, [k]: val } : x)), `Schritt ${i + 1} · ${k === 'text' ? 'Was' : k === 'who' ? 'Wer' : 'Hinweis'}: „${val.slice(0, 60)}“`);
   const move = (i: number, dir: -1 | 1) => { const a = r.steps.slice(); const j = i + dir; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; setSteps(a, `Schritt ${i + 1} nach ${dir < 0 ? 'oben' : 'unten'} verschoben`); };
   const must = needsSteps(d.kind);
+  const reqLevels = useRequiredLevels('document');
+  const scopeReq = isRequired(reqLevels, 'scope', 'abschliessen');
   return (
     <>
       <Card title="Zweck und Geltungsbereich" icon={<LuFiles />}>
         <div className="grid gap-3">
           <TextField label="Zweck" required multiline rows={2} value={r.purpose} disabled={!edit} onCommit={(x) => ur({ purpose: x })} placeholder="Wozu gibt es dieses Dokument? Was soll es sicherstellen?" error={edit && r.purpose.trim().length < 10 && 'Pflichtfeld (mindestens 10 Zeichen)'} />
-          <TextField label="Geltungsbereich" multiline rows={2} value={r.scope} disabled={!edit} onCommit={(x) => ur({ scope: x })} placeholder="Für wen und wo gilt es? (Abteilung, Arbeitsplatz, Produkt)" />
+          <TextField label="Geltungsbereich" required={scopeReq} multiline rows={2} value={r.scope} disabled={!edit} onCommit={(x) => ur({ scope: x })} placeholder="Für wen und wo gilt es? (Abteilung, Arbeitsplatz, Produkt)" error={edit && scopeReq && r.scope.trim().length < 3 && 'Pflichtfeld (mindestens 3 Zeichen) – wird von der Firma beim Abschließen verlangt'} />
         </div>
       </Card>
       <Card title={`Ablauf${must ? '' : ' (optional)'}`} icon={<LuFiles />} right={<span className="text-xs text-slate-600">{r.steps.length} {r.steps.length === 1 ? 'Schritt' : 'Schritte'}</span>}>

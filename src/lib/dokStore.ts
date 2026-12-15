@@ -6,6 +6,7 @@ import { cloneFlow, emptyFlow } from './procLogic';
 import { MAX_MERKMALE, PK_INTERVALL_LABEL, PK_MITTEL_LABEL, PK_PSA_LABEL, mittelLabel, mittelUsage, PK_REAKTION_LABEL, cloneCard, emptyCard, emptyMerkmal, fehlerortFor, fmtAbmass, fmtZahl, grenzen, inTol, stellen, teamsOf, wpKey } from './pkLogic';
 import { act, commit, getState } from './store';
 import { me } from './pruefStore';
+import { requiredLevelsNow } from './requiredStore';
 import { addMonths, audienceLabel, downloadName, emptyRev, fmtSize, nextNr, nrTaken, openRev, pendingInstruction, personKey, releaseBlockers, revBody, revHash, revOf, validRev } from './dokLogic';
 import { permsFor } from './perm';
 import { cloneGuide, emptyGuide, GUIDE_PICTOS, LEVEL_LABEL } from './guideLogic';
@@ -436,7 +437,7 @@ export const actD = {
     const d = find(id);
     const o = d && openRev(d);
     if (!d || !o || o.status !== 'entwurf') return false;
-    const b = releaseBlockers(d, o);
+    const b = releaseBlockers(d, o, requiredLevelsNow('document'));
     if (b.length) { toast('Noch nicht einreichbar: ' + b[0], 'warn'); return false; }
     commit(setDoc(id, (x) => setRev(x, o.rev, (r) => ({ ...r, status: 'in_pruefung', submittedAt: now(), submittedBy: me() }))), log(d, `Rev. ${o.rev} zur Prüfung eingereicht`));
     // Supabase (AP 1i): Status, Zeitpunkt und Name setzt dok_submit
@@ -460,7 +461,7 @@ export const actD = {
     const d = find(id);
     const o = d && openRev(d);
     if (!d || !o || o.status !== 'in_pruefung') return false;
-    const b = releaseBlockers(d, o);
+    const b = releaseBlockers(d, o, requiredLevelsNow('document'));
     if (b.length) { toast('Freigabe nicht möglich: ' + b[0], 'warn'); return false; }
     const who = me();
     const self = personKey(who) === personKey(o.createdBy);

@@ -59,6 +59,17 @@ test('Dokument: Anlegen (Herausgeber nur bei EXT), Fassung (nur Inhaltsart Text)
   assert.deepEqual(missingRequired('document', 'abschliessen', { purpose: '', scope: '', doc_mode: 'datei' }, lv, { tbl: 'document_revisions' }), []);
 });
 
+test('Dokument-Formular (E2-8): Standard = bisheriges Verhalten (Verantwortlich ja, Herausgeber nur EXT, Prozess nein, Fassung nichts)', () => {
+  const lv = levelsOf('document');
+  assert.deepEqual(missingRequired('document', 'anlegen', { kind: 'VA', title: 'Wareneingang', owner: '', issuer: '', process: '' }, lv, { tbl: 'documents' }).map((m) => m.field), ['owner']);
+  assert.deepEqual(missingRequired('document', 'anlegen', { kind: 'EXT', title: 'Norm', owner: 'M', issuer: '', process: '' }, lv, { tbl: 'documents' }).map((m) => m.field), ['issuer']);
+  assert.deepEqual(missingRequired('document', 'abschliessen', { purpose: '', scope: '', doc_mode: 'text' }, lv, { tbl: 'document_revisions' }), []);
+  const aus = { ...lv, owner: 'aus' as RequiredLevel };
+  assert.deepEqual(missingRequired('document', 'anlegen', { kind: 'VA', title: 'Wareneingang', owner: '', issuer: '', process: '' }, aus, { tbl: 'documents' }), []);
+  assert.equal(isRequired(aus, 'owner'), false);
+  assert.equal(isRequired({ ...lv, scope: 'abschliessen' }, 'scope', 'abschliessen'), true);
+});
+
 test('levelsOf: Antwort des Servers gewinnt, Kernfelder immer „anlegen“; isRequired; Meldung des Servers', () => {
   const rows: RequiredFormRow[] = defaultFormRows();
   rows[0].fields.find((f) => f.field === 'batch')!.level = 'aus';

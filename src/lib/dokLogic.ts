@@ -7,6 +7,7 @@ import { allDepartments, deptLabel, deptTag } from './masterData';
 import { checkFlow } from './procLogic';
 import { cardBlockers, cardHashPart } from './pkLogic';
 import { guideBlockers, guideHashPart } from './guideLogic';
+import { levelsOf, missingRequired, type RequiredLevel } from './requiredLogic';
 
 // Anzeigename wie in auth.ts – hier eigenständig, damit Seed/Migration keinen Import-Zyklus über auth → store auslösen
 const displayName = (u: Pick<User, 'firstName' | 'lastName' | 'position' | 'dept'>) => { const tag = u.position.trim() || (u.dept ? deptTag(u.dept) : ''); return `${u.firstName.trim().charAt(0).toUpperCase()}. ${u.lastName.trim()}${tag ? ` (${tag})` : ''}`; };
@@ -155,12 +156,17 @@ export const readDue = (r: DokRevision) => { const d = new Date((r.validFrom ?? 
 // ---------- Freigabe-Prüfung (Poka-Yoke) ----------
 /** Arten, bei denen ein geschriebenes Dokument einen Ablauf in Schritten braucht */
 export const needsSteps = (k: DokKind) => k === 'AA' || k === 'VA' || k === 'PA';
-export function releaseBlockers(d: Dokument, r: DokRevision): string[] {
+/** `levels` = Stufen der Pflichtfelder (E2-8); ohne Angabe die Standardstufen = bisheriges Verhalten. Titel und Dokumentart sind Kernfelder und immer Pflicht. */
+export function releaseBlockers(d: Dokument, r: DokRevision, levels: Record<string, RequiredLevel> = levelsOf('document')): string[] {
   const b: string[] = [];
   if (d.title.trim().length < 4) b.push('Titel fehlt oder ist zu kurz');
-  if (!d.owner.trim()) b.push('Verantwortliche Person fehlt');
+  if (levels.owner !== 'aus' && !d.owner.trim()) b.push('Verantwortliche Person fehlt');
   if (r.rev > 1 && r.changeReason.trim().length < 10) b.push('Änderungsgrund fehlt (mindestens 10 Zeichen: Was wurde geändert und warum?)');
-  if (d.kind === 'EXT' && !d.issuer.trim()) b.push('Herausgeber des externen Dokuments fehlt');
+  if (d.kind === 'EXT' && levels.issuer !== 'aus' && !d.issuer.trim()) b.push('Herausgeber des externen Dokuments fehlt');
+  // Felder der Fassung, die die Firma „beim Abschließen“ verlangt (Zweck deckt die feste Regel unten ab, ab 10 Zeichen)
+  for (const m of missingRequired('document', 'abschliessen', { purpose: r.purpose, scope: r.scope, doc_mode: d.mode }, levels, { tbl: 'document_revisions' })) {
+    if (m.field !== 'purpose') b.push(`${m.label} fehlt`);
+  }
   if (d.mode === 'datei') {
     if (!r.file) b.push('Es wurde noch keine Datei hochgeladen');
   } else if (d.mode === 'pruefkarte') {
