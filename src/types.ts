@@ -527,6 +527,8 @@ export interface AppState {
   aiLive?: boolean;
   /** Firmenschalter „Anlagen-KI am Tablet“ (org_settings.ai_asset_chat, D8c); verbindlich prüft der Server */
   aiAsset?: boolean;
+  /** Module und Funktionen der Firma (7a): Schlüssel → an/aus; fehlt ein Schlüssel oder das Ganze, gilt der Standard (Module an, KI aus). Verbindlich sperren Datenbank und Server. */
+  features?: Record<string, boolean>;
   /** KI-Einstellung der Firma (D5b, org_settings.ai_provider/ai_model) – nur mit Datenbank, sonst gelten die Geräte-Einstellungen */
   aiConfig?: { provider: 'sim' | 'n8n' | 'ollama'; model: string };
 }

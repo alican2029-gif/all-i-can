@@ -58,6 +58,10 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - **Anlagen-KI (`asset_chat`):** gesperrte Anlage oder fehlende Freigabe = nie ein KI-Aufruf, keine Bedienantwort (Server und Oberfläche, Oberfläche vor jeder Frage); Antwort nur aus dem gültigen Handbuch-Auszug mit Zitat- und Zahlenprüfung, feste übersetzte Bausteine nie vom Modell; Protokoll anlagenbezogen ohne Werker/Benutzer/Gerät/Sitzung, Chat-Texte nie in den Audit-Trail, Warn-Zähler erst ab 5; Auszug-Entwurf ab „Bearbeiten“, Freigabe ab „Freigeben“; neue Aktion zusätzlich in n8n und REPORT/LONG_ACTIONS.
 - Live-Inhalte erst an eine KI, wenn Firmenschalter (Standard aus) und Bestätigung der Moderation auf dem Server erzwungen werden (Datenschutz Ziffer 9); Q&A und Puls-Check nie.
 
+### Feature-Flags je Firma (Module & Funktionen)
+- Ein Schalterweg: `org_settings.feature_flags` (+ die KI-Spalten `ai_live_content`/`ai_asset_chat`), geändert nur über `feature_flag_set` (Host/Admin, nie Tablet; Audit mit altem/neuem Zustand), gelesen über `feature_on`/`feature_flags_get`. Standard: Module an, KI aus. Flags löschen oder verändern nie Daten; `audit_visible` nie einschränken.
+- Neues Modul/Bereich = Eintrag in `app_areas` UND in `feature_catalog()` (SQL) plus `featureLogic.ts` (schaltbar oder Nie-aus, Abhängigkeiten); der Test `featureLogic.test.ts` vergleicht beide. Neue Fachtabelle eines schaltbaren Moduls: `aa_feature_guard`-Trigger. Neue KI-Aktion = Eintrag in `AI_ACTION_FEATURES`. Neue Server-Route mit Modulbezug ruft `requireFeatures` nach der Rechteprüfung.
+
 ## 7. UI-Muster
 - Jedes Werkzeug: oben Kurzanleitung + Ampel, Mitte Arbeitsbereich, rechts KI-Assistent + Audit-Trail.
 - KI-Vorschläge immer als Entwurf, verbindlich erst mit „Prüfen & Übernehmen“.

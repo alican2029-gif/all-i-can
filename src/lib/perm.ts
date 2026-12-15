@@ -1,4 +1,5 @@
 import type { AccessLevel, Role } from '../types';
+import { featureOn } from './featureLogic';
 import { getState, useStore } from './store';
 
 export type Area = 'start' | 'lieferanten' | 'kosten' | 'dashboard' | 'fehler' | 'pruefmittel' | 'termine' | 'normen' | 'fehlerbilder' | 'pruefregeln' | 'analyse' | '8d' | 'fmea' | 'capa' | 'pruef' | 'mass' | 'pareto' | 'einstellungen' | 'sfm' | 'audit' | 'aufgaben' | 'projekte' | 'dokumente' | 'karten' | 'anlagen' | 'fsk' | 'schulungen' | 'struktur' | 'risiken' | 'managementbewertung' | 'verwaltung' | 'profil' | 'auswahllisten' | 'artikel' | 'uebergabe' | 'checklisten' | 'lpa' | 'team' | 'lehrlinge' | 'live';
@@ -11,7 +12,7 @@ const ACCESS: Record<Role, Area[]> = {
 };
 
 /** Fachliche Freigabe nach Rechte-Stufe, dazu persönliche Bereichs-Einschränkung und Verwaltung nur für Host/Admin */
-export const canAccess = (role: Role, area: Area) => {
+export const rightsAccess = (role: Role, area: Area) => {
   const s = getState();
   // Team-Board sehen alle, auch mit Bereichs-Einschränkung und am Tablet
   if (area === 'profil' || area === 'start' || area === 'team') return !!s.userLevel;
@@ -22,6 +23,8 @@ export const canAccess = (role: Role, area: Area) => {
   // Prüfkarten an der Maschine sind gültige Dokumente: wer Dokumente sehen darf, darf auch die Werker-Ansicht öffnen
   return !s.allowedAreas || s.allowedAreas.includes(area) || area === 'aufgaben' || (area === 'karten' && s.allowedAreas.includes('dokumente'));
 };
+/** Rechte UND Modul der Firma (Feature-Flags, 7a): ein ausgeschaltetes Modul verschwindet aus Menü, Suche, Start und Direktaufruf */
+export const canAccess = (role: Role, area: Area) => rightsAccess(role, area) && featureOn(getState().features, area);
 /** Alle Bereiche, die eine Rechte-Stufe grundsätzlich sehen darf (für die Bereichs-Auswahl in der Verwaltung) */
 export const areasForRole = (role: Role) => ACCESS[role].filter((a) => a !== 'einstellungen');
 export const AREA_LABEL: Record<Area, string> = { lpa: 'LPA-Audits', start: 'Start', lieferanten: 'Lieferanten', kosten: 'Fehlerkosten & Einsparungen', dashboard: 'Kennzahlen', aufgaben: 'Meine Aufgaben', pareto: 'Produkt-Pareto', fehler: 'Fehleraufnahme', sfm: 'Shopfloor-Meeting', pruef: 'Prüf-Routing', mass: 'Maßprotokoll & Normen', analyse: '5W & Ishikawa', '8d': '8D-Reports', capa: 'Maßnahmen-Cockpit', fmea: 'FMEA-Ordner', projekte: 'Projekte', audit: 'Audits', termine: 'Termine & Fristen', dokumente: 'Dokumente', karten: 'Prüfkarten an der Maschine', anlagen: 'Anlagen', pruefmittel: 'Prüfmittel', normen: 'Normen-Cockpit', fehlerbilder: 'Fehlerbild-Katalog', pruefregeln: 'Prüfregeln & Lagerplätze', fsk: 'Fehlersammelkarte', schulungen: 'Schulungen & Qualifikationen', struktur: 'Prozesslandkarte & Organigramm', risiken: 'Risiken & Chancen', managementbewertung: 'Managementbewertung', einstellungen: 'Einstellungen', verwaltung: 'Verwaltung', profil: 'Mein Profil', auswahllisten: 'Auswahllisten', artikel: 'Artikelstamm', uebergabe: 'Schichtübergabe', checklisten: 'Checklisten', team: 'Team-Board', lehrlinge: 'Lehrlingsplan', live: 'Live-Sitzungen' };

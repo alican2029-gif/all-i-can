@@ -9,16 +9,17 @@ import { DRAWING_CONTRACT } from '../lib/drawingAi';
 import { AI_LABEL, OLLAMA_DEFAULT_MODEL, OLLAMA_DEFAULT_URL, aiMode, aiSettings, pingN8n, pingOllama, type AiMode } from '../lib/aiBackend';
 import { cx } from '../lib/util';
 import { cloudEnabled } from '../lib/db/env';
-import { setAiAssetChat, setAiConfig, setAiLiveContent } from '../lib/db/konto';
+import { setAiConfig } from '../lib/db/konto';
+import { setFeature } from '../lib/featureStore';
 
 /** Firmenschalter für Live-Inhalte (D5) – gilt für alle Geräte der Firma, der Server prüft ihn bei jedem Aufruf */
-function AiLiveCard() {
+export function AiLiveCard() {
   const perm = usePerm();
   const on = useStore((s) => !!s.aiLive);
   const [busy, setBusy] = useState(false);
   const change = async (next: boolean) => {
     setBusy(true);
-    try { await setAiLiveContent(next); toast(next ? 'KI darf Live-Inhalte auswerten.' : 'KI-Auswertung von Live-Inhalten ausgeschaltet.'); }
+    try { await setFeature('ai_live_content', next); toast(next ? 'KI darf Live-Inhalte auswerten.' : 'KI-Auswertung von Live-Inhalten ausgeschaltet.'); }
     catch (e) { toast((e as { message?: string }).message ?? 'Nicht gespeichert.', 'warn'); }
     setBusy(false);
   };
@@ -37,13 +38,13 @@ function AiLiveCard() {
 }
 
 /** Firmenschalter für die Anlagen-KI am Tablet (D8c) – Standard aus, der Server prüft ihn bei jeder Frage */
-function AiAssetCard() {
+export function AiAssetCard() {
   const perm = usePerm();
   const on = useStore((s) => !!s.aiAsset);
   const [busy, setBusy] = useState(false);
   const change = async (next: boolean) => {
     setBusy(true);
-    try { await setAiAssetChat(next); toast(next ? 'Anlagen-KI am Tablet eingeschaltet.' : 'Anlagen-KI am Tablet ausgeschaltet.'); }
+    try { await setFeature('ai_asset_chat', next); toast(next ? 'Anlagen-KI am Tablet eingeschaltet.' : 'Anlagen-KI am Tablet ausgeschaltet.'); }
     catch (e) { toast((e as { message?: string }).message ?? 'Nicht gespeichert.', 'warn'); }
     setBusy(false);
   };
@@ -141,8 +142,6 @@ export function IntegrationCards() {
   return (
     <>
       <AiProviderCard />
-      {cloudEnabled && <AiLiveCard />}
-      {cloudEnabled && <AiAssetCard />}
 
       <Card title="n8n für die KI (optional)">
         <div className="space-y-3" data-testid="n8n-server">

@@ -1,7 +1,7 @@
 // Anlagen-KI, QM-Seite (D8c): Handbuch-Auszüge, Lückenbericht und KI-Protokoll aus Supabase. Nur mit Datenbank-Anmeldung;
 // lokal wird nichts im Browser gespeichert. Rechte erzwingen die Datenbank-Funktionen (asset_excerpt_save/-release, asset_ai_gaps,
 // asset_ai_log_list/-redact); Fehlermeldungen der Datenbank gehen verständlich durch dbMessage.
-// Der Firmenschalter (org_settings.ai_asset_chat) liegt im Bereich „konto“ (konto.ts, setAiAssetChat).
+// Der Firmenschalter (org_settings.ai_asset_chat) liegt im Bereich „konto“ (konto.ts; geschaltet über setFeature → feature_flag_set).
 import { cloudEnabled } from './env';
 import { backendOf, getActiveOrg } from './adapter';
 import { dbMessage, sb } from './client';

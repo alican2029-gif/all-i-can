@@ -21,7 +21,7 @@ import { bucketOf, defaultMe, tasksFor } from '../lib/tasks';
 import { mustRead, openRev } from '../lib/dokLogic';
 import { allMeasures } from '../lib/measureSource';
 
-const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNode; group: string }[] = [
+export const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNode; group: string }[] = [
   { group: 'Überblick', area: 'start', to: '/start', label: 'Start', short: 'Start', icon: <LuHouse /> },
   { group: 'Überblick', area: 'team', to: '/team', label: 'Team-Board', short: 'Team', icon: <LuTrophy /> },
   { group: 'Überblick', area: 'live', to: '/live', label: 'Live-Sitzungen', short: 'Live', icon: <LuRadio /> },
@@ -74,6 +74,7 @@ function isActive(path: string, to: string) {
 export function Shell({ children }: { children: ReactNode }) {
   const role = useStore((s) => s.role);
   useStore((s) => s.allowedAreas);
+  useStore((s) => s.features);   // ausgeschaltete Module verschwinden sofort aus dem Menü (7a)
   const user = useCurrentUser();
   const company = useStore((s) => s.company);
   const { path } = useRoute();

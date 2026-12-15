@@ -50,12 +50,13 @@ export const orgMeta = () => meta;
 
 async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [org, site, settings, members, view] = await Promise.all([
+  const [org, site, settings, members, view, feat] = await Promise.all([
     c.from('organizations').select('id, name, slug').eq('id', orgId).single(),
     c.from('sites').select('id, name, address').eq('org_id', orgId).eq('is_main', true).maybeSingle(),
     c.from('org_settings').select('*').eq('org_id', orgId).maybeSingle(),
     c.from('memberships').select('*').eq('org_id', orgId),
     c.rpc('member_contacts', { p_org: orgId }),   // E-Mail + letzte Anmeldung; leer für alle außer Host/Admin
+    c.rpc('feature_flags_get', { p_org: orgId }),   // Module & Funktionen der Firma (7a); alle aktiven Mitglieder dürfen lesen
   ]);
   for (const r of [org, site, settings, members, view]) if (r.error) throw r.error;
   const s = settings.data as OrgSettingsRow | null;
@@ -66,28 +67,25 @@ async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   meta = { orgId, slug: o.slug, timezone: s?.timezone ?? 'Europe/Vienna', industry: s?.industry ?? null, demoData: !!s?.demo_data, setupAt: s?.setup_at ?? null, siteId: st?.id ?? null };
   setOrgTimeZone(meta.timezone);   // Tag/Schicht einer Meldung in der Zeitzone der Firma (wie fsk_counts in der Datenbank)
   const company: Company = { name: o.name, site: st?.name ?? '', address: s?.company_address || st?.address || '', claim: s?.claim ?? DEFAULT_CLAIM };
-  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify), aiLive: !!s?.ai_live_content, aiAsset: !!s?.ai_asset_chat, aiConfig: s?.ai_provider ? { provider: s.ai_provider, model: s.ai_model ?? '' } : undefined, serverAudit: { ki: await loadKiEntries(orgId) } };
+  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify), aiLive: !!s?.ai_live_content, aiAsset: !!s?.ai_asset_chat, features: featuresOf(feat.data), aiConfig: s?.ai_provider ? { provider: s.ai_provider, model: s.ai_model ?? '' } : undefined, serverAudit: { ki: await loadKiEntries(orgId) } };
 }
 
-registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify', 'aiLive', 'aiAsset', 'aiConfig', 'serverAudit'], load: loadKonto });
+/** Antwort von feature_flags_get → nur echte Schalter (boolean); alles andere fällt auf den Standard zurück */
+const featuresOf = (d: unknown): Record<string, boolean> | undefined => {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return undefined;
+  const out: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(d)) if (typeof v === 'boolean') out[k] = v;
+  return out;
+};
 
-/** Firmenschalter „KI darf Live-Inhalte auswerten“ – ändern dürfen nur Host und Administratoren (RLS), Protokoll per Trigger */
-export const setAiLiveContent = (on: boolean) => runQueued('konto', async () => {
+registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify', 'aiLive', 'aiAsset', 'features', 'aiConfig', 'serverAudit'], load: loadKonto });
+
+/** Modul oder KI-Schalter der Firma ändern (7a): einziger Weg ist feature_flag_set – prüft Rechte (Host/Admin, nie Tablet), Abhängigkeiten und schreibt den Audit-Trail */
+export const setFeatureCloud = (key: string, value: boolean) => runQueued('konto', async () => {
   const orgId = getActiveOrg();
   if (!orgId) throw new Error('Keine Firma gewählt – bitte neu anmelden.');
-  const r = await sb().from('org_settings').update({ ai_live_content: on }).eq('org_id', orgId).select('org_id');
+  const r = await sb().rpc('feature_flag_set', { p_org: orgId, p_key: key, p_value: value });
   if (r.error) throw r.error;
-  if (!r.data?.length) throw new Error('Keine Berechtigung (nur Host und Administratoren).');
-  await reloadArea('konto').catch(() => undefined);
-});
-
-/** Firmenschalter „Anlagen-KI am Tablet“ (D8c) – ändern dürfen nur Host und Administratoren (RLS), Protokoll per Trigger */
-export const setAiAssetChat = (on: boolean) => runQueued('konto', async () => {
-  const orgId = getActiveOrg();
-  if (!orgId) throw new Error('Keine Firma gewählt – bitte neu anmelden.');
-  const r = await sb().from('org_settings').update({ ai_asset_chat: on }).eq('org_id', orgId).select('org_id');
-  if (r.error) throw r.error;
-  if (!r.data?.length) throw new Error('Keine Berechtigung (nur Host und Administratoren).');
   await reloadArea('konto').catch(() => undefined);
 });
 

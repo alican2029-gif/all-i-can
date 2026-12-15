@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { LehrlingePage } from './modules/Lehrlinge';
 import { useStore } from './lib/store';
-import { canAccess, homeFor, type Area } from './lib/perm';
+import { AREA_LABEL, canAccess, homeFor, rightsAccess, type Area } from './lib/perm';
+import { FEATURE_OFF, FEATURE_OFF_HINT } from './lib/featureLogic';
 import { go, useRoute } from './lib/router';
 import { GuidePlayer } from './modules/Anleitung';
 import { Shell } from './components/Shell';
@@ -101,16 +102,20 @@ function Routed() {
   const role = useStore((s) => s.role);
   useStore((s) => s.userLevel);
   useStore((s) => s.allowedAreas);
+  useStore((s) => s.features);
   const { parts } = useRoute();
   const area = (parts[0] || '') as Area;
   const param = parts[1];
   const allowed = area && canAccess(role, area);
+  // Modul der Firma ausgeschaltet (7a), obwohl die Person den Bereich sonst öffnen dürfte: verständliche Seite statt stiller Umleitung
+  const moduleOff = !!area && !allowed && rightsAccess(role, area);
 
   // Nicht erlaubte Bereiche sofort auf die Startseite der Rolle umleiten
   useEffect(() => {
-    if (!area || !allowed) go(homeFor(role));
-  }, [area, allowed, role]);
+    if (!area || (!allowed && !moduleOff)) go(homeFor(role));
+  }, [area, allowed, moduleOff, role]);
 
+  if (moduleOff) return <Shell><div data-testid="module-off" className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm"><h1 className="text-lg font-extrabold text-slate-900">{AREA_LABEL[area] ?? area}</h1><p className="mt-2 text-sm font-semibold text-slate-800">{FEATURE_OFF}</p><p className="mt-1 text-sm text-slate-600">{FEATURE_OFF_HINT}</p><a href="#/start" className="mt-4 inline-block rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white">Zur Startseite</a></div></Shell>;
   if (!allowed) return <Shell><Empty>Weiterleitung …</Empty></Shell>;
 
   // Druckansicht ohne Rahmen
