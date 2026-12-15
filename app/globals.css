@@ -33,6 +33,20 @@ body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-i
   outline: 2px solid #006b78; outline-offset: 2px; border-color: #008291 !important;
 }
 
+/* Erscheinungsbild der Firma (7b): nur wirksam, wenn die Firma eine Akzentfarbe gesetzt hat (html[data-brand], siehe src/lib/brandingApply.ts).
+   Die Farbfamilie brand-50 … 900 kommt aus den überschriebenen Variablen; hier nur Textfarbe, Schrift und Rahmen: Auf Flächen in der Akzentfarbe
+   steht automatisch Weiß oder Dunkel (Kontrast ≥ 4,5:1), Schrift und Rahmen in der Akzentfarbe auf Weiß werden nötigenfalls abgedunkelt. */
+html[data-brand] .bg-brand-600, html[data-brand] .hover\:bg-brand-600:hover { color: var(--brand-on-600); }
+html[data-brand] .bg-brand-700, html[data-brand] .hover\:bg-brand-700:hover { color: var(--brand-on-700); }
+html[data-brand] .bg-brand-800, html[data-brand] .hover\:bg-brand-800:hover { color: var(--brand-on-800); }
+html[data-brand] .bg-brand-900 { color: var(--brand-on-900); }
+html[data-brand] .text-brand-600, html[data-brand] .text-brand-700, html[data-brand] .hover\:text-brand-700:hover,
+html[data-brand] .group:hover .group-hover\:text-brand-600 { color: var(--brand-ink); }
+html[data-brand] .text-brand-800, html[data-brand] .text-brand-900 { color: var(--brand-ink-strong); }
+html[data-brand] .text-brand-100 { color: var(--brand-on-soft); }
+html[data-brand] .border-brand-600, html[data-brand] .border-brand-700 { border-color: var(--brand-edge); }
+html[data-brand] :is(.focus-ring, input, select, textarea, button, a, summary, [tabindex]):focus-visible { outline-color: var(--brand-edge); border-color: var(--brand-edge) !important; }
+
 .print-only { display: none; }
 
 @page {

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { LogoMark, Wordmark } from './Logo';
+import { Wordmark } from './Logo';
+import { OrgMark } from './OrgMark';
 import { usePrintRunning } from './PrintDoc';
 import { orgLine } from '../lib/brand';
 import { currentName } from '../lib/auth';
@@ -50,9 +51,9 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
             {onExport && <Btn variant="ghost" icon={<LuFileDown />} onClick={onExport}>{exportLabel}</Btn>}
           </div>
         </div>
-        <div className="print-only border-b-[3px] border-[#00616d] pb-2">
+        <div className="print-only border-b-[3px] pb-2" style={{ borderColor: 'var(--pd-accent, #00616d)' }}>
           <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-2.5"><LogoMark size={34} /><div className="leading-tight"><Wordmark className="text-base" /><div className="text-[10px] text-slate-500">QM &amp; QS Suite{orgLine() ? ` · ${orgLine()}` : ''}</div></div></div>
+            <div className="flex items-center gap-2.5"><OrgMark size={34} /><div className="leading-tight"><Wordmark className="text-base" /><div className="text-[10px] text-slate-500">QM &amp; QS Suite{orgLine() ? ` · ${orgLine()}` : ''}</div></div></div>
             <div className="text-right text-[10px] text-slate-500">Auszug / Arbeitsstand – kein freigegebenes Dokument<br />Ausdruck {fmtDateTime(new Date().toISOString())} · {currentName() ?? '–'}</div>
           </div>
           <div className="mt-2 text-lg font-bold">{title}{subtitle ? ' – ' : ''}{typeof subtitle === 'string' ? subtitle : ''}{status ? ` · Status: ${statusLabel ?? status}` : ''}</div>

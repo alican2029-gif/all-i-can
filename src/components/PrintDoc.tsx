@@ -7,7 +7,8 @@ import { usePrintAudit } from './printAudit';
 import { currentName, useCurrentUser } from '../lib/auth';
 import { APP, orgLine } from '../lib/brand';
 import { cx, fmtDate, fmtDateTime } from '../lib/util';
-import { LogoMark, Wordmark } from './Logo';
+import { Wordmark } from './Logo';
+import { OrgMark } from './OrgMark';
 import { Btn } from './ui';
 
 export type DocStatus = 'freigegeben' | 'in_pruefung' | 'entwurf';
@@ -75,14 +76,14 @@ export function PrintDoc(p: Props) {
 
       <article className={cx('paper print-area text-[11.5px] leading-snug text-slate-900', p.landscape && 'max-w-[297mm]')} data-testid="print-doc">
         {/* Kopf */}
-        <header className="mb-4 flex items-start justify-between gap-6 border-b-[3px] border-[#00616d] pb-3">
+        <header className="mb-4 flex items-start justify-between gap-6 border-b-[3px] pb-3" style={{ borderColor: 'var(--pd-accent, #00616d)' }}>
           <div className="flex items-center gap-3">
-            <LogoMark size={44} />
+            <OrgMark size={44} />
             <div className="leading-tight"><Wordmark className="text-lg" /><div className="text-[10px] font-medium text-slate-500">QM &amp; QS Suite</div>{org && <div className="mt-0.5 text-[10.5px] font-semibold text-slate-700">{org}</div>}</div>
           </div>
           <div className="text-right">
             <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{p.docType}</div>
-            <h1 className="text-[19px] font-extrabold leading-tight text-[#00343b]">{p.title}</h1>
+            <h1 className="text-[19px] font-extrabold leading-tight text-[#00343b]" style={{ color: 'var(--pd-ink, #00343b)' }}>{p.title}</h1>
             {p.subtitle && <div className="text-[11px] text-slate-600">{p.subtitle}</div>}
             <span className={cx('mt-1 inline-block rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold tracking-wide', p.voidLabel ? 'border-red-400 bg-red-50 text-red-800' : draft ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-emerald-400 bg-emerald-50 text-emerald-800')} data-testid="print-status">{statusText}</span>
           </div>
@@ -102,7 +103,7 @@ export function PrintDoc(p: Props) {
         {p.meta && p.meta.length > 0 && (
           <table className="avoid-break mb-4 w-full border-collapse text-[11px]"><tbody>
             {Array.from({ length: Math.ceil(p.meta.length / 2) }, (_, i) => p.meta!.slice(i * 2, i * 2 + 2)).map((pair, i) => (
-              <tr key={i}>{pair.map(([k, v]) => [<th key={k + 'k'} className="w-36 border border-slate-300 bg-[#00616d] px-2 py-1 text-left font-semibold text-white">{k}</th>, <td key={k + 'v'} className={TD}>{v || '–'}</td>])}{pair.length === 1 && <td colSpan={2} className="border border-slate-300" />}</tr>
+              <tr key={i}>{pair.map(([k, v]) => [<th key={k + 'k'} className="w-36 border border-slate-300 px-2 py-1 text-left font-semibold" style={{ background: 'var(--pd-accent, #00616d)', color: 'var(--pd-on, #fff)' }}>{k}</th>, <td key={k + 'v'} className={TD}>{v || '–'}</td>])}{pair.length === 1 && <td colSpan={2} className="border border-slate-300" />}</tr>
             ))}
           </tbody></table>
         )}
@@ -152,7 +153,7 @@ export function PrintDoc(p: Props) {
 export function DocSection({ k, title, children, breakBefore }: { k?: string; title: string; children: ReactNode; breakBefore?: boolean }) {
   return (
     <section className={cx('mb-4', breakBefore && 'page-break')}>
-      <h2 className="mb-1.5 flex items-center gap-2 border-b-2 border-slate-800 pb-1 text-[12.5px] font-extrabold [break-after:avoid]">{k && <span className="rounded bg-[#00616d] px-1.5 py-0.5 text-[10.5px] text-white">{k}</span>}{title}</h2>
+      <h2 className="mb-1.5 flex items-center gap-2 border-b-2 border-slate-800 pb-1 text-[12.5px] font-extrabold [break-after:avoid]">{k && <span className="rounded px-1.5 py-0.5 text-[10.5px]" style={{ background: 'var(--pd-accent, #00616d)', color: 'var(--pd-on, #fff)' }}>{k}</span>}{title}</h2>
       <div className="text-[11.5px] leading-snug">{children}</div>
     </section>
   );

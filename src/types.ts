@@ -531,6 +531,8 @@ export interface AppState {
   features?: Record<string, boolean>;
   /** KI-Einstellung der Firma (D5b, org_settings.ai_provider/ai_model) – nur mit Datenbank, sonst gelten die Geräte-Einstellungen */
   aiConfig?: { provider: 'sim' | 'n8n' | 'ollama'; model: string };
+  /** Erscheinungsbild der Firma (7b: Logo und Akzentfarbe, Tabelle org_branding) – nur mit Datenbank, nur nach der Anmeldung geladen */
+  branding?: import('./lib/brandingLogic').Branding;
 }
 
 // ===== Audits ====================================================================================

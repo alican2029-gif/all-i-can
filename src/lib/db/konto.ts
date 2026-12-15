@@ -2,12 +2,14 @@
 // und Sicherheitsregeln (org_settings.security) aus Supabase. Typen passend zu supabase/migrations/*_core.sql,
 // *_stammdaten.sql und *_anbindung.sql. Schreiben über cloudAuth.ts (runQueued), nie direkt aus der Oberfläche.
 import { loadKiEntries } from './ki';
+import { loadBrandingEntries } from './branding';
 import type { AccessLevel, AppState, Company, Dept, SecurityPolicy, User } from '../../types';
 import { setOrgTimeZone } from '../orgTime';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
 import { PIN_RULES_DEFAULT } from '../pinLogic';
 import { notifyOf } from '../notifyLogic';
+import { EMPTY_BRANDING, brandingFromRow } from '../brandingLogic';
 
 export interface MembershipRow {
   id: string; org_id: string; user_id: string; level: AccessLevel; areas: string[] | null; personnel_no: string; employee_id: string | null;
@@ -50,13 +52,14 @@ export const orgMeta = () => meta;
 
 async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [org, site, settings, members, view, feat] = await Promise.all([
+  const [org, site, settings, members, view, feat, brand] = await Promise.all([
     c.from('organizations').select('id, name, slug').eq('id', orgId).single(),
     c.from('sites').select('id, name, address').eq('org_id', orgId).eq('is_main', true).maybeSingle(),
     c.from('org_settings').select('*').eq('org_id', orgId).maybeSingle(),
     c.from('memberships').select('*').eq('org_id', orgId),
     c.rpc('member_contacts', { p_org: orgId }),   // E-Mail + letzte Anmeldung; leer für alle außer Host/Admin
     c.rpc('feature_flags_get', { p_org: orgId }),   // Module & Funktionen der Firma (7a); alle aktiven Mitglieder dürfen lesen
+    c.rpc('branding_get', { p_org: orgId }),   // Logo und Akzentfarbe (7b); nur angemeldete Mitglieder, nie anon
   ]);
   for (const r of [org, site, settings, members, view]) if (r.error) throw r.error;
   const s = settings.data as OrgSettingsRow | null;
@@ -67,7 +70,7 @@ async function loadKonto(orgId: string): Promise<Partial<AppState>> {
   meta = { orgId, slug: o.slug, timezone: s?.timezone ?? 'Europe/Vienna', industry: s?.industry ?? null, demoData: !!s?.demo_data, setupAt: s?.setup_at ?? null, siteId: st?.id ?? null };
   setOrgTimeZone(meta.timezone);   // Tag/Schicht einer Meldung in der Zeitzone der Firma (wie fsk_counts in der Datenbank)
   const company: Company = { name: o.name, site: st?.name ?? '', address: s?.company_address || st?.address || '', claim: s?.claim ?? DEFAULT_CLAIM };
-  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify), aiLive: !!s?.ai_live_content, aiAsset: !!s?.ai_asset_chat, features: featuresOf(feat.data), aiConfig: s?.ai_provider ? { provider: s.ai_provider, model: s.ai_model ?? '' } : undefined, serverAudit: { ki: await loadKiEntries(orgId) } };
+  return { users, company, security: securityFromRow(s), notify: notifyOf(s?.notify), aiLive: !!s?.ai_live_content, aiAsset: !!s?.ai_asset_chat, features: featuresOf(feat.data), aiConfig: s?.ai_provider ? { provider: s.ai_provider, model: s.ai_model ?? '' } : undefined, serverAudit: { ki: await loadKiEntries(orgId), branding: await loadBrandingEntries(orgId) }, branding: brand.error ? EMPTY_BRANDING : brandingFromRow(brand.data) };
 }
 
 /** Antwort von feature_flags_get → nur echte Schalter (boolean); alles andere fällt auf den Standard zurück */
@@ -78,7 +81,7 @@ const featuresOf = (d: unknown): Record<string, boolean> | undefined => {
   return out;
 };
 
-registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify', 'aiLive', 'aiAsset', 'features', 'aiConfig', 'serverAudit'], load: loadKonto });
+registerAdapter({ area: 'konto', slices: ['users', 'company', 'security', 'notify', 'aiLive', 'aiAsset', 'features', 'aiConfig', 'serverAudit', 'branding'], load: loadKonto });
 
 /** Modul oder KI-Schalter der Firma ändern (7a): einziger Weg ist feature_flag_set – prüft Rechte (Host/Admin, nie Tablet), Abhängigkeiten und schreibt den Audit-Trail */
 export const setFeatureCloud = (key: string, value: boolean) => runQueued('konto', async () => {

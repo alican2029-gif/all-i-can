@@ -12,7 +12,7 @@ import { canAccess, type Area } from '../lib/perm';
 import { Link, useRoute } from '../lib/router';
 import { cx } from '../lib/util';
 import { Toaster } from './ui';
-import { Logo, LogoMark, Wordmark } from './Logo';
+import { OrgLogo, OrgMini } from './OrgMark';
 import { GlobalSearch } from './Search';
 import { Bell } from './Bell';
 import { LiveBadge } from './LiveBadge';
@@ -100,7 +100,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Seitenleiste (Desktop) */}
       <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-black/5 bg-white/80 backdrop-blur-xl md:flex" aria-label="Hauptnavigation">
         <div className="px-5 pb-4 pt-6">
-          <Logo size={40} />
+          <OrgLogo size={40} />
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
           {items.map((n, i) => [
@@ -130,7 +130,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {/* Kopfleiste mit Suche und Benutzer-Menü */}
         <div className="no-print sticky top-0 z-30 border-b border-black/5 bg-white/75 backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3 px-4 py-2.5 md:px-6">
-            <div className="flex shrink-0 items-center gap-2 md:hidden"><LogoMark size={28} /><Wordmark className="hidden text-sm sm:inline" /></div>
+            <OrgMini />
             <div className="hidden min-w-0 flex-1 md:flex"><GlobalSearch tools={tools} /></div>
             <div className="flex shrink-0 items-center gap-2">{user?.kind !== 'device' && <LiveBadge />}<Bell /><UserMenu /></div>
           </div>
