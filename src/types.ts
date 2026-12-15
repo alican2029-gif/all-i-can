@@ -525,6 +525,8 @@ export interface AppState {
   notify?: NotifySettings;
   /** Firmenschalter „KI darf Live-Inhalte auswerten“ (org_settings.ai_live_content, D5); verbindlich prüft der Server */
   aiLive?: boolean;
+  /** Firmenschalter „Anlagen-KI am Tablet“ (org_settings.ai_asset_chat, D8c); verbindlich prüft der Server */
+  aiAsset?: boolean;
   /** KI-Einstellung der Firma (D5b, org_settings.ai_provider/ai_model) – nur mit Datenbank, sonst gelten die Geräte-Einstellungen */
   aiConfig?: { provider: 'sim' | 'n8n' | 'ollama'; model: string };
 }

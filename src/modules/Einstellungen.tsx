@@ -9,7 +9,7 @@ import { DRAWING_CONTRACT } from '../lib/drawingAi';
 import { AI_LABEL, OLLAMA_DEFAULT_MODEL, OLLAMA_DEFAULT_URL, aiMode, aiSettings, pingN8n, pingOllama, type AiMode } from '../lib/aiBackend';
 import { cx } from '../lib/util';
 import { cloudEnabled } from '../lib/db/env';
-import { setAiConfig, setAiLiveContent } from '../lib/db/konto';
+import { setAiAssetChat, setAiConfig, setAiLiveContent } from '../lib/db/konto';
 
 /** Firmenschalter für Live-Inhalte (D5) – gilt für alle Geräte der Firma, der Server prüft ihn bei jedem Aufruf */
 function AiLiveCard() {
@@ -31,6 +31,31 @@ function AiLiveCard() {
         </label>
         <p className="text-sm text-slate-600">Standard: aus. Eingeschaltet kann die Moderation für Workshop-Boards Gruppenvorschläge anfordern und muss jeden Versand bestätigen. Gesendet werden nur Kartentexte mit Spalte und laufender Nummer. Q&amp;A und Puls-Check gehen nie an eine KI.</p>
         <p className="text-sm text-slate-600">Vor dem Einschalten: Datenschutzhinweise (Ziffer 9) und die Vereinbarung mit dem KI-Anbieter prüfen. Jedes Umschalten steht im Audit-Trail.</p>
+      </div>
+    </Card>
+  );
+}
+
+/** Firmenschalter für die Anlagen-KI am Tablet (D8c) – Standard aus, der Server prüft ihn bei jeder Frage */
+function AiAssetCard() {
+  const perm = usePerm();
+  const on = useStore((s) => !!s.aiAsset);
+  const [busy, setBusy] = useState(false);
+  const change = async (next: boolean) => {
+    setBusy(true);
+    try { await setAiAssetChat(next); toast(next ? 'Anlagen-KI am Tablet eingeschaltet.' : 'Anlagen-KI am Tablet ausgeschaltet.'); }
+    catch (e) { toast((e as { message?: string }).message ?? 'Nicht gespeichert.', 'warn'); }
+    setBusy(false);
+  };
+  return (
+    <Card title="KI und Anlagen am Tablet">
+      <div className="space-y-2" data-testid="ai-asset">
+        <label className="flex items-start gap-3 text-sm font-semibold text-slate-900">
+          <input type="checkbox" role="switch" checked={on} disabled={!perm.editSettings || busy} onChange={(e) => void change(e.target.checked)} className="mt-0.5 size-5" data-testid="ai-asset-toggle" />
+          Anlagen-KI am Tablet
+        </label>
+        <p className="text-sm text-slate-600">Standard: aus. Werker können am Tablet Fragen zum Handbuch-Auszug der Anlage stellen. Gesendet werden nur Auszug, Frage, Sprache und der abstrakte Qualifikationsstatus – nie Name, Personalnummer oder PIN. Das Chat-Protokoll ist rein anlagenbezogen.</p>
+        <p className="text-sm text-slate-600">Vor dem Einschalten: Datenschutzhinweise (Ziffer 9), die Vereinbarung mit dem KI-Anbieter und die Beteiligung von Betriebsrat bzw. Datenschutzbeauftragten prüfen. Ändern dürfen nur Host und Administratoren; jedes Umschalten steht im Audit-Trail.</p>
       </div>
     </Card>
   );
@@ -117,6 +142,7 @@ export function IntegrationCards() {
     <>
       <AiProviderCard />
       {cloudEnabled && <AiLiveCard />}
+      {cloudEnabled && <AiAssetCard />}
 
       <Card title="n8n für die KI (optional)">
         <div className="space-y-3" data-testid="n8n-server">

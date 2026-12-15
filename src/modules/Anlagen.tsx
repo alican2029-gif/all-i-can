@@ -30,7 +30,8 @@ import { MittelGlyph, usePhotoUrl } from './Pruefkarte';
 import { QrSvg } from './AnlagenEtiketten';
 import { ToolFrame } from '../components/ToolFrame';
 import { Redirect } from '../components/Redirect';
-import { Btn, Card, Dialog, Empty, Notice } from '../components/ui';
+import { Btn, Card, Collapsible, Dialog, Empty, Notice } from '../components/ui';
+import { AssetKiCard, KiGapOverview, KiGapReport } from './AnlagenKi';
 
 const STEPS_BY: Record<AssetKind, [string, string, string]> = {
   maschine: [
@@ -148,6 +149,7 @@ export function AssetListe({ kind }: { kind: AssetKind }) {
           {list.map((a) => <AssetRow key={a.id} a={a} today={today} />)}
         </ul>
       )}
+      {kind === 'maschine' && <KiGapOverview />}
       {scan && <QrScanDialog onClose={() => setScan(false)} onCode={(c) => { const route = routeFromTag(c); if (route?.startsWith('/karten/')) { setScan(false); go(route); return; } const hit = findAssetByCode(all, c); if (hit) { setScan(false); go(`${assetBase(hit.kind)}/${hit.id}`); } else { toast(`Kein Asset zu „${c}“ gefunden.`, 'warn'); } }} />}
     </ToolFrame>
   );
@@ -462,6 +464,7 @@ function TabDokumente({ a }: { a: Asset }) {
           <ul className="mt-2 divide-y divide-slate-100">{old.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-3 py-2 text-sm"><span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">UNGÜLTIG</span><span className="min-w-0 flex-1 truncate">{d.title}</span><FileBtns f={d.file} /></li>)}</ul>
         </details>
       )}
+      {a.kind === 'maschine' && <><AssetKiCard a={a} /><KiGapReport assetId={a.id} /></>}
     </div>
   );
 }

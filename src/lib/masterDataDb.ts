@@ -101,7 +101,7 @@ export const dokKindsFromRow = (r: OrgSettingsRow | null | undefined): Partial<R
 // ein Eintrag wie im lokalen Audit-Trail (entityType 'system', entityId wie bisher in masterData/shifts/dokKinds).
 const DEPT_FIELD: Record<string, string> = { name: 'Name', active: 'Status' };
 const LOC_FIELD: Record<string, string> = { name: 'Name', kind: 'Art', test_prefix: 'Prüfplatz-Präfix', release_place: 'Freigabeplatz', block_place: 'Sperrplatz', dept_code: 'Umbuchung durch', active: 'Status' };
-const SETTINGS_FIELD: Record<string, string> = { erp_name: 'ERP-System', company_address: 'Anschrift', claim: 'Claim', timezone: 'Zeitzone', security: 'Sicherheitsregeln', industry: 'Branche', setup_at: 'Einrichtung', demo_data: 'Demo-Daten', ai_live_content: 'KI darf Live-Inhalte auswerten', ai_provider: 'KI-Anbieter', ai_model: 'KI-Modell (Ollama)' };
+const SETTINGS_FIELD: Record<string, string> = { erp_name: 'ERP-System', company_address: 'Anschrift', claim: 'Claim', timezone: 'Zeitzone', security: 'Sicherheitsregeln', industry: 'Branche', setup_at: 'Einrichtung', demo_data: 'Demo-Daten', ai_live_content: 'KI darf Live-Inhalte auswerten', ai_asset_chat: 'Anlagen-KI am Tablet', ai_provider: 'KI-Anbieter', ai_model: 'KI-Modell (Ollama)' };
 const AI_PROVIDER: Record<string, string> = { sim: 'Eingebaute Simulation', ollama: 'Lokale KI (Ollama)', n8n: 'n8n' };
 const SKIP = new Set(['id', 'org_id', 'code', 'sort_order', 'source', 'system']);
 
