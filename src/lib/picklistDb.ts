@@ -97,6 +97,9 @@ const arr = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 /** Ein Eintrag aus audit_trail_v (entity_type 'picklist') → Eintrag für den Audit-Trail im Werkzeug; null = nicht anzeigen */
 export function picklistAuditEntry(r: AuditTrailRow): AuditEntry | null {
+  if (r.entity_type === 'picklist_pack') {   // ein Eintrag je Paketlauf (audit_log, source 'audit')
+    return { id: `mdl-pk-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, entityType: 'system', entityId: 'picklist_pack', ref: 'Auswahllisten-Paket', text: r.text, hash: r.hash };
+  }
   if (r.entity_type !== 'picklist') return null;
   const nw = (r.changes?.new ?? {}) as Record<string, unknown>;
   const old = (r.changes?.old ?? {}) as Record<string, unknown>;

@@ -128,10 +128,10 @@ export function planExtras(s: Pick<AppState, 'picklists'>, picks: ListSuggestion
 }
 
 export const actAiExtras = {
-  /** Übernimmt die angehakten Vorschläge (Host, Administrator, QM-Leitung) – nur neue Einträge. Liefert die Zahl der neuen Einträge. */
+  /** Übernimmt die angehakten Vorschläge (nur Host und Administrator) – nur neue Einträge. Liefert die Zahl der neuen Einträge. */
   apply(picks: ListSuggestion[], source: AiMode): number | null {
     const s = getState();
-    if (s.role !== 'leitung') return null;
+    if (s.role !== 'leitung' || !['host', 'admin'].includes(s.userLevel ?? '')) return null; // Datenbank: template_apply nur Host/Administrator
     const plans = planExtras(s, picks);
     if (!plans.length) return 0;
     const who = source === 'sim' ? 'Regeln' : AI_SHORT[source];

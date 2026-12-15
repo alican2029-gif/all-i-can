@@ -202,7 +202,7 @@ export const actPack = {
       }
     }
     const { picklists, result } = applyPackLocal(s, pack, s.features, excluded);
-    commit((x) => ({ ...x, picklists }), { entityType: 'system', entityId: `picklist_pack:${pack}`, ref: `Auswahllisten-Paket ${packOf(pack).label}`, text: packAuditText(packOf(pack).label, result.created, result.skipped_existing, result.skipped_module) });
+    commit((x) => ({ ...x, picklists }), { entityType: 'system', entityId: 'picklist_pack', ref: `Auswahllisten-Paket ${packOf(pack).label}`, text: packAuditText(packOf(pack).label, result.created, result.skipped_existing, result.skipped_module) });
     return result;
   },
 };

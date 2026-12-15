@@ -7,7 +7,9 @@ import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Notice, TextField } from '../components/ui';
 import { cx } from '../lib/util';
 import { PICKLIST_DEFS, defOf, type PickListDef } from '../lib/picklistDefs';
-import { actPL, canEditPicklists, pickItems } from '../lib/picklists';
+import { actPL, actPack, canEditPicklists, pickItems } from '../lib/picklists';
+import { PACKS, itemSel, planPack, type PackKey, type PackResult } from '../lib/picklistPacks';
+import { usePerm } from '../lib/perm';
 import { usage } from '../lib/picklistUsage';
 import { actAiExtras, aiListSuggestions, type ListAiResult, type ListSuggestion } from '../lib/industryAi';
 import { AI_SHORT } from '../lib/aiBackend';
@@ -50,14 +52,16 @@ export function AuswahllistenPage({ param }: { param?: string }) {
   const isShifts = param === 'schichten';
   const isKinds = param === 'dokumentarten';
   const isTpl = param === 'branche';
-  const isStamm = isShifts || isKinds || isTpl;
+  const isPack = param === 'pakete';
+  const isStamm = isShifts || isKinds || isTpl || isPack;
+  const admin = usePerm().editSettings; // Branchen-Vorlage, Pakete, KI-Vorschlag: nur Host/Administrator (template_apply)
   const [tplInd, setTplInd] = useState<IndustryKey>(s.industry ?? 'kunststoff');
 
   return (
     <ToolFrame title="Auswahllisten" icon={<LuListChecks />} subtitle="Alle Auswahlmöglichkeiten der App – je Firma einstellbar" steps={STEPS}
       status={customized ? 'freigegeben' : 'offen'} statusLabel={customized ? `${customized} von ${PICKLIST_DEFS.length} Listen angepasst` : 'Startwerte aktiv'}
-      ai={isTpl ? <TemplateAi s={s} edit={edit} ind={tplInd} setInd={setTplInd} /> : isKinds ? <KindAssistant s={s} /> : isShifts ? <ShiftAssistant shifts={allShifts(s)} /> : <Assistant def={def} items={items} used={used} edit={edit} />}
-      audit={{ type: 'system', id: isTpl ? 'industry' : isKinds ? 'dokKinds' : isShifts ? 'shifts' : `picklist:${key}` }}>
+      ai={isPack ? <PackAssistant /> : isTpl ? <TemplateAi s={s} edit={admin} ind={tplInd} setInd={setTplInd} /> : isKinds ? <KindAssistant s={s} /> : isShifts ? <ShiftAssistant shifts={allShifts(s)} /> : <Assistant def={def} items={items} used={used} edit={edit} />}
+      audit={{ type: 'system', id: isPack ? 'picklist_pack' : isTpl ? 'industry' : isKinds ? 'dokKinds' : isShifts ? 'shifts' : `picklist:${key}` }}>
       {!edit && <Notice kind="info">Nur lesen – Auswahllisten pflegen dürfen Host, Administrator und QM-Leitung.</Notice>}
       <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label="Auswahllisten" className="space-y-3">
@@ -84,6 +88,11 @@ export function AuswahllistenPage({ param }: { param?: string }) {
               <span className="truncate">Branchen-Vorlage</span>
               <span className={cx('ml-2 truncate text-[11px]', isTpl ? 'text-brand-100' : 'text-slate-400')}>{industryLabel(s.industry) || '–'}</span>
             </Link>
+            <Link to="/auswahllisten/pakete" data-testid="pl-nav-pakete"
+              className={cx('mb-0.5 flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm', isPack ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100')}>
+              <span className="truncate">Vorlagenpakete</span>
+              <span className={cx('ml-2 text-[11px]', isPack ? 'text-brand-100' : 'text-slate-400')}>{PACKS.length}</span>
+            </Link>
             <Link to="/auswahllisten/schichten" data-testid="pl-nav-schichten"
               className={cx('flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm', isShifts ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100')}>
               <span className="truncate">Schichten</span>
@@ -96,7 +105,7 @@ export function AuswahllistenPage({ param }: { param?: string }) {
             </Link>
           </div>
         </nav>
-        {isTpl ? <TemplateEditor s={s} edit={edit} ind={tplInd} setInd={setTplInd} /> : isKinds ? <KindEditor s={s} edit={edit} /> : isShifts ? <ShiftEditor s={s} edit={edit} /> : <ListEditor key={key} def={def} items={items} used={used} edit={edit} />}
+        {isPack ? <PackEditor s={s} edit={admin} /> : isTpl ? <TemplateEditor s={s} edit={admin} ind={tplInd} setInd={setTplInd} /> : isKinds ? <KindEditor s={s} edit={edit} /> : isShifts ? <ShiftEditor s={s} edit={edit} /> : <ListEditor key={key} def={def} items={items} used={used} edit={edit} />}
       </div>
     </ToolFrame>
   );
@@ -468,6 +477,79 @@ function TemplateAi({ s, edit, ind, setInd }: { s: AppState; edit: boolean; ind:
         </div>
       )}
       <p className="mt-3 text-[11px] text-slate-500">{s.industry ? <>Aktuelle Branche: <b>{industryLabel(s.industry)}</b>. </> : 'Noch keine Branchen-Vorlage angewendet. '}Erst „Ergänzen“ wählen und die Vorschau prüfen; einzelne Einträge passt du danach in der jeweiligen Liste an.</p>
+    </Card>
+  );
+}
+
+// =====================================================================================================
+// Vorlagenpakete (Phase E, E1-4): fehlende Einträge je Paket anlegen – nie ändern, deaktivieren oder löschen
+// =====================================================================================================
+const STATUS_TXT = { neu: 'neu', vorhanden: 'vorhanden', modul_aus: 'Modul aus' } as const;
+
+function PackEditor({ s, edit }: { s: AppState; edit: boolean }) {
+  const [pack, setPack] = useState<PackKey>('allgemein');
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<PackResult | null>(null);
+  const plan = useMemo(() => planPack(s, pack, s.features), [s, pack]);
+  const def = PACKS.find((p) => p.key === pack)!;
+  const take = (k: string, id: string) => !off.has(itemSel(k as never, id));
+  const nNew = plan.lists.reduce((n, l) => n + l.items.filter((i) => i.status === 'neu' && take(l.key, i.id)).length, 0);
+  const choose = (k: PackKey) => { setPack(k); setOff(new Set()); setRes(null); };
+  const flip = (sel: string) => setOff((x) => { const n = new Set(x); if (n.has(sel)) n.delete(sel); else n.add(sel); return n; });
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await actPack.apply(pack, off);
+      if (r) { setRes(r); toast(`Vorlagenpaket ${def.label}: ${r.created} neu, ${r.skipped_existing} vorhanden, ${r.skipped_module} Modul aus.`); }
+    } finally { setBusy(false); }
+  };
+  return (
+    <Card title="Vorlagenpakete" icon={<LuFiles />}>
+      <p className="mb-3 text-sm text-slate-600">Ein Paket legt nur <b>fehlende</b> Einträge an. Bestehende Einträge – auch unter anderer Schreibweise oder früherem Namen – bleiben unverändert; es wird nichts umbenannt, deaktiviert oder gelöscht. Listen ausgeschalteter Module werden übersprungen.</p>
+      {!edit && <Notice kind="info">Nur lesen – Vorlagenpakete übernehmen dürfen Host und Administrator.</Notice>}
+      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Paket" data-testid="pack-choice">
+        {PACKS.map((p) => <button key={p.key} type="button" role="radio" aria-checked={pack === p.key} onClick={() => choose(p.key)} data-pack={p.key}
+          className={cx('rounded-2xl border-2 p-3 text-left text-sm', pack === p.key ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}><div className="font-bold text-slate-900">{p.label}</div><div className="mt-0.5 text-xs text-slate-500">{p.hint}</div></button>)}
+      </div>
+      <div className="mt-4 space-y-3" data-testid="pack-preview">
+        {plan.lists.map((l) => (
+          <div key={l.key} className={cx('rounded-xl border border-slate-200 p-3', l.moduleOff && 'bg-slate-50 text-slate-400')} data-list={l.key}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-semibold">{l.title}</span>
+              <span className="text-xs">{l.moduleOff ? `Modul aus – übersprungen (${l.skippedModule})` : `${l.created} neu · ${l.existing} vorhanden`}</span>
+            </div>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {l.items.map((i) => {
+                const sel = itemSel(l.key, i.id); const on = take(l.key, i.id);
+                return <li key={i.id}>
+                  <label className={cx('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs', i.status === 'neu' ? (on ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-white text-slate-400 line-through') : 'border-slate-200 bg-slate-100 text-slate-500')} data-status={i.status}>
+                    {i.status === 'neu' && <input type="checkbox" checked={on} disabled={!edit || busy} onChange={() => flip(sel)} aria-label={`${i.label} übernehmen`} className="h-3.5 w-3.5 accent-[#006b78]" />}
+                    <span>{i.label}</span>
+                    <span className="text-[10px] uppercase tracking-wide">{STATUS_TXT[i.status]}{i.status === 'vorhanden' && i.existing && i.existing.trim() !== i.label ? ` als „${i.existing.trim()}“` : ''}</span>
+                  </label>
+                </li>;
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-slate-500">Später ändern: einzelne Einträge in der jeweiligen Liste über „aktiv“ deaktivieren – gelöscht wird nie.</p>
+      {edit && <div className="mt-3 flex flex-wrap items-center gap-2"><Btn icon={<LuCheck />} variant="success" disabled={busy || nNew === 0} onClick={() => void run()} data-testid="pack-apply">Prüfen &amp; Übernehmen ({nNew} neu)</Btn>{nNew === 0 && <span className="text-xs text-slate-500">Mit dieser Auswahl ändert sich nichts.</span>}</div>}
+      {res && <div className="mt-3" data-testid="pack-result"><Notice kind="ok">Paket {def.label}: {res.created} neu angelegt, {res.skipped_existing} schon vorhanden, {res.skipped_module} wegen ausgeschaltetem Modul übersprungen.</Notice></div>}
+    </Card>
+  );
+}
+
+function PackAssistant() {
+  return (
+    <Card title="So arbeiten die Pakete" icon={<LuSparkles />}>
+      <ul className="list-disc space-y-1.5 pl-5 text-xs text-slate-600">
+        <li>Vorschau zeigt je Eintrag: <b>neu</b>, <b>vorhanden</b> (auch bei anderer Schreibweise oder früherem Namen) oder <b>Modul aus</b>.</li>
+        <li>Einzelne neue Einträge lassen sich vor dem Übernehmen abwählen.</li>
+        <li>Ein zweiter Lauf legt nichts mehr an.</li>
+        <li>Jeder Lauf steht mit Zahlen im Audit-Trail.</li>
+      </ul>
     </Card>
   );
 }

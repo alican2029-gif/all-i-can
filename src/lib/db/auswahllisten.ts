@@ -35,7 +35,7 @@ async function loadAuswahllisten(orgId: string): Promise<Partial<AppState>> {
     c.from('picklist_items').select('*').eq('org_id', orgId).order('list_key').order('sort_order'),
     c.from('org_settings').select('org_id, industry').eq('org_id', orgId).maybeSingle(),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, action, changes, text, hash')
-      .eq('org_id', orgId).eq('source', 'stammdaten').eq('entity_type', 'picklist').order('at', { ascending: false }).limit(AUDIT_LIMIT),
+      .eq('org_id', orgId).in('entity_type', ['picklist', 'picklist_pack']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
   for (const r of [items, settings, audit]) if (r.error) throw r.error;
   const rows = (items.data ?? []) as PicklistItemRow[];

@@ -204,10 +204,10 @@ export function applyPlan(s: AppState, plan: TemplatePlan): { state: AppState; l
 }
 
 export const actTemplate = {
-  /** Übernimmt die Vorlage in einem Schritt (Host, Administrator, QM-Leitung). false bei fehlenden Rechten oder ungültigen Schichten. */
+  /** Übernimmt die Vorlage in einem Schritt (nur Host und Administrator, wie template_apply). false bei fehlenden Rechten oder ungültigen Schichten. */
   apply(industry: IndustryKey, mode: TemplateMode, opt: { lists?: readonly TplListKey[]; shifts?: boolean } = {}): TemplatePlan | null {
     const s = getState();
-    if (s.role !== 'leitung') return null;
+    if (s.role !== 'leitung' || !['host', 'admin'].includes(s.userLevel ?? '')) return null; // Datenbank: template_apply nur Host/Administrator
     const plan = planTemplate(s, industry, mode, opt);
     if (plan.shifts?.changed && plan.shifts.problems.length) return null;
     const { state: next, logs } = applyPlan(s, plan);
