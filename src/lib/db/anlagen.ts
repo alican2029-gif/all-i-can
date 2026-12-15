@@ -18,7 +18,9 @@ import {
 } from '../assetDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { loadBulkAuditCloud } from './massenbearbeitung';
 
+const byNewest = (a: { ts: string }, b: { ts: string }) => b.ts.localeCompare(a.ts);
 const AREA = 'anlagen' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
 const AUDIT_LIMIT = 800;
@@ -52,7 +54,7 @@ async function loadAnlagen(orgId: string): Promise<Partial<AppState>> {
     workplace: (id: string) => (getState().workplaces ?? []).find((w) => w.id === id)?.name ?? id,
   };
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map((r) => assetAuditEntry(r, look)).filter((e): e is NonNullable<typeof e> => !!e).reverse();
-  return { assets: assetList, assetEvents, assetDocs, assetVideos: ((videos.data ?? []) as AssetVideoRow[]).map(rowToAssetVideo), serverAudit: { [AREA]: entries } };
+  return { assets: assetList, assetEvents, assetDocs, assetVideos: ((videos.data ?? []) as AssetVideoRow[]).map(rowToAssetVideo), serverAudit: { [AREA]: [...(await loadBulkAuditCloud(orgId, ['anlagen', 'pruefmittel'])), ...entries].sort(byNewest) } };
 }
 
 registerAdapter({ area: AREA, slices: ['assets', 'assetEvents', 'assetDocs', 'assetVideos', 'serverAudit'], load: loadAnlagen });

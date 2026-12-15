@@ -16,6 +16,7 @@ import {
 } from '../skillDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { loadBulkAuditCloud } from './massenbearbeitung';
 
 const AREA = 'schulungen' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) – ein Termin schreibt je Teilnehmer eine Zeile */
@@ -41,7 +42,7 @@ async function loadSchulungen(orgId: string): Promise<Partial<AppState>> {
   const by = <X extends { id: string }>(l: X[]) => { const m = new Map(l.map((x) => [x.id, x])); return (id: string) => m.get(id); };
   const look = { employee: by(employees), skill: by(skillList), session: by(trainingSessions), record: by(trainingRecords), catLabel: (id: string) => catLabel('qualiKategorien', id) };
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map((r) => schulungAuditEntry(r, look)).filter((e): e is NonNullable<typeof e> => !!e).reverse();
-  return { employees, skills: skillList, trainingSessions, trainingRecords, serverAudit: { [AREA]: entries } };
+  return { employees, skills: skillList, trainingSessions, trainingRecords, serverAudit: { [AREA]: [...(await loadBulkAuditCloud(orgId, ['qualifikationen'])), ...entries].sort((a, b) => b.ts.localeCompare(a.ts)) } };
 }
 
 registerAdapter({ area: AREA, slices: ['employees', 'skills', 'trainingSessions', 'trainingRecords', 'serverAudit'], load: loadSchulungen });

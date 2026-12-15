@@ -15,6 +15,7 @@ import { registerArtikelWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { loadBulkAuditCloud } from './massenbearbeitung';
 
 const AREA = 'artikel' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) – ein CSV-Import schreibt eine Zeile je Artikel */
@@ -41,7 +42,7 @@ async function loadArtikel(orgId: string): Promise<Partial<AppState>> {
     .sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
   return {
     ...articleStateFromRows((groups.data ?? []) as ProductGroupRow[], prod, (variants.data ?? []) as ProductVariantRow[]),
-    serverAudit: { [AREA]: entries },
+    serverAudit: { [AREA]: [...entries, ...(await loadBulkAuditCloud(orgId, ['artikel', 'varianten']))].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0)) },
   };
 }
 

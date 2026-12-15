@@ -19,6 +19,7 @@ import {
 } from '../picklistDb';
 import { backendOf, getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
 import { sb } from './client';
+import { loadBulkAuditCloud } from './massenbearbeitung';
 
 const AREA = 'auswahllisten' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) – Branchen-Vorlagen schreiben viele Zeilen */
@@ -46,7 +47,7 @@ async function loadAuswahllisten(orgId: string): Promise<Partial<AppState>> {
     // Listen ohne Zeilen fehlen hier – die App zeigt dann die Startwerte (pickItems), wie im lokalen Modus
     picklists: picklistsFromRows(rows),
     industry: s?.industry ?? undefined,
-    serverAudit: { [AREA]: entries },
+    serverAudit: { [AREA]: [...(await loadBulkAuditCloud(orgId, ['auswahllisten'])), ...entries].sort((a, b) => b.ts.localeCompare(a.ts)) },
   };
 }
 

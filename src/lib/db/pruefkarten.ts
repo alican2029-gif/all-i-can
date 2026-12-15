@@ -11,6 +11,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { diffPruefkarten, gaugeFromRow, pkAuditEntry, recordFromRow, recordToRpc, workplaceFromRow, type GaugeRow, type PkRecordRow, type WorkplaceRow } from '../pkDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { loadBulkAuditCloud } from './massenbearbeitung';
 
 const AREA = 'pruefkarten' as const;
 /** So viele Protokolleinträge und Prüfergebnisse werden geladen (neueste zuerst) */
@@ -35,7 +36,7 @@ async function loadPruefkarten(orgId: string): Promise<Partial<AppState>> {
     .map((r) => pkAuditEntry(r, (id) => keyOf.get(id) ?? '')).filter((e): e is NonNullable<typeof e> => !!e).sort((a, b) => a.ts.localeCompare(b.ts));
   return {
     workplaces: ((wps.data ?? []) as WorkplaceRow[]).map(workplaceFromRow), pruefmittel: gaugeRows.map(gaugeFromRow),
-    pkRecords: ((recs.data ?? []) as PkRecordRow[]).map(recordFromRow), serverAudit: { [AREA]: entries },
+    pkRecords: ((recs.data ?? []) as PkRecordRow[]).map(recordFromRow), serverAudit: { [AREA]: [...entries, ...(await loadBulkAuditCloud(orgId, ['arbeitsplaetze']))].sort((a, b) => a.ts.localeCompare(b.ts)) },
   };
 }
 

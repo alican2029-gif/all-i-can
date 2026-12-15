@@ -15,7 +15,9 @@ import { ratingFromRow } from '../supplierRating';
 import { checklistFromRow } from '../supplierAudit';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { loadBulkAuditCloud } from './massenbearbeitung';
 
+const byOldest = (a: { ts: string }, b: { ts: string }) => a.ts.localeCompare(b.ts);
 const AREA = 'lieferanten' as const;
 const AUDIT_LIMIT = 500;
 const AUDIT_COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash';
@@ -32,7 +34,7 @@ async function loadLieferanten(orgId: string): Promise<Partial<AppState>> {
   const sr = (settings.data as { supplier_rules?: unknown } | null)?.supplier_rules;
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map(supplierAuditEntry)
     .filter((e): e is NonNullable<typeof e> => !!e).sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
-  return { suppliers: ((rows.data ?? []) as SupplierRow[]).map(supplierFromRow), supplierRules: { ...rulesFromRow(sr), rating: ratingFromRow(sr), ...(checklistFromRow(sr) ? { checklist: checklistFromRow(sr) } : {}) }, supplierScorecards: ((cards.data ?? []) as ScorecardRow[]).map(scorecardFromRow), serverAudit: { [AREA]: entries } };
+  return { suppliers: ((rows.data ?? []) as SupplierRow[]).map(supplierFromRow), supplierRules: { ...rulesFromRow(sr), rating: ratingFromRow(sr), ...(checklistFromRow(sr) ? { checklist: checklistFromRow(sr) } : {}) }, supplierScorecards: ((cards.data ?? []) as ScorecardRow[]).map(scorecardFromRow), serverAudit: { [AREA]: [...entries, ...(await loadBulkAuditCloud(orgId, ['lieferanten']))].sort(byOldest) } };
 }
 
 registerAdapter({ area: AREA, slices: ['suppliers', 'supplierRules', 'supplierScorecards', 'serverAudit'], load: loadLieferanten });
