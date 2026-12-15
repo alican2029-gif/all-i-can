@@ -18,6 +18,8 @@ import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
 import { Ampel, Btn, Card, Dialog, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
+import { useRequiredLevels } from '../lib/requiredStore';
+import { missingRequired } from '../lib/requiredLogic';
 import { setSpeechConsent, speechConsent } from '../lib/legal';
 
 const STEPS: [string, string, string] = [
@@ -252,21 +254,23 @@ export function FehlerEditor({ id }: { id?: string }) {
   const bindText = (k: 'article' | 'batch' | 'description' | 'qty') => ({ value: v[k], disabled: locked, ...(isNew ? { onChange: (x: string) => setField(k, x) } : { onCommit: (x: string) => setField(k, x) }) });
   const bindSel = (k: 'errorType' | 'location') => ({ value: v[k], disabled: locked, onChange: (x: string) => setField(k, x) });
 
+  const reqLevels = useRequiredLevels('defect');
   const errors = useMemo(() => {
     const e: Partial<Record<keyof Draft, string>> = {};
-    if (v.article.trim().length < 2) e.article = 'Bitte Artikel / Bauteil angeben.';
-    if (v.batch.trim().length < 3) e.batch = 'Bitte Charge oder Auftragsnummer angeben.';
+    const row = { article: v.article, batch: v.batch, error_type: v.errorType, location: v.location, blocked: v.blocked, description: v.description, qty: v.qty === '' ? null : Number(v.qty), origin: v.origin, product_group: v.productGroup, fehlerbild: v.fehlerbild, fehlerbild_proposal: v.fehlerbildProposal, delivery_date: v.deliveryDate };
+    const KEY: Record<string, keyof Draft> = { article: 'article', batch: 'batch', location: 'location', blocked: 'blocked', description: 'description', qty: 'qty', photos: 'photos', product_group: 'productGroup', fehlerbild: 'fehlerbild', delivery_date: 'deliveryDate' };
+    const MSG: Record<string, string> = {
+      article: 'Bitte Artikel / Bauteil angeben.', batch: 'Bitte Charge oder Auftragsnummer angeben.', location: 'Bitte Fehlerort wählen.',
+      blocked: 'Bitte „Ja“ oder „Nein“ wählen – ohne Entscheidung kein Speichern.', description: 'Bitte den Fehler in mindestens 15 Zeichen beschreiben (Was? Wo? Wie viele?).',
+      photos: 'Bitte mindestens ein Foto hinzufügen.', qty: 'Bitte die Menge angeben.',
+      product_group: 'Bei Kundenreklamationen Pflicht – sonst fehlt sie im Produkt-Pareto.', fehlerbild: 'Fehlerbild aus dem Katalog wählen (oder neues vorschlagen).',
+      delivery_date: 'Lieferdatum ist die Basis der Pareto-Statistik (nicht das Reklamationsdatum).',
+    };
     if (!v.errorType) e.errorType = 'Bitte Fehlerart wählen.';
-    if (!v.location) e.location = 'Bitte Fehlerort wählen.';
-    if (v.blocked === null) e.blocked = 'Bitte „Ja“ oder „Nein“ wählen – ohne Entscheidung kein Speichern.';
-    if (v.description.trim().length < 15) e.description = 'Bitte den Fehler in mindestens 15 Zeichen beschreiben (Was? Wo? Wie viele?).';
-    if (v.photos.length < 1) e.photos = 'Bitte mindestens ein Foto hinzufügen.';
+    for (const m of missingRequired('defect', 'anlegen', row, reqLevels, { photos: v.photos.length })) { const k = KEY[m.field]; if (k) e[k] = MSG[m.field] ?? `Bitte ${m.label} angeben.`; }
     if (v.qty !== '' && !(Number.isInteger(Number(v.qty)) && Number(v.qty) >= 1)) e.qty = 'Menge als ganze Zahl ab 1.';
-    if (v.origin === 'reklamation' && !v.productGroup) e.productGroup = 'Bei Kundenreklamationen Pflicht – sonst fehlt sie im Produkt-Pareto.';
-    if (v.origin === 'reklamation' && !v.fehlerbild && !v.fehlerbildProposal) e.fehlerbild = 'Fehlerbild aus dem Katalog wählen (oder neues vorschlagen).';
-    if (v.origin === 'reklamation' && !v.deliveryDate) e.deliveryDate = 'Lieferdatum ist die Basis der Pareto-Statistik (nicht das Reklamationsdatum).';
     return e;
-  }, [v.article, v.batch, v.errorType, v.location, v.blocked, v.description, v.photos.length, v.qty, v.origin, v.productGroup, v.deliveryDate, v.fehlerbild, v.fehlerbildProposal]);
+  }, [reqLevels, v.article, v.batch, v.errorType, v.location, v.blocked, v.description, v.photos.length, v.qty, v.origin, v.productGroup, v.deliveryDate, v.fehlerbild, v.fehlerbildProposal]);
   const errCount = Object.keys(errors).length;
   const eff = (k: keyof Draft) => (isNew && showErr ? errors[k] : undefined);
   if (!isNew && !defect) return <Empty>Meldung nicht gefunden. <Link to="/fehler" className="font-semibold text-brand-700 underline">Zur Liste</Link></Empty>;
