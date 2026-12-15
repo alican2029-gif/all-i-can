@@ -32,6 +32,7 @@ import { ToolFrame } from '../components/ToolFrame';
 import { Redirect } from '../components/Redirect';
 import { Btn, Card, Collapsible, Dialog, Empty, Notice } from '../components/ui';
 import { AssetKiCard, KiGapOverview, KiGapReport } from './AnlagenKi';
+import { AssetChatButton } from './AnlagenChat';
 
 const STEPS_BY: Record<AssetKind, [string, string, string]> = {
   maschine: [
@@ -195,6 +196,7 @@ export function AssetDetails({ a, tab }: { a: Asset; tab: TabKey }) {
           <LuTriangleAlert className="text-3xl sm:text-4xl" aria-hidden /> Defekt melden
         </button>
       )}
+      {canReport && a.kind === 'maschine' && <AssetChatButton a={a} />}
       {a.locked && <LockedBox a={a} />}
       {!a.active && <Notice kind="warn">Ausgeschieden am {fmtDate(a.retiredAt)} – nur noch zur Nachverfolgung sichtbar.</Notice>}
 

@@ -64,3 +64,42 @@ export const gapOf = (r: Record<string, unknown>): GapRow => ({
 export const monthLabel = (iso: string) => { const d = new Date(`${iso.slice(0, 7)}-15T12:00:00`); return Number.isNaN(+d) ? iso : d.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }); };
 /** Zeitpunkt auf die volle Stunde (so steht er im Protokoll) */
 export const hourLabel = (iso: string) => { const d = new Date(iso); return Number.isNaN(+d) ? iso : `${d.toLocaleDateString('de-DE')}, ${String(d.getHours()).padStart(2, '0')} Uhr`; };
+
+// ---------- Werker-Chat (D8d): was die Oberfläche je Status anbietet ----------
+import type { TextKey } from './assetChatLogic.ts';
+import type { UiKey } from './assetChatUiTexts.ts';
+
+export interface ChatStatusIn { result: string; qual?: string; block?: string | null; ampel?: string }
+export interface ChatGate {
+  /** ask = Eingabe möglich; blocked = Sperrbalken, Eingabe aus, nie ein KI-Aufruf; fallback = feste Meldung plus Schaltflächen zu Bildanleitung/Handbuch */
+  mode: 'ask' | 'blocked' | 'fallback';
+  /** Balken über dem Chat: Farbe und fester, übersetzter Baustein */
+  bar?: { tone: 'red' | 'yellow' | 'grey'; key: TextKey };
+  /** feste Meldung der Rückfallansicht (Baustein aus TEXTS oder UI_TEXTS) */
+  fallback?: { src: 'text'; key: TextKey } | { src: 'ui'; key: UiKey };
+  /** Anmeldung mit PIN anbieten (nur Tablet ohne angemeldeten Werker) */
+  login?: boolean;
+}
+/** Entscheidet vor JEDER Frage; Sperre geht vor allem anderen (kein KI-Aufruf, keine Bedienantwort). */
+export function chatGate(st: ChatStatusIn | null, opts: { sim: boolean; device: boolean }): ChatGate {
+  if (!st) return { mode: 'fallback', fallback: { src: 'text', key: 'unavailable' } };
+  if (st.result === 'ok') {
+    if (st.qual === 'nicht_freigegeben') return { mode: 'blocked', bar: { tone: 'red', key: 'blockedQual' } };
+    if (st.block === 'nicht_freigegeben') return { mode: 'blocked', bar: { tone: 'red', key: 'blockedQual' } };
+    if (st.block === 'gesperrt' || st.ampel === 'rot') return { mode: 'blocked', bar: { tone: 'red', key: 'blockedLocked' } };
+  }
+  const bar: ChatGate['bar'] = st.result !== 'ok' ? undefined
+    : st.qual === 'bald_ablaufend' ? { tone: 'yellow', key: 'expiring' }
+    : st.qual === 'keine_vorgabe' ? { tone: 'grey', key: 'noRequirement' }
+    : st.qual === 'darf' ? undefined : { tone: 'grey', key: 'unknownQual' };
+  if (st.result === 'aus') return { mode: 'fallback', fallback: { src: 'ui', key: 'notEnabled' } };
+  if (st.result === 'recht') return opts.device ? { mode: 'fallback', fallback: { src: 'ui', key: 'noWorkerLogin' }, login: true } : { mode: 'fallback', fallback: { src: 'text', key: 'unavailable' } };
+  if (st.result !== 'ok') return { mode: 'fallback', fallback: { src: 'text', key: 'unavailable' } };
+  if (st.block === 'kein_auszug') return { mode: 'fallback', bar, fallback: { src: 'text', key: 'noExcerpt' } };
+  if (opts.sim) return { mode: 'fallback', bar, fallback: { src: 'text', key: 'unavailable' } };
+  return { mode: 'ask', bar };
+}
+export const CHAT_MAX = 500;
+/** Antwort-Blöcke: Rückfall bei diesen Ergebnissen (KI nicht erreichbar, nichts hinterlegt) */
+export const FALLBACK_OUTCOMES = ['unavailable', 'no_excerpt'] as const;
+export const chatFallbackOutcome = (o: string) => (FALLBACK_OUTCOMES as readonly string[]).includes(o);

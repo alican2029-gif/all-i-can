@@ -55,6 +55,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - pdf.js (`getDocument`) leert den übergebenen Puffer: Bytes, die weiter gebraucht werden, als Kopie (`slice()`) übergeben.
 - Neue KI-Aktion im n8n-Workflow: Datei neu importieren holt alle offenen Aktionen auf einmal; `aiWorkflow.test.ts` prüft sie.
 - Geheimnisse und API-Schlüssel nur in `.env.local` bzw. n8n-Zugängen, nie im Workflow-JSON; n8n-Webhooks mit Geheimnis, ohne gespeicherte Ausführungsdaten.
+- **Anlagen-KI (`asset_chat`):** gesperrte Anlage oder fehlende Freigabe = nie ein KI-Aufruf, keine Bedienantwort (Server und Oberfläche, Oberfläche vor jeder Frage); Antwort nur aus dem gültigen Handbuch-Auszug mit Zitat- und Zahlenprüfung, feste übersetzte Bausteine nie vom Modell; Protokoll anlagenbezogen ohne Werker/Benutzer/Gerät/Sitzung, Chat-Texte nie in den Audit-Trail, Warn-Zähler erst ab 5; Auszug-Entwurf ab „Bearbeiten“, Freigabe ab „Freigeben“; neue Aktion zusätzlich in n8n und REPORT/LONG_ACTIONS.
 - Live-Inhalte erst an eine KI, wenn Firmenschalter (Standard aus) und Bestätigung der Moderation auf dem Server erzwungen werden (Datenschutz Ziffer 9); Q&A und Puls-Check nie.
 
 ## 7. UI-Muster

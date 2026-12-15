@@ -217,3 +217,15 @@ test('composeReply: Hinweise, Antwort, Zitat, Fußzeile in der Reihenfolge', () 
   // abgeschnittener Auszug wird bei „nicht im Handbuch“ ebenfalls genannt
   assert.deepEqual(blocksOf(composeReply({ lang: 'de', qual: 'darf', outcome: 'not_in_manual', truncated: true })), ['note', 'warn']);
 });
+
+test('Bedienbausteine des Werker-Chats: alle Schlüssel in allen 10 Sprachen, nicht leer', async () => {
+  const { UI_KEYS, UI_TEXTS, ui } = await import('./assetChatUiTexts.ts');
+  assert.equal(UI_KEYS.length, 13);
+  assert.deepEqual(Object.keys(UI_TEXTS).sort(), LANGS.map((l) => l.code).sort());
+  for (const l of LANGS) for (const k of UI_KEYS) assert.ok((UI_TEXTS[l.code][k] ?? '').trim().length > 1, `${l.code}.${k}`);
+  assert.equal(ui('de', 'noWorkerLogin'), 'Bitte zuerst mit PIN anmelden.');
+  assert.match(ui('ar', 'inputHint'), /[؀-ۿ]/);
+  assert.equal(ui('xx', 'cancel'), 'Abbrechen');
+  // Hinweis „keine Namen“ in jeder Sprache vorhanden und je Sprache verschieden
+  assert.equal(new Set(LANGS.map((l) => UI_TEXTS[l.code].inputHint)).size, 10);
+});

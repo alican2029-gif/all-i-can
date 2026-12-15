@@ -50,3 +50,30 @@ test('Lückenbericht-Zeilen: Zähler als Zahl, Warn-Zähler bleibt null', () => 
   assert.equal(shaShort(''), '–');
   assert.match(hourLabel('2026-12-15T09:30:00'), /09 Uhr/);
 });
+
+test('Werker-Chat: Sperre geht vor, Hinweisbalken je Status, Rückfall bei aus/recht/Simulation', async () => {
+  const { chatGate, chatFallbackOutcome } = await import('./assetChatUiLogic.ts');
+  const ok = { sim: false, device: false };
+  const base = { result: 'ok', qual: 'darf', block: null, ampel: 'gruen' };
+  assert.deepEqual(chatGate(base, ok), { mode: 'ask', bar: undefined });
+  for (const b of [{ qual: 'nicht_freigegeben' }, { block: 'nicht_freigegeben' }, { block: 'gesperrt' }, { ampel: 'rot' }]) {
+    const g = chatGate({ ...base, ...b }, ok);
+    assert.equal(g.mode, 'blocked'); assert.equal(g.bar?.tone, 'red');
+  }
+  assert.equal(chatGate({ ...base, ampel: 'rot' }, ok).bar?.key, 'blockedLocked');
+  assert.equal(chatGate({ ...base, qual: 'nicht_freigegeben' }, ok).bar?.key, 'blockedQual');
+  // Sperre auch in der Simulation und ohne Gerät
+  assert.equal(chatGate({ ...base, qual: 'nicht_freigegeben' }, { sim: true, device: true }).mode, 'blocked');
+  assert.deepEqual(chatGate({ ...base, qual: 'bald_ablaufend' }, ok), { mode: 'ask', bar: { tone: 'yellow', key: 'expiring' } });
+  assert.deepEqual(chatGate({ ...base, qual: 'keine_vorgabe' }, ok).bar, { tone: 'grey', key: 'noRequirement' });
+  assert.deepEqual(chatGate({ ...base, qual: 'unbekannt' }, ok).bar, { tone: 'grey', key: 'unknownQual' });
+  assert.equal(chatGate({ result: 'aus' }, ok).fallback?.key, 'notEnabled');
+  const r = chatGate({ result: 'recht' }, { sim: false, device: true });
+  assert.equal(r.login, true); assert.equal(r.fallback?.key, 'noWorkerLogin');
+  assert.equal(chatGate({ result: 'recht' }, ok).login, undefined);
+  assert.equal(chatGate(base, { sim: true, device: false }).mode, 'fallback');
+  assert.equal(chatGate({ ...base, block: 'kein_auszug' }, ok).fallback?.key, 'noExcerpt');
+  assert.equal(chatGate(null, ok).mode, 'fallback');
+  assert.equal(chatGate({ result: 'fehler' }, ok).mode, 'fallback');
+  assert.ok(chatFallbackOutcome('unavailable') && chatFallbackOutcome('no_excerpt') && !chatFallbackOutcome('answered'));
+});
