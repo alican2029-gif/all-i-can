@@ -65,6 +65,7 @@ $P -f tests/H5_feature_flags_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error
 $P -f tests/I1_auswahllisten_pakete_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests E1-1 Auswahllisten-Pakete: /"
 $P -f tests/I2_demo_module_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests E1-2 Demo-Befüllung und Module: /"
 $P -f tests/J1_nummernkreise_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests E2-1 Nummernkreise: /"
+$P -f tests/J2_pflichtfelder_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests E2-4 Pflichtfelder: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL
