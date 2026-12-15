@@ -4,6 +4,7 @@
 import { AI_SHORT, aiMode, remoteAi, type AiMode } from './aiBackend';
 import { SCAN_MAX_CHARS, SCAN_MAX_PAGES } from './aiProxyLogic';
 import { ImportError } from './importLogic';
+import { redactScanAnswer } from './scanRedact';
 import { loadPage, openPdf } from './pdf/pdf';
 
 export const SCAN_MAX_PX = 1600;
@@ -70,7 +71,7 @@ export async function aiScanText(pages: ScanPage[]): Promise<ScanResult> {
   if (scanTooBig(pages)) throw new ImportError('Die Bilder sind zusammen zu groß. Bitte weniger Seiten auswählen.');
   try {
     const data = await remoteAi({ app: 'ALL I CAN – QM & QS Suite', version: 1, language: 'de', action: 'import_scan', images: pages.map(scanData) }, 100000);
-    const text = typeof data.text === 'string' ? data.text.trim() : '';
+    const text = redactScanAnswer(data).text;   // auch hier schwärzen: gilt für jeden Anbieter
     if (!text) throw new Error('Auf den Bildern wurde kein Text erkannt.');
     return { text, mode };
   } catch (e) {

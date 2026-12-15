@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LANGS, TEXTS, TEXT_KEYS, UNVERIFIED_NOTE, buildExcerpt, checkAnswer, cleanQuestion, composeReply, normQuote, numbersOk, quoteInExcerpt, splitSections, unknownNumbers, type Outcome } from './assetChatLogic.ts';
+import { SAFETY_GLOSSARY, SAFETY_TERMS, glossaryLine, quantityKind, quoteHasQuantity, LANGS, TEXTS, TEXT_KEYS, UNVERIFIED_NOTE, buildExcerpt, checkAnswer, cleanQuestion, composeReply, normQuote, numbersOk, quoteInExcerpt, splitSections, unknownNumbers, type Outcome } from './assetChatLogic.ts';
 import { cleanImportText } from './importLogic.ts';
 import { redactPersonal } from './liveAiLogic.ts';
 
@@ -228,4 +228,42 @@ test('Bedienbausteine des Werker-Chats: alle Schlüssel in allen 10 Sprachen, ni
   assert.equal(ui('xx', 'cancel'), 'Abbrechen');
   // Hinweis „keine Namen“ in jeder Sprache vorhanden und je Sprache verschieden
   assert.equal(new Set(LANGS.map((l) => UI_TEXTS[l.code].inputHint)).size, 10);
+});
+
+test('Sicherheits-Glossar: alle Sprachen außer Deutsch, je Begriff genau eine Übersetzung, Zeile nur bei Zielsprache', () => {
+  assert.deepEqual(Object.keys(SAFETY_GLOSSARY).sort(), LANGS.map((l) => l.code).filter((c) => c !== 'de').sort());
+  for (const [code, g] of Object.entries(SAFETY_GLOSSARY)) { assert.equal(g.length, SAFETY_TERMS.length, code); assert.ok(g.every((x) => x.trim().length > 2), code); }
+  assert.match(glossaryLine('tr'), /Not-Aus-Taster = acil durdurma düğmesi/);
+  assert.match(glossaryLine('ar'), /Schichtleiter = مشرف الوردية/);
+  assert.match(glossaryLine('tr'), /deutschen Begriff in Klammern/);
+  assert.equal(glossaryLine('de'), '');
+  assert.equal(glossaryLine('xx'), '');
+  assert.equal(glossaryLine(undefined), '');
+});
+
+test('Fragetyp: Dauer/Menge/Grenzwert und Häufigkeit in allen Sprachen erkannt, andere Fragen nicht', () => {
+  for (const q of ['Wie hoch ist der Druck?', 'Wie viele Minuten Wartung am Schichtende?', 'Wie lange dauert das Rüsten?', 'Welcher Wert gilt für die Drehzahl?', 'How many bolts?', 'Hidrolik basıncı kaç bar?', 'ما هو أقصى عدد لفات المغزل؟', 'كم عدد المسامير؟', 'Сколько болтов?', 'Quante viti?', '¿Cuántos tornillos?']) assert.equal(quantityKind(q), 'amount', q);
+  for (const q of ['Wie oft muss ich schmieren?', 'How often to lubricate?', 'Ne sıklıkla yağlanmalı?', 'كم مرة أشحّم؟']) assert.equal(quantityKind(q), 'frequency', q);
+  for (const q of ['Welches Öl wird verwendet?', 'Was mache ich bei einer Störung?', 'Darf ich Druckluft benutzen?', 'Kaçak var mı?', 'Hangi temizlik maddesi kullanılmalı?', 'ماذا أفعل عند حدوث عطل؟']) assert.equal(quantityKind(q), null, q);
+});
+
+test('Zitat enthält die gefragte Angabe: Ziffer, Zahlwort oder Einheit; Häufigkeitswörter nur bei „wie oft“', () => {
+  assert.ok(quoteHasQuantity('Der Hydraulikdruck beträgt 120 bar.', 'amount'));
+  assert.ok(quoteHasQuantity('Mit zwei Hüben abschmieren.', 'amount'));
+  assert.ok(quoteHasQuantity('Alle acht Betriebsstunden schmieren.', 'amount'));
+  assert.ok(quoteHasQuantity('Nach Stunden schmieren.', 'amount'));
+  assert.ok(!quoteHasQuantity('Täglich am Schichtende die Späne entfernen.', 'amount'));
+  assert.ok(quoteHasQuantity('Täglich am Schichtende die Späne entfernen.', 'frequency'));
+  assert.ok(!quoteHasQuantity('Die Führungsbahnen regelmäßig nach Betriebsstunden schmieren.', 'amount'), 'Betriebsstunden ist kein Wert');
+  assert.ok(!quoteHasQuantity('Schutzhaube schließen.', 'frequency'));
+});
+
+test('checkAnswer: Frage nach Zahl ohne Zahl im Zitat → „steht nichts im Handbuch“, nie eine Antwort', () => {
+  const ex = 'Reinigung: Täglich am Schichtende die Späne mit dem Handfeger entfernen.\n\nDer Hydraulikdruck beträgt 120 bar.';
+  const clean = { found: true, answer: 'Täglich die Späne entfernen.', quote: 'Täglich am Schichtende die Späne mit dem Handfeger entfernen.' };
+  assert.equal(checkAnswer(clean, { excerptText: ex, question: 'Wie viele Minuten Wartung am Schichtende?' }).outcome, 'not_in_manual');
+  assert.equal(checkAnswer(clean, { excerptText: ex, question: 'Vardiya sonunda kaç dakika bakım yapılır?' }).outcome, 'not_in_manual');
+  assert.equal(checkAnswer(clean, { excerptText: ex, question: 'Wie oft reinigen?' }).outcome, 'answered');
+  assert.equal(checkAnswer(clean, { excerptText: ex, question: 'Was ist zu reinigen?' }).outcome, 'answered');
+  assert.equal(checkAnswer({ found: true, answer: '120 bar', quote: 'Der Hydraulikdruck beträgt 120 bar.' }, { excerptText: ex, question: 'Wie hoch ist der Druck?' }).outcome, 'answered');
 });

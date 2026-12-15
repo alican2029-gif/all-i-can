@@ -5,6 +5,7 @@
 // werden nie aus der Anfrage übernommen. Inhalte werden nicht protokolliert, Fehler nach außen sind neutral.
 import { AI_ERROR, AI_SECRET_HEADER, aiConfig, aiForwardBody, aiMaxBytes, aiRight, aiTimeoutMs, importTooLong, scanInvalid } from '../../../src/lib/aiProxyLogic';
 import { parseJson } from '../../../src/lib/aiPromptLogic';
+import { redactScanAnswer } from '../../../src/lib/scanRedact';
 import { checkGroupAnswer } from '../../../src/lib/liveAiLogic';
 import { runAssetChat } from '../../../src/lib/server/assetChat';
 import { liveGroupInput } from '../../../src/lib/server/liveGroup';
@@ -83,7 +84,8 @@ export async function POST(req: Request) {
     const text = await res.text();
     if (!text) throw new HttpError(502, AI_ERROR.down);
     let answer: unknown;
-    try { answer = JSON.parse(text); } catch { return live ? json({ groups: [] }) : json({ text: text.slice(0, 20_000) }); }
+    try { answer = JSON.parse(text); } catch { return live ? json({ groups: [] }) : json(action === 'import_scan' ? redactScanAnswer({ text }) : { text: text.slice(0, 20_000) }); }
+    if (action === 'import_scan') return json(redactScanAnswer(answer));   // Nachschwärzung von Namen (D7b-Härtung)
     return json(live ? { groups: checkGroupAnswer(answer, live.ids) } : answer);
   } catch (e) { return fail(e); }
 }

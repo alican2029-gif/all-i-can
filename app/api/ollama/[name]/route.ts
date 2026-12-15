@@ -5,6 +5,7 @@
 // Der Prompt entsteht hier aus Aktion und Daten; fertige Nachrichten aus dem Browser werden nie weitergereicht.
 import { buildOllamaRequest, canOllama, parseJson } from '../../../../src/lib/aiPromptLogic';
 import { checkGroupAnswer } from '../../../../src/lib/liveAiLogic';
+import { redactScanAnswer } from '../../../../src/lib/scanRedact';
 import { liveGroupInput } from '../../../../src/lib/server/liveGroup';
 import { runAssetChat } from '../../../../src/lib/server/assetChat';
 import { AI_ERROR, OLLAMA_MAX_BYTES, OLLAMA_NO_VISION, OLLAMA_TAGS_RIGHT, ollamaMaxBytes, scanInvalid, OLLAMA_TIMEOUT_MS, ORG_HEADER, aiForwardBody, aiRight, importTooLong, type AiRight } from '../../../../src/lib/aiProxyLogic';
@@ -78,6 +79,10 @@ async function forward(req: Request, name: string) {
       if (!r.ok) throw new HttpError(502, 'Die lokale KI konnte die Anfrage nicht bearbeiten.');
       const j = (await r.json()) as { message?: { content?: string } };
       return json({ groups: checkGroupAnswer(parseJson(j.message?.content ?? ''), live.ids) });
+    }
+    if (name === 'chat' && action === 'import_scan' && r.ok) {   // Nachschwärzung von Namen (D7b-Härtung)
+      const j = (await r.json().catch(() => ({}))) as { message?: Record<string, unknown> };
+      return json({ ...j, message: { ...(j.message ?? {}), content: JSON.stringify(redactScanAnswer(parseJson(String(j.message?.content ?? '')))) } });
     }
     return new Response(await r.text(), { status: r.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   } catch (e) {

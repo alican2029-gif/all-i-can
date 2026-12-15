@@ -296,6 +296,41 @@ export function buildExcerpt(o: { excerpt?: string | { text?: string } | null; g
   return { text: [secText, ...body].filter(Boolean).join('\n\n'), truncated: sec.cut || secText.length < sec.text.length || keep.size < sections.length, kept: keep.size, total: sections.length };
 }
 
+// ---------- Sicherheits-Glossar (D8-Härtung) ----------
+/** Kritische Fachbegriffe mit fester Übersetzung je Zielsprache (Reihenfolge = SAFETY_TERMS). Das Modell setzt sie unverändert ein und hängt den deutschen Begriff in Klammern an. */
+export const SAFETY_TERMS = ['Not-Aus-Taster', 'Schichtleiter', 'Instandhaltung', 'Schutzausrüstung', 'Gefahr', 'Anlage gesperrt'] as const;
+export const SAFETY_GLOSSARY: Record<string, readonly string[]> = {
+  en: ['emergency stop button', 'shift supervisor', 'maintenance', 'protective equipment', 'danger', 'machine locked out'],
+  tr: ['acil durdurma düğmesi', 'vardiya amiri', 'bakım departmanı', 'koruyucu donanım', 'tehlike', 'makine kilitli'],
+  ru: ['кнопка аварийной остановки', 'начальник смены', 'служба технического обслуживания', 'средства защиты', 'опасность', 'машина заблокирована'],
+  pl: ['przycisk zatrzymania awaryjnego', 'kierownik zmiany', 'dział utrzymania ruchu', 'środki ochrony', 'niebezpieczeństwo', 'maszyna zablokowana'],
+  ro: ['butonul de oprire de urgență', 'șef de tură', 'echipa de mentenanță', 'echipament de protecție', 'pericol', 'mașină blocată'],
+  ar: ['زر الإيقاف الطارئ', 'مشرف الوردية', 'قسم الصيانة', 'معدات الوقاية', 'خطر', 'الآلة مقفلة'],
+  uk: ['кнопка аварійної зупинки', 'керівник зміни', 'служба технічного обслуговування', 'засоби захисту', 'небезпека', 'машину заблоковано'],
+  it: ['pulsante di arresto di emergenza', 'capoturno', 'manutenzione', 'dispositivi di protezione', 'pericolo', 'macchina bloccata'],
+  es: ['pulsador de parada de emergencia', 'jefe de turno', 'mantenimiento', 'equipo de protección', 'peligro', 'máquina bloqueada'],
+};
+/** Zeile für den Prompt: leer bei Deutsch und unbekannter Sprache */
+export const glossaryLine = (code: unknown): string => {
+  const g = typeof code === 'string' ? SAFETY_GLOSSARY[code] : undefined;
+  if (!g) return '';
+  return `Feste Übersetzungen für Sicherheitsbegriffe (genau so verwenden, in "answer" den deutschen Begriff in Klammern dahinter setzen): ${SAFETY_TERMS.map((t, i) => `${t} = ${g[i]}`).join('; ')}.`;
+};
+
+// ---------- Fragetyp: Dauer/Menge/Grenzwert (D8-Härtung) ----------
+export type QuantityKind = 'amount' | 'frequency' | null;
+const B = (re: string) => new RegExp(`(?<![\\p{L}])(?:${re})(?![\\p{L}])`, 'iu');
+const ASKS_FREQUENCY = B('wie oft|wie häufig|how often|ne sıklıkla|ne sıklıkta|كم مرة|как часто|jak często|cât de des|як часто|con che frequenza|ogni quanto|con qué frecuencia|cada cuánto');
+const ASKS_AMOUNT = B('wie\\s*viel(?:e|en)?|wieviel(?:e|en)?|wie lange|wie hoch|wie gro(?:ß|ss)|wie schwer|wie schnell|wie stark|welche[rnms]?\\s+(?:wert|druck|drehzahl|temperatur|dauer|menge|anzahl|grenzwert|abstand|zeit|frist|toleranz|geschwindigkeit)|how (?:many|much|long|high|big|fast)|what (?:value|pressure|speed|temperature|limit)|kaç|ne kadar|hangi (?:değer|basınç|hız|sıcaklık)|كم|ما (?:هو|هي) (?:أقصى|الحد|القيمة|عدد|مقدار|مدة)|сколько|как долго|jak długo|ile razy|ile minut|ile godzin|câte|câți|cât timp|скільки|quant[oiae]|quanto tempo|cu[aá]nt[oa]s?');
+/** Fragt der Werker ausdrücklich nach einer Zahl (Dauer, Anzahl, Grenzwert) oder nach der Häufigkeit? */
+export const quantityKind = (question: string): QuantityKind => (ASKS_FREQUENCY.test(question) ? 'frequency' : ASKS_AMOUNT.test(question) ? 'amount' : null);
+const HAS_NUMBER = /[\d٠-٩۰-۹]|(?<![\p{L}])(?:eins|einmal|zweimal|dreimal|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|hundert|tausend|halb)(?![\p{L}])/iu;
+const HAS_UNIT = /(?<![\p{L}])(?:sekunden?|minuten?|stunden?|tage?n?|wochen?|monate?n?|jahre?n?|bar|mbar|mm|cm|kg|nm|u\/min|rpm|grad)(?![\p{L}])/iu;
+const HAS_FREQUENCY = /(?<![\p{L}])(?:täglich|wöchentlich|monatlich|jährlich|stündlich|schichtende|schichtbeginn|jede[rnms]?\s+(?:schicht|tag|woche|monat|stunde)|(?:vor|nach|bei)\s+jede[mr])(?![\p{L}])/iu;
+/** Enthält das deutsche Zitat eine Zahl oder Einheit (bei „wie oft“ auch Häufigkeitswörter)? Sonst fehlt die gefragte Angabe. */
+export const quoteHasQuantity = (quote: string, kind: Exclude<QuantityKind, null>): boolean =>
+  HAS_NUMBER.test(quote) || HAS_UNIT.test(quote) || (kind === 'frequency' && HAS_FREQUENCY.test(quote));
+
 // ---------- Prüfung der Antwort ----------
 /** Vergleichsform eines Zitats: klein, ohne Leerraum-Unterschiede, ohne einfache Satzzeichen, Anführungszeichen und Bindestriche */
 export const normQuote = (s: string): string => s.normalize('NFKC').toLowerCase()
@@ -341,6 +376,9 @@ export function checkAnswer(parsed: ParsedAnswer | null | undefined, o: { excerp
   const answer = typeof p.answer === 'string' ? p.answer.trim() : '', quote = typeof p.quote === 'string' ? p.quote.trim() : '';
   if (!answer || answer.length > ANSWER_MAX) return none('rejected_by_check');
   if (!quoteInExcerpt(quote, o.excerptText)) return none('rejected_by_check');
+  // Frage nach Dauer, Anzahl oder Grenzwert: das Zitat muss auch eine Zahl oder Einheit enthalten, sonst fehlt die Angabe (fester Rückfall „steht nichts im Handbuch“)
+  const kind = quantityKind(o.question);
+  if (kind && !quoteHasQuantity(quote, kind)) return none('not_in_manual');
   if (!numbersOk(answer, `${o.excerptText}\n${o.question}`)) return none('rejected_by_check');
   return { outcome: 'answered', answer, quote };
 }

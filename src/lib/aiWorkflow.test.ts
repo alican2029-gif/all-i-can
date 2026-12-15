@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { AI_ACTIONS, aiForwardBody } from './aiProxyLogic.ts';
+import { glossaryLine } from './assetChatLogic.ts';
 
 type Item = { json: Record<string, unknown> };
 const flow = JSON.parse(readFileSync(new URL('../../n8n/ALL-I-CAN_KI-Workflow_n8n.json', import.meta.url), 'utf8')) as { nodes: { name: string; parameters: { jsCode?: string; authentication?: string } }[]; settings: Record<string, unknown> };
@@ -80,6 +81,11 @@ test('n8n: Anlagen-KI – gleiche Regeln wie die lokale KI, Zielsprache, feste A
   assert.match(text, /wörtliches Zitat im deutschen Original \(höchstens 300 Zeichen\)/);
   assert.match(text, /Zahlen, Einheiten, Bedienelemente und Eigennamen bleiben unverändert/);
   assert.match(text, /Zielsprache für "answer": Türkisch \(tr\)\./);
+  // D8-Härtung: Glossar der Sicherheitsbegriffe und Regel für Fragen nach Zahlen – wie in der App
+  assert.match(text, /Not-Aus-Taster = acil durdurma düğmesi/);
+  assert.ok(text.includes(glossaryLine('tr')), 'Glossarzeile wie in der App');
+  assert.match(text, /nur dann auf true, wenn das Zitat dazu eine konkrete Zahl oder Einheit enthält/);
+  assert.ok(!/Feste Übersetzungen/.test((prepare(aiForwardBody('asset_chat', { ...forward, language: 'de' })) as { request: { messages: { content: { text: string }[] }[] } }).request.messages[0].content[0].text), 'Deutsch ohne Glossar');
   assert.match(text, /"found":true,"answer":"","quote":"","safety_unclear":false/);
   assert.match(text, /Der Hydraulikdruck beträgt 120 bar/);
   // unbekannte Sprache: Deutsch; Aufgabe auch ohne Kontext lauffähig
