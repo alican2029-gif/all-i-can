@@ -223,8 +223,17 @@ docker run -d --name n8n --restart always -p 127.0.0.1:5678:5678 -e N8N_SECURE_C
 * **Grenzen:** 5 MB, 12 000 Zeichen (Bildanleitung 6 000). Zahlen ohne Excel-Zahlenformat (auch Prozent). In Word ausgeblendeter Text wird nur erkannt, wenn er direkt am Text eingestellt ist. Der Telefonfilter entfernt auch andere Nummern mit führender 0, Namen erkennt er nicht: die Textvorschau ist die Prüfung.
 * **Lokales Modell (`qwen2.5:7b`):** erster Import gut 2 Minuten (mit Modellstart), Vorschläge lesen (einmal Wortfehler „buchendurchgeführt“).
 
+### Erkenntnisse D7 / 6a-2 (15.12.2026)
+* **Getrenntes Body-Limit:** `import_scan` darf bis 8 MB (`SCAN_MAX_BODY_BYTES`, Bilder höchstens 5 × JPEG, zusammen ≤ 6,5 Mio. Base64-Zeichen), alle Text-Aktionen bleiben bei 100 KB. Gilt in `/api/ai` und `/api/ollama` (dort vorab die größte Grenze, danach je Aktion; zu große Nicht-JSON-Anfragen = 413). Bilder werden nur bei `import_scan` an n8n/Ollama weitergegeben. Bei einem Hoster mit kleinerem Body-Limit (z. B. 4,5 MB) müssten Seitenzahl oder Auflösung sinken.
+* **pdf.js leert den Puffer:** `getDocument({ data })` übernimmt das `Uint8Array`; wer die Bytes danach noch braucht (Scan-Weg nach dem Text-Lesen), muss vorher eine Kopie (`slice()`) übergeben. Beide PDF-Wege tun das.
+* **Zwei KI-Schritte bei Bildern:** erst Abschrift (`import_scan`, nur Text), dann der Entwurf wie beim Text-Import. Abschriften können Fehler enthalten, Namen und Unterschriften werden von der KI nur angewiesen wegzulassen. Lokales Modell: nur mit Vision-Fähigkeit (Server prüft `/api/show`, sonst 422 mit Hinweis).
+* **Test ohne Anmeldung:** Die Supabase-Anmeldung der Test-Firma war abgelaufen und lässt sich nur vom Inhaber erneuern. D7a/D7b wurden deshalb im lokalen Prototyp-Modus auf 127.0.0.1:3001 geprüft (Dev-Server mit leeren `NEXT_PUBLIC_SUPABASE_URL` und `NEXT_PUBLIC_DATA_BACKEND_AREAS`, lokales Konto nur im Browser dieses Ursprungs). Test-Firma und Supabase blieben unberührt, die KI-Antwort kam von einer Browser-Attrappe.
+* **Offen:** echter Vision-Lauf (siehe „Offen beim Inhaber“); Grenzen von 6a-2 stehen im Eintrag 6a-2a/6a-2b oben.
+
 ### Offen beim Inhaber (Stand D6/D7)
-* **Echter Vision-Lauf (6a-2b):** Foto, Scan-PDF und Ablaufdiagramm über „Aus Datei importieren“ mit `qwen2.5vl:7b` (Platte dran) oder n8n/Claude prüfen; n8n-Workflow dafür neu importieren.
+* **Echter Vision-Lauf (6a-2b):** Foto, Scan-PDF und Ablaufdiagramm über „Aus Datei importieren“ prüfen, entweder lokal mit `qwen2.5vl:7b` (externe Platte dran, `ollama pull`, Modell in der Verwaltung wählen) oder über n8n/Claude (Zugang `x-api-key` anlegen, `ANTHROPIC_API_KEY` ist dafür nicht nötig).
+* **Ein n8n-Re-Import für alles:** `n8n/ALL-I-CAN_KI-Workflow_n8n.json` neu importieren und veröffentlichen holt `quiz_build`, `live_group`, `import_checklist`, `import_process` und `import_scan` zugleich (Schritte unter „KI-Zugang“); danach alle fünf mit n8n prüfen.
+* **Anmeldung der Test-Firma** im eingebauten Browser erneuern (nur der Inhaber kann das); danach D7a/D7b einmal gegen Supabase prüfen (Rechte-Stufe unter „Bearbeiten“ inklusive).
 * **Echte Office-Dateien** (Word und Excel) über „Aus Datei importieren“ testen.
 * **n8n-Workflow neu importieren und veröffentlichen** – bringt `quiz_build`, `live_group`, `import_checklist` und `import_process` in einem Schritt (Anleitung unter „KI-Zugang“); danach mit n8n prüfen. Dazu fehlt im lokalen n8n noch der Zugang `x-api-key`, in `.env.local` der `ANTHROPIC_API_KEY`.
 * **Tablet- und Rechte-Check im Browser** (D3b bis D5b): Tablet (127.0.0.1:3001) und niedrigere Rechte-Stufen; dafür braucht es Anmeldungen, die nur der Inhaber ausstellen kann.
@@ -237,6 +246,7 @@ docker run -d --name n8n --restart always -p 127.0.0.1:5678:5678 -e N8N_SECURE_C
 * **Supabase** hat neue Nutzungsbedingungen und DPA angekündigt (für Bestandskunden ab 01.01.2027): nicht bestätigt, vom Inhaber zu prüfen.
 
 ### Noch nicht geprüft
+* 6a-2 (D7a/D7b): echter Vision-Lauf, n8n (`import_scan`), Test-Firma/Supabase, `/api/ollama` im Browser, Tablet, Handy-Fotos (EXIF-Drehung), kennwortgeschützte PDF, PDF aus Word/Scanner-Software.
 * 6a-1: n8n, Tablet, niedrigere Rechte-Stufen, Dateien aus Microsoft Office.
 * D5: `live_group` über n8n; Tablet und niedrigere Rechte-Stufen im Browser.
 * D5b: n8n als gespeicherte Wahl, zweites Gerät, Tablet und niedrigere Rechte-Stufen im Browser.
@@ -254,6 +264,8 @@ docker run -d --name n8n --restart always -p 127.0.0.1:5678:5678 -e N8N_SECURE_C
 * LIVE-2026-016 „Test D5 KI-Gruppen“: beendet; 8 erfundene Karten (eine verdeckt), eine KI-Gruppe. Firmenschalter wieder aus.
 * D5b: KI-Anbieter auf „Lokale KI“ und zurück auf „Simulation“ (zwei Protokoll-Einträge bleiben); Stand: Simulation, `qwen2.5:7b`.
 * 6a-1: Checklisten CL-002 bis CL-004 „Test D6 Import …“ (deaktiviert), Dokumente AA-002 „Test D6 Import Prozess“ und AA-003 „Test D6 Import Bildanleitung“ (Entwürfe); KI-Anbieter kurz auf „Lokale KI“, Stand wieder Simulation.
+
+* 6a-2: keine Testdaten in der Test-Firma (lokaler Prototyp-Modus, nur im Browser auf 127.0.0.1:3001; dort Konto „Test Host“ mit Test-Checkliste, ohne Bedeutung).
 
 ### Spätere TODOs
 * **Sicherung:** privates GitHub-Repo `alican2029-gif/all-i-can` als `origin` (seit 14.12.2026); nach jedem Paket pushen. `.env.local` und die Supabase-Daten sind darin nicht enthalten.

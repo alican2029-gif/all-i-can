@@ -9,6 +9,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Neue Tabellen oder Architektur-Änderungen vorher kurz abstimmen (außer der Auftrag nennt sie ausdrücklich).
 - Keine Platzhalter, keine leeren TODOs: lieber kleines, vollständiges, typisiertes Teilfeature.
 - Sprache: Oberfläche und Doku Deutsch; Code, Variablen, DB-Spalten Englisch. Kurz, direkt, ohne Floskeln.
+- Läuft die Supabase-Anmeldung der Test-Firma im Browser ab, kann nur der Inhaber sie erneuern: nicht raten oder umgehen, sondern im lokalen Prototyp-Modus auf 127.0.0.1:3001 testen (Dev-Server mit leeren `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`) und das in der ROADMAP vermerken.
 - Demo- und Testdaten nur fiktiv und branchenneutral („Muster Fertigung GmbH“); keine realen Firmen/Personen, keine Sonnenschutz-Begriffe.
 
 ## 2. Stack
@@ -50,6 +51,9 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Browser ruft KI über n8n nur über `/api/ai`; Ziel und Geheimnis ausschließlich aus `.env.local` (`N8N_AI_WEBHOOK_URL`, `N8N_AI_WEBHOOK_SECRET`), nie aus der Anfrage. Server-Routen, die Geld kosten oder Daten weitergeben, prüfen Anmeldung, Firma und Recht.
 - Neue KI-Aktion: `aiPromptLogic.ts` (TASK), `aiProxyLogic.ts` (Recht, Grenzen; lange Texte in `LONG_ACTIONS`), n8n-Workflow (beide Code-Knoten); `aiWorkflow.test.ts` muss grün sein.
 - Datei-Import: Datei nur im Browser lesen, nie Metadaten, Kommentare oder Ausgeblendetes; vor dem KI-Versand bearbeitbare Vorschau und Bestätigung; immer neuer Entwurf. `audit_ai` ohne Dokumentinhalt und Dateiname.
+- Fotos/Scan-PDFs: im Browser zu JPEG (≤ 1.600 px, ≤ 5 Seiten, ohne Metadaten), Bestätigung mit Pflicht-Häkchen, KI schreibt nur Text ab (`import_scan`), danach normale Textvorschau. Body-Limit getrennt: 8 MB für `import_scan`, 100 KB für Text, in `/api/ai` und `/api/ollama` gleich. Lokale Modelle nur mit Vision (Server prüft `/api/show`).
+- pdf.js (`getDocument`) leert den übergebenen Puffer: Bytes, die weiter gebraucht werden, als Kopie (`slice()`) übergeben.
+- Neue KI-Aktion im n8n-Workflow: Datei neu importieren holt alle offenen Aktionen auf einmal; `aiWorkflow.test.ts` prüft sie.
 - Geheimnisse und API-Schlüssel nur in `.env.local` bzw. n8n-Zugängen, nie im Workflow-JSON; n8n-Webhooks mit Geheimnis, ohne gespeicherte Ausführungsdaten.
 - Live-Inhalte erst an eine KI, wenn Firmenschalter (Standard aus) und Bestätigung der Moderation auf dem Server erzwungen werden (Datenschutz Ziffer 9); Q&A und Puls-Check nie.
 
