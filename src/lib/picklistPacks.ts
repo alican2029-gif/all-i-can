@@ -22,13 +22,30 @@ export const LIST_MODULE: Record<PickListKey, string> = {
   einheiten: 'karten', anforderungen: 'projekte', eskalation: 'capa', risikoKategorien: 'risiken', qualiKategorien: 'schulungen',
 };
 
-const fromDefs = (key: PackListKey): PackItem[] => defOf(key).defaults.map((d) => ({
-  id: d.code ? `${key}:${d.code}` : defaultId(key, d.label), label: d.label, ...(d.flags?.length ? { flags: [...d.flags] } : {}),
-}));
+/** Zusätzliche, praxisnahe Einträge je Liste (fiktiv, branchenneutral) – nicht in den Startwerten und nicht in den Branchen-Vorlagen; ohne Merkmale, nie ein Sammelposten.
+ *  Dieselbe Liste hat in jedem Paket dieselben Zusätze (gleiche Schlüssel). Ein Test prüft Doppelte, Startwerte, Branchen-Vorlagen. */
+export const EXTRAS: Partial<Record<PackListKey, string[]>> = {
+  einheiten: ['Stück', 'N·m', 'N', 'MPa', 'U/min', 'HRC'],
+  anforderungen: ['Dokumentation / Nachweise', 'Verfügbarkeit', 'Kennzeichnung / Rückverfolgbarkeit', 'Wartung / Instandhaltung', 'Lieferfähigkeit'],
+  risikoKategorien: ['Finanzen / Liquidität', 'Arbeitssicherheit / Gesundheit', 'Lieferkette / Rohstoffe', 'Reputation / Kundenbeziehung', 'Datenschutz / Informationssicherheit'],
+  qualiKategorien: ['Prüfmittel / Messtechnik', 'Erste Hilfe / Brandschutz', 'Qualitätswerkzeuge (8D, 5W)', 'Datenschutz / IT-Sicherheit', 'Flurförderzeuge / Stapler'],
+  fehlerorte: ['Wareneingangsprüfung', 'Erstteilprüfung (Erstmuster)', 'Zwischenprüfung / Selbstprüfung', 'Nacharbeit', 'Sperrlager', 'Lager / Kommissionierung'],
+  sfmBereiche: ['Erstteilprüfung', 'Nacharbeit', 'Sperrlager', 'Werkzeugbau / Werkzeugausgabe', 'Prüfraum / Messraum', 'Wareneingangsprüfung'],
+  teams: ['Werkzeug- und Formenbau', 'Messraum / Prüfmittel', 'Warenannahme / Lager', 'Arbeitssicherheit', 'Nacharbeit / Sortierung'],
+  pruefling: ['Erstmuster', 'Änderung Werkzeug', 'Änderung Prozess', 'Wiederanlauf nach Stillstand', 'Rücklieferung nach Nacharbeit'],
+  ursachen: ['Werkzeug / Vorrichtung', 'Maschine / Anlage', 'Material / Rohteil', 'Messmittel / Prüfmethode', 'Mensch / Bedienung', 'Umgebung / Klima', 'Wartungszustand / Verschleiß'],
+  fehlerarten: ['Riss / Bruch', 'Korrosion / Rost', 'Lunker / Porosität', 'Gewindefehler', 'Schweißfehler', 'Falsche Menge', 'Dokumentation unvollständig', 'Rückverfolgbarkeit fehlt'],
+  abschluss: ['Sortierprüfung durchgeführt', 'Teile gesperrt', 'Rücksprache mit Kunde erfolgt', 'Werkzeug / Prozess angepasst', 'Beobachtung eingeleitet'],
+};
+
+const fromDefs = (key: PackListKey): PackItem[] => [
+  ...defOf(key).defaults.map((d) => ({ id: d.code ? `${key}:${d.code}` : defaultId(key, d.label), label: d.label, ...(d.flags?.length ? { flags: [...d.flags] } : {}) })),
+  ...(EXTRAS[key] ?? []).map((label) => ({ id: defaultId(key, label), label })),
+];
 const pick = (...keys: PackListKey[]): Partial<Record<PackListKey, PackItem[]>> => Object.fromEntries(keys.map((k) => [k, fromDefs(k)]));
 
 export const PACKS: readonly PackDef[] = [
-  { key: 'allgemein', label: 'Allgemein', hint: 'Branchenunabhängig: Maßeinheiten, Anforderungs-Kategorien, Risiko- und Qualifikations-Kategorien.', lists: pick('einheiten', 'anforderungen', 'risikoKategorien', 'qualiKategorien') },
+  { key: 'allgemein', label: 'Allgemein', hint: 'Branchenunabhängig: Maßeinheiten (Stück, N·m, MPa …), Anforderungs-, Risiko- und Qualifikations-Kategorien.', lists: pick('einheiten', 'anforderungen', 'risikoKategorien', 'qualiKategorien') },
   { key: 'fertigung', label: 'Fertigung', hint: 'Metallverarbeitung: Fehlerorte, Bereiche, Teams, Prüfling-Arten, Ursachen-Bereiche.', lists: pick('fehlerorte', 'sfmBereiche', 'teams', 'pruefling', 'ursachen') },
   { key: 'qualitaet', label: 'Qualitätssicherung', hint: 'Fehlerarten, Abschlussarten, Prüfling-Arten, Maßeinheiten, Ursachen-Bereiche.', lists: pick('fehlerarten', 'abschluss', 'pruefling', 'einheiten', 'ursachen') },
 ];

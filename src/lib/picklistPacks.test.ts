@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { FEATURE_CATALOG } from './featureLogic.ts';
 import { PICKLIST_DEFS } from './picklistDefs.ts';
-import { LIST_MODULE, PACKS, applyPackLocal, itemSel, normLabel, packPayload, planPack, type PackKey } from './picklistPacks.ts';
+import { LIST_MODULE, PACKS, EXTRAS, applyPackLocal, itemSel, normLabel, packPayload, planPack, type PackKey } from './picklistPacks.ts';
 import type { PickItem, PickListKey } from '../types.ts';
 
 const SQL = readFileSync(new URL('../../supabase/migrations/20261215130000_auswahllisten_pakete.sql', import.meta.url), 'utf8');
+const TPL_SRC = readFileSync(new URL('./industryTemplates.ts', import.meta.url), 'utf8');
 const KEYS = PICKLIST_DEFS.map((d) => d.key);
 
 test('normLabel == norm_label() der Datenbank (Regel aus der Migration, Beispiele wie im SQL-Test)', () => {
@@ -54,7 +55,8 @@ test('Plan: leere Firma = Startwerte vorhanden, Rest neu; Schreibvarianten und f
   const p = planPack({}, 'qualitaet', {});
   const fa = p.lists.find((l) => l.key === 'fehlerarten')!;
   assert.equal(fa.items.length, PACKS[2].lists.fehlerarten!.length);
-  assert.equal(fa.created, 0);                                    // Startwerte = Paketinhalt
+  assert.equal(fa.existing, PICKLIST_DEFS.find((d) => d.key === 'fehlerarten')!.defaults.length);   // Startwerte vorhanden
+  assert.equal(fa.created, EXTRAS.fehlerarten!.length);                                              // Zusätze neu
   const own: PickItem[] = [{ id: 'fehlerarten:a', label: ' maßabweichung ', active: true }, { id: 'fehlerarten:b', label: 'Neuer Name', active: false, formerLabels: ['Oberflächenfehler (Kratzer)'] }];
   const q = planPack({ picklists: { fehlerarten: own } }, 'qualitaet', {});
   const l = q.lists.find((x) => x.key === 'fehlerarten')!;
@@ -96,4 +98,30 @@ test('Lokal anwenden: zweiter Lauf = 0 neu, abgewählte Einträge fehlen, Modul 
   assert.ok(m.result.skipped_module > 0 && m.result.lists.teams!.module_off);
   const fresh = applyPackLocal({ picklists: { einheiten: [{ id: 'einheiten:mm', label: 'mm', active: true }] } }, 'allgemein', {});
   assert.ok(fresh.picklists.einheiten!.length > 1 && fresh.picklists.einheiten![0].id === 'einheiten:mm');
+});
+
+test('Zusätze: je Liste ohne Doppelte, nicht in Startwerten und nicht in Branchen-Vorlagen, Schlüssel eindeutig, kein zweiter Sammelposten', () => {
+  for (const [k, extra] of Object.entries(EXTRAS) as [PickListKey, string[]][]) {
+    const def = PICKLIST_DEFS.find((d) => d.key === k)!;
+    const taken = new Set<string>(def.defaults.map((d) => normLabel(d.label)));
+    for (const l of extra) assert.ok(!TPL_SRC.includes(`'${l}'`) && !TPL_SRC.includes(`"${l}"`), `${k}: „${l}“ steht in den Branchen-Vorlagen`);
+    const own = new Set<string>();
+    for (const l of extra) { assert.ok(!taken.has(normLabel(l)), `${k}: „${l}“ steht schon in Startwerten/Branchen-Vorlage`); assert.ok(!own.has(normLabel(l)), `${k}: doppelt „${l}“`); own.add(normLabel(l)); }
+  }
+  for (const p of PACKS) for (const [k, items] of Object.entries(p.lists)) {
+    assert.ok(items!.length > defOfLen(k as PickListKey), `${p.key}/${k}: keine Zusätze`);
+    assert.ok(items!.filter((i) => i.flags?.includes('rest')).length <= 1);
+  }
+});
+const defOfLen = (k: PickListKey) => PICKLIST_DEFS.find((d) => d.key === k)!.defaults.length;
+
+test('Jedes Paket bringt in einer Firma mit Startwerten neue Einträge; zweiter Lauf = 0 neu', () => {
+  for (const p of PACKS) {
+    const plan = planPack({ picklists: {} }, p.key, null);
+    assert.ok(plan.created > 0, p.key);
+    const r = applyPackLocal({ picklists: {} }, p.key, null);
+    assert.equal(r.result.created, plan.created);
+    const again = applyPackLocal({ picklists: r.picklists }, p.key, null);
+    assert.equal(again.result.created, 0, p.key);
+  }
 });
