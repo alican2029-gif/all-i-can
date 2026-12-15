@@ -14,7 +14,8 @@ import { actD } from '../lib/dokStore';
 import { aiGuideSteps } from '../lib/guideAi';
 import { GUIDE_MAX, LEVEL_LABEL, newGuideStep, type GuideDraftStep } from '../lib/guideLogic';
 import { aiImportChecklist, aiImportProcess } from '../lib/importAi';
-import { IMPORT_ACCEPT, IMPORT_MAX_BYTES, ImportError, cleanImportText, limitText, readImportFile, type FileKind, type ImportItem } from '../lib/importLogic';
+import { IMPORT_ACCEPT, IMPORT_MAX_BYTES, ImportError, PDF_MAX_PAGES, ScanPdfError, cleanImportText, limitText, readImportFile, type FileKind, type ImportItem } from '../lib/importLogic';
+import { readPdfImport } from '../lib/importPdf';
 import { usePerm } from '../lib/perm';
 import { isActivity } from '../lib/procLogic';
 import { go } from '../lib/router';
@@ -31,7 +32,7 @@ const TARGET: Record<ImportTarget, { label: string; hint: string }> = {
   anleitung: { label: 'Bildanleitung', hint: 'Schritt für Schritt am Arbeitsplatz, Fotos kommen danach' },
 };
 const STEPS: [string, string, string] = [
-  'Aus einer vorhandenen Word-, Excel-, CSV- oder Textdatei wird ein neuer Entwurf. Vorhandenes wird nie überschrieben.',
+  'Aus einer vorhandenen Word-, Excel-, CSV-, Text- oder PDF-Datei (mit Textebene) wird ein neuer Entwurf. Vorhandenes wird nie überschrieben.',
   'Ziel wählen, Datei wählen, den gelesenen Text prüfen und Namen oder persönliche Angaben löschen.',
   'Entwurf erzeugen, Punkte ansehen und mit „Prüfen & übernehmen“ anlegen. Freigegeben wird erst später im Editor.',
 ];
@@ -54,7 +55,8 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
   const [kind, setKind] = useState<ChecklistKind>('allgemein');
   const [docKind, setDocKind] = useState<'AA' | 'VA'>('AA');
   const [title, setTitle] = useState('');
-  const [file, setFile] = useState<{ kind: FileKind; full: string } | null>(null);
+  const [file, setFile] = useState<{ kind: FileKind; full: string; pdf?: { pages: number; noText: number[]; cut: boolean } } | null>(null);
+  const [scan, setScan] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,13 +72,23 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
   const pickTarget = (t: ImportTarget) => { setTarget(t); reset(); if (file) setText(limitText(file.full, maxOf(t)).text); };
   const load = async (f: File | undefined) => {
     if (!f) return;
-    setError(''); setFile(null); setText(''); reset(); setBusy(true);
+    setError(''); setScan(false); setFile(null); setText(''); reset(); setBusy(true);
     try {
       if (f.size > IMPORT_MAX_BYTES) throw new ImportError('Die Datei ist größer als 5 MB.');
-      const r = await readImportFile(f.name, new Uint8Array(await f.arrayBuffer()));
-      setFile({ kind: r.kind, full: r.text });
-      setText(limitText(r.text, max).text);
-    } catch (e) { setError(e instanceof ImportError ? e.message : 'Die Datei konnte nicht gelesen werden.'); }
+      const data = new Uint8Array(await f.arrayBuffer());
+      if (/\.pdf$/i.test(f.name)) {
+        const r = await readPdfImport(data);
+        setFile({ kind: 'pdf', full: r.text, pdf: { pages: r.pages, noText: r.noText, cut: r.cut } });
+        setText(limitText(r.text, max).text);
+      } else {
+        const r = await readImportFile(f.name, data);
+        setFile({ kind: r.kind, full: r.text });
+        setText(limitText(r.text, max).text);
+      }
+    } catch (e) {
+      if (e instanceof ScanPdfError) setScan(true);
+      setError(e instanceof ImportError ? e.message : 'Die Datei konnte nicht gelesen werden.');
+    }
     setBusy(false);
   };
 
@@ -141,7 +153,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
   const back = preset === 'checkliste' ? { to: '/checklisten', label: 'Alle Checklisten' } : { to: '/dokumente', label: 'Zurück zum Register' };
 
   return (
-    <ToolFrame title="Aus Datei importieren" icon={<LuFileUp />} subtitle="Word, Excel, CSV oder Text → neuer Entwurf" steps={STEPS} back={back}
+    <ToolFrame title="Aus Datei importieren" icon={<LuFileUp />} subtitle="Word, Excel, CSV, Text oder PDF → neuer Entwurf" steps={STEPS} back={back}
       status={draft ? 'in_arbeit' : 'offen'} statusLabel={draft ? 'Entwurf prüfen' : 'Noch nicht angelegt'}
       ai={
         <Card tone="ai" title="KI-Assistent: Import" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{AI_LABEL[mode]}</span>}>
@@ -160,14 +172,16 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           ))}
         </div>
         <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white">
-          <LuFileUp aria-hidden /> Datei wählen (.docx, .xlsx, .csv, .txt – höchstens 5 MB)
+          <LuFileUp aria-hidden /> Datei wählen (.docx, .xlsx, .csv, .txt, .pdf – höchstens 5 MB)
           <input type="file" accept={IMPORT_ACCEPT} className="sr-only" data-testid="import-file" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         {error && <div className="mt-3" role="alert" data-testid="import-error"><Notice kind="err">{error}</Notice></div>}
+        {scan && <p className="mt-2 text-xs text-slate-700" data-testid="import-scan-hint">Das Auswerten von Scans und Fotos als Bild folgt mit dem nächsten Paket (6a-2, Teil 2). Bis dahin: Datei mit Textebene wählen oder den Entwurf von Hand anlegen.</p>}
       </Card>
 
       {file && (
         <Card title="2 · Text prüfen" icon={<LuCheck />}>
+          {file.pdf && <div className="mb-2" data-testid="import-pdf-info"><Notice kind="info">PDF mit {file.pdf.pages} Seite(n), gelesen wird nur der Text der Textebene{file.pdf.cut ? `, und zwar nur die ersten ${PDF_MAX_PAGES} Seiten – der Rest fehlt im Entwurf` : ''}. Wiederkehrende Kopf- und Fußzeilen wurden weggelassen. Unsichtbarer Text in der PDF lässt sich nicht erkennen: bitte die Vorschau lesen.{file.pdf.noText.length > 0 && <> <b>Ohne Text (Scan) und nicht gelesen: Seite {file.pdf.noText.join(', ')}.</b></>}</Notice></div>}
           {full > max && <div className="mb-2" data-testid="import-cut"><Notice kind="warn">Gekürzt: Die Datei enthält {num(full)} Zeichen, verwendet werden höchstens {num(max)}. Der Rest fehlt im Entwurf.</Notice></div>}
           <label htmlFor="import-text" className="mb-1 block text-xs font-semibold text-slate-700">Gelesener Text (bearbeitbar) – genau das wird verwendet</label>
           <textarea id="import-text" value={text} maxLength={max} rows={14} onChange={(e) => { setText(e.target.value); reset(); }} data-testid="import-text" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs" />

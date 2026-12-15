@@ -11,12 +11,16 @@ export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 /** Größte entpackte Teildatei in docx/xlsx – darüber wird abgebrochen (Speicher) */
 const PART_MAX_BYTES = 20 * 1024 * 1024;
 export const IMPORT_MAX = { items: 100, steps: 30, stepTitle: 90, stepText: 900 } as const;
-export const IMPORT_ACCEPT = '.docx,.xlsx,.csv,.txt';
+export const IMPORT_ACCEPT = '.docx,.xlsx,.csv,.txt,.pdf';
+/** PDF (D7a): höchstens so viele Seiten werden gelesen, der Rest fehlt (sichtbarer Hinweis) */
+export const PDF_MAX_PAGES = 10;
 
-export type FileKind = 'docx' | 'xlsx' | 'csv' | 'txt';
+export type FileKind = 'docx' | 'xlsx' | 'csv' | 'txt' | 'pdf';
 export interface FileText { text: string; kind: FileKind }
 /** Meldung für die Oberfläche */
 export class ImportError extends Error {}
+/** PDF ohne auslesbare Textebene (reiner Scan): die Oberfläche bietet den Scan-Weg an */
+export class ScanPdfError extends ImportError {}
 
 const BROKEN = 'Die Datei ist beschädigt oder keine gültige Word- bzw. Excel-Datei.';
 const PROTECTED = 'Die Datei ist kennwortgeschützt. Bitte ohne Kennwort speichern und erneut wählen.';
@@ -197,6 +201,49 @@ function decode(bytes: Uint8Array): string {
 /** Steuerzeichen, Leerraum und Leerzeilen aufräumen; E-Mail-Adressen und Telefonnummern entfernen (nur Zusatzschutz) */
 export const cleanImportText = (t: string) => t.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f​-‏‪-‮⁦-⁩﻿]/g, '')
   .split('\n').map((l) => redactPersonal(l.replace(/\s+/g, ' ').trim())).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+// ---------- PDF (D7a) ----------
+/** Textzeile einer PDF-Seite in Seiten-Punkten (Ursprung links unten, y nach oben) */
+export interface PdfLine { text: string; x: number; y: number; h: number }
+export interface PdfPageInput { n: number; w: number; h: number; lines: PdfLine[] }
+export interface PdfTextResult { text: string; pages: number; read: number[]; noText: number[]; cut: boolean }
+/** Seiten mit weniger lesbaren Zeichen gelten als Scan ohne Textebene */
+export const PDF_MIN_CHARS = 30;
+const normLine = (t: string) => t.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
+
+/** Zeilen einer Seite in Lesereihenfolge: außerhalb der Seite liegender und winziger Text bleibt weg */
+export function pdfPageLines(p: PdfPageInput): PdfLine[] {
+  const vis = p.lines.filter((l) => l.text.trim() && l.h >= 2 && l.x >= -1 && l.x <= p.w + 1 && l.y >= -1 && l.y <= p.h + 1);
+  vis.sort((a, b) => b.y - a.y || a.x - b.x);
+  const rows: PdfLine[][] = [];
+  for (const l of vis) {
+    const r = rows[rows.length - 1];
+    if (r && Math.abs(r[0].y - l.y) <= 0.5 * Math.max(r[0].h, l.h)) r.push(l); else rows.push([l]);
+  }
+  return rows.map((r) => {
+    r.sort((a, b) => a.x - b.x);
+    return { text: r.map((l) => l.text).join(' ').replace(/\s+/g, ' ').trim(), x: r[0].x, y: r[0].y, h: Math.max(...r.map((l) => l.h)) };
+  });
+}
+
+/** Alle gelesenen Seiten zu einem Text. Zeilen oben/unten, die auf mindestens der Hälfte der Seiten wiederkehren
+ *  (Kopf-, Fußzeile, Seitenzahl), werden entfernt – sie enthalten oft Namen. */
+export function pdfPagesText(pages: PdfPageInput[], total = pages.length): PdfTextResult {
+  const per = pages.map((p) => ({ n: p.n, h: p.h, lines: pdfPageLines(p) }));
+  const edge = (p: { h: number }, l: PdfLine) => l.y > p.h * 0.9 || l.y < p.h * 0.1;
+  const count = new Map<string, number>();
+  for (const p of per) for (const k of new Set(p.lines.filter((l) => edge(p, l)).map((l) => normLine(l.text)))) count.set(k, (count.get(k) ?? 0) + 1);
+  const repeated = (k: string) => per.length >= 2 && (count.get(k) ?? 0) >= Math.ceil(per.length / 2);
+  const read: number[] = [], noText: number[] = [], out: string[] = [];
+  for (const p of per) {
+    const keep = p.lines.filter((l) => !(edge(p, l) && repeated(normLine(l.text))));
+    const chars = keep.reduce((n, l) => n + l.text.replace(/\s/g, '').length, 0);
+    if (chars < PDF_MIN_CHARS) { noText.push(p.n); continue; }
+    read.push(p.n);
+    out.push(keep.map((l) => l.text).join('\n'));
+  }
+  return { text: out.join('\n\n'), pages: total, read, noText, cut: total > pages.length };
+}
 
 export async function readImportFile(name: string, bytes: Uint8Array): Promise<FileText> {
   const ext = name.toLowerCase().split('.').pop() ?? '';

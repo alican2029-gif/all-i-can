@@ -40,7 +40,7 @@ export const LICENSES: { name: string; use: string; license: string; url: string
   { name: 'Lucide Icons (über react-icons/lu)', use: 'Symbole', license: 'ISC', url: 'https://github.com/lucide-icons/lucide' },
   { name: 'JSZip', use: 'Excel-Export', license: 'MIT oder GPLv3 (genutzt unter MIT)', url: 'https://github.com/Stuk/jszip' },
   { name: 'supabase-js', use: 'Anbindung an die Datenbank (Supabase)', license: 'MIT', url: 'https://github.com/supabase/supabase-js' },
-  { name: 'PDF.js (pdfjs-dist)', use: 'PDF-Zeichnungen anzeigen, Maßtexte lesen (Maßprotokoll)', license: 'Apache-2.0', url: 'https://github.com/mozilla/pdf.js' },
+  { name: 'PDF.js (pdfjs-dist)', use: 'PDF-Zeichnungen anzeigen, Maßtexte lesen (Maßprotokoll), Text für den Datei-Import lesen', license: 'Apache-2.0', url: 'https://github.com/mozilla/pdf.js' },
   { name: 'three.js', use: '3D-Ansicht von STL/STEP-Modellen (Maßprotokoll)', license: 'MIT', url: 'https://github.com/mrdoob/three.js' },
   { name: 'occt-import-js', use: 'STEP-Dateien lesen (WebAssembly, eigene Datei, unverändert)', license: 'LGPL-2.1', url: 'https://github.com/kovacsv/occt-import-js' },
   { name: 'Open CASCADE Technology (in occt-import-js)', use: 'Geometrie-Kern für STEP (eigene, austauschbare WebAssembly-Datei)', license: 'LGPL-2.1 mit Open-CASCADE-Ausnahme', url: 'https://dev.opencascade.org/resources/licensing' },

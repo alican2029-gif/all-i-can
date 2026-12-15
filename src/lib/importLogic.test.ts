@@ -119,3 +119,40 @@ test('Regeln ohne KI', () => {
   const steps = ruleImportSteps(text);
   assert.ok(steps[3].title.length <= 90 && steps[3].text!.length > 90);
 });
+
+// ---------- PDF (D7a) ----------
+import { PDF_MAX_PAGES, pdfPageLines, pdfPagesText, type PdfLine } from './importLogic.ts';
+const L = (text: string, x: number, y: number, h = 10): PdfLine => ({ text, x, y, h });
+const long = 'Sichtprüfung der Teile vor dem Einlegen durchführen';
+
+test('PDF: Lesereihenfolge von oben nach unten und links nach rechts, Zeile aus Teilstücken', () => {
+  const r = pdfPageLines({ n: 1, w: 600, h: 800, lines: [L('zweite', 50, 500), L('Zeile', 120, 501), L('erste', 50, 600)] });
+  assert.deepEqual(r.map((l) => l.text), ['erste', 'zweite Zeile']);
+});
+
+test('PDF: Text außerhalb der Seite und winziger Text bleibt weg', () => {
+  const r = pdfPageLines({ n: 1, w: 600, h: 800, lines: [L('sichtbar', 50, 400), L('draußen', 900, 400), L('unter', 50, -300), L('winzig', 50, 300, 0.5)] });
+  assert.deepEqual(r.map((l) => l.text), ['sichtbar']);
+});
+
+test('PDF: wiederkehrende Kopf-, Fuß- und Seitenzeilen werden entfernt, Inhalt bleibt', () => {
+  const page = (n: number, body: string): { n: number; w: number; h: number; lines: PdfLine[] } => ({
+    n, w: 600, h: 800, lines: [L('Muster Fertigung GmbH – Erstellt von Max Muster', 50, 780), L(body, 50, 400), L(`Seite ${n} von 3`, 50, 20)],
+  });
+  const r = pdfPagesText([page(1, long + ' eins'), page(2, long + ' zwei'), page(3, long + ' drei')]);
+  assert.deepEqual(r.read, [1, 2, 3]);
+  assert.ok(!/Max Muster|Seite \d/.test(r.text));
+  assert.match(r.text, /eins[\s\S]*zwei[\s\S]*drei/);
+});
+
+test('PDF: eine einzelne Seite behält ihre Kopfzeile nicht zwingend, aber ihren Inhalt', () => {
+  const r = pdfPagesText([{ n: 1, w: 600, h: 800, lines: [L('Titel', 50, 780), L(long, 50, 400)] }]);
+  assert.match(r.text, /Sichtprüfung/);
+});
+
+test('PDF: Seiten ohne Text werden gemeldet, reiner Scan liefert leeren Text, Kürzung wird erkannt', () => {
+  const r = pdfPagesText([{ n: 1, w: 600, h: 800, lines: [L(long, 50, 400)] }, { n: 2, w: 600, h: 800, lines: [] }, { n: 3, w: 600, h: 800, lines: [L('ab', 50, 400)] }], 14);
+  assert.deepEqual(r.read, [1]); assert.deepEqual(r.noText, [2, 3]); assert.equal(r.cut, true); assert.equal(r.pages, 14);
+  assert.equal(pdfPagesText([{ n: 1, w: 600, h: 800, lines: [] }]).text, '');
+  assert.equal(PDF_MAX_PAGES, 10);
+});
