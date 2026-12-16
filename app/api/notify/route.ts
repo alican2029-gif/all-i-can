@@ -63,6 +63,7 @@ export async function POST(req: Request): Promise<Response> {
     }
     return Response.json({ error: 'Unbekannte Aktion (run | mark)' }, { status: 400 });
   } catch (e) {
-    return Response.json({ error: (e as Error).message }, { status: 502 });
+    console.error('[api/notify]', (e as Error).message);
+    return Response.json({ error: 'Server-Lauf fehlgeschlagen (Einzelheiten im Server-Protokoll).' }, { status: 502, headers: NO_STORE });
   }
 }

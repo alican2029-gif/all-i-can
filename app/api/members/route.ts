@@ -4,7 +4,7 @@
 // Ablauf: Rechte der anrufenden Person prüfen (can_admin) → neues Konto per Einladungs-Mail anlegen (Link zum
 // Passwort-Setzen) bzw. vorhandenes Konto zur E-Mail finden → Mitgliedschaft IM NAMEN der anrufenden Person anlegen,
 // damit Datenbank-Regeln (memberships_guard, RLS) und Audit-Trail genau wie in der App greifen.
-import { EMAIL_RE, HttpError, adminClient, caller, fail, json, readJson, str, throttle, userClient } from '../../../src/lib/server/supa';
+import { EMAIL_RE, HttpError, adminClient, caller, dbError, fail, json, readJson, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     let status: 'invited' | 'added' = 'added';
     if (!userId) {
       const { data, error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo, data: { first_name: firstName, last_name: lastName } });
-      if (error || !data.user) throw new HttpError(400, error?.message && /rate limit/i.test(error.message) ? 'E-Mail-Limit erreicht – bitte später erneut einladen (eingebauter Supabase-Versand: wenige Mails pro Stunde).' : `Einladung nicht möglich: ${error?.message ?? 'unbekannt'}`);
+      if (error || !data.user) throw new HttpError(400, error?.message && /rate limit/i.test(error.message) ? 'E-Mail-Limit erreicht – bitte später erneut einladen (eingebauter Supabase-Versand: wenige Mails pro Stunde).' : `Einladung nicht möglich. ${dbError(error ?? 'unbekannt').message}`);
       userId = data.user.id;
       status = 'invited';
     }
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
       if (/memberships_org_id_user_id/.test(e3.message)) throw new HttpError(409, 'Diese Person ist bereits Mitglied der Firma (ggf. deaktiviert – dann wieder aktivieren).');
       if (/personnel/.test(e3.message)) throw new HttpError(409, 'Personalnummer ist in dieser Firma schon vergeben.');
       if (/dept/.test(e3.message) && /foreign key/.test(e3.message)) throw new HttpError(400, `Abteilung ${dept} ist in der Datenbank nicht angelegt.`);
-      throw new HttpError(400, e3.message);
+      throw dbError(e3);
     }
     return json({ status, name: `${firstName} ${lastName}` });
   } catch (e) { return fail(e); }

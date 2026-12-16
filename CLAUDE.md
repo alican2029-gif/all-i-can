@@ -77,6 +77,10 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Neue Quelle (Bild-/Medien-/Verbindungs-Ziel, Worker, Dienst) = Eintrag in `buildCsp` + Testfall, nie `unsafe-inline`/`unsafe-eval` bei Skripten im Betrieb. Neue statische Ordner in `public/` gehören in den Matcher-Ausschluss der Middleware.
 - Der Reverse-Proxy (VPS) reicht die Header unverändert durch und ergänzt nichts Widersprüchliches.
 
+## 6b. Fehler nach außen (H3)
+- API-Antworten nennen nie Tabellen-, Spalten-, Constraint- oder Funktionsnamen: in Routen `fail(e)` oder `throw dbError(e, 'Präfix: ')` (`src/lib/server/supa.ts`), nie `e.message` einer Datenbank-/Auth-Antwort in `HttpError`/`Response.json`. Neue Muster für technische Texte in `errorLogic.ts` (`TECH`) samt Test. Einzelheiten stehen nur im Server-Protokoll.
+- Werkzeuge laufen in `ErrorBoundary` (`App.tsx`, `Routed`); neue Vollbild-Ansichten außerhalb der Shell werden von der Grenze um die App aufgefangen. Fehlerseiten zeigen nie den Fehlertext.
+
 ## 7. UI-Muster
 - Jedes Werkzeug: oben Kurzanleitung + Ampel, Mitte Arbeitsbereich, rechts KI-Assistent + Audit-Trail.
 - KI-Vorschläge immer als Entwurf, verbindlich erst mit „Prüfen & Übernehmen“.

@@ -1,5 +1,6 @@
 // Nur für Server-Routen (app/api/**): Supabase mit service_role (umgeht RLS – deshalb prüft jede Route selbst,
 // wer anruft). Die Schlüssel stehen in .env.local ohne NEXT_PUBLIC_-Präfix und gelangen nie in den Browser.
+import { publicMessage } from './errorLogic';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
 if (typeof window !== 'undefined') throw new Error('src/lib/server/supa.ts darf nur auf dem Server laufen');
@@ -27,9 +28,18 @@ export class HttpError extends Error {
 export const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 export function fail(e: unknown) {
   if (e instanceof HttpError) { console.error(`[api] ${e.status}`, e.message); return json({ error: e.message }, e.status); }
-  const m = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e);
-  console.error('[api]', m);
-  return json({ error: m || 'Serverfehler' }, 400);
+  const raw = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+  console.error('[api]', raw);                                   // Einzelheiten nur ins Server-Protokoll
+  const p = publicMessage(e);
+  return json({ error: p.message }, p.userFacing ? 400 : 500);   // nach außen nie Datenbank- oder Systemtexte (H3)
+}
+
+/** HttpError aus einem Datenbank-/Auth-Fehler: Einzelheiten ins Protokoll, nach außen nur die freigegebene Meldung */
+export function dbError(e: unknown, prefix = ''): HttpError {
+  const raw = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e);
+  console.error('[api] db', raw);
+  const p = publicMessage(e);
+  return new HttpError(p.userFacing ? 400 : 500, `${prefix}${p.message}`);
 }
 
 export interface Caller { user: User; token: string; amr: { method: string; timestamp: number }[] }

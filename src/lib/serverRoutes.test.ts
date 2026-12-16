@@ -59,6 +59,7 @@ before(async () => {
       if (req.url === '/rest/v1/rpc/asset_ai_context') return send(200, assetCtx);
       // das Protokoll darf nur der Server mit dem Betreiber-Schlüssel schreiben
       if (req.url === '/rest/v1/rpc/asset_ai_log_write') { if (token !== 'test-service') return send(403, { message: 'nur service_role' }); logSeen.push(JSON.parse(body)); return logDown ? send(500, { message: 'Protokoll aus' }) : send(200, null); }
+      if (req.url === '/rest/v1/rpc/notify_run') return send(500, { message: 'relation "notifications" does not exist' });
       if (req.url === '/rest/v1/rpc/actor_name') return send(200, 'M. Muster (QS)');
       // „melder“ = „Begrenzt bearbeiten“: nur can_report
       const own = JSON.parse(body || '{}').p_org === ORG;
@@ -506,4 +507,14 @@ test('Modul aus (7a): Anlagen-KI und Live-Gruppen nennen ihre eigene Meldung; Pr
   r = await call(ai, { orgId: ORG, action: 'why_causes', context: {}, messages: [{ role: 'user', content: 'x' }] }, 'gut');
   assert.equal(r.status, 503);
   featureDown = false;
+});
+
+test('H3: /api/notify nennt bei einem Fehler weder Tabellen noch Funktionen (nur das Server-Protokoll)', async () => {
+  process.env.CRON_SECRET = 'c'.repeat(32);
+  const notify = await import('../../app/api/notify/route.ts') as Route;
+  const r = await notify.POST(new Request('http://app.test/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${'c'.repeat(32)}` }, body: JSON.stringify({ action: 'run' }) }));
+  assert.equal(r.status, 502);
+  const t = await r.text();
+  assert.ok(!/notifications|notify_run|does not exist|Supabase/.test(t), t);
+  assert.equal((await notify.POST(new Request('http://app.test/api/notify', { method: 'POST', body: '{}' }))).status, 401);
 });

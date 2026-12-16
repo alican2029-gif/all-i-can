@@ -5,7 +5,7 @@
 // Gerätekonto und meldet es an – das Tablet bekommt nur die Sitzung, das Passwort kennt niemand.
 // Bremse: je Absender-Adresse höchstens 10 Versuche je Minute; falsche Codes bekommen immer dieselbe Antwort.
 import { randomBytes } from 'node:crypto';
-import { HttpError, adminClient, anonClient, fail, json, readJson, str, throttle } from '../../../../src/lib/server/supa';
+import { HttpError, adminClient, anonClient, dbError, fail, json, readJson, str, throttle } from '../../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,9 +25,9 @@ export async function POST(req: Request) {
     if (e1 || !u.user?.email) throw new HttpError(400, 'Gerätekonto nicht gefunden.');
     const password = randomBytes(32).toString('base64url');
     const { error: e2 } = await admin.auth.admin.updateUserById(d.user_id, { password });
-    if (e2) throw new HttpError(400, `Kopplung nicht möglich: ${e2.message}`);
+    if (e2) throw dbError(e2, 'Kopplung nicht möglich: ');
     const { data: s, error: e3 } = await anonClient().auth.signInWithPassword({ email: u.user.email, password });
-    if (e3 || !s.session) throw new HttpError(400, `Kopplung nicht möglich: ${e3?.message ?? 'keine Sitzung'}`);
+    if (e3 || !s.session) throw dbError(e3 ?? 'keine Sitzung', 'Kopplung nicht möglich: ');
     return json({ access_token: s.session.access_token, refresh_token: s.session.refresh_token });
   } catch (e) { return fail(e); }
 }

@@ -6,7 +6,7 @@
 // der Art „device“, Tablet, Koppel-Code, Audit-Trail). Schlägt die Registrierung fehl, bleibt das Konto ungenutzt
 // (kein Löschen; es hat keine Mitgliedschaft und kann sich nirgends anmelden).
 import { randomBytes, randomUUID } from 'node:crypto';
-import { HttpError, adminClient, caller, fail, json, readJson, str, throttle, userClient } from '../../../src/lib/server/supa';
+import { HttpError, adminClient, caller, dbError, fail, json, readJson, str, throttle, userClient } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,13 +33,13 @@ export async function POST(req: Request) {
       email: `geraet-${randomUUID()}@geraete.allican.invalid`, password: randomBytes(32).toString('base64url'), email_confirm: true,
       user_metadata: { kind: 'device', name }, app_metadata: { kind: 'device' },
     });
-    if (e2 || !created.user) throw new HttpError(400, `Gerätekonto nicht angelegt: ${e2?.message ?? 'unbekannt'}`);
+    if (e2 || !created.user) throw dbError(e2 ?? 'unbekannt', 'Gerätekonto nicht angelegt: ');
 
     const { data, error: e3 } = await asUser.rpc('device_register', {
       p_org: orgId, p_user: created.user.id, p_name: name, p_scope: scope,
       p_workplace: scope === 'arbeitsplatz' ? workplaceId : null, p_area: scope === 'bereich' ? areaKey : null,
     });
-    if (e3) throw new HttpError(400, e3.message);
+    if (e3) throw dbError(e3);
     return json(data);
   } catch (e) { return fail(e); }
 }

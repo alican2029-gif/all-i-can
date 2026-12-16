@@ -51,6 +51,7 @@ import { BlockedOrgPage, ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage,
 import { BetreiberPage } from './modules/Betreiber';
 import { PairPage, WerkerBar } from './modules/WerkerLogin';
 import { useBrandTheme } from './components/OrgMark';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { TeamBoardPage } from './modules/TeamBoard';
 import { LiveSitzungenPage } from './modules/LiveSitzungen';
 import { MitmachenPage } from './modules/Mitmachen';
@@ -147,6 +148,7 @@ function Routed() {
 
   return (
     <Shell>
+      <ErrorBoundary resetKey={`${area}/${param ?? ''}/${parts[2] ?? ''}`}>
       {area === 'start' && <StartPage />}
       {area === 'dashboard' && (param === 'regelkarten' ? <RegelkartenPage /> : <DashboardPage />)}
       {area === 'team' && <TeamBoardPage />}
@@ -185,6 +187,7 @@ function Routed() {
       {area === 'auswahllisten' && <AuswahllistenPage param={param} />}
       {area === 'verwaltung' && <VerwaltungPage tab={param} />}
       {area === 'profil' && <ProfilPage />}
+      </ErrorBoundary>
     </Shell>
   );
 }
