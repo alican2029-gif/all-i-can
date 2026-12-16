@@ -17,7 +17,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2",
     "jszip": "3.10.1",
-    "next": "15.5.4",
+    "next": "15.5.31",
     "occt-import-js": "^0.0.23",
     "pdfjs-dist": "^6.5.438",
     "react": "19.1.1",
@@ -31,7 +31,13 @@
     "@types/react": "19.1.13",
     "@types/react-dom": "19.1.9",
     "@types/three": "^0.187.0",
+    "postcss": "^8.5.35",
     "tailwindcss": "4.1.13",
     "typescript": "5.9.2"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "$postcss"
+    }
   }
 }
