@@ -1,0 +1,88 @@
+{
+  "name": "ALL I CAN – Wartung (täglich: KI-Protokoll-Frist, abgelaufene Live-Sitzungen)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "ALL I CAN – täglicher Wartungslauf (AP H4)\n\nEinmal täglich um 03:30 ruft n8n die App-Route /api/maintenance {action:'daily'} auf:\n• Anlagen-KI-Protokoll: Frage und Antwort älter als 90 Tage werden geschwärzt (Zähler bleiben).\n• Abgelaufene Live-Sitzungen werden beendet.\nAntwort: nur Zähler { firmen, geschwaerzt, live_geschlossen, fehler }.\n\nEinrichten:\n1. Variable ALLICAN_URL = Adresse der App (ohne / am Ende)\n2. Zugang 'Header Auth' (derselbe wie bei den Benachrichtigungen): Name Authorization, Wert 'Bearer <CRON_SECRET>'\n3. Ablauf aktivieren.\nAlternativ ohne n8n: Linux-Cronjob mit curl (siehe docs/BETRIEB.md).",
+        "height": 360,
+        "width": 420
+      },
+      "name": "Notiz",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -400
+      ],
+      "id": "a4h00000-0000-4000-8000-000000000001"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 3 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Täglich 03:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a4h00000-0000-4000-8000-000000000002"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $vars.ALLICAN_URL }}/api/maintenance",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{ \"action\": \"daily\" }",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "name": "Wartung ausführen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "id": "a4h00000-0000-4000-8000-000000000003",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "ALL I CAN Benachrichtigungen"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Täglich 03:30": {
+      "main": [
+        [
+          {
+            "node": "Wartung ausführen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "pinData": {}
+}

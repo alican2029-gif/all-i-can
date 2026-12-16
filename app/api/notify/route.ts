@@ -4,7 +4,7 @@
 //   POST /api/notify  { "action": "mark", "results": [{ id, ok, error }] } → Ergebnis des Versands zurückmelden
 // Nur mit  Authorization: Bearer <CRON_SECRET>. Umgebungsvariablen nur auf dem Server: CRON_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
 // NEXT_PUBLIC_APP_URL (für den Link in der Mail). Keine weiteren Dienste.
-import { timingSafeEqual } from 'node:crypto';
+import { cronAuthorized } from '../../../src/lib/server/cronAuth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,13 +14,7 @@ const env = (k: string) => (process.env[k] ?? '').trim();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
-function authorized(req: Request): boolean {
-  const secret = env('CRON_SECRET');
-  if (secret.length < 24) return false;
-  const got = Buffer.from(req.headers.get('authorization') ?? '');
-  const want = Buffer.from(`Bearer ${secret}`);
-  return got.length === want.length && timingSafeEqual(got, want);
-}
+const authorized = cronAuthorized;
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const r = await fetch(`${env('SUPABASE_URL').replace(/\/+$/, '')}/rest/v1/rpc/${fn}`, {
     method: 'POST',

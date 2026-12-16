@@ -191,6 +191,21 @@ select public.t_ok(:'ex' = 1, 'Fristlauf schwärzt genau den alten Eintrag');
 :OP
 select public.t_ok(exists (select 1 from public.audit_log where org_id = :ORG_A and text like 'KI-Protokoll der Anlagen: 1 Einträge nach Ablauf der Frist geschwärzt'), 'Fristlauf im Audit-Trail');
 
+-- Frist 90 Tage (AP H4, Wartungslauf): 89 Tage alt bleibt, 91 Tage alt wird geschwärzt, Kennzahlen bleiben, zweiter Lauf = 0
+select set_config('allican.ailog_op', 'on', false);
+insert into public.asset_ai_log (org_id, asset_id, asset_nr, asked_at, question, answer, lang, outcome, provider) values
+  (:ORG_A, :'as1', 'AN-D81', date_trunc('hour', now() - interval '89 days'), 'Frage 89', 'Antwort 89', 'de', 'answered', 'n8n'),
+  (:ORG_A, :'as1', 'AN-D81', date_trunc('hour', now() - interval '91 days'), 'Frage 91', 'Antwort 91', 'de', 'not_in_manual', 'n8n');
+select set_config('allican.ailog_op', '', false);
+:AS_SRV
+select public.asset_ai_log_expire(:ORG_A, now() - interval '90 days') as ex90 \gset
+select public.t_ok(:'ex90' = 1, 'Frist 90 Tage: genau der 91 Tage alte Eintrag wird geschwärzt');
+select public.asset_ai_log_expire(:ORG_A, now() - interval '90 days') as ex90b \gset
+select public.t_ok(:'ex90b' = 0, 'zweiter Lauf schwärzt nichts mehr');
+:OP
+select public.t_ok((select question = 'Frage 89' and answer = 'Antwort 89' and redacted_at is null from public.asset_ai_log where org_id = :ORG_A and question = 'Frage 89'), '89 Tage alt: Text bleibt');
+select public.t_ok((select answer = '[geschwärzt]' and outcome = 'not_in_manual' and asset_nr = 'AN-D81' and lang = 'de' and redacted_at is not null from public.asset_ai_log where org_id = :ORG_A and asked_at = date_trunc('hour', now() - interval '91 days')), '91 Tage alt: Text weg, Ergebnis/Anlage/Sprache bleiben (Zähler)');
+
 -- ---------- 5. Härtung ----------
 select public.t_ok(not exists (select 1 from pg_proc where proname in ('asset_excerpt_save', 'asset_excerpt_release', 'asset_ai_qual', 'asset_ai_context', 'asset_ai_log_write', 'asset_ai_log_list', 'asset_ai_gaps', 'asset_ai_log_redact', 'asset_ai_log_expire', 'org_settings_ai_asset_audit', 'asset_excerpt_guard', 'asset_ai_log_guard')
   and (has_function_privilege('anon', oid, 'execute') or not coalesce(proconfig::text, '') like '%search_path=public%')), 'fester search_path, kein anon');

@@ -167,7 +167,7 @@ function Datenschutz() {
       <Proc title="9a. Chat-Protokoll der Anlagen-KI" zweck="Lücken im Handbuch finden und Anleitungen verbessern – keine Leistungs- oder Verhaltenskontrolle"
         daten="Anlage, Zeitpunkt auf die Stunde gerundet, gestellte Frage, Antwort, Sprache, Ergebnis (z. B. beantwortet, nicht im Handbuch, nicht verfügbar), Vermerk, ob ein Freigabe-Hinweis angezeigt wurde, Version des Auszugs; ausdrücklich ohne Werker, Mitarbeiter, Benutzer, Tablet und Sitzung. Auswertung nur als Zähler je Anlage und Monat (der Zähler „Freigabe fehlte“ erst ab 5 Fällen)"
         empfaenger="Rollen ab „Bearbeiten & Freigeben“ lesen das Protokoll; Schwärzen ab Administrator; Supabase als Auftragsverarbeiter"
-        dauer="[PLATZHALTER: Aufbewahrungsfrist] (Richtwert: 12 Monate wie bei Live-Sitzungen; danach werden Frage und Antwort geschwärzt)">
+        dauer="90 Tage. Danach werden Frage und Antwort täglich automatisch geschwärzt (Platzhalter statt Text); der Eintrag selbst bleibt als Zählwert ohne Text erhalten. Der Lauf gilt für alle Firmen, auch stillgelegte.">
         <p>Freitext kann trotz Hinweis Namen oder andere Personenangaben enthalten. Solche Einträge werden von Administratoren geschwärzt (Platzhalter statt Text; der Eintrag selbst bleibt als Zählwert erhalten). Chat-Texte gelangen nicht in den Audit-Trail.</p>
       </Proc>
 

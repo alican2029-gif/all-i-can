@@ -27,6 +27,9 @@ let ollama: Ollama;
 let canOllama: (action: string) => boolean;
 const ollamaSeen: { url: string; auth: unknown; body: string }[] = [];
 const rpcSeen: string[] = [];
+const ORGS = ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'];
+const maintSeen: string[] = [];
+let orgsDown = false;
 let groupInput: unknown = null;
 const offKeys = new Set<string>();   // ausgeschaltete Module (feature_on liefert false)
 let featureDown = false;
@@ -59,6 +62,9 @@ before(async () => {
       if (req.url === '/rest/v1/rpc/asset_ai_context') return send(200, assetCtx);
       // das Protokoll darf nur der Server mit dem Betreiber-Schlüssel schreiben
       if (req.url === '/rest/v1/rpc/asset_ai_log_write') { if (token !== 'test-service') return send(403, { message: 'nur service_role' }); logSeen.push(JSON.parse(body)); return logDown ? send(500, { message: 'Protokoll aus' }) : send(200, null); }
+      if (req.url?.startsWith('/rest/v1/organizations')) { maintSeen.push('orgs'); return orgsDown ? send(500, { message: 'x' }) : send(200, [{ id: ORGS[0] }, { id: ORGS[1] }, { id: ORGS[2] }, { id: 'kein-uuid' }]); }
+      if (req.url === '/rest/v1/rpc/asset_ai_log_expire') { const j = JSON.parse(body); maintSeen.push(`expire ${j.p_org} ${j.p_before}`); return j.p_org === ORGS[1] ? send(500, { message: 'relation "asset_ai_log" is broken' }) : send(200, j.p_org === ORGS[0] ? 4 : 1); }
+      if (req.url === '/rest/v1/rpc/live_sessions_close_expired') { maintSeen.push('live'); return send(200, 2); }
       if (req.url === '/rest/v1/rpc/notify_run') return send(500, { message: 'relation "notifications" does not exist' });
       if (req.url === '/rest/v1/rpc/actor_name') return send(200, 'M. Muster (QS)');
       // „melder“ = „Begrenzt bearbeiten“: nur can_report
@@ -517,4 +523,36 @@ test('H3: /api/notify nennt bei einem Fehler weder Tabellen noch Funktionen (nur
   const t = await r.text();
   assert.ok(!/notifications|notify_run|does not exist|Supabase/.test(t), t);
   assert.equal((await notify.POST(new Request('http://app.test/api/notify', { method: 'POST', body: '{}' }))).status, 401);
+});
+
+test('H4: Wartungslauf – ohne Schlüssel 401, unbekannte Aktion 400, ein Fehler bei einer Firma bricht die übrigen nicht ab, nur Zähler nach außen', async () => {
+  process.env.CRON_SECRET = 'c'.repeat(32);
+  const maint = await import('../../app/api/maintenance/route.ts') as Route;
+  const post = (body: unknown, auth?: string) => maint.POST(new Request('http://app.test/api/maintenance', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) }, body: JSON.stringify(body) }));
+  assert.equal((await post({ action: 'daily' })).status, 401);
+  assert.equal((await post({ action: 'daily' }, 'Bearer falsch')).status, 401);
+  assert.equal((await post({ action: 'daily' }, `Bearer ${'d'.repeat(32)}`)).status, 401);
+  assert.equal((await post({ action: 'x' }, `Bearer ${'c'.repeat(32)}`)).status, 400);
+  assert.equal(maintSeen.length, 0);
+  const before = Date.now();
+  const r = await post({ action: 'daily' }, `Bearer ${'c'.repeat(32)}`);
+  assert.equal(r.status, 200);
+  const t = await r.json() as Record<string, number>;
+  assert.deepEqual(t, { firmen: 2, geschwaerzt: 5, live_geschlossen: 2, fehler: 1 });   // Firma 2 scheitert, 1 und 3 laufen; ungültige ID wird übersprungen
+  assert.deepEqual(Object.keys(t).sort(), ['fehler', 'firmen', 'geschwaerzt', 'live_geschlossen']);
+  const expired = maintSeen.filter((x) => x.startsWith('expire '));
+  assert.equal(expired.length, 3);
+  const cut = new Date(expired[0].split(' ')[2]).getTime();
+  assert.ok(Math.abs((before - cut) - 90 * 86_400_000) < 60_000, 'Stichtag = 90 Tage');
+  assert.ok(maintSeen.includes('live'));
+  assert.ok(!JSON.stringify(t).includes('relation'), 'keine Fehlertexte');
+});
+
+test('H4: Wartungslauf – fällt die Firmenliste aus, laufen die Live-Sitzungen trotzdem, Fehler wird gezählt', async () => {
+  const maint = await import('../../app/api/maintenance/route.ts') as Route;
+  orgsDown = true; maintSeen.length = 0;
+  const r = await maint.POST(new Request('http://app.test/api/maintenance', { method: 'POST', headers: { Authorization: `Bearer ${'c'.repeat(32)}` }, body: JSON.stringify({ action: 'daily' }) }));
+  orgsDown = false;
+  assert.deepEqual(await r.json(), { firmen: 0, geschwaerzt: 0, live_geschlossen: 2, fehler: 1 });
+  assert.ok(!maintSeen.some((x) => x.startsWith('expire ')));
 });
