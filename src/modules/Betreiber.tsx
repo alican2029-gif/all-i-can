@@ -1,9 +1,10 @@
 // Betreiber-Seite (AP 1b, #/betreiber): neue Firma anlegen und erste Host-Person einladen, Firmen im Überblick.
 // Nur für Benutzer-IDs in OPERATOR_USER_IDS – das prüft die Server-Route; diese Seite zeigt sonst nur einen Hinweis.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuBuilding2, LuCheck, LuLoaderCircle, LuRefreshCw, LuServerCog } from 'react-icons/lu';
 import { INDUSTRY_TEMPLATES, type IndustryKey } from '../lib/industryTemplates';
-import { api, cloudState, operatorOrgs, refreshOrgs, signOut, type OperatorOrg } from '../lib/db/cloudAuth';
+import { api, cloudState, operatorOrgs, operatorSetOrgStatus, refreshOrgs, signOut, type OperatorOrg } from '../lib/db/cloudAuth';
+import { reasonError } from '../lib/deactivationLogic';
 import { DEMO_NAME_BASE, createSlugKeeper, demoFormError, demoName, hostNamesFromEmail } from '../lib/demoOrgLogic';
 import { demoPayload, orgSetupPayload } from '../lib/db/orgSetup';
 import { appUrl } from '../lib/db/env';
@@ -31,6 +32,7 @@ function Page({ children }: { children: ReactNode }) {
 export function BetreiberPage() {
   const [orgs, setOrgs] = useState<OperatorOrg[] | null>(null);
   const [denied, setDenied] = useState('');
+  const [openOrg, setOpenOrg] = useState<string | null>(null);
   const load = () => operatorOrgs().then((r) => { setOrgs(r.orgs); setDenied(''); }).catch((e: Error) => setDenied(e.message));
   useEffect(() => { void load(); }, []);
   if (denied) return <Page><Notice kind="warn">{denied}</Notice><p className="text-sm text-slate-600">Deine Benutzer-ID: <code className="rounded bg-white px-1.5">{cloudState().userId}</code> – sie gehört in <code>OPERATOR_USER_IDS</code> in <code>.env.local</code> (danach Server neu starten).</p></Page>;
@@ -42,13 +44,17 @@ export function BetreiberPage() {
       <Card title="Firmen" icon={<LuBuilding2 />} right={<Btn small variant="ghost" icon={<LuRefreshCw />} onClick={() => void load()}>Aktualisieren</Btn>}>
         {orgs === null ? <p className="flex items-center gap-2 text-sm text-slate-500"><LuLoaderCircle className="animate-spin" /> Lädt …</p> : !orgs.length ? <Empty>Noch keine Firma angelegt.</Empty> : (
           <table className="w-full text-left text-sm" data-testid="operator-orgs">
-            <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Firma</th><th className="pr-2">Kürzel</th><th className="pr-2">Host</th><th className="pr-2">Mitglieder</th><th className="pr-2">Branche</th><th>Einrichtung</th></tr></thead>
+            <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Firma</th><th className="pr-2">Kürzel</th><th className="pr-2">Host</th><th className="pr-2">Mitglieder</th><th className="pr-2">Branche</th><th className="pr-2">Einrichtung</th><th>Status</th></tr></thead>
             <tbody>{orgs.map((o) => (
-              <tr key={o.id} className={cx('border-b border-slate-100', !o.active && 'text-slate-400')}>
+              <Fragment key={o.id}>
+              <tr className={cx('border-b border-slate-100', !o.active && 'text-slate-400')} data-testid={`org-row-${o.slug}`}>
                 <td className="py-1.5 pr-2 font-semibold">{o.name}{!o.active && ' (deaktiviert)'}</td><td className="pr-2 font-mono text-xs">{o.slug}</td><td className="pr-2">{o.host}</td><td className="pr-2">{o.members}</td>
                 <td className="pr-2">{INDUSTRY_TEMPLATES.find((t) => t.key === o.industry)?.label ?? '–'}{o.demoData ? ' · Demo' : ''}</td>
                 <td className="text-xs">{o.setupAt ? <span className="text-emerald-700">✓ {fmtDateTime(o.setupAt)}</span> : <span className="font-semibold text-amber-700">unvollständig – mit gleichem Kürzel erneut anlegen</span>}</td>
+                <td className="py-1 text-xs"><Btn small variant="ghost" onClick={() => setOpenOrg(openOrg === o.id ? null : o.id)} data-testid={`org-status-${o.slug}`}>{o.active ? 'Deaktivieren …' : 'Reaktivieren …'}</Btn></td>
               </tr>
+              {openOrg === o.id && <tr><td colSpan={7} className="pb-3"><OrgStatusForm org={o} onDone={() => { setOpenOrg(null); void load(); }} /></td></tr>}
+              </Fragment>
             ))}</tbody>
           </table>
         )}
@@ -145,5 +151,34 @@ function DemoOrg({ orgs, onDone }: { orgs: OperatorOrg[]; onDone: () => Promise<
       <Btn className="mt-3" icon={busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />} disabled={busy || !!err} onClick={() => void run()} data-testid="demo-create">{busy ? 'Richte ein …' : 'Demo-Firma anlegen'}</Btn>
       <p className="mt-2 text-xs text-slate-500">Branche Metall, Name immer „{DEMO_NAME_BASE}“, Kürzel automatisch <code>demo-JJMMTT-n</code> (fortlaufend je Tag). Fiktive Beispieldaten, keine Daten von außen. Ein Doppelklick legt nur eine Firma an; bricht ein Lauf ab, setzt der nächste Klick dieselbe Firma fort.</p>
     </Card>
+  );
+}
+
+// 7d: Firma stilllegen oder wieder öffnen – nie löschen; Grund Pflicht, kommt in den Audit-Trail der Firma
+function OrgStatusForm({ org, onDone }: { org: OperatorOrg; onDone: () => void }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const off = org.active;
+  const bad = reasonError(reason);
+  const run = async () => {
+    if (bad || busy) return;
+    setBusy(true); setErr('');
+    try { await operatorSetOrgStatus(org.id, off ? 'deactivate' : 'reactivate', reason.trim()); onDone(); }
+    catch (e) { setErr((e as Error).message); setBusy(false); }
+  };
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-slate-800" data-testid="org-status-form">
+      <p className="text-sm font-semibold">{off ? `„${org.name}“ stilllegen?` : `„${org.name}“ wieder öffnen?`}</p>
+      <p className="mt-0.5 text-xs text-slate-600">{off
+        ? 'Anmeldung und Zugriff aller Mitglieder, Tablets und Live-Gäste sind sofort gesperrt (eingeloggte Personen beim nächsten Abruf, spätestens nach 30 Sekunden). Nichts wird gelöscht; du kannst die Firma jederzeit wieder öffnen.'
+        : `Stillgelegt seit ${org.deactivatedAt ? fmtDateTime(org.deactivatedAt) : '–'}: ${org.deactivatedReason ?? ''}`}</p>
+      <div className="mt-2 max-w-xl"><TextField label={off ? 'Grund (Pflicht, im Audit-Trail)' : 'Grund für das Wiederöffnen (Pflicht)'} value={reason} onChange={setReason} error={reason && bad ? bad : undefined} /></div>
+      {err && <div className="mt-2"><Notice kind="err">{err}</Notice></div>}
+      <div className="mt-2 flex gap-2">
+        <Btn small icon={busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />} disabled={busy || !!bad} onClick={() => void run()} data-testid="org-status-confirm">{off ? 'Jetzt stilllegen' : 'Jetzt wieder öffnen'}</Btn>
+        <Btn small variant="ghost" onClick={onDone}>Abbrechen</Btn>
+      </div>
+    </div>
   );
 }

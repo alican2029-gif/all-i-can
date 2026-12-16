@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     await operator(req);
     const a = adminClient();
     const [orgs, settings, members] = await Promise.all([
-      a.from('organizations').select('id, name, slug, active, created_at').order('created_at', { ascending: false }),
+      a.from('organizations').select('id, name, slug, active, created_at, deactivated_at, deactivated_reason').order('created_at', { ascending: false }),
       a.from('org_settings').select('org_id, setup_at, industry, demo_data'),
       a.from('memberships').select('org_id, level, active, first_name, last_name'),
     ]);
@@ -38,15 +38,31 @@ export async function GET(req: Request) {
     const set = new Map(((settings.data ?? []) as S[]).map((s) => [s.org_id, s]));
     const mem = (members.data ?? []) as M[];
     return json({
-      orgs: ((orgs.data ?? []) as { id: string; name: string; slug: string; active: boolean; created_at: string }[]).map((o) => {
+      orgs: ((orgs.data ?? []) as { id: string; name: string; slug: string; active: boolean; created_at: string; deactivated_at: string | null; deactivated_reason: string | null }[]).map((o) => {
         const h = mem.find((m) => m.org_id === o.id && m.level === 'host' && m.active);
         return {
-          id: o.id, name: o.name, slug: o.slug, active: o.active, createdAt: o.created_at, setupAt: set.get(o.id)?.setup_at ?? null,
+          id: o.id, name: o.name, slug: o.slug, active: o.active, createdAt: o.created_at, deactivatedAt: o.deactivated_at, deactivatedReason: o.deactivated_reason, setupAt: set.get(o.id)?.setup_at ?? null,
           industry: set.get(o.id)?.industry ?? null, demoData: !!set.get(o.id)?.demo_data,
           members: mem.filter((m) => m.org_id === o.id && m.active).length, host: h ? `${h.first_name} ${h.last_name}` : '–',
         };
       }),
     });
+  } catch (e) { return fail(e); }
+}
+
+// PATCH { orgId, action: 'deactivate' | 'reactivate', reason } – Firma stilllegen bzw. wieder öffnen (7d). Nie löschen; Grund Pflicht (10–500 Zeichen).
+export async function PATCH(req: Request) {
+  try {
+    const c = await operator(req);
+    throttle(`orgstatus:${c.user.id}`, 20);
+    const b = await readJson<Record<string, unknown>>(req);
+    const orgId = str(b.orgId, 40), action = str(b.action, 20), reason = str(b.reason, 500);
+    if (!/^[0-9a-f-]{36}$/i.test(orgId)) throw new HttpError(400, 'Firma fehlt.');
+    if (action !== 'deactivate' && action !== 'reactivate') throw new HttpError(400, 'Aktion: deactivate oder reactivate.');
+    if (reason.length < 10) throw new HttpError(400, 'Grund angeben (mindestens 10 Zeichen).');
+    const { error } = await adminClient().rpc(action === 'deactivate' ? 'org_deactivate' : 'org_reactivate', { p_org: orgId, p_reason: reason });
+    if (error) throw new HttpError(400, error.message);
+    return json({ ok: true });
   } catch (e) { return fail(e); }
 }
 

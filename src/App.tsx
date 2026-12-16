@@ -47,7 +47,7 @@ import { LEGAL_DOCS, LegalPage, type LegalDoc } from './modules/Legal';
 import { checkTimeout, currentUser, restoreSession, touch, useSession } from './lib/auth';
 import { cloudEnabled } from './lib/db/env';
 import { startCloud, useCloud } from './lib/db/cloudAuth';
-import { ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage, SetPasswordPage } from './modules/CloudLogin';
+import { BlockedOrgPage, ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage, SetPasswordPage } from './modules/CloudLogin';
 import { BetreiberPage } from './modules/Betreiber';
 import { PairPage, WerkerBar } from './modules/WerkerLogin';
 import { useBrandTheme } from './components/OrgMark';
@@ -94,6 +94,7 @@ function CloudApp() {
   if (parts[0] === 'betreiber') return <BetreiberPage />;
   if (cs.phase === 'chooseOrg') return <ChooseOrgPage />;
   if (cs.phase === 'noOrg') return <NoOrgPage />;
+  if (cs.phase === 'blocked') return <BlockedOrgPage />;   // #/betreiber steht weiter oben und bleibt immer erreichbar
   const user = session ? currentUser() : null;
   if (!user) return <CloudLoading />;
   return <><Routed /><WerkerBar /></>;

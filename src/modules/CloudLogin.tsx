@@ -5,7 +5,8 @@ import { LuArrowLeft, LuArrowRight, LuBuilding2, LuLoaderCircle, LuLock, LuMail,
 import { LEVEL_LABEL } from '../types';
 import { BRAND } from '../components/Logo';
 import { Frame, Field, Strength } from './Login';
-import { cloudState, operatorOrgs, requestPasswordReset, selectOrg, setInitialPassword, signIn, signOut, useCloud } from '../lib/db/cloudAuth';
+import { cloudState, leaveBlockedOrg, operatorOrgs, requestPasswordReset, selectOrg, setInitialPassword, signIn, signOut, useCloud } from '../lib/db/cloudAuth';
+import { blockedText, blockedToShow, switchTargets } from '../lib/deactivationLogic';
 import { dbMessage } from '../lib/db/client';
 import { go } from '../lib/router';
 
@@ -117,6 +118,27 @@ export function NoOrgPage() {
       {op && <button type="button" onClick={() => go('/betreiber')} className={`${primary} mt-6`} style={grad} data-testid="to-operator">Zur Betreiber-Seite <LuArrowRight /></button>}
       <button type="button" onClick={() => void signOut()} className="mt-4 w-full text-sm font-semibold text-slate-500 hover:text-slate-800">Abmelden</button>
       <p className="mt-6 text-xs text-slate-400">Benutzer-ID: <code>{cloudState().userId}</code></p>
+    </Frame>
+  );
+}
+
+/** Firma vom Betreiber stillgelegt (7d): Hinweis statt leerer Seite; „Firma wechseln“ nur mit einer weiteren aktiven Firma, Betreiber-Seite nur für den Betreiber */
+export function BlockedOrgPage() {
+  const cs = useCloud();
+  const [op, setOp] = useState(false);
+  const [busy, setBusy] = useState(false);
+  let last: string | null = null;
+  try { last = localStorage.getItem('allican.org'); } catch { /* privat */ }
+  const b = blockedToShow(cs.blocked, last);
+  const targets = switchTargets(cs.orgs, cs.blocked);
+  useEffect(() => { operatorOrgs().then(() => setOp(true)).catch(() => setOp(false)); }, []);
+  return (
+    <Frame>
+      <h2 className="text-3xl font-extrabold tracking-tight text-slate-900" data-testid="org-blocked">Firma stillgelegt.</h2>
+      <p className="mt-1.5 text-[15px] text-slate-500">{b ? blockedText(b) : 'Die Firma ist stillgelegt. Bitte wende dich an den Betreiber von ALL I CAN.'}</p>
+      {!!targets.length && <button type="button" disabled={busy} onClick={() => { setBusy(true); void leaveBlockedOrg().finally(() => setBusy(false)); }} className={`${primary} mt-6`} style={grad} data-testid="blocked-switch">Firma wechseln <LuArrowRight /></button>}
+      {op && <button type="button" onClick={() => go('/betreiber')} className={`${targets.length ? 'mt-3 w-full text-sm font-semibold text-brand-700 hover:underline' : `${primary} mt-6`}`} style={targets.length ? undefined : grad} data-testid="to-operator">Zur Betreiber-Seite{!targets.length && <LuArrowRight />}</button>}
+      <button type="button" onClick={() => void signOut()} className="mt-4 w-full text-sm font-semibold text-slate-500 hover:text-slate-800">Abmelden</button>
     </Frame>
   );
 }

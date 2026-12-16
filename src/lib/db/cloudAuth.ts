@@ -40,16 +40,17 @@ import './pruefen';
 import './pruefkarten';
 import './fmea';
 import './audits';
+import { isBlocked, showBlockedAfterLogin, switchTargets, type BlockedOrg } from '../deactivationLogic';
 import './projekte';
 import './dokumente';
 import './dateien';
 import './pareto';
 
-export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'setPassword' | 'ready';
+export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'blocked' | 'setPassword' | 'ready';
 export interface OrgChoice { id: string; name: string; level: AccessLevel }
-export interface CloudState { phase: CloudPhase; userId: string | null; email: string; orgs: OrgChoice[]; orgId: string | null; pwMode: 'invite' | 'recovery' | null; notice: string }
+export interface CloudState { phase: CloudPhase; userId: string | null; email: string; orgs: OrgChoice[]; blocked: BlockedOrg[]; orgId: string | null; pwMode: 'invite' | 'recovery' | null; notice: string }
 
-let cs: CloudState = { phase: 'init', userId: null, email: '', orgs: [], orgId: null, pwMode: null, notice: '' };
+let cs: CloudState = { phase: 'init', userId: null, email: '', orgs: [], blocked: [], orgId: null, pwMode: null, notice: '' };
 const subs = new Set<() => void>();
 const set = (p: Partial<CloudState>) => { cs = { ...cs, ...p }; subs.forEach((f) => f()); };
 export const useCloud = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => cs, () => cs);
@@ -128,10 +129,13 @@ async function afterSignIn(userId: string, email: string, fresh: boolean, notice
   if (error) throw error;
   const orgs: OrgChoice[] = ((data ?? []) as unknown as { org_id: string; level: AccessLevel; organizations: { name: string; active: boolean } }[])
     .filter((r) => r.organizations?.active).map((r) => ({ id: r.org_id, name: r.organizations.name, level: r.level })).sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  set({ userId, email, orgs, notice });
-  if (!orgs.length) { set({ phase: 'noOrg' }); return; }
+  const blocked = await loadBlocked();
+  set({ userId, email, orgs, blocked, notice });
   let last: string | null = null;
   try { last = localStorage.getItem(LAST_ORG); } catch { /* privat */ }
+  // Stillgelegte Firma (7d): klarer Hinweis statt leerer Seite – auch wenn sie die einzige oder zuletzt benutzte war
+  if (showBlockedAfterLogin(orgs, blocked, last)) { setActiveOrg(null); set({ phase: 'blocked', orgId: null }); return; }
+  if (!orgs.length) { set({ phase: 'noOrg' }); return; }
   const pick = orgs.length === 1 ? orgs[0].id : orgs.find((o) => o.id === last)?.id;
   if (pick) await selectOrg(pick, fresh);
   else set({ phase: 'chooseOrg', notice: notice || '' });
@@ -161,6 +165,7 @@ export async function selectOrg(orgId: string, fresh = true) {
   if (u.kind === 'device') await initDevice(orgId, u.id).catch(() => undefined); else resetDevice();
   clearConnection();
   set({ phase: 'ready' });
+  startBlockedWatch();
   void startLive(orgId).catch(() => undefined);
   if (fresh) await event('login', u.kind === 'device' ? `Anmeldung: Tablet ${u.lastName}` : `Anmeldung: ${displayName(u)} – ${LEVEL_LABEL[u.level]}`).catch(() => undefined);
 }
@@ -194,7 +199,7 @@ export async function signOut(reason = 'Abmeldung') {
   await sb().auth.signOut().catch(() => undefined);
   setActiveOrg(null);
   setOrgTimeZone(null);
-  set({ phase: 'signedOut', orgId: null, userId: null, orgs: [], notice: reason === 'Abmeldung' ? '' : reason });
+  set({ phase: 'signedOut', orgId: null, userId: null, orgs: [], blocked: [], notice: reason === 'Abmeldung' ? '' : reason });
 }
 
 /** Tablet koppeln (AP 5h): Code aus „Verwaltung → Tablets & PIN“ einlösen; der Server liefert die Sitzung des Gerätekontos */
@@ -320,6 +325,42 @@ export const saveSecurity = (p: SecurityPolicy) => runQueued('konto', async () =
   if (error) throw error;
 });
 
+// ---------- Stillgelegte Firma (7d) ----------
+async function loadBlocked(): Promise<BlockedOrg[]> {
+  const { data, error } = await sb().rpc('my_blocked_orgs');
+  if (error) return [];   // Funktion fehlt/Netz: wie bisher ohne Hinweis weiter
+  return ((data ?? []) as { org_id: string; name: string; deactivated_at: string }[]).map((r) => ({ id: r.org_id, name: r.name, at: r.deactivated_at }));
+}
+
+/** Läuft die angemeldete Person in einer Firma, die der Betreiber inzwischen stillgelegt hat? Dann sofort der Sperrhinweis (alle 30 s und beim Zurückkehren ins Fenster). */
+export async function checkBlocked() {
+  if (cs.phase !== 'ready' || !cs.orgId) return;
+  let blocked: BlockedOrg[];
+  try { blocked = await loadBlocked(); } catch { return; }
+  if (!isBlocked(cs.orgId, blocked)) return;
+  await stopLive().catch(() => undefined);
+  setActiveOrg(null);
+  set({ phase: 'blocked', blocked, orgId: null });
+}
+let watching = false;
+function startBlockedWatch() {
+  if (watching || typeof window === 'undefined') return;
+  watching = true;
+  window.setInterval(() => { void checkBlocked(); }, 30_000);
+  window.addEventListener('focus', () => { void checkBlocked(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void checkBlocked(); });
+}
+
+/** „Firma wechseln“ vom Sperrhinweis aus: nur zu aktiven Firmen */
+export async function leaveBlockedOrg() {
+  const targets = switchTargets(cs.orgs, cs.blocked);
+  try { localStorage.removeItem(LAST_ORG); } catch { /* privat */ }
+  if (targets.length === 1) { await selectOrg(targets[0].id, false); return; }
+  set({ phase: targets.length ? 'chooseOrg' : 'noOrg', orgs: targets, notice: '' });
+}
+
 // ---------- Betreiber ----------
-export interface OperatorOrg { id: string; name: string; slug: string; active: boolean; createdAt: string; setupAt: string | null; industry: string | null; demoData: boolean; members: number; host: string }
+export const operatorSetOrgStatus = (orgId: string, action: 'deactivate' | 'reactivate', reason: string) =>
+  api<{ ok: true }>('/api/operator/orgs', { orgId, action, reason }, 'PATCH');
+export interface OperatorOrg { id: string; name: string; slug: string; active: boolean; createdAt: string; setupAt: string | null; industry: string | null; demoData: boolean; members: number; host: string; deactivatedAt?: string | null; deactivatedReason?: string | null }
 export const operatorOrgs = () => api<{ orgs: OperatorOrg[] }>('/api/operator/orgs');
