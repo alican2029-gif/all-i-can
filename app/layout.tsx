@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
 
+// Dynamisch, damit Next das Nonce der Content-Security-Policy (middleware.ts) an seine Skripte setzen kann.
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'ALL I CAN – QM & QS Suite',
   description: 'QM & QS Suite: Fehleraufnahme, 5W/Ishikawa, 8D, Prozess-FMEA, Maßnahmen-Cockpit',
