@@ -78,6 +78,9 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 ## 6c. Wartungslauf (H4)
 - `POST /api/maintenance` `{"action":"daily"}` (Bearer `CRON_SECRET`, Auslöser n8n `ALL-I-CAN_Wartung_n8n.json` oder Linux-Cronjob mit `curl`): schwärzt das Anlagen-KI-Protokoll nach 90 Tage (`retentionDays`, nie unter 30, alle Firmen inkl. stillgelegter) und beendet abgelaufene Live-Sitzungen. Je Firma einzeln abgefangen, Antwort nur Zähler. Neue tägliche Aufräumarbeit = weiterer Schritt in dieser Route (kein neuer Cron) + Test in `serverRoutes.test.ts`; Aufbewahrungsfristen stehen in `maintenanceLogic.ts` und in `Legal.tsx` (Test gleicht ab).
 
+## 6e. Betrieb & Restore (H6)
+- Betrieb steht in `docs/BETRIEB.md` (EU-VPS, Caddy/Nginx, **ein** Node-Prozess nur auf `127.0.0.1`, n8n lokal). Änderung an Env-Variablen, Proxy-Köpfen, Ports oder Sicherung dort mitziehen. Restore-Probe: `docker exec -u postgres allican-pg16 bash /work/supabase/tests/restore_probe.sh` (Selbsttest, muss `RESTORE-PROBE BESTANDEN` melden); nach jeder Migration, die Tabellen/Trigger/Ketten ändert, einmal laufen lassen. Echter Dump nur über `restore_probe.sh real …`, Datenbank-Passwort nie in Datei/Chat/Verlauf.
+
 ## 6a. HTTP-Header & CSP (H2)
 - Feste Header nur in `next.config.mjs` (`securityHeaders`), HSTS nur bei `NODE_ENV === 'production'`; die CSP baut `src/lib/csp.ts` (`buildCsp`), `middleware.ts` setzt sie mit Nonce je Anfrage (Layout `force-dynamic`, sonst bekommt Next kein Nonce). Test `csp.test.ts`.
 - Neue Quelle (Bild-/Medien-/Verbindungs-Ziel, Worker, Dienst) = Eintrag in `buildCsp` + Testfall, nie `unsafe-inline`/`unsafe-eval` bei Skripten im Betrieb. Neue statische Ordner in `public/` gehören in den Matcher-Ausschluss der Middleware.
