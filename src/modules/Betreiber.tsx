@@ -1,9 +1,10 @@
 // Betreiber-Seite (AP 1b, #/betreiber): neue Firma anlegen und erste Host-Person einladen, Firmen im Überblick.
 // Nur für Benutzer-IDs in OPERATOR_USER_IDS – das prüft die Server-Route; diese Seite zeigt sonst nur einen Hinweis.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuBuilding2, LuCheck, LuLoaderCircle, LuRefreshCw, LuServerCog } from 'react-icons/lu';
 import { INDUSTRY_TEMPLATES, type IndustryKey } from '../lib/industryTemplates';
 import { api, cloudState, operatorOrgs, refreshOrgs, signOut, type OperatorOrg } from '../lib/db/cloudAuth';
+import { DEMO_NAME_BASE, createSlugKeeper, demoFormError, demoName, hostNamesFromEmail } from '../lib/demoOrgLogic';
 import { demoPayload, orgSetupPayload } from '../lib/db/orgSetup';
 import { appUrl } from '../lib/db/env';
 import { go } from '../lib/router';
@@ -36,6 +37,7 @@ export function BetreiberPage() {
   return (
     <Page>
       <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Firmen verwalten</h1>
+      <DemoOrg orgs={orgs ?? []} onDone={load} />
       <NewOrg onDone={load} />
       <Card title="Firmen" icon={<LuBuilding2 />} right={<Btn small variant="ghost" icon={<LuRefreshCw />} onClick={() => void load()}>Aktualisieren</Btn>}>
         {orgs === null ? <p className="flex items-center gap-2 text-sm text-slate-500"><LuLoaderCircle className="animate-spin" /> Lädt …</p> : !orgs.length ? <Empty>Noch keine Firma angelegt.</Empty> : (
@@ -98,6 +100,50 @@ function NewOrg({ onDone }: { onDone: () => void }) {
       {msg && <div className="mt-3"><Notice kind={msg.kind === 'ok' ? 'ok' : 'err'}>{msg.text}</Notice></div>}
       <Btn className="mt-3" icon={busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />} disabled={busy} onClick={submit} data-testid="org-create">{busy ? 'Richte ein …' : 'Anlegen & Host einladen'}</Btn>
       <p className="mt-2 text-xs text-slate-500">Legt die Firma mit Hauptstandort an, spielt Abteilungen, Lagerorte, Auswahllisten und die gewählte Branchen-Vorlage ein und lädt die Host-Person ein. Mit „Demo-Daten“ startet die Firma vollständig befüllt (fiktive Muster Fertigung GmbH): Artikelstamm, Organisation, Prozesslandkarte, Schulungen, Anlagen, Risiken, Fehlermeldungen mit Analyse und 8D, Shopfloor, Prüfen, FMEA, Pareto, Audits, Projekte, Dokumente sowie Lieferanten mit Lieferantenaudit, Fehlerkosten und Einsparungen, Unterweisung, Bildanleitung, Schichtübergaben und eine Erinnerung in der Glocke (ohne Mailversand). Ohne Haken startet sie leer.</p>
+    </Card>
+  );
+}
+
+// 7c: Demo-Firma in einem Klick – Firma + Branchen-Vorlage + alle Demo-Daten, Host = Betreiber-Konto (änderbar)
+function DemoOrg({ orgs, onDone }: { orgs: OperatorOrg[]; onDone: () => Promise<unknown> | void }) {
+  const mail = cloudState().email;
+  const [f, setF] = useState(() => ({ extra: '', email: mail, ...hostNamesFromEmail(mail) }));
+  const keeper = useRef(createSlugKeeper()).current;
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const err = demoFormError(f);
+  const run = async () => {
+    if (lock.current || err) return;   // Doppelklick: zweiter Klick läuft ins Leere, bevor React neu zeichnet
+    lock.current = true;
+    if (!window.confirm(`Demo-Firma „${demoName(f.extra)}“ jetzt anlegen und mit Demo-Daten befüllen?\nHost: ${f.email.trim()}`)) { lock.current = false; return; }
+    setBusy(true); setMsg(null);
+    const slug = keeper.get(orgs.map((o) => o.slug), new Date());
+    try {
+      const r = await api<{ host: 'invited' | 'added' }>('/api/operator/orgs', {
+        kind: 'demo', name: demoName(f.extra), slug, siteName: 'Hauptstandort', timezone: 'Europe/Vienna', industry: 'metall', demo: true, redirectTo: appUrl(),
+        host: { email: f.email.trim(), firstName: f.firstName.trim(), lastName: f.lastName.trim() },
+        setup: orgSetupPayload('metall'), demoData: demoPayload(),
+      });
+      keeper.release();   // nächster Lauf → nächstes Kürzel (n+1)
+      setMsg({ kind: 'ok', text: `${demoName(f.extra)} (Kürzel ${slug}) ist eingerichtet. ${r.host === 'invited' ? 'Einladung an den Host verschickt.' : 'Das Konto ist als Host eingetragen – über „Zur App“ und die Firmenauswahl öffnen.'}` });
+      setF((x) => ({ ...x, extra: '' }));
+    } catch (e) { setMsg({ kind: 'err', text: `${(e as Error).message} – erneuter Klick setzt ${slug} fort.` }); }
+    await onDone();
+    lock.current = false; setBusy(false);
+  };
+  return (
+    <Card title="Demo-Firma in einem Klick" icon={<LuServerCog />}>
+      <div className="grid gap-3 sm:grid-cols-4" data-testid="demo-org">
+        <TextField label="Namenszusatz (optional)" value={f.extra} onChange={(v) => setF((x) => ({ ...x, extra: v }))} hint={`Name: ${demoName(f.extra)}`} />
+        <TextField label="Host-E-Mail" type="email" value={f.email} onChange={(v) => setF((x) => ({ ...x, email: v }))} hint="Standard: dein Betreiber-Konto" />
+        <TextField label="Vorname" value={f.firstName} onChange={(v) => setF((x) => ({ ...x, firstName: v }))} />
+        <TextField label="Nachname" value={f.lastName} onChange={(v) => setF((x) => ({ ...x, lastName: v }))} />
+      </div>
+      {err && <p className="mt-2 text-xs font-semibold text-red-700">{err}</p>}
+      {msg && <div className="mt-3"><Notice kind={msg.kind === 'ok' ? 'ok' : 'err'}>{msg.text}</Notice></div>}
+      <Btn className="mt-3" icon={busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />} disabled={busy || !!err} onClick={() => void run()} data-testid="demo-create">{busy ? 'Richte ein …' : 'Demo-Firma anlegen'}</Btn>
+      <p className="mt-2 text-xs text-slate-500">Branche Metall, Name immer „{DEMO_NAME_BASE}“, Kürzel automatisch <code>demo-JJMMTT-n</code> (fortlaufend je Tag). Fiktive Beispieldaten, keine Daten von außen. Ein Doppelklick legt nur eine Firma an; bricht ein Lauf ab, setzt der nächste Klick dieselbe Firma fort.</p>
     </Card>
   );
 }

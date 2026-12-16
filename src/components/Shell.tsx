@@ -1,5 +1,6 @@
 import { ConnectionBanner } from './ConnectionBanner';
 import { cloudEnabled } from '../lib/db/env';
+import { orgMeta } from '../lib/db/konto';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuFootprints, LuNotebookPen, LuSquareCheckBig, LuTrophy, LuRadio, LuSprout } from 'react-icons/lu';
@@ -101,6 +102,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-black/5 bg-white/80 backdrop-blur-xl md:flex" aria-label="Hauptnavigation">
         <div className="px-5 pb-4 pt-6">
           <OrgLogo size={40} />
+          {orgMeta()?.demoData && <span className="mt-2 inline-block rounded-full bg-orange-100 px-2.5 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-orange-800" data-testid="demo-badge">Demo-Firma</span>}
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
           {items.map((n, i) => [

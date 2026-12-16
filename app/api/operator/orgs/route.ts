@@ -14,6 +14,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const INDUSTRIES = ['metall', 'kunststoff', 'lebensmittel'];
+// Läufe dieses Servers pro Kürzel: ein zweiter gleichzeitiger Aufruf (Doppelklick) wird abgewiesen (7c)
+const running = new Set<string>();
 
 async function operator(req: Request) {
   const c = await caller(req);
@@ -63,6 +65,13 @@ export async function POST(req: Request) {
     if (!INDUSTRIES.includes(industry)) throw new HttpError(400, 'Branche fehlt.');
     if (!EMAIL_RE.test(email) || !firstName || !lastName) throw new HttpError(400, 'Host: E-Mail, Vor- und Nachname angeben.');
     if (!/^https?:\/\//.test(redirectTo)) throw new HttpError(400, 'Adresse der App fehlt.');
+    // 7c „Demo-Firma in einem Klick“: nur Demo-Kürzel, Name mit „(Demo)“, immer mit Demo-Daten
+    if (b.kind === 'demo') {
+      if (!/^demo-\d{6}-\d{1,3}$/.test(slug) || !name.includes('(Demo)') || b.demo !== true) throw new HttpError(400, 'Demo-Firma: Kürzel demo-JJMMTT-n, Name mit „(Demo)“ und Demo-Daten sind Pflicht.');
+    }
+    if (running.has(slug)) throw new HttpError(409, `Für „${slug}“ läuft bereits eine Einrichtung – bitte kurz warten.`);
+    running.add(slug);
+    try {
     const a = adminClient();
 
     // 1. Host-Konto
@@ -124,5 +133,6 @@ export async function POST(req: Request) {
       demo = { artikel: data, bereiche: c.data, lieferanten: l.data, ap5: a5.data, phaseA: pa.data, phaseB: pb.data, phaseC: pc.data };
     }
     return json({ orgId, host: hostStatus, setup: res, demo });
+    } finally { running.delete(slug); }
   } catch (e) { return fail(e); }
 }
