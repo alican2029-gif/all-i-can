@@ -86,8 +86,9 @@ export async function POST(req: Request) {
     }
 
     // 2. Firma (oder unvollständige Einrichtung mit gleichem Kürzel fortsetzen)
-    const { data: prev, error: e2 } = await a.from('organizations').select('id').eq('slug', slug).maybeSingle();
+    const { data: prev, error: e2 } = await a.from('organizations').select('id, active').eq('slug', slug).maybeSingle();
     if (e2) throw e2;
+    if (prev && !(prev as { active: boolean }).active) throw new HttpError(409, `Firma „${slug}“ ist deaktiviert – erst reaktivieren, dann fortsetzen.`);
     let orgId = (prev as { id: string } | null)?.id ?? null;
     if (orgId) {
       // gleiche Firma nur mit demselben Host fortsetzen (org_setup und demo_seed ändern Vorhandenes nicht)

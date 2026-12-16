@@ -235,10 +235,10 @@ select public.t_err($$update public.audit_log set text = 'x' where id = 1$$, 'un
 select public.t_ok((select ok from public.audit_verify(:ORG_B)), 'Kette Firma B gültig');
 
 -- ---------- 12. Firma deaktiviert ----------
-update public.organizations set active = false where id = :ORG_B;
+select public.org_deactivate(:ORG_B, 'Test: Zugriff gesperrt (10_core)');
 :AS_B
 select public.t_ok(public.org_level(:ORG_B) is null and (select count(*) from public.sites) = 0, 'deaktivierte Firma: kein Zugriff');
 :OP
-update public.organizations set active = true where id = :ORG_B;
+select public.org_reactivate(:ORG_B, 'Test: Zugriff wieder frei (10_core)');
 
 select 'Alle Tests bestanden' as ergebnis;
