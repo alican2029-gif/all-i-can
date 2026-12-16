@@ -556,3 +556,19 @@ test('H4: Wartungslauf – fällt die Firmenliste aus, laufen die Live-Sitzungen
   assert.deepEqual(await r.json(), { firmen: 0, geschwaerzt: 0, live_geschlossen: 2, fehler: 1 });
   assert.ok(!maintSeen.some((x) => x.startsWith('expire ')));
 });
+
+test('H5: Beitritts-Bremse zählt je echter Client-Adresse (Proxy-Kopf), ein Fälscher sperrt nicht das ganze Werk', async () => {
+  const join = await import('../../app/api/live/join/route.ts') as Route;
+  const post = (ip: string, xff = '') => join.POST(new Request('http://app.test/api/live/join', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-real-ip': ip, ...(xff ? { 'x-forwarded-for': xff } : {}) }, body: JSON.stringify({ code: 'AAAA-AAAA' }) }));
+  Object.assign(process.env, { CLIENT_IP_HEADER: 'x-real-ip' });
+  try {
+    // 10 falsche Codes von einer Adresse (X-Forwarded-For wechselt jedes Mal: darf nichts ändern) → danach gesperrt
+    for (let i = 0; i < 10; i += 1) assert.equal((await post('203.0.113.50', `9.9.9.${i}`)).status, 400);
+    assert.equal((await post('203.0.113.50', '1.2.3.4')).status, 429);
+    // eine andere Adresse im selben Werk ist nicht betroffen
+    assert.equal((await post('203.0.113.51')).status, 400);
+    // ohne Einstellung wird X-Forwarded-For nicht geglaubt: gemeinsamer Eimer mit hoher Grenze, nicht 10
+    delete process.env.CLIENT_IP_HEADER;
+    for (let i = 0; i < 12; i += 1) assert.equal((await post('203.0.113.60', `8.8.8.${i}`)).status, 400);
+  } finally { delete process.env.CLIENT_IP_HEADER; }
+});

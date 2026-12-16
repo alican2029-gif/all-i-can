@@ -9,11 +9,11 @@ import { PULSE_ERRORS } from '../livePulseLogic.ts';
 import { QA_ERRORS } from '../liveQaLogic.ts';
 import { QUIZ_ERRORS } from '../liveQuizLogic.ts';
 import { FEATURE_OFF } from '../featureLogic.ts';
-import { HttpError, adminClient, json, serverReady } from './supa';
+import { HttpError, adminClient, clientIp, json, serverReady } from './supa';
+export { clientIp };
 
 export const newToken = () => randomBytes(32).toString('base64url');
 export const tokenHash = (t: string) => createHash('sha256').update(t).digest('hex');
-export const clientIp = (req: Request) => (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'lokal';
 
 export async function liveRpc<T>(fn: 'live_join' | 'live_state' | 'live_leave' | 'live_card_add' | 'live_card_withdraw' | 'live_vote' | 'live_quiz_answer' | 'live_question_add' | 'live_question_withdraw' | 'live_question_vote' | 'live_pulse_submit', args: Record<string, string | number | boolean | (number | null)[]>): Promise<T> {
   if (!serverReady()) throw new HttpError(503, 'Beitritt ist auf diesem Server nicht eingerichtet.');

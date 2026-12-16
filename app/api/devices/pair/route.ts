@@ -5,15 +5,14 @@
 // Gerätekonto und meldet es an – das Tablet bekommt nur die Sitzung, das Passwort kennt niemand.
 // Bremse: je Absender-Adresse höchstens 10 Versuche je Minute; falsche Codes bekommen immer dieselbe Antwort.
 import { randomBytes } from 'node:crypto';
-import { HttpError, adminClient, anonClient, dbError, fail, json, readJson, str, throttle } from '../../../../src/lib/server/supa';
+import { HttpError, adminClient, anonClient, dbError, fail, json, readJson, str, throttleIp } from '../../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: Request) {
   try {
-    const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'lokal';
-    throttle(`pair:${ip}`, 10);
+    throttleIp('pair', req, 10);
     const b = await readJson<Record<string, unknown>>(req);
     const code = str(b.code, 20);
     const admin = adminClient();

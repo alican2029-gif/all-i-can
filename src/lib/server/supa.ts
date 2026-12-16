@@ -1,6 +1,7 @@
 // Nur für Server-Routen (app/api/**): Supabase mit service_role (umgeht RLS – deshalb prüft jede Route selbst,
 // wer anruft). Die Schlüssel stehen in .env.local ohne NEXT_PUBLIC_-Präfix und gelangen nie in den Browser.
 import { publicMessage } from './errorLogic';
+import { UNKNOWN_IP, ipConfigFromEnv, ipLimit, resolveClientIp } from '../clientIpLogic';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
 if (typeof window !== 'undefined') throw new Error('src/lib/server/supa.ts darf nur auf dem Server laufen');
@@ -73,6 +74,24 @@ export function throttle(key: string, n: number) {
   list.push(now); hits.set(key, list);
   if (hits.size > 5000) hits.clear();
 }
+
+/** Echte Client-Adresse hinter dem Reverse-Proxy (nur über CLIENT_IP_HEADER bzw. TRUSTED_PROXY_HOPS, sonst „unbekannt“; siehe clientIpLogic.ts) */
+let warned = false;
+export function clientIp(req: Request): string {
+  const cfg = ipConfigFromEnv(process.env);
+  if (!cfg.header && !cfg.hops && process.env.NODE_ENV === 'production' && !warned) {
+    warned = true;
+    console.warn('[api] CLIENT_IP_HEADER bzw. TRUSTED_PROXY_HOPS nicht gesetzt: Bremsen je Adresse arbeiten mit einem gemeinsamen Eimer (höhere Grenzen). Hinter einem Reverse-Proxy bitte einstellen (docs/BETRIEB.md).');
+  }
+  return resolveClientIp((n) => req.headers.get(n), cfg);
+}
+/** Bremse je Client-Adresse; bei unbekannter Adresse gelten höhere Grenzen, damit nicht ein Gerät das ganze Werk aussperrt */
+export function throttleIp(prefix: string, req: Request, n: number): string {
+  const ip = clientIp(req);
+  throttle(`${prefix}:${ip}`, ipLimit(ip, n));
+  return ip;
+}
+export { UNKNOWN_IP };
 
 /** Strengste Passwortregel aller aktiven Firmen der Person */
 export async function strictestPolicy(userId: string): Promise<{ minPw: number; requireMixed: boolean }> {
