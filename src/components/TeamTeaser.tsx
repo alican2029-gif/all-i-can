@@ -6,10 +6,12 @@ import { freshCount, sortPosts, TEAM_KIND_LABEL } from '../lib/teamLogic';
 import { Link } from '../lib/router';
 import { fmtDate, todayISO } from '../lib/util';
 import { Card, Dialog } from './ui';
+import { featureOn } from '../lib/featureLogic';
 
 export function TeamTeaser() {
   const posts = sortPosts(useStore((s) => s.teamPosts) ?? []).slice(0, 3);
-  if (!posts.length) return null;
+  const on = useStore((s) => featureOn(s.features, 'team'));   // Modul Team-Board ausgeschaltet: keine Karte
+  if (!on || !posts.length) return null;
   return (
     <Card title="Team-Board" icon={<LuTrophy className="text-amber-500" />} right={<Link to="/team" className="text-xs font-semibold text-brand-700 hover:underline">Alle ansehen</Link>}>
       <ul className="divide-y divide-slate-100" data-testid="team-teaser">
@@ -30,7 +32,8 @@ export function TeamTile() {
   const [open, setOpen] = useState(false);
   const posts = sortPosts(all ?? []).slice(0, 8);
   const fresh = freshCount(all ?? [], todayISO());
-  if (!posts.length) return null;
+  const on = useStore((s) => featureOn(s.features, 'team'));
+  if (!on || !posts.length) return null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="relative flex h-12 items-center gap-2 rounded-xl bg-neutral-800 px-4 text-base font-bold text-white" data-testid="karten-team" title="Team-Board: Beiträge und Erfolge des Teams" aria-label="Team-Board öffnen">
