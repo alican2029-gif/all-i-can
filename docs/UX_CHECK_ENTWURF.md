@@ -152,11 +152,11 @@ Anlegen 29 · Neu anlegen 2 · „Neues …“ 38 · Hinzufügen 8 · Speichern 
 
 ## 6. Aufteilung
 
-### (a) Kleine, risikolose Quick Wins (max. 3, alles reine Oberfläche, keine Migration, keine neuen Tabellen)
+### (a) Kleine, risikolose Quick Wins (max. 3, alles reine Oberfläche, keine Migration, keine neuen Tabellen) – umgesetzt 17.12.2026
 
-1. **Begriffe vereinheitlichen (nur Anzeigetexte):** „Messmittel“→„Prüfmittel“, doppeltes Kürzel „Listen“ auflösen, Nav-/Seitentitel-Namen angleichen („Kennzahlen“ vs. „Dashboard“), `AREA_LABEL` aus `NAV` ableiten. „Lenkung“→„Steuerung“ nur nach Gegenprüfung mit der DIN-Ausgabe (betrifft ~7 Anzeigetexte in `Dokumente.tsx`, `dokLogic.ts`, `types.ts`, `Struktur.tsx`; Tests `searchIndex.test.ts` mitziehen).
-2. **Startseite entschlacken:** Kreislauf-Grafik, „Einmal erfasst – überall da“ und Legende standardmäßig eingeklappt (Block „So funktioniert ALL I CAN“, Zustand wird je Person gemerkt); das Werkzeug-Raster nur noch Top-6 mit Zähler, Rest hinter „Alle Werkzeuge“. Menü, Rechte und Daten bleiben unverändert.
-3. **Dashboard:** Die 4 Stat-Kacheln + Pareto bleiben sichtbar; Datenqualität, Entdeckungsort, Wareneingang, Offene Arbeit, Höchste Risiken in einen `Collapsible` „Weitere Auswertungen“ (Standard: zu).
+1. [x] **Begriffe vereinheitlichen (nur Anzeigetexte):** „Messmittel“→„Prüfmittel“, doppeltes Kürzel „Listen“ auflösen, Nav-/Seitentitel-Namen angleichen („Kennzahlen“ vs. „Dashboard“), `AREA_LABEL` aus `NAV` ableiten. „Lenkung“→„Steuerung“ nur nach Gegenprüfung mit der DIN-Ausgabe (betrifft ~7 Anzeigetexte in `Dokumente.tsx`, `dokLogic.ts`, `types.ts`, `Struktur.tsx`; Tests `searchIndex.test.ts` mitziehen).
+2. [x] **Startseite entschlacken:** Kreislauf-Grafik, „Einmal erfasst – überall da“ und Legende standardmäßig eingeklappt (Block „So funktioniert ALL I CAN“, Zustand wird je Person gemerkt); das Werkzeug-Raster nur noch Top-6 mit Zähler, Rest hinter „Alle Werkzeuge“. Menü, Rechte und Daten bleiben unverändert.
+3. [x] **Dashboard:** Die 4 Stat-Kacheln + Pareto bleiben sichtbar; Datenqualität, Entdeckungsort, Wareneingang, Offene Arbeit, Höchste Risiken in einen `Collapsible` „Weitere Auswertungen“ (Standard: zu).
 
 ### (b) Größere Umbauten – erst nach Phase F
 1. **Navigation neu schneiden:** weniger Gruppen, rollenspezifisches `CORE` (Leser/Melder bekommen eigene Kernliste statt der Bearbeiter-Liste); Auswertungen zusammenfassen (Kennzahlen, Pareto, Trends, Regelkarten als Reiter einer Seite „Auswertung“); Audit/LPA/Checklisten/Termine zu „Audits & Prüfungen“.
@@ -167,6 +167,12 @@ Anlegen 29 · Neu anlegen 2 · „Neues …“ 38 · Hinzufügen 8 · Speichern 
 6. **Glossar zentral** (`terms.ts`) als Quelle für Menü, Titel, Suche, Hilfetexte – inkl. Abgleich der ISO-Terminologie.
 
 ---
+
+## Umsetzung Quick Wins (17.12.2026)
+- **QW1:** „Dokumentenlenkung“ → „Dokumentensteuerung“ in Anzeigetexten (ÖNORM EN ISO 9001:2026, 7.5.3, vom Inhaber geprüft); Spalten, Funktionen, SQL, n8n, „Produktionslenkungsplan“ unverändert. Messmittel → Prüfmittel (Anlagen, Maßprotokoll, Startkarte), Handy-Kürzel „Check“/„Auswahl“, `AREA_LABEL` = Menütext (Test `navLabels.test.ts`), Dashboard-Titel „Kennzahlen“. Löschen: nur die Skizzen-Schaltfläche wurde „Entfernen“; die Löschen-Taste der PIN-Tastatur (Zeichen), das echte Löschen nie angemeldeter Konten in der Verwaltung und der Datenschutztext bleiben bewusst. `docs/DESIGN_SYSTEM.md` angelegt und in CLAUDE.md verlinkt.
+- **QW2:** Block „So funktioniert ALL I CAN“ (Kreislauf, Einmal erfasst, Legende) standardmäßig zu, Zustand je Person (`allican.start.explain.<id>`); Werkzeug-Raster Top-6 je Rolle (`startLogic.ts`, Test gleicht mit `perm.ts` ab), Rest hinter „Alle Werkzeuge“; „Neu hier?“ unverändert.
+- **QW3:** Dashboard: 4 Kacheln + Pareto sichtbar, „Weitere Auswertungen“ standardmäßig zu (`allican.dash.more.<id>`) mit Vorschau (kritische Risiken, Meldungen ohne Analyse, offene Prüfaufträge, OPL überfällig, Datenqualität).
+- **Prüfung:** tsc, Logik-Tests 351 grün; Browser-Check im lokalen Prototyp-Modus (Supabase-Anmeldung der Test-Firma war abgelaufen), Desktop und 375 px ohne Überlauf, keine neuen Konsolenfehler. Nicht geprüft: Rollen Nur lesen/Melder/Tablet am Bildschirm (nur per Test), Branding-Farbe ≠ Standard.
 
 ## Offene Punkte / Grenzen dieser Bestandsaufnahme
 - Keine Bildschirmmessung: alle Zahlen stammen aus dem Quelltext, nicht aus dem laufenden Browser. Eine kurze visuelle Gegenprobe der 7 Masken wäre der nächste Schritt (nur lesen, Test-Firma localhost:3001).
