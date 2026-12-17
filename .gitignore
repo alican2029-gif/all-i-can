@@ -16,3 +16,4 @@ public/_sql/
 
 # Zwischenstand des TypeScript-Compilers
 tsconfig.tsbuildinfo
+.pg16-check.log

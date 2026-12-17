@@ -18,7 +18,7 @@ description: Neue SQL-Migration für ALL I CAN schreiben, mit PG16-Gesamttest pr
 4. Test `supabase/tests/<Kürzel>_<name>_test.sql` schreiben (Rechte je Stufe, Sperren, Audit-Eintrag, Unveränderlichkeit, `anon` ohne Zugriff) und in `supabase/tests/run.sh` eintragen.
 
 ## Prüfen (PG16)
-- PG16 starten (Socket `/tmp/pg`, Port 5544, Benutzer `postgres`), dann `bash supabase/tests/run.sh`.
+- `bash scripts/pg16-check.sh` (Skill `pg16-gesamttest`; Docker-Container `allican-pg16`, verlässlicher Exit-Code und Zähler). Betrifft die Migration E1–E4, 7b–7d, Live oder Feature-Flags: vorher Skill `db-regeln` lesen.
 - Alles grün, auch „Migrationen erneut auf befüllter DB“, Parallel- und Manipulationsprüfung. Bei Fehlern erst Migration/Test korrigieren, nie den Test aufweichen.
 
 ## Einspielen
