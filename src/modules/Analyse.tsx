@@ -3,11 +3,12 @@ import { PersonField } from '../components/PersonField';
 import { LuArrowRight, LuCheck, LuCircle, LuGitBranch, LuHistory, LuPlus, LuStar, LuTrash2 } from 'react-icons/lu';
 import { historicalCauses } from '../lib/quality';
 import { EVAL_LABEL, M7, type Analysis, type CauseEval, type CauseSide, type Defect, type M7Cat, type Status } from '../types';
-import { act, measureState, useStore } from '../lib/store';
+import { act, getState, measureState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate } from '../lib/util';
 import { toast } from '../lib/toast';
+import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
@@ -156,6 +157,7 @@ export function AnalyseEditor({ id }: { id: string }) {
   const d = useStore((s) => s.defects.find((x) => x.id === a?.defectId));
   const report = useStore((s) => s.reports.find((r) => r.id === a?.reportId));
   const [side, setSide] = useState<CauseSide>('auftreten');
+  const nrPending = useNrPending(id);
   const nMeasures = useStore((s) => s.measures.filter((m) => m.refType === 'analysis' && m.refId === id).length);
   if (!a || !d) return <Empty>Analyse nicht gefunden. <Link to="/analyse" className="font-semibold text-brand-700 underline">Zur Liste</Link></Empty>;
 
@@ -187,7 +189,8 @@ export function AnalyseEditor({ id }: { id: string }) {
 
   const toReport = () => {
     const r = act.createReport(a.id);
-    toast(report ? 'Zum 8D-Report.' : `8D-Report ${r.nr} angelegt – D1 bis D4 sind vorbefüllt.`);
+    if (report) toast('Zum 8D-Report.');
+    else { trackNr('fehler', r.id); void savedNr('fehler', () => getState().reports.find((x) => x.id === r.id)?.nr, r.nr).then((nr) => toast(`8D-Report ${nr} angelegt – D1 bis D4 sind vorbefüllt.`)).catch(() => undefined); }
     go(`/8d/${r.id}`);
   };
 
@@ -196,7 +199,7 @@ export function AnalyseEditor({ id }: { id: string }) {
 
   return (
     <ToolFrame
-      title={a.nr}
+      title={nrPending ? 'Nummer wird vergeben …' : a.nr}
       icon={<LuGitBranch />}
       subtitle={`Ursachenanalyse zu ${d.nr} · ${d.article}`}
       steps={STEPS}
@@ -355,7 +358,7 @@ function ShortMeasures({ a, locked, canEdit }: { a: Analysis; locked: boolean; c
           </ul>
         )}
         {!locked && (
-          <div className="grid gap-2 sm:grid-cols-[2fr_1fr_auto_auto] sm:items-end">
+          <div className="grid grid-cols-2 items-end gap-2 [&>*:first-child]:col-span-2 [&>*:last-child]:col-span-2 xl:grid-cols-[2fr_1fr_auto_auto] xl:[&>*:first-child]:col-span-1 xl:[&>*:last-child]:col-span-1">
             <TextField label="Maßnahme" value={title} onChange={setTitle} placeholder="z. B. Biegerolle in den Wartungsplan aufnehmen" />
             <PersonField label="Verantwortlich" value={owner} onChange={setOwner} />
             <TextField label="Frist" type="date" value={due} onChange={setDue} />

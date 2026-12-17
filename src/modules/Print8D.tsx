@@ -48,9 +48,9 @@ export function Print8D({ id }: { id: string }) {
       status={r.status === 'freigegeben' ? 'freigegeben' : r.status === 'in_pruefung' ? 'in_pruefung' : 'entwurf'}
       created={{ by: r.d1Leader || d.reporter, at: r.createdAt }} released={r.approvedAt ? { by: r.approvedBy, at: r.approvedAt } : null}
       classification="Vertraulich – Weitergabe an Kunden nach Freigabe" back={{ to: `/8d/${r.id}`, label: 'Zurück zum Report' }}
-      entity={{ type: '8d', id: r.id }} auditAppendix
+      entity={{ type: '8d', id: r.id }} auditAppendix creatorFromAudit
       meta={[['Problem / Titel', r.title || d.errorType], ['Artikel', d.article], ['Gemeldet von', d.reporter], ['Charge / Auftrag', d.batch], ['Startdatum', fmtDate(r.startDate)], ['Fehlerart', d.errorType], ['8D-Teamleiter', r.d1Leader || '–'], ['Lieferant', r.supplier || '–'], ['Sponsor', r.sponsor || '–'], ['Fehlerort', d.location]]}
-      signatures={[{ role: 'Erstellt (8D-Teamleiter)', name: r.d1Leader, at: r.createdAt }, { role: 'Review / geprüft', name: r.reviewPartner || null, at: r.d8Date || null }, { role: 'Freigegeben', name: r.approvedBy, at: r.approvedAt, electronic: !!r.approvedAt }]}>
+      signatures={[{ role: 'Erstellt', name: r.d1Leader, at: r.createdAt }, { role: '8D-Teamleiter', name: r.d1Leader || null, at: null }, { role: 'Review / geprüft', name: r.reviewPartner || null, at: r.d8Date || null }, { role: 'Freigegeben', name: r.approvedBy, at: r.approvedAt, electronic: !!r.approvedAt }]}>
         {r.effort.length > 0 && (
           <Sec k="Aufwand" t={`Aufwand – ${r.effort.reduce((x, e) => x + (Number(e.hours) || 0), 0)} h`}>
             <table className="w-full border-collapse text-xs"><thead><tr><th className={TH}>Team</th><th className={TH}>Was wurde gemacht?</th><th className={TH + ' w-16'}>Std.</th></tr></thead>

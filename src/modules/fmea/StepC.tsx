@@ -5,6 +5,7 @@ import { REVIEW_ITEMS, REVIEW_SCALE, RETRO_QUESTIONS, STEP_LABEL, checks, review
 import { cx, fmtDateTime, sha256 } from '../../lib/util';
 import { go } from '../../lib/router';
 import { toast } from '../../lib/toast';
+import { useActionLock } from '../../components/useActionLock';
 import { Btn, Card, Notice, TextField } from '../../components/ui';
 import { Ring } from '../../components/Quality';
 import { Chip, useDocCtx } from './shared';
@@ -13,6 +14,7 @@ export function Step7({ id }: { id: string }) {
   const { perm, doc, rows, locked } = useDocCtx(id);
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
+  const lock = useActionLock();
   const [verified, setVerified] = useState<Record<string, boolean>>({});
   const cs = checks(doc, rows);
   const blocks = cs.filter((c) => c.level === 'block');
@@ -99,12 +101,12 @@ export function Step7({ id }: { id: string }) {
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
-            {doc.status === 'in_arbeit' && <Btn data-testid="submit-doc" disabled={!perm.submit || released} icon={<LuStamp />} onClick={() => { if (act.submitDoc(id)) toast('Zur Prüfung eingereicht.'); }}>2 · Zur Prüfung einreichen</Btn>}
+            {doc.status === 'in_arbeit' && <Btn data-testid="submit-doc" disabled={!perm.submit || released || lock.cooling} icon={<LuStamp />} onClick={() => lock.run(() => { if (act.submitDoc(id)) toast('Zur Prüfung eingereicht.'); })}>2 · Zur Prüfung einreichen</Btn>}
             {doc.status === 'in_pruefung' && (
               <>
                 <div className="min-w-[220px] flex-1"><TextField label="Freigabe-Vermerk (optional)" value={note} onChange={setNote} /></div>
-                <Btn variant="success" data-testid="release-doc" disabled={!perm.approve} icon={<LuStamp />} onClick={() => { if (act.releaseDoc(id, note)) { toast(`${versionLabel(doc.rev)} freigegeben und archiviert.`); setNote(''); } }}>3 · Freigeben (Grün)</Btn>
-                <Btn variant="ghost" disabled={!perm.submit} onClick={() => act.updateDoc(id, { status: 'in_arbeit' }, 'Status: In Prüfung → In Arbeit (zur Überarbeitung zurückgegeben)')}>Zurück an Bearbeiter</Btn>
+                <Btn variant="success" data-testid="release-doc" disabled={!perm.approve || lock.cooling} icon={<LuStamp />} onClick={() => lock.run(() => { if (act.releaseDoc(id, note)) { toast(`${versionLabel(doc.rev)} freigegeben und archiviert.`); setNote(''); } })}>3 · Freigeben (Grün)</Btn>
+                <Btn variant="ghost" disabled={!perm.submit || lock.cooling} onClick={() => lock.run(() => act.updateDoc(id, { status: 'in_arbeit' }, 'Status: In Prüfung → In Arbeit (zur Überarbeitung zurückgegeben)'))}>Zurück an Bearbeiter</Btn>
               </>
             )}
             {released && perm.editFmea && (

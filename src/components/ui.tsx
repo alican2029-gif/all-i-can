@@ -1,3 +1,4 @@
+import { fieldLimit, showCounter } from '../lib/fieldLimits';
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react';
 import { LuCheck, LuChevronDown, LuLink, LuLock, LuX, LuTriangleAlert, LuInfo } from 'react-icons/lu';
 import type { Status } from '../types';
@@ -90,15 +91,19 @@ interface TF {
   label: string; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void;
   required?: boolean; error?: string | false | null; hint?: string; disabled?: boolean; multiline?: boolean; rows?: number;
   placeholder?: string; type?: string; list?: string; auto?: boolean; name?: string; min?: string; max?: string;
+  /** Zeichengrenze; Standard: Kurztext 200, mehrzeilig 4000, Zahl/Datum keine */
+  maxLength?: number;
 }
 
 /** Textfeld: onChange live, onCommit beim Verlassen des Feldes (nur bei echter Änderung → saubere Audit-Einträge) */
-export function TextField({ label, value, onChange, onCommit, required, error, hint, disabled, multiline, rows = 3, placeholder, type = 'text', list, auto, name, min, max }: TF) {
+export function TextField({ label, value, onChange, onCommit, required, error, hint, disabled, multiline, rows = 3, placeholder, type = 'text', list, auto, name, min, max, maxLength }: TF) {
   const [v, setV] = useState(value);
   const focused = useRef(false);
+  const limit = maxLength ?? fieldLimit({ multiline, type });
   useEffect(() => { if (!focused.current) setV(value); }, [value]);
   const common = {
     value: v, disabled, placeholder, name,
+    maxLength: limit,
     className: fieldCls(error),
     onFocus: () => { focused.current = true; },
     onChange: (e: { target: { value: string } }) => { setV(e.target.value); onChange?.(e.target.value); },
@@ -107,6 +112,7 @@ export function TextField({ label, value, onChange, onCommit, required, error, h
   return (
     <FieldShell label={label} required={required} error={error} hint={hint} auto={auto} lock={disabled}>
       {multiline ? <textarea {...common} rows={rows} /> : <input {...common} type={type} list={list} min={min} max={max} />}
+      {showCounter(v.length, limit) && <span className="mt-1 block text-right text-[11px] text-slate-500" aria-live="polite">{v.length} / {limit} Zeichen</span>}
     </FieldShell>
   );
 }

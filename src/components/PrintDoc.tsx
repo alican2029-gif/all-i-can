@@ -32,6 +32,8 @@ interface Props {
   validFrom?: string | null; classification?: string; landscape?: boolean;
   /** Fassung aus dem Archiv: Stempel und Wasserzeichen UNGÜLTIG statt des normalen Status */
   voidLabel?: string;
+  /** „Erstellt von“ aus dem ersten Audit-Eintrag (erfassende Person) statt aus `created.by` */
+  creatorFromAudit?: boolean;
   back: { to: string; label: string }; toolbar?: ReactNode;
   meta?: [string, ReactNode][]; signatures?: Sig[];
   /** Vorgang im Audit-Trail – für Integritätsnachweis und Anhang */
@@ -56,10 +58,12 @@ export function PrintDoc(p: Props) {
     `${APP}${company?.name ? ' · ' + company.name : ''} · Ausdruck ${printedAt} · ${currentName() ?? '–'} · Kopie ohne Änderungsdienst`,
   );
   const last = entries[entries.length - 1];
-  const sigs: Sig[] = p.signatures ?? [
+  const creator = p.creatorFromAudit ? (entries.find((e) => /angelegt/i.test(e.text)) ?? entries[0])?.user : undefined;
+  const createdBy = creator || p.created.by;
+  const sigs: Sig[] = (p.signatures ?? [
     { role: 'Erstellt', name: p.created.by, at: p.created.at },
     { role: 'Freigegeben', name: p.released?.by, at: p.released?.at, electronic: !!p.released?.at },
-  ];
+  ]).map((x) => (creator && x.role === 'Erstellt' ? { ...x, name: creator } : x));
   return (
     <div className={cx(draft && 'watermark', p.voidLabel && 'watermark watermark-void')} data-print-doc>
       {p.landscape && <style>{'@page{size:A4 landscape}'}</style>}
@@ -95,7 +99,7 @@ export function PrintDoc(p: Props) {
             <tr><th className={TH}>Dokument-Nr.</th><th className={TH}>Revision</th><th className={TH}>Status</th><th className={TH}>Gültig ab</th><th className={TH}>Klassifizierung</th></tr>
             <tr><td className={cx(TD, 'font-mono font-semibold')}>{p.docNo}</td><td className={TD}>{rev}</td><td className={TD}>{statusText}</td><td className={TD}>{p.validFrom ? fmtDate(p.validFrom) : p.released?.at ? fmtDate(p.released.at) : '– (nicht freigegeben)'}</td><td className={TD}>{p.classification ?? 'Intern'}</td></tr>
             <tr><th className={TH}>Erstellt von</th><th className={TH}>Erstellt am</th><th className={TH}>Freigegeben von</th><th className={TH}>Freigegeben am</th><th className={TH}>Integritätsnachweis</th></tr>
-            <tr><td className={TD}>{p.created.by || '–'}</td><td className={TD}>{p.created.at ? fmtDate(p.created.at) : '–'}</td><td className={TD}>{p.released?.by || '–'}</td><td className={TD}>{p.released?.at ? fmtDateTime(p.released.at) : '–'}</td>
+            <tr><td className={TD}>{createdBy || '–'}</td><td className={TD}>{p.created.at ? fmtDate(p.created.at) : '–'}</td><td className={TD}>{p.released?.by || '–'}</td><td className={TD}>{p.released?.at ? fmtDateTime(p.released.at) : '–'}</td>
               <td className={cx(TD, 'break-all font-mono text-[9px]')}>{p.released?.hash ? `SHA-256 ${p.released.hash.slice(0, 32)}…` : last ? `Audit-Trail #${entries.length} · ${last.hash}` : '–'}{p.entity && <div className="font-sans text-[9px] text-slate-500">{chainText}</div>}</td></tr>
           </tbody>
         </table>

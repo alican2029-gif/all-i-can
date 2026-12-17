@@ -1,5 +1,5 @@
 import { AI_SHORT, type AiMode } from '../lib/aiBackend';
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LuArrowRight, LuCamera, LuCheck, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSparkles, LuX } from 'react-icons/lu';
 import type { ArticleRef, Defect } from '../types';
 import { hitLabel, hitOfRef, refForText } from '../lib/articles';
@@ -8,7 +8,11 @@ import { SupplierPicker } from '../components/SupplierPicker';
 import { isRestType, pickOptions, pickLabels, restTypeLabel } from '../lib/picklists';
 import { classify, entriesFor, resolve } from '../lib/faultCatalog';
 import { classifyErrorType, triage, type TriagePath } from '../lib/quality';
-import { act, useStore } from '../lib/store';
+import { act, getState, useStore } from '../lib/store';
+import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
+import { fehlerCloud } from '../lib/cloudWrite';
+import { failedPhotos } from '../lib/photoFailLogic';
+import { photoDecodeError, photoFileError } from '../lib/photoCheckLogic';
 import { DefectCosts } from './Kosten';
 import { canAccess, usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
@@ -225,6 +229,10 @@ export function FehlerEditor({ id }: { id?: string }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [showErr, setShowErr] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [photoErrs, setPhotoErrs] = useState<string[]>([]);
+  const [retrying, setRetrying] = useState(false);
+  const nrPending = useNrPending(id);
+  const lostPhotos = useSyncExternalStore(failedPhotos.subscribe, () => failedPhotos.list(id ?? ''), () => failedPhotos.list(''));
 
   const isNew = !id;
   const own = defect?.reporterRole === 'melder' && perm.role === 'melder';
@@ -280,18 +288,32 @@ export function FehlerEditor({ id }: { id?: string }) {
   const addPhotos = async (files: FileList | null) => {
     if (!files || !files.length) return;
     setBusy(true);
+    const errs: string[] = [];
     try {
-      const list = Array.from(files).slice(0, 5 - v.photos.length);
+      const room = 5 - v.photos.length;
+      const picked = Array.from(files);
       const imgs: string[] = [];
-      for (const f of list) imgs.push(await compressImage(f));
-      setField('photos', [...v.photos, ...imgs]);
-      if (files.length > list.length) toast('Maximal 5 Fotos je Meldung.', 'warn');
-    } catch (e) {
-      toast((e as Error).message, 'err');
+      for (const f of picked) {
+        if (imgs.length >= room) break;
+        const why = photoFileError(f);
+        if (why) { errs.push(why); continue; }
+        try { imgs.push(await compressImage(f)); } catch { errs.push(photoDecodeError(f.name)); }
+      }
+      if (imgs.length) setField('photos', [...v.photos, ...imgs]);
+      if (picked.length - errs.length > room) errs.push('Maximal 5 Fotos je Meldung.');
     } finally {
+      setPhotoErrs(errs);
+      if (errs.length) toast(errs[0], 'err');
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
     }
+  };
+
+  const retryPhotos = async () => {
+    const w = fehlerCloud();
+    if (!w || !defect) return;
+    setRetrying(true);
+    try { await w.retryPhotos(defect.id); toast('Foto gespeichert.'); } catch { /* Hinweis kommt aus dem Speichervorgang */ } finally { setRetrying(false); }
   };
 
   const save = () => {
@@ -301,7 +323,8 @@ export function FehlerEditor({ id }: { id?: string }) {
       return;
     }
     const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: v.origin, productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal, ...(v.supplier.trim() ? { supplier: v.supplier.trim() } : {}), ...(v.supplierId ? { supplierId: v.supplierId } : {}) });
-    toast(`Meldung ${rec.nr} gespeichert.`);
+    trackNr('fehler', rec.id);
+    void savedNr('fehler', () => getState().defects.find((x) => x.id === rec.id)?.nr, rec.nr).then((nr) => toast(`Meldung ${nr} gespeichert.`)).catch(() => undefined);
     go(`/fehler/${rec.id}`);
   };
 
@@ -318,7 +341,7 @@ export function FehlerEditor({ id }: { id?: string }) {
 
   return (
     <ToolFrame
-      title={isNew ? 'Neue Fehlermeldung' : defect!.nr}
+      title={isNew ? 'Neue Fehlermeldung' : nrPending ? 'Nummer wird vergeben …' : defect!.nr}
       icon={<LuClipboardList />}
       subtitle={isNew ? 'Pflichtfelder sind mit * markiert' : `${defect!.article} · erfasst ${fmtDate(defect!.createdAt)} von ${defect!.reporter}`}
       steps={STEPS}
@@ -386,6 +409,16 @@ export function FehlerEditor({ id }: { id?: string }) {
             <Btn variant="soft" icon={<LuCamera />} onClick={() => fileRef.current?.click()} disabled={busy || v.photos.length >= 5}>{busy ? 'Foto wird verarbeitet …' : 'Foto aufnehmen / hochladen'}</Btn>
             <span className="ml-3 text-[11px] text-slate-500">{v.photos.length} von max. 5 Fotos</span>
             {eff('photos') && <p className="mt-2 text-[11px] font-medium text-red-600" role="alert">{eff('photos')}</p>}
+            {photoErrs.length > 0 && <div className="mt-2"><Notice kind="err"><ul className="space-y-0.5" role="alert">{photoErrs.map((m) => <li key={m}>{m}</li>)}</ul></Notice></div>}
+          </div>
+        )}
+        {!isNew && lostPhotos.length > 0 && (
+          <div className="mt-3 space-y-2" data-testid="photo-failed">
+            <Notice kind="err">
+              <span><b>{lostPhotos.length === 1 ? '1 Foto ist nicht gespeichert.' : `${lostPhotos.length} Fotos sind nicht gespeichert.`}</b> Die Meldung selbst ist gespeichert. Das Foto bleibt auf diesem Gerät, bis es hochgeladen ist ({lostPhotos[0].reason}).</span>
+            </Notice>
+            <PhotoGrid photos={lostPhotos.map((p) => p.url)} size="sm" />
+            <Btn variant="soft" icon={<LuLoader />} onClick={retryPhotos} disabled={retrying} data-testid="photo-retry">{retrying ? 'Wird hochgeladen …' : 'Erneut versuchen'}</Btn>
           </div>
         )}
         {isNew && showErr && errCount > 0 && <div className="mt-3"><Notice kind="err">Es fehlen noch {errCount} Pflichtangabe{errCount === 1 ? '' : 'n'} – rot markiert.</Notice></div>}
@@ -454,7 +487,7 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
     { k: 'kurz', t: 'Ursache + Maßnahme', d: 'Mit 5-mal-Warum die Ursache finden und eine Maßnahme festlegen. Ohne 8D-Bericht.', when: 'Soll nicht wieder passieren' },
     { k: '8d', t: '8D-Report', d: 'Der volle Weg im Team – mit Sofortmaßnahme, Wirksamkeitsprüfung und Bericht für den Kunden.', when: 'Reklamation, Wiederholer, großer Schaden' },
   ];
-  const start = (to8d: boolean) => { const a = act.startAnalysis(defect.id); toast(`Analyse ${a.nr} gestartet – alle Daten sind übernommen.${to8d ? ' Danach geht es in den 8D-Report.' : ''}`); go(`/analyse/${a.id}`); };
+  const start = (to8d: boolean) => { const a = act.startAnalysis(defect.id); trackNr('fehler', a.id); void savedNr('fehler', () => getState().analyses.find((x) => x.id === a.id)?.nr, a.nr).then((nr) => toast(`Analyse ${nr} gestartet – alle Daten sind übernommen.${to8d ? ' Danach geht es in den 8D-Report.' : ''}`)).catch(() => undefined); go(`/analyse/${a.id}`); };
   return (
     <Card title="Wie geht es weiter?" icon={<LuArrowRight />} className="no-print">
       <div data-testid="triage">

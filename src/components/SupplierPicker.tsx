@@ -1,6 +1,7 @@
 // Gemeinsames, durchsuchbares Lieferanten-Auswahlfeld (Lieferantenstamm, AP 3a).
 // Suche über Nummer, Name, frühere Namen/Aliase und Ort. Freitext bleibt erlaubt (neuer Lieferant, Übergangszeit) und wird
 // gelb als „nicht im Lieferantenstamm“ markiert. Der Datensatz speichert den Namen (Snapshot) plus den Verweis supplierId.
+import { FIELD_SHORT } from '../lib/fieldLimits';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LuLink, LuLock, LuTriangleAlert, LuTruck } from 'react-icons/lu';
 import type { Supplier } from '../types';
@@ -51,7 +52,7 @@ export function SupplierPicker({ label, value, supplierId, onChange, live, requi
           {disabled && auto && <LuLock className="text-slate-500" />}
         </span>
         <input
-          role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" autoComplete="off" data-testid={`${testId}-input`}
+          maxLength={FIELD_SHORT} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" autoComplete="off" data-testid={`${testId}-input`}
           value={t} disabled={disabled} placeholder={placeholder ?? (hasStamm ? 'Lieferant suchen (Nr., Name, früherer Name) …' : 'Lieferant eintragen')}
           className={cx('w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-500 disabled:bg-slate-50 disabled:text-slate-600',
             error ? 'border-red-400 bg-red-50/40' : free ? 'border-amber-400 bg-amber-50/60' : 'border-slate-200 hover:border-slate-300')}

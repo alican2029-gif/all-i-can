@@ -42,8 +42,8 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
         <div className="no-print flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             {back && <Link to={back.to} className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><LuArrowLeft /> {back.label}</Link>}
-            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px]"><span className="text-brand-700">{icon}</span>{title}</h1>
-            {subtitle && <div className="mt-0.5 text-sm text-slate-600">{subtitle}</div>}
+            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px]"><span className="text-brand-700">{icon}</span><span className="min-w-0 [overflow-wrap:anywhere]">{title}</span></h1>
+            {subtitle && <div className="mt-0.5 text-sm text-slate-600 [overflow-wrap:anywhere]">{subtitle}</div>}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {status && <Ampel status={status} label={statusLabel} big />}

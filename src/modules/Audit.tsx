@@ -6,6 +6,7 @@ import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays, todayISO } from '../lib/util';
 import { toast } from '../lib/toast';
+import { useActionLock } from '../components/useActionLock';
 import { actA } from '../lib/auditStore';
 import { AREAS, CHAPTERS, GUIDE, SYSTEM_COUNT, processQuestions, productQuestions, systemQuestions } from '../lib/auditCatalog';
 import { AUDIT_AMPEL, GRADE_TEXT, auditOrphan, auditableProcs, chapterTitle, coverage, procOfAudit, daysUntil, evidenceFor, findingDraft, measureDraft, previousFindings, reportBlockers, score, timeline, yearOf } from '../lib/auditLogic';
@@ -389,6 +390,7 @@ function AuditDetail({ id }: { id: string }) {
   const s = useStore((x) => x);
   const a = s.audits.find((x) => x.id === id);
   const [filter, setFilter] = useState<'alle' | 'offen' | 'abw'>('alle');
+  const lock = useActionLock();
   if (!a) return <ToolFrame title="Audit" icon={<LuShieldCheck />} steps={STEPS} back={{ to: '/audit', label: 'Zur Übersicht' }}><Empty>Audit nicht gefunden.</Empty></ToolFrame>;
   if (perm.seeOnlyReleased && a.status !== 'abgeschlossen') return <ToolFrame title="Audit" icon={<LuShieldCheck />} steps={STEPS} back={{ to: '/audit', label: 'Zur Übersicht' }}><Empty>Dieser Auditbericht ist noch nicht freigegeben.</Empty></ToolFrame>;
   const sc = score(a);
@@ -463,8 +465,8 @@ function AuditDetail({ id }: { id: string }) {
         </div>
         {a.status !== 'abgeschlossen' && (blockers.length ? <ul className="mt-3 space-y-1 text-sm" data-testid="report-blockers">{blockers.map((b) => <li key={b} className="flex items-center gap-2 text-red-700"><LuX className="shrink-0" />{b}</li>)}</ul> : <div className="mt-3"><Notice kind="ok">Vollständig – der Bericht kann zur Freigabe.</Notice></div>)}
         <div className="mt-3 flex flex-wrap gap-2">
-          {(a.status === 'durchfuehrung' || a.status === 'geplant') && <Btn icon={<LuSend />} disabled={!perm.editAudit || blockers.length > 0} onClick={() => actA.submit(a.id) && toast('Bericht zur Freigabe eingereicht.')} data-testid="audit-submit">Bericht zur Freigabe einreichen</Btn>}
-          {a.status === 'bericht' && <><Btn variant="success" icon={<LuCircleCheck />} disabled={!perm.approve} onClick={() => { actA.release(a.id); toast('Auditbericht freigegeben und eingefroren.'); }} data-testid="audit-release">Freigeben (QM-Leitung)</Btn><BackBtn id={a.id} can={perm.approve} /></>}
+          {(a.status === 'durchfuehrung' || a.status === 'geplant') && <Btn icon={<LuSend />} disabled={!perm.editAudit || blockers.length > 0 || lock.cooling} onClick={() => lock.run(() => actA.submit(a.id) && toast('Bericht zur Freigabe eingereicht.'))} data-testid="audit-submit">Bericht zur Freigabe einreichen</Btn>}
+          {a.status === 'bericht' && <><Btn variant="success" icon={<LuCircleCheck />} disabled={!perm.approve || lock.cooling} onClick={() => lock.run(() => { actA.release(a.id); toast('Auditbericht freigegeben und eingefroren.'); })} data-testid="audit-release">Freigeben (QM-Leitung)</Btn><BackBtn id={a.id} can={perm.approve} /></>}
           <Btn variant="ghost" icon={<LuPrinter />} onClick={() => go(`/audit/${a.id}/bericht`)} data-testid="audit-report">Bericht ansehen / drucken</Btn>
         </div>
       </Card>

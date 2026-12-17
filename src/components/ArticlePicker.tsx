@@ -1,6 +1,7 @@
 // Gemeinsames, durchsuchbares Artikel-Auswahlfeld (Artikelstamm, Paket 2).
 // Suche über Artikelnummer, Name, Variante, Zeichnung und Produktgruppe. Freitext bleibt erlaubt (Sonderteile, Übergangszeit)
 // und wird gelb als „nicht im Artikelstamm“ markiert. Der Datensatz speichert den Text (Snapshot) plus den Verweis articleRef.
+import { FIELD_SHORT } from '../lib/fieldLimits';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { LuBoxes, LuLink, LuLock, LuTriangleAlert } from 'react-icons/lu';
 import type { ArticleRef } from '../types';
@@ -57,7 +58,7 @@ export function ArticlePicker({ label, value, articleRef, onPick, onText, live, 
           {disabled && auto && <LuLock className="text-slate-500" />}
         </span>
         <input
-          role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
+          maxLength={FIELD_SHORT} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" autoComplete="off"
           value={t} disabled={disabled} placeholder={placeholder ?? (hasStamm ? 'Artikelnummer oder Name suchen …' : 'Artikel eintragen')}
           className={cx('w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-500 disabled:bg-slate-50 disabled:text-slate-600',
             error ? 'border-red-400 bg-red-50/40' : free ? 'border-amber-400 bg-amber-50/60' : 'border-slate-200 hover:border-slate-300')}

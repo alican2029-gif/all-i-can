@@ -8,6 +8,8 @@ import { getState, registerPersistFilter, setSlices } from '../store';
 import { toast } from '../toast';
 import { AREA_REQUIRES, DATA_AREAS, wantedBackend, type Backend, type DataArea } from './backends';
 import { dbMessage } from './client';
+import { connectionRecovered, PartialSaveError, type Conn, type ConnState } from './connLogic';
+import { nrPending, resolveNr } from './nrLogic';
 import { cloudEnabled } from './env';
 
 export interface AreaAdapter {
@@ -38,13 +40,13 @@ const cloudAdapters = () => [...adapters.values()].filter((a) => backendOf(a.are
 registerPersistFilter(() => new Set(cloudAdapters().flatMap((a) => a.slices)));
 
 // ---------- Verbindungsstatus ----------
-export type ConnState = 'ok' | 'offline' | 'error' | 'expired';
-export interface Conn { state: ConnState; text: string; pending: number }
+export type { ConnState, Conn };
 let conn: Conn = { state: 'ok', text: '', pending: 0 };
 const subs = new Set<() => void>();
 const setConn = (p: Partial<Conn>) => { conn = { ...conn, ...p }; subs.forEach((f) => f()); };
 export const useConnection = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => conn, () => conn);
 export const reportExpired = () => setConn({ state: 'expired', text: 'Sitzung abgelaufen – bitte neu anmelden.' });
+const recovered = () => { const n = connectionRecovered(conn); if (n) setConn(n); };
 export const clearConnection = () => setConn({ state: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'ok', text: '' });
 
 if (typeof window !== 'undefined' && cloudEnabled) {
@@ -73,12 +75,18 @@ export async function reloadArea(area: DataArea): Promise<void> {
   const a = adapters.get(area);
   if (!a || !activeOrg || backendOf(area) !== 'supabase') return;
   setSlices(merged([await a.load(activeOrg)]));
+  recovered();
 }
 
 // ---------- Schreiben: je Bereich nacheinander ----------
 const queues = new Map<DataArea, Promise<unknown>>();
 /** Laufende Schreibvorgänge eines anderen Bereichs abwarten (z. B. Verweis auf einen gerade angelegten Datensatz) */
 export const queueOf = (area: DataArea): Promise<unknown> => queues.get(area) ?? Promise.resolve();
+/** Nach dem Anlegen: Nummer vom Server abwarten (Überschrift zeigt bis dahin „wird vergeben“) und als Text liefern */
+export const trackNr = (area: DataArea, id: string): void => { if (backendOf(area) === 'supabase') nrPending.track(id, queueOf(area)); };
+export const savedNr = (area: DataArea, find: () => string | undefined, provisional: string): Promise<string> =>
+  resolveNr({ cloud: backendOf(area) === 'supabase', wait: queueOf(area), find, provisional });
+export const useNrPending = (id: string | undefined): boolean => useSyncExternalStore(nrPending.subscribe, () => (id ? nrPending.has(id) : false), () => false);
 
 /**
  * Führt eine Schreib-Aktion für einen Bereich aus – nach allen vorher gestarteten desselben Bereichs.
@@ -92,12 +100,13 @@ export function runQueued<T>(area: DataArea, fn: () => Promise<T>, opts: { reloa
     try {
       const r = await fn();
       if (opts.reload !== false) await reloadArea(area);
+      recovered();
       return r;
     } catch (e) {
       const msg = dbMessage(e);
       if (isNetwork(msg)) setConn({ state: 'error', text: 'Nicht gespeichert – keine Verbindung zum Server.' });
       else if (/Sitzung abgelaufen/.test(msg)) reportExpired();
-      toast(`Nicht gespeichert: ${msg}`, 'err');
+      toast(e instanceof PartialSaveError ? msg : `Nicht gespeichert: ${msg}`, 'err');
       await reloadArea(area).catch(() => undefined);
       throw new Error(msg);
     } finally {

@@ -10,6 +10,9 @@ import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, todayISO, uid } from '../lib/util';
 import { toast } from '../lib/toast';
+import { useNrPending } from '../lib/db/adapter';
+import { useActionLock } from '../components/useActionLock';
+import { ReasonDialog } from '../components/ReasonDialog';
 import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
@@ -93,7 +96,7 @@ function MeasureBlock({ report, phase, locked, draftTitle, setDraftTitle }: { re
             const ms = measureState(m);
             return (
               <li key={m.id} className={cx('rounded-lg border p-3', m.done ? 'border-emerald-200 bg-emerald-50/50' : ms.overdue ? 'border-red-300 bg-red-50/50' : 'border-slate-200 bg-slate-50')}>
-                <div className="grid gap-2 sm:grid-cols-[1fr_150px_140px_auto]">
+                <div className="grid grid-cols-2 gap-2 [&>*:first-child]:col-span-2 [&>*:last-child]:col-span-2 xl:grid-cols-[1fr_150px_140px_auto] xl:[&>*:first-child]:col-span-1 xl:[&>*:last-child]:col-span-1">
                   <TextField label="Maßnahme" value={m.title} disabled={locked || m.done} onCommit={(v) => act.updateMeasure(m.id, { title: v })} />
                   <PersonField label="Verantwortlich" value={m.owner} disabled={locked || m.done} onCommit={(v) => act.updateMeasure(m.id, { owner: v })} />
                   <TextField label="Frist" type="date" value={m.due} disabled={locked || m.done} onCommit={(v) => v && act.updateMeasure(m.id, { due: v })} />
@@ -217,6 +220,9 @@ export function ReportEditor({ id }: { id: string }) {
   const fmeaRows = useStore((s) => s.fmea.filter((f) => f.sourceReportId === id));
   const [draftTitle, setDraftTitle] = useState<Record<'D5' | 'D7', string>>({ D5: '', D7: '' });
   const [showMissing, setShowMissing] = useState(false);
+  const nrPending = useNrPending(id);
+  const lock = useActionLock();
+  const [reasonFor, setReasonFor] = useState<'back' | 'unrelease' | null>(null);
 
   if (!r || !d || !a) return <Empty>8D-Report nicht gefunden. <Link to="/8d" className="font-semibold text-brand-700 underline">Zur Liste</Link></Empty>;
   if (perm.seeOnlyReleased && r.status !== 'freigegeben') return <Empty>Dieser 8D-Report ist noch nicht freigegeben und für deine Rolle nicht sichtbar.</Empty>;
@@ -256,16 +262,22 @@ export function ReportEditor({ id }: { id: string }) {
   ];
   const score = scoreOf(crit);
 
-  const submit = () => {
+  const submit = () => lock.run(() => {
     if (!complete) { setShowMissing(true); toast(`Noch ${missing.length} Pflichtpunkt${missing.length === 1 ? '' : 'e'} offen.`, 'warn'); return; }
     act.setReportStatus(r.id, 'in_pruefung');
     toast('Zur Prüfung an die QM-Leitung eingereicht.');
-  };
-  const approve = () => {
+  });
+  const approve = () => lock.run(() => {
     if (!complete) { setShowMissing(true); toast('Freigabe nicht möglich – Pflichtangaben fehlen.', 'warn'); return; }
     act.setReportStatus(r.id, 'freigegeben');
     toast(`${r.nr} freigegeben.`);
-  };
+  });
+  const revert = (reason: string) => lock.run(() => {
+    const unrelease = reasonFor === 'unrelease';
+    act.setReportStatus(r.id, 'in_arbeit', unrelease ? `Freigabe aufgehoben: ${reason}` : `zur Überarbeitung zurückgegeben: ${reason}`);
+    setReasonFor(null);
+    toast(unrelease ? 'Freigabe aufgehoben.' : 'Zur Überarbeitung zurückgegeben.');
+  });
 
   const apply = (s: Suggestion): boolean => {
     if (locked) return false;
@@ -290,7 +302,7 @@ export function ReportEditor({ id }: { id: string }) {
 
   return (
     <ToolFrame
-      title={r.nr}
+      title={nrPending ? 'Nummer wird vergeben …' : r.nr}
       icon={<LuFileText />}
       subtitle={`${d.article} · ${d.nr}`}
       steps={STEPS}
@@ -462,15 +474,16 @@ export function ReportEditor({ id }: { id: string }) {
       <Card title="Prüfung & Freigabe" icon={<LuStamp />} className="no-print">
         <ul className="mb-3 grid gap-1 sm:grid-cols-2">{checks.map((c) => <li key={c.k} className={cx('flex items-center gap-2 text-sm', c.ok ? 'text-emerald-700' : 'text-slate-500')}>{c.ok ? <LuCheck /> : <LuCircle />}{c.text}</li>)}</ul>
         <div className="flex flex-wrap gap-2">
-          {r.status !== 'freigegeben' && r.status !== 'in_pruefung' && <Btn icon={<LuSend />} disabled={!perm.submit} onClick={submit} data-testid="submit-8d">Zur Prüfung einreichen</Btn>}
-          {r.status === 'in_pruefung' && <Btn variant="ghost" icon={<LuUndo2 />} disabled={!perm.submit} onClick={() => act.setReportStatus(r.id, 'in_arbeit', 'zur Überarbeitung zurückgegeben')}>Zur Überarbeitung zurück</Btn>}
-          {r.status !== 'freigegeben' && <Btn variant="success" icon={<LuStamp />} disabled={!perm.approve} onClick={approve} data-testid="approve-8d" title={perm.approve ? '' : 'Nur QM-Leitung darf freigeben'}>Freigeben (Grün)</Btn>}
-          {r.status === 'freigegeben' && <Btn variant="warn" icon={<LuUndo2 />} disabled={!perm.approve} onClick={() => act.setReportStatus(r.id, 'in_arbeit', 'Freigabe aufgehoben')}>Freigabe aufheben</Btn>}
+          {r.status !== 'freigegeben' && r.status !== 'in_pruefung' && <Btn icon={<LuSend />} disabled={!perm.submit || lock.cooling} onClick={submit} data-testid="submit-8d">Zur Prüfung einreichen</Btn>}
+          {r.status !== 'freigegeben' && <Btn variant="success" icon={<LuStamp />} disabled={!perm.approve || lock.cooling} onClick={approve} data-testid="approve-8d" title={perm.approve ? '' : 'Nur QM-Leitung darf freigeben'}>Freigeben (Grün)</Btn>}
+          {r.status === 'in_pruefung' && <Btn variant="ghost" icon={<LuUndo2 />} disabled={!perm.submit || lock.cooling} onClick={() => setReasonFor('back')} data-testid="back-8d" className="ml-auto">Zur Überarbeitung zurück</Btn>}
+          {r.status === 'freigegeben' && <Btn variant="warn" icon={<LuUndo2 />} disabled={!perm.approve || lock.cooling} onClick={() => setReasonFor('unrelease')} data-testid="unrelease-8d">Freigabe aufheben</Btn>}
         </div>
         {!perm.approve && r.status !== 'freigegeben' && <p className="mt-2 text-xs text-slate-500">Freigeben darf nur, wer die Stufe <b>„Bearbeiten &amp; Freigeben“</b> oder höher hat.</p>}
         {showMissing && !complete && <div className="mt-3"><Notice kind="err">Noch offen: {missing.map((m) => m.k).join(', ')}.</Notice></div>}
         <p className="mt-2 text-[11px] text-slate-500">Status: {statusLabel(r.status)}</p>
       </Card>
+      {reasonFor && <ReasonDialog title={reasonFor === 'back' ? 'Zur Überarbeitung zurückgeben' : 'Freigabe aufheben'} hint={reasonFor === 'back' ? 'Der Report wird wieder bearbeitbar.' : 'Der freigegebene Report wird wieder bearbeitbar und gilt nicht mehr als freigegeben.'} confirmLabel={reasonFor === 'back' ? 'Zurückgeben' : 'Freigabe aufheben'} onConfirm={revert} onClose={() => setReasonFor(null)} />}
     </ToolFrame>
   );
 }

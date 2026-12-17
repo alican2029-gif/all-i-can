@@ -238,6 +238,8 @@ export interface FehlerWriter {
   active(): boolean;
   /** Feldänderungen zwischen zwei Ständen speichern (neue Meldung inkl. Fotos, geänderte Felder) – ohne Status/Abschluss/Freigabe */
   sync(prev: FehlerSlices, next: FehlerSlices): Promise<void>;
+  /** Fotos, die beim Speichern nicht hochgeladen werden konnten, erneut hochladen */
+  retryPhotos(defectId: string): Promise<void>;
   startAnalysis(defectId: string, analysisId: string): Promise<void>;
   closeShort(analysisId: string): Promise<void>;
   reopenShort(analysisId: string, reason: string): Promise<void>;

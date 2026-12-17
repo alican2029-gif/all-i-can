@@ -14,10 +14,13 @@ import {
   analysisFromRow, defectFromRow, defectToInsert, diffFehler, fehlerAuditEntry, reportFromRow, reportToRow,
   photoFileKey, type AnalysisRow, type DefectPhotoRow, type DefectRow, type Report8DRow,
 } from '../defectDb';
+import { dataUrlToBlob } from '../dataUrl';
 import { getFile, putFile } from '../fileStore';
+import { failedPhotos, photoFailText } from '../photoFailLogic';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
-import { sb } from './client';
+import { dbMessage, sb } from './client';
+import { PartialSaveError } from './connLogic';
 
 const AREA = 'fehler' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
@@ -73,7 +76,6 @@ registerAdapter({ area: AREA, slices: ['defects', 'analyses', 'reports', 'server
 const filesOnServer = () => backendOf('dateien') === 'supabase';
 const blobToDataUrl = (b: Blob): Promise<string> =>
   new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
-async function dataUrlToBlob(url: string): Promise<Blob> { return (await fetch(url)).blob(); }
 async function photoUrl(key: string): Promise<string | null> {
   try { const b = await getFile(key); return b ? await blobToDataUrl(b) : null; } catch { return null; }
 }
@@ -92,7 +94,7 @@ async function movePhotos(list: { id: string; data_url: string }[]): Promise<voi
     for (const p of list) {
       const key = photoFileKey(p.id);
       try {
-        await putFile(key, await dataUrlToBlob(p.data_url));
+        await putFile(key, dataUrlToBlob(p.data_url));
         const { error } = await sb().rpc('defect_photo_move', { p_photo: p.id, p_key: key });
         if (error) throw error;
       } catch { /* nächster Start versucht es erneut – das Foto bleibt bis dahin in der Tabelle */ }
@@ -114,6 +116,38 @@ const changed = (r: { data: unknown[] | null; error: unknown }) => {
 const update = async (table: string, id: string, patch: Record<string, unknown>) => changed(await sb().from(table).update(patch).eq('org_id', org()).eq('id', id).select('id'));
 const rpc = async (fn: string, args: Record<string, unknown>) => { const { error } = await sb().rpc(fn, args); if (error) throw error; };
 
+/**
+ * Ein Foto hochladen und eintragen. Gelingt das nicht, bleibt das Bild im Fehlerspeicher (failedPhotos) und der Grund wird
+ * zurückgegeben – die Meldung selbst bleibt gespeichert, das Foto geht nicht still verloren.
+ */
+async function uploadPhoto(o: string, defectId: string, url: string, sort: number): Promise<string | null> {
+  try {
+    const id = uuid();
+    let row: Record<string, unknown> = { id, org_id: o, defect_id: defectId, data_url: url, sort_order: sort };
+    if (filesOnServer()) {
+      const key = photoFileKey(id);
+      await putFile(key, dataUrlToBlob(url));
+      row = { id, org_id: o, defect_id: defectId, file_key: key, sort_order: sort };
+    }
+    const { error } = await sb().from('defect_photos').insert(row);
+    if (error) throw error;
+    photoIds.set(photoKey(defectId, url), id);
+    failedPhotos.remove(defectId, url);
+    return null;
+  } catch (e) {
+    const reason = dbMessage(e);
+    failedPhotos.add(defectId, url, reason);
+    return reason;
+  }
+}
+/** Nach dem Schreiben: Fehler melden, wenn Fotos nicht gespeichert wurden (Netzfehler behalten ihren Text für den Verbindungshinweis) */
+function throwPhotoFailures(failures: string[]): void {
+  if (!failures.length) return;
+  const net = failures.find((f) => /Keine Verbindung/.test(f));
+  if (net) throw new Error(net);
+  throw new PartialSaveError(photoFailText(failures.length));
+}
+
 registerFehlerWriter({
   active: () => backendOf(AREA) === 'supabase',
 
@@ -122,6 +156,7 @@ registerFehlerWriter({
     if (!ops.length) return Promise.resolve();
     return runQueued(AREA, async () => {
       const o = org();
+      const failures: string[] = [];
       for (const op of ops) {
         if (op.kind === 'defect_insert') { const { error } = await sb().from('defects').insert(defectToInsert(op.d, o)); if (error) throw error; }
         else if (op.kind === 'defect_update') await update('defects', op.id, op.patch);
@@ -129,17 +164,9 @@ registerFehlerWriter({
         else if (op.kind === 'report_update') await update('reports_8d', op.id, op.patch);
         else {
           for (const url of op.added) {
-            const id = uuid();
             const sort = Math.max(0, op.all.indexOf(url));
-            let row: Record<string, unknown> = { id, org_id: o, defect_id: op.defectId, data_url: url, sort_order: sort };
-            if (filesOnServer()) {
-              const key = photoFileKey(id);
-              await putFile(key, await dataUrlToBlob(url));
-              row = { id, org_id: o, defect_id: op.defectId, file_key: key, sort_order: sort };
-            }
-            const { error } = await sb().from('defect_photos').insert(row);
-            if (error) throw error;
-            photoIds.set(photoKey(op.defectId, url), id);
+            const reason = await uploadPhoto(o, op.defectId, url, sort);
+            if (reason) failures.push(reason);
           }
           for (const url of op.removed) {
             const id = photoIds.get(photoKey(op.defectId, url));
@@ -147,8 +174,19 @@ registerFehlerWriter({
           }
         }
       }
+      throwPhotoFailures(failures);
     });
   },
+
+  retryPhotos: (defectId) => runQueued(AREA, async () => {
+    const o = org();
+    const list = failedPhotos.list(defectId).map((p) => p.url);
+    if (!list.length) return;
+    const { count } = await sb().from('defect_photos').select('id', { count: 'exact', head: true }).eq('org_id', o).eq('defect_id', defectId).eq('active', true);
+    const failures: string[] = [];
+    for (const [i, url] of list.entries()) { const reason = await uploadPhoto(o, defectId, url, (count ?? 0) + i); if (reason) failures.push(reason); }
+    throwPhotoFailures(failures);
+  }),
 
   startAnalysis: (defectId, analysisId) => runQueued(AREA, () => rpc('analysis_start', { p_defect: defectId, p_id: analysisId })),
   closeShort: (analysisId) => runQueued(AREA, () => rpc('analysis_close_short', { p_analysis: analysisId })),
