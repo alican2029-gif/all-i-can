@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { TeamTeaser } from '../components/TeamTeaser';
 import { useState } from 'react';
-import { LuChartColumn, LuCheck, LuClipboardList, LuFileText, LuListChecks, LuTriangleAlert, LuPackageCheck, LuSparkles, LuX } from 'react-icons/lu';
+import { LuChartColumn, LuCheck, LuClipboardList, LuFileText, LuListChecks, LuTriangleAlert, LuPackageCheck, LuSparkles, LuX, LuChevronDown } from 'react-icons/lu';
 import { act } from '../lib/store';
+import { useCurrentUser } from '../lib/auth';
 import { usePerm } from '../lib/perm';
 import { toast } from '../lib/toast';
 import { classifyErrorType, detection, trend30 } from '../lib/quality';
@@ -96,6 +97,17 @@ export function DashboardPage() {
   const open8D = reports.filter((r) => r.status !== 'freigegeben').length;
   const critical = fmea.filter((f) => rpz(f) > 100).length;
   const overdue = measures.filter((m) => measureState(m).overdue).length;
+  const moreKey = `allican.dash.more.${useCurrentUser()?.id ?? ''}`;
+  const [moreOpen, setMoreOpen] = useState(() => { try { return localStorage.getItem(moreKey) === '1'; } catch { return false; } });
+  const toggleMore = () => { const v = !moreOpen; setMoreOpen(v); try { localStorage.setItem(moreKey, v ? '1' : '0'); } catch { /* privat-Modus */ } };
+  const sfmLate = sfmOpen.filter((p) => sfmDue(p, measures).late).length;
+  const preview: { label: string; alert?: boolean; warn?: boolean }[] = [
+    { label: `${critical} kritische Risiken (RPZ > 100)`, alert: critical > 0 },
+    { label: `${defects.filter((d) => d.status === 'offen').length} Meldungen ohne Analyse`, warn: defects.some((d) => d.status === 'offen') },
+    { label: `${orders.filter(isOpen).length} offene Prüfaufträge` },
+    { label: `${sfmLate} OPL überfällig`, alert: sfmLate > 0 },
+    { label: `Datenqualität: ${fd.length ? Math.round(restPct) : 0} % „${restTypeLabel()}“`, warn: restPct > 10 },
+  ];
   const vital = byType.filter((_, i) => i === 0 || byType[i - 1].pct < 80);
 
   return (
@@ -135,35 +147,49 @@ export function DashboardPage() {
         )}
       </Card>
 
+      {/* Weitere Auswertungen: Standard zu, Zustand je Person gemerkt; die Kopfzeile zeigt, was Aufmerksamkeit braucht */}
+      <section className="rounded-3xl border border-slate-200 bg-white shadow-card" data-testid="more-eval">
+        <button type="button" onClick={toggleMore} aria-expanded={moreOpen} aria-controls="more-eval-body" data-testid="more-eval-toggle" className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-3xl px-4 py-3 text-left sm:px-5">
+          <span className="min-w-0">
+            <span className="block text-base font-bold text-slate-900">Weitere Auswertungen</span>
+            <span className="mt-1 flex flex-wrap gap-1.5" data-testid="more-eval-preview">
+              {preview.map((c) => <span key={c.label} className={cx('rounded-full px-2.5 py-0.5 text-xs font-bold', c.alert ? 'bg-red-100 text-red-800' : c.warn ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700')}>{c.label}</span>)}
+            </span>
+          </span>
+          <LuChevronDown className={cx('shrink-0 text-xl text-slate-600 transition', moreOpen && 'rotate-180')} aria-hidden />
+        </button>
+        {moreOpen && <div id="more-eval-body" className="space-y-4 border-t border-slate-100 p-3 sm:p-4">
       {restPct > 10 && <div data-testid="dq-card"><DataQualityCard rest={rest} pct={restPct} total={fd.length} /></div>}
-
-      <div data-testid="detection"><DetectionCard det={det} total={fd.length} /></div>
-
-      <WareneingangCard orders={orders} protocols={protocols} />
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card title="Offene Arbeit" icon={<LuClipboardList />}>
-          <ul className="space-y-2 text-sm">
-            <li className="flex justify-between"><Link to="/fehler" className="text-brand-700 hover:underline">Meldungen ohne Analyse</Link><b>{defects.filter((d) => d.status === 'offen').length}</b></li>
-            <li className="flex justify-between"><Link to="/8d" className="text-brand-700 hover:underline">8D-Reports in Prüfung</Link><b>{reports.filter((r) => r.status === 'in_pruefung').length}</b></li>
-            <li className="flex justify-between"><Link to="/sfm" className="text-brand-700 hover:underline">Shopfloor-OPL offen (davon überfällig)</Link><b>{sfmOpen.length} ({sfmOpen.filter((p) => sfmDue(p, measures).late).length})</b></li>
-            <li className="flex justify-between"><Link to="/capa" className="text-brand-700 hover:underline">Offene Maßnahmen</Link><b>{measures.filter((m) => !m.done).length}</b></li>
-            <li className="flex justify-between"><Link to="/pruef" className="text-brand-700 hover:underline">Offene Prüfaufträge</Link><b>{orders.filter(isOpen).length}</b></li>
-          </ul>
-        </Card>
-        <Card title="Höchste Risiken (FMEA)" icon={<LuTriangleAlert />}>
-          <ul className="space-y-1.5 text-sm">
-            {[...fmea].sort((a, b) => rpz(b) - rpz(a)).slice(0, 5).map((f) => (
-              <li key={f.id} className="flex items-center justify-between gap-2">
-                <span className="truncate">{f.step || '(ohne Prozessschritt)'}</span>
-                <span className={'rounded px-2 py-0.5 text-xs font-bold ' + (rpz(f) > 100 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700')}>RPZ {rpz(f)}</span>
-              </li>
-            ))}
-          </ul>
-          <Link to="/8d" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><LuFileText /> Zu den 8D-Reports</Link>
-          <Link to="/capa" className="ml-4 mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><LuListChecks /> Zum Maßnahmen-Cockpit</Link>
-        </Card>
-      </div>
+  
+        <div data-testid="detection"><DetectionCard det={det} total={fd.length} /></div>
+  
+        <WareneingangCard orders={orders} protocols={protocols} />
+  
+        <div className="grid gap-4 md:grid-cols-2">
+          <Card title="Offene Arbeit" icon={<LuClipboardList />}>
+            <ul className="space-y-2 text-sm">
+              <li className="flex justify-between"><Link to="/fehler" className="text-brand-700 hover:underline">Meldungen ohne Analyse</Link><b>{defects.filter((d) => d.status === 'offen').length}</b></li>
+              <li className="flex justify-between"><Link to="/8d" className="text-brand-700 hover:underline">8D-Reports in Prüfung</Link><b>{reports.filter((r) => r.status === 'in_pruefung').length}</b></li>
+              <li className="flex justify-between"><Link to="/sfm" className="text-brand-700 hover:underline">Shopfloor-OPL offen (davon überfällig)</Link><b>{sfmOpen.length} ({sfmOpen.filter((p) => sfmDue(p, measures).late).length})</b></li>
+              <li className="flex justify-between"><Link to="/capa" className="text-brand-700 hover:underline">Offene Maßnahmen</Link><b>{measures.filter((m) => !m.done).length}</b></li>
+              <li className="flex justify-between"><Link to="/pruef" className="text-brand-700 hover:underline">Offene Prüfaufträge</Link><b>{orders.filter(isOpen).length}</b></li>
+            </ul>
+          </Card>
+          <Card title="Höchste Risiken (FMEA)" icon={<LuTriangleAlert />}>
+            <ul className="space-y-1.5 text-sm">
+              {[...fmea].sort((a, b) => rpz(b) - rpz(a)).slice(0, 5).map((f) => (
+                <li key={f.id} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{f.step || '(ohne Prozessschritt)'}</span>
+                  <span className={'rounded px-2 py-0.5 text-xs font-bold ' + (rpz(f) > 100 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700')}>RPZ {rpz(f)}</span>
+                </li>
+              ))}
+            </ul>
+            <Link to="/8d" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><LuFileText /> Zu den 8D-Reports</Link>
+            <Link to="/capa" className="ml-4 mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><LuListChecks /> Zum Maßnahmen-Cockpit</Link>
+          </Card>
+        </div>
+        </div>}
+      </section>
     </ToolFrame>
   );
 }
