@@ -43,7 +43,10 @@ async function load(orgId: string): Promise<Partial<AppState>> {
     .map(async (x) => ({ ...one<QaView>(await c.rpc('live_qa_view', { p_session: x.id })), sessionId: x.id })));
   const pulses = await Promise.all(list.filter((x) => x.kind === 'puls' && x.status === 'offen')
     .map(async (x) => ({ ...one<PulseView>(await c.rpc('live_pulse_view', { p_session: x.id })), sessionId: x.id })));
-  const rounds = one<PulseRound[]>(await c.rpc('live_pulse_history', { p_org: orgId }));
+  // Ohne Moderationsrecht (z. B. Tablet-Gerätekonto) bleibt der Puls-Verlauf leer; jeder andere Fehler wird nicht verschluckt
+  const history = await c.rpc('live_pulse_history', { p_org: orgId });
+  if (history.error && history.error.code !== '42501') throw history.error;
+  const rounds = history.error ? [] : (history.data as PulseRound[]);
   return { livePulses: pulses, pulseRounds: rounds, liveQa: qa, liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
 }
 registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'liveQuizzes', 'liveQa', 'livePulses', 'pulseRounds', 'serverAudit'], load });

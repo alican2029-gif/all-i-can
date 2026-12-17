@@ -18,6 +18,7 @@ Internet ──443──► Caddy/Nginx (HTTPS, Header, Größenlimit)
 2. **Die App lauscht nur auf `127.0.0.1`.** Sonst lässt sich der Proxy umgehen und der Kopf mit der Client-Adresse fälschen. Start: `next start -H 127.0.0.1 -p 3001`.
 3. **Der Proxy setzt die Client-Adresse selbst** und überschreibt, was der Client schickt (Abschnitt 4), und die App kennt diese Einstellung (`CLIENT_IP_HEADER`). Ohne diese Einstellung gilt für alle „unbekannt“: Bremsen arbeiten mit einem gemeinsamen Eimer und höheren Grenzen (die App warnt dann einmal im Protokoll).
 4. **Der Proxy reicht die Sicherheits-Header unverändert durch** (CSP mit Nonce, HSTS, `X-Frame-Options` …) und ergänzt nichts Widersprüchliches. Keine zweite CSP im Proxy.
+   **HTML-Antworten werden nie zwischengespeichert** (kein Proxy-Cache, kein CDN-Cache für Seiten): die CSP-Nonce (H2) ist je Anfrage neu, eine zwischengespeicherte Seite käme mit veralteter Nonce und die Skripte würden blockiert. Nur `/_next/static/` und `public/` dürfen gecacht werden. Der `X-Real-IP`-Kopf wird vom Proxy hart mit der echten Client-Adresse überschrieben (siehe Abschnitt 2), sonst ist die IP-Bremse (H5) fälschbar.
 5. **`.env.local` bleibt auf dem Server**, Rechte `600`, getrennt und verschlüsselt gesichert (nicht im Git). Schlüssel nie in Chat, Tickets oder Dateien im Repo.
 6. n8n und Node-Prozess sind nur von außen über den Proxy bzw. gar nicht erreichbar (n8n: nur `127.0.0.1`, siehe Abschnitt 6).
 
