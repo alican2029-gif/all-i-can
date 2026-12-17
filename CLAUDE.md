@@ -91,6 +91,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Werkzeuge laufen in `ErrorBoundary` (`App.tsx`, `Routed`); neue Vollbild-Ansichten außerhalb der Shell werden von der Grenze um die App aufgefangen. Fehlerseiten zeigen nie den Fehlertext.
 
 ## 7. UI-Muster
+- **Feste Gestaltungsregeln für neue Module:** `docs/DESIGN_SYSTEM.md` (eine Hauptaktion, Progressive Disclosure, Glossar, Mindestschriftgröße); Anzeigetext „Dokumentensteuerung“ statt „Dokumentenlenkung“.
 - Jedes Werkzeug: oben Kurzanleitung + Ampel, Mitte Arbeitsbereich, rechts KI-Assistent + Audit-Trail.
 - KI-Vorschläge immer als Entwurf, verbindlich erst mit „Prüfen & Übernehmen“.
 - Büro: Dashboards und Freigaben; Shopfloor/Tablet: große Touch-Flächen, Ampelfarben, Piktogramme, QR.

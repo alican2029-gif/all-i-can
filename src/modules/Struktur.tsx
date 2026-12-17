@@ -596,7 +596,7 @@ function MapAi({ hints, onTake, onTemplate }: { hints: MapHint[]; onTake: (h: Ma
   const shown = all ? hints : hints.slice(0, 6);
   return (
     <Card tone="ai" title={<span className="inline-flex items-center gap-2"><LuSparkles className="text-amber-600" aria-hidden /> KI-Assistent: Struktur</span>} right={<span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">regelbasiert</span>}>
-      <p className="mb-2 text-xs text-slate-700">Prüft die Landkarte gegen typische ISO-9001-Erwartungen: Verantwortung je Prozess (5.3), besetzte Stellen und Vertretung, abgedeckte Themen (Audit, Managementbewertung, Einkauf, Kompetenz, Infrastruktur, Dokumentenlenkung), Prozessbeschreibungen und Freigabe.</p>
+      <p className="mb-2 text-xs text-slate-700">Prüft die Landkarte gegen typische ISO-9001-Erwartungen: Verantwortung je Prozess (5.3), besetzte Stellen und Vertretung, abgedeckte Themen (Audit, Managementbewertung, Einkauf, Kompetenz, Infrastruktur, Dokumentensteuerung), Prozessbeschreibungen und Freigabe.</p>
       {!hints.length ? <p className="text-sm font-semibold text-emerald-800">Keine Auffälligkeiten.</p> : (
         <ul className="space-y-2" data-testid="st-hints">
           {shown.map((h) => (

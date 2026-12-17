@@ -41,7 +41,7 @@ const STEPS_BY: Record<AssetKind, [string, string, string]> = {
     'Ein Defekt sperrt sofort (Rot) und steht in der Historie. Eine Wartung i.O. berechnet die nächste Fälligkeit aus dem Intervall und schaltet auf Grün. Fällige Wartungen und Sperren landen beim Ansprechpartner in „Meine Aufgaben“. Alles im Audit-Trail.',
   ],
   pruefmittel: [
-    'Prüfmittelüberwachung (ISO 9001 7.1.5, IATF 16949 7.1.5.1.1): Ist das Messmittel kalibriert und freigegeben, wann ist die nächste Kalibrierung fällig?',
+    'Prüfmittelüberwachung (ISO 9001 7.1.5, IATF 16949 7.1.5.1.1): Ist das Prüfmittel kalibriert und freigegeben, wann ist die nächste Kalibrierung fällig?',
     'Werker: QR-Code am Prüfmittel scannen oder Nummer suchen – bei Zweifel „Defekt melden“. QS/Messraum: Kalibrierung mit Protokoll und Zertifikat eintragen, Prüfmittel-Typ für die Prüfkarten zuordnen.',
     'Ein Defekt sperrt sofort (Rot); nach einer Reparatur bleibt das Prüfmittel gesperrt, bis eine Kalibrierung i.O. eingetragen ist. Abgelaufene Kalibrierung sperrt automatisch, wenn eingestellt. Fälliges landet in „Meine Aufgaben“. Alles im Audit-Trail.',
   ],
@@ -123,7 +123,7 @@ export function AssetListe({ kind }: { kind: AssetKind }) {
   const submit = () => { const hit = findAssetByCode(all, q); if (hit) go(`${assetBase(hit.kind)}/${hit.id}`); else if (list.length === 1) go(`${assetBase(list[0].kind)}/${list[0].id}`); };
   const chip = (on: boolean) => cx('rounded-full px-3 py-1.5 text-sm font-semibold ring-1 transition', on ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300 hover:bg-slate-50');
   return (
-    <ToolFrame title={TITLE[kind]} icon={kind === 'pruefmittel' ? <LuGauge /> : <LuWrench />} subtitle={kind === 'pruefmittel' ? 'Messmittel: Kalibrierstatus, Fristen, Zertifikate, Sperren' : 'Maschinen und Anlagen: Status, Wartungsfristen, Defekte, Kontakte'} steps={STEPS_BY[kind]} onExport={() => window.print()}
+    <ToolFrame title={TITLE[kind]} icon={kind === 'pruefmittel' ? <LuGauge /> : <LuWrench />} subtitle={kind === 'pruefmittel' ? 'Prüfmittel: Kalibrierstatus, Fristen, Zertifikate, Sperren' : 'Maschinen und Anlagen: Status, Wartungsfristen, Defekte, Kontakte'} steps={STEPS_BY[kind]} onExport={() => window.print()}
       status={count('rot') ? 'offen' : count('gelb') ? 'in_pruefung' : 'freigegeben'} statusLabel={count('rot') ? `${count('rot')} gesperrt` : count('gelb') ? `${count('gelb')} fällig` : 'alles freigegeben'}
       headerExtra={perm.editDok && <><Btn variant="ghost" icon={<LuQrCode />} onClick={() => go(`${assetBase(kind)}/etiketten`)} data-testid="asset-labels">QR-Etiketten</Btn><Btn icon={<LuPlus />} onClick={() => go(`${assetBase(kind)}/neu`)} data-testid="asset-new">Neu anlegen</Btn></>}>
       <Card>

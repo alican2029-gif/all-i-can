@@ -250,7 +250,7 @@ const TEMPLATES: { match: RegExp; steps: [string, string, string][] }[] = [
     ['Abstellmaßnahmen umsetzen und Wirksamkeit prüfen', 'Verantwortliche laut 8D', ''],
     ['8D-Report freigeben und an den Kunden senden', 'QM-Leitung', ''],
   ] },
-  { match: /dokument|lenkung|aufzeichnung/i, steps: [
+  { match: /dokument|lenkung|steuerung|aufzeichnung/i, steps: [
     ['Bedarf für ein neues oder geändertes Dokument feststellen', 'Fachabteilung', ''],
     ['Dokument im Bereich „Dokumente“ anlegen bzw. neue Revision mit Änderungsgrund beginnen', 'Ersteller', ''],
     ['Entwurf zur Prüfung einreichen', 'Ersteller', ''],
@@ -308,7 +308,7 @@ export function reviewDoc(s: AppState, d: Dokument, r: DokRevision): DokHint[] {
   return out;
 }
 
-/** Lenkungs-Check fürs Register: wo die Dokumentenlenkung gerade Aufmerksamkeit braucht */
+/** Steuerungs-Check fürs Register: wo die Dokumentensteuerung gerade Aufmerksamkeit braucht */
 export function registerCheck(s: AppState): { tone: 'err' | 'warn' | 'ok'; text: string; to?: string }[] {
   const out: { tone: 'err' | 'warn' | 'ok'; text: string; to?: string }[] = [];
   const docs = s.dokumente;

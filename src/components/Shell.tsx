@@ -50,7 +50,7 @@ export const NAV: { area: Area; to: string; label: string; short: string; icon: 
   { group: 'Managementsystem', area: 'risiken', to: '/risiken', label: 'Risiken & Chancen', short: 'Risiken', icon: <LuShieldAlert /> },
   { group: 'Managementsystem', area: 'managementbewertung', to: '/managementbewertung', label: 'Managementbewertung', short: 'Review', icon: <LuClipboardCheck /> },
   { group: 'Managementsystem', area: 'audit', to: '/audit', label: 'Audits', short: 'Audit', icon: <LuShieldCheck /> },
-  { group: 'Managementsystem', area: 'checklisten', to: '/checklisten', label: 'Checklisten', short: 'Listen', icon: <LuSquareCheckBig /> },
+  { group: 'Managementsystem', area: 'checklisten', to: '/checklisten', label: 'Checklisten', short: 'Check', icon: <LuSquareCheckBig /> },
   { group: 'Managementsystem', area: 'termine', to: '/termine', label: 'Termine & Fristen', short: 'Termine', icon: <LuCalendarClock /> },
   { group: 'Managementsystem', area: 'schulungen', to: '/schulungen', label: 'Schulungen & Qualifikationen', short: 'Schulung', icon: <LuGraduationCap /> },
   { group: 'Managementsystem', area: 'dokumente', to: '/dokumente', label: 'Dokumente', short: 'Doku', icon: <LuFiles /> },
@@ -59,7 +59,7 @@ export const NAV: { area: Area; to: string; label: string; short: string; icon: 
   { group: 'System', area: 'pruefregeln', to: '/pruefregeln', label: 'Prüfregeln & Lagerplätze', short: 'Regeln', icon: <LuTable /> },
   { group: 'System', area: 'artikel', to: '/artikel', label: 'Artikelstamm', short: 'Artikel', icon: <LuBoxes /> },
   { group: 'System', area: 'lieferanten', to: '/lieferanten', label: 'Lieferanten', short: 'Liefer.', icon: <LuTruck /> },
-  { group: 'System', area: 'auswahllisten', to: '/auswahllisten', label: 'Auswahllisten', short: 'Listen', icon: <LuListChecks /> },
+  { group: 'System', area: 'auswahllisten', to: '/auswahllisten', label: 'Auswahllisten', short: 'Auswahl', icon: <LuListChecks /> },
   { group: 'System', area: 'verwaltung', to: '/verwaltung', label: 'Verwaltung', short: 'Verwalt.', icon: <LuSettings /> },
 ];
 

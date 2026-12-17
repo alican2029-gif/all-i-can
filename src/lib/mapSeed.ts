@@ -45,7 +45,7 @@ const PR: PS[] = [
   ['mp-u1', 'Einkauf & Wareneingang', 'unterstuetzung', 'ro-ek', 'Lieferanten bewerten, beschaffen, Ware prüfen', 'Bedarf, Lieferung', 'Freigegebenes Material', 'Lieferantenbewertung', { locations: ['Wareneingang'], auditAreas: ['Einkauf', 'Wareneingang'] }],
   ['mp-u2', 'Personal & Qualifikation', 'unterstuetzung', 'ro-hr', 'Einstellen, einarbeiten (90 Tage), schulen und unterweisen', 'Personalbedarf', 'Qualifizierte Mitarbeitende', 'Pflichtschulungen gültig in %', { teams: ['Zuschnitt', 'Montage', 'QS', 'Verpackung'], auditAreas: ['Personal'] }],
   ['mp-u3', 'Instandhaltung & Prüfmittel', 'unterstuetzung', 'ro-ih', 'Anlagen warten, Prüfmittel kalibrieren, Störungen beheben', 'Wartungsplan, Störung', 'Verfügbare Anlagen, geprüfte Prüfmittel', 'Verfügbarkeit in %', { teams: ['Montage', 'Zuschnitt', 'Stanzerei', 'Beschichtung'], auditAreas: ['Instandhaltung'] }],
-  ['mp-u4', 'Lenkung dokumentierter Information', 'unterstuetzung', 'ro-qm', 'Dokumente erstellen, freigeben, verteilen, archivieren', 'Entwürfe, Änderungen', 'Gültige Dokumente', 'Überfällige Überprüfungen', { docIds: ['dok-va003'], auditAreas: ['Qualitätsmanagement'] }],
+  ['mp-u4', 'Steuerung dokumentierter Information', 'unterstuetzung', 'ro-qm', 'Dokumente erstellen, freigeben, verteilen, archivieren', 'Entwürfe, Änderungen', 'Gültige Dokumente', 'Überfällige Überprüfungen', { docIds: ['dok-va003'], auditAreas: ['Qualitätsmanagement'] }],
 ];
 
 export function seedMap(): { units: OrgUnit[]; roles: OrgRole[]; processes: MapProcess[] } {

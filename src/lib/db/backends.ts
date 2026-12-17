@@ -26,7 +26,7 @@ export const DATA_AREAS = {
   pareto: { label: 'Produkt-Pareto (Liefermengen, Bewertung, Abschlüsse)', step: '1g' },
   audits: { label: 'Audits, Feststellungen & Termine', step: '1h' },
   projekte: { label: 'Projekte (Lasten-/Pflichtenheft, Plan, Gates)', step: '1h' },
-  dokumente: { label: 'Dokumentenlenkung (Register, Revisionen, Freigaben, Lesebestätigungen)', step: '1i' },
+  dokumente: { label: 'Dokumentensteuerung (Register, Revisionen, Freigaben, Lesebestätigungen)', step: '1i' },
   dateien: { label: 'Dateien (Zeichnungen, Dokument-Dateien, Fotos, Bilder) im Storage', step: '1j' },
   uebergabe: { label: 'Schichtübergabe / Logbuch', step: '5e' },
   benachrichtigungen: { label: 'Benachrichtigungen (Glocke, Erinnerungen)', step: '5j' },

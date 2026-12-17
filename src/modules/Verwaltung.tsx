@@ -336,7 +336,7 @@ function MasterDataTab() {
   return (
     <>
       <Card title="Abteilungen" icon={<LuNetwork />} right={!form ? <Btn small variant="ghost" icon={<LuPlus />} onClick={() => setForm({ v: { code: '', name: '', active: true }, isNew: true })}>Abteilung</Btn> : undefined}>
-        <p className="mb-2 text-xs text-slate-600">Abteilungen steuern, wer im Prüf-Routing welche Aufgabe sieht, und dienen als Zielgruppe in der Dokumentenlenkung. Kürzel bleiben fest (Verknüpfungen), Namen sind frei änderbar. Nicht mehr benötigte Abteilungen werden deaktiviert, nie gelöscht. <b>WE</b> und <b>QS</b> sind Systemabteilungen des Prüf-Routings.</p>
+        <p className="mb-2 text-xs text-slate-600">Abteilungen steuern, wer im Prüf-Routing welche Aufgabe sieht, und dienen als Zielgruppe in der Dokumentensteuerung. Kürzel bleiben fest (Verknüpfungen), Namen sind frei änderbar. Nicht mehr benötigte Abteilungen werden deaktiviert, nie gelöscht. <b>WE</b> und <b>QS</b> sind Systemabteilungen des Prüf-Routings.</p>
         <table className="w-full text-left text-sm" data-testid="departments">
           <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Kürzel</th><th className="pr-2">Name</th><th className="pr-2">Verwendet</th><th className="pr-2">Status</th><th /></tr></thead>
           <tbody>{list.map((d) => (

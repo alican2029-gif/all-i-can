@@ -293,7 +293,7 @@ const ISO_TOPICS: { key: string; re: RegExp; clause: string; add: { name: string
   { key: 'einkauf', re: /einkauf|beschaff|lieferant|wareneingang/i, clause: '8.4', add: { name: 'Einkauf & Lieferantenmanagement', type: 'unterstuetzung', purpose: 'Lieferanten auswählen, bewerten und Material beschaffen' } },
   { key: 'personal', re: /personal|kompetenz|schulung|mitarbeiter|qualifikation/i, clause: '7.1.2 / 7.2', add: { name: 'Personal & Qualifikation', type: 'unterstuetzung', purpose: 'Personal einstellen, einarbeiten und schulen' } },
   { key: 'infra', re: /instandhalt|wartung|infrastruktur|anlage|prüfmittel|it\b|technik/i, clause: '7.1.3 / 7.1.5', add: { name: 'Instandhaltung & Prüfmittel', type: 'unterstuetzung', purpose: 'Anlagen und Prüfmittel betriebsbereit und geprüft halten' } },
-  { key: 'doku', re: /dokument|lenkung|information|wissen/i, clause: '7.5', add: { name: 'Lenkung dokumentierter Information', type: 'unterstuetzung', purpose: 'Dokumente erstellen, freigeben, verteilen und archivieren' } },
+  { key: 'doku', re: /dokument|lenkung|steuerung|information|wissen/i, clause: '7.5', add: { name: 'Steuerung dokumentierter Information', type: 'unterstuetzung', purpose: 'Dokumente erstellen, freigeben, verteilen und archivieren' } },
   { key: 'rekl', re: /reklamation|beschwerde|fehler|nichtkonform/i, clause: '8.7 / 10.2', add: { name: 'Reklamations- & Fehlermanagement', type: 'fuehrung', purpose: 'Fehler und Reklamationen erfassen, Ursachen abstellen' } },
 ];
 export function mapHints(s: AppState): MapHint[] {
@@ -421,7 +421,7 @@ export function templateFor(text: string): MapTemplate {
     { name: 'Personal & Qualifikation', type: 'unterstuetzung', owner: own('hr', 'vw', 'gf'), purpose: 'Personal einstellen, einarbeiten, schulen', input: 'Personalbedarf', output: 'Qualifizierte Mitarbeitende', kpi: 'Schulungsquote' },
     { name: ind.key === 'it' ? 'IT-Infrastruktur & Sicherheit' : ind.key === 'bildung' || ind.key === 'gesundheit' ? 'Gebäude, Ausstattung & Hygiene' : 'Instandhaltung & Prüfmittel', type: 'unterstuetzung', owner: own('te', 'prod'), purpose: 'Infrastruktur und Prüfmittel betriebsbereit halten', input: 'Wartungsplan, Störung', output: 'Verfügbare Anlagen / Geräte', kpi: 'Verfügbarkeit' },
   ];
-  if (size !== 'klein') processes.push({ name: 'Lenkung dokumentierter Information & IT', type: 'unterstuetzung', owner: 'qmb', purpose: 'Dokumente lenken, Daten sichern, Wissen bewahren', input: 'Entwürfe, Änderungen', output: 'Gültige Dokumente', kpi: 'Überfällige Überprüfungen' });
+  if (size !== 'klein') processes.push({ name: 'Steuerung dokumentierter Information & IT', type: 'unterstuetzung', owner: 'qmb', purpose: 'Dokumente steuern, Daten sichern, Wissen bewahren', input: 'Entwürfe, Änderungen', output: 'Gültige Dokumente', kpi: 'Überfällige Überprüfungen' });
   if (ind.key === 'lebensmittel') notes.push('Hinweis: Für Lebensmittel zusätzlich HACCP-Plan und ggf. IFS/BRC-Anforderungen prüfen.');
   if (ind.key === 'gesundheit') notes.push('Hinweis: Für Medizinprodukte gilt eher ISO 13485 – Prozesse entsprechend erweitern.');
   notes.push('Alle Namen von Rollen sind Platzhalter – Stelleninhaber trägst du nach der Übernahme ein.');

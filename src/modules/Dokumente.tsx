@@ -170,12 +170,12 @@ function Register({ tab }: { tab: Tab }) {
   ];
 
   return (
-    <ToolFrame title="Dokumente" icon={<LuFiles />} subtitle="Dokumentenlenkung nach ISO 9001, Kapitel 7.5 – was hier als gültig steht, gilt." steps={STEPS_REGISTER} onExport={() => window.print()}
+    <ToolFrame title="Dokumente" icon={<LuFiles />} subtitle="Dokumentensteuerung nach ISO 9001, Kapitel 7.5 – was hier als gültig steht, gilt." steps={STEPS_REGISTER} onExport={() => window.print()}
       headerExtra={perm.editDok ? <><Btn icon={<LuFilePlus />} onClick={() => go('/dokumente/neu')} data-testid="dok-new">Neues Dokument</Btn><Btn variant="soft" icon={<LuWorkflow />} onClick={() => go('/dokumente/neu/prozess')} data-testid="dok-new-proc">Prozess modellieren</Btn><Btn variant="soft" icon={<LuClipboardCheck />} onClick={() => go('/dokumente/neu/pruefkarte')} data-testid="dok-new-pk">Neue Prüfkarte</Btn><Btn variant="soft" icon={<LuUpload />} onClick={() => go('/dokumente/import')} data-testid="dok-import">Aus Datei importieren</Btn><Btn variant="ghost" icon={<LuMonitor />} onClick={() => go('/karten/auswahl')} data-testid="dok-werker">Werker-Ansicht</Btn></> : <Btn variant="ghost" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
       banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> {toRead.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link to={`/dokumente/${d.id}`} className="font-semibold underline">{d.nr} {d.title}</Link></span>)}</Notice> : undefined}
       ai={perm.editDok ? (<>
-        <Card tone="ai" title="KI-Assistent: Lenkungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
-          <p className="mb-2 text-xs text-slate-600">Wo die Dokumentenlenkung gerade Aufmerksamkeit braucht. Hinweise, keine automatischen Änderungen.</p>
+        <Card tone="ai" title="KI-Assistent: Steuerungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+          <p className="mb-2 text-xs text-slate-600">Wo die Dokumentensteuerung gerade Aufmerksamkeit braucht. Hinweise, keine automatischen Änderungen.</p>
           <ul className="space-y-1.5" data-testid="dok-check">
             {check.map((c, i) => (
               <li key={i} className={cx('rounded-xl border px-3 py-2 text-xs', c.tone === 'err' ? CHIP.red : c.tone === 'warn' ? CHIP.amber : CHIP.green)}>
@@ -787,7 +787,7 @@ export function DokPrint({ id, rev }: { id: string; rev?: string }) {
                 <tr><th className={H}>SHA-256 der Datei</th><td className={cx(T, 'break-all font-mono text-[9.5px]')}>{r.file.sha256}</td></tr>
               </tbody></table>
             ) : <p className="text-slate-500">Noch keine Datei hochgeladen.</p>}
-            <p className="mt-2 text-[10.5px] text-slate-600">Dieses Blatt ist das Deckblatt der Dokumentenlenkung. Der Inhalt steht in der Datei; maßgeblich ist die Fassung mit genau dieser Prüfsumme.</p>
+            <p className="mt-2 text-[10.5px] text-slate-600">Dieses Blatt ist das Deckblatt der Dokumentensteuerung. Der Inhalt steht in der Datei; maßgeblich ist die Fassung mit genau dieser Prüfsumme.</p>
           </DocSection>
         </>
       ) : d.mode === 'anleitung' && r.guide ? (

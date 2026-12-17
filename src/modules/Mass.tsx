@@ -227,7 +227,7 @@ function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll
       <table className="w-full min-w-[1080px] text-left text-sm" data-testid="rows">
         <thead><tr className="border-b text-[10px] uppercase tracking-wide text-slate-500">
           <th className="py-2 pr-1">Nr.</th><th className="pr-1">Merkmal / Art</th><th className="pr-1 text-right">SOLL</th><th className="pr-1 text-right">Tol. [+]</th><th className="pr-1 text-right">Tol. [−]</th><th className="pr-1">Quelle</th>
-          <th className="pr-1 text-right">IST</th><th className="pr-1 text-right">Abw.</th><th className="pr-1">Beurteilung</th><th className="pr-1">Messmittel</th><th className="pr-1">Bemerkung</th><th className="pr-1">Freigabe</th><th />
+          <th className="pr-1 text-right">IST</th><th className="pr-1 text-right">Abw.</th><th className="pr-1">Beurteilung</th><th className="pr-1">Prüfmittel</th><th className="pr-1">Bemerkung</th><th className="pr-1">Freigabe</th><th />
         </tr></thead>
         <tbody>
           {rows.map((r) => {
@@ -259,7 +259,7 @@ function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll
                   {r.istMeta && <div className="mt-0.5 text-[10px] font-semibold text-violet-700" data-ist-meta={r.nr} title={`Gemessen auf Ist-Scan: ${MASS_TOOL_LABEL[r.istMeta.tool]}, ${r.istMeta.pts.length} Punkte`}>aus Scan · {MASS_TOOL_LABEL[r.istMeta.tool]}</div>}</td>
                 <td className="pr-1 text-right font-mono text-[13px]">{ev.dev != null ? (ev.dev > 0 ? '+' : '') + fmtNum(ev.dev) : ''}</td>
                 <td className="pr-1">{ev.verdict && <span data-verdict={ev.verdict} className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold', ev.verdict === 'CONFORM' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-600 text-white')}>{ev.verdict}</span>}{ev.over != null && <div className="mt-0.5 font-mono text-[10px] text-red-700">{ev.over > 0 ? '+' : ''}{fmtNum(ev.over)} über Tol.</div>}</td>
-                <td className="pr-1"><Txt label={`Messmittel ${r.nr}`} value={r.gauge} onCommit={(v) => up(r, { gauge: v })} disabled={!messung} className="w-32" /></td>
+                <td className="pr-1"><Txt label={`Prüfmittel ${r.nr}`} value={r.gauge} onCommit={(v) => up(r, { gauge: v })} disabled={!messung} className="w-32" /></td>
                 <td className="pr-1"><Txt label={`Bemerkung ${r.nr}`} value={r.remark} onCommit={(v) => up(r, { remark: v })} disabled={!(messung || vorgabe)} className="w-36" /></td>
                 <td className="pr-1">
                   {messung ? (

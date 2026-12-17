@@ -100,7 +100,7 @@ export function DashboardPage() {
 
   return (
     <ToolFrame
-      title="Dashboard"
+      title="Kennzahlen"
       icon={<LuChartColumn />}
       subtitle="Lagebild aller Fehler, 8D-Reports, Risiken und Maßnahmen"
       steps={STEPS}

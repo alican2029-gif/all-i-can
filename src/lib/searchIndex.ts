@@ -44,7 +44,7 @@ export const TOOL_WORDS: Record<string, string> = {
   audit: 'Audits Auditprogramm Checkliste',
   termine: 'Termine Fristen Zertifizierung Kalender',
   schulungen: 'Schulungen Qualifikationen Kompetenzmatrix Unterweisung Mitarbeiter Mitarbeitende Personal',
-  dokumente: 'Dokumente Dokumentenlenkung Arbeitsanweisung Verfahrensanweisung Lesebestätigung',
+  dokumente: 'Dokumente Dokumentensteuerung Dokumentenlenkung Arbeitsanweisung Verfahrensanweisung Lesebestätigung',
   normen: 'Normen-Cockpit ISO 2768 Toleranzen',
   fehlerbilder: 'Fehlerbild-Katalog Fehlerbilder',
   pruefregeln: 'Prüfregeln Lagerplätze Prüfkategorie',

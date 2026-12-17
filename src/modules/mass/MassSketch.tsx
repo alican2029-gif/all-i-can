@@ -20,7 +20,7 @@ import { storeFile } from './MassDrawing';
 const TOOL_ICON: Record<SketchTool, ReactNode> = { select: <LuMousePointer2 />, line: <LuSlash />, rect: <LuSquare />, circle: <LuCircle />, dim: <LuRuler />, text: <LuType /> };
 const NEED: Record<SketchTool, number> = { select: 1, line: 2, rect: 2, circle: 2, dim: 3, text: 1 };
 const STEP: Record<SketchTool, string[]> = {
-  select: ['Element anklicken = auswählen, dann „Löschen“'], line: ['Anfangspunkt', 'Endpunkt'], rect: ['erste Ecke', 'gegenüberliegende Ecke'],
+  select: ['Element anklicken = auswählen, dann „Entfernen“'], line: ['Anfangspunkt', 'Endpunkt'], rect: ['erste Ecke', 'gegenüberliegende Ecke'],
   circle: ['Mittelpunkt', 'Punkt auf dem Kreis'], dim: ['erster Maßpunkt', 'zweiter Maßpunkt', 'Lage der Maßlinie'], text: ['Stelle des Texts (Text oben eingeben)'],
 };
 const START_BOX: Box = { min: [-10, -10], max: [110, 70] };
@@ -170,7 +170,7 @@ export function SketchEditor({ p, start, editable, onClose }: { p: MassProtokoll
           <label className="flex items-center gap-1 text-xs">Höhe<select value={textSize} onChange={(e) => setTextSize(Number(e.target.value))} className="rounded-lg border border-slate-200 px-1 py-1 text-xs">{[2.5, 3.5, 5, 7].map((s) => <option key={s} value={s}>{fmtNum(s, 1)} mm</option>)}</select></label>
         </>}
         {tool === 'dim' && <input aria-label="Maßtext" placeholder="Maßtext optional, z. B. <> ±0,1 oder Ø<> H7" value={dimText} onChange={(e) => setDimText(e.target.value)} className="w-64 rounded-lg border border-slate-200 px-2 py-1.5 text-xs" data-testid="sketch-dimtext" />}
-        {tool === 'select' && <Btn small variant="ghost" icon={<LuTrash2 />} disabled={selIdx < 0} onClick={() => { push(ents.filter((_, i) => i !== selIdx)); setSelIdx(-1); }} data-testid="sketch-delete">Löschen</Btn>}
+        {tool === 'select' && <Btn small variant="ghost" icon={<LuTrash2 />} disabled={selIdx < 0} onClick={() => { push(ents.filter((_, i) => i !== selIdx)); setSelIdx(-1); }} data-testid="sketch-delete">Entfernen</Btn>}
         <Btn small variant="ghost" icon={<LuUndo2 />} disabled={!hist.length} onClick={undo} data-testid="sketch-undo">Rückgängig</Btn>
         <span className="text-[11px] text-slate-600" data-testid="sketch-step">{tool === 'select' ? STEP.select[0] : `${STEP[tool][pend.length]} anklicken`} · Esc bricht ab · Ziehen verschiebt, Mausrad/zwei Finger zoomen</span>
       </div>

@@ -179,7 +179,7 @@ export function ProcEditor({ d, r, edit, sel, setSel }: { d: Dokument; r: DokRev
         {/* ================= 3) Dokument-Vorschau ================= */}
         {tab === 'dokument' && (
           <div className="mt-3">
-            <div className="no-print mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-600">So sieht das Dokument aus. „Öffnen / als PDF exportieren“ oben erzeugt die druckfertige A4-Fassung mit Dokumentenlenkung.</p></div>
+            <div className="no-print mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-600">So sieht das Dokument aus. „Öffnen / als PDF exportieren“ oben erzeugt die druckfertige A4-Fassung mit Dokumentensteuerung.</p></div>
             <div className="mx-auto max-w-[800px] rounded-xl border border-slate-300 bg-white p-4 shadow-sm sm:p-6" data-testid="sop-preview">
               <table className="w-full border-collapse text-[11.5px]">
                 <tbody>
