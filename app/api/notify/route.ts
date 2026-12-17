@@ -5,6 +5,7 @@
 // Nur mit  Authorization: Bearer <CRON_SECRET>. Umgebungsvariablen nur auf dem Server: CRON_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
 // NEXT_PUBLIC_APP_URL (für den Link in der Mail). Keine weiteren Dienste.
 import { cronAuthorized } from '../../../src/lib/server/cronAuth';
+import { parseJsonObject } from '../../../src/lib/jsonBodyLogic';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,8 +30,9 @@ interface MailRow { id: string; org_name: string; to_email: string; to_name: str
 export async function POST(req: Request): Promise<Response> {
   if (!authorized(req)) return Response.json({ error: 'Nicht berechtigt' }, { status: 401 });
   if (!env('SUPABASE_URL') || !env('SUPABASE_SERVICE_ROLE_KEY')) return Response.json({ error: 'Supabase ist nicht angebunden (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).' }, { status: 501 });
-  let body: { action?: unknown; results?: unknown; limit?: unknown };
-  try { body = await req.json(); } catch { return Response.json({ error: 'Kein gültiges JSON' }, { status: 400 }); }
+  const parsed = await parseJsonObject(req);
+  if (!parsed) return Response.json({ error: 'Kein gültiges JSON-Objekt' }, { status: 400 });
+  const body = parsed as { action?: unknown; results?: unknown; limit?: unknown };
   try {
     if (body.action === 'run') {
       const run = await rpc<{ neu: number }>('notify_run', {});

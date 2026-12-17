@@ -28,4 +28,4 @@ description: Neue SQL-Migration für ALL I CAN schreiben, mit PG16-Gesamttest pr
 4. In `.env.local` den neuen Bereich bei `NEXT_PUBLIC_DATA_BACKEND_AREAS` ergänzen (`<bereich>=supabase`).
 
 ## Abschluss
-ROADMAP abhaken, ein eigener Git-Commit. `public/_sql/` (Transportdatei) ist gitignoriert.
+ROADMAP abhaken, ein eigener Git-Commit. `.transport/` (Transportdateien, außerhalb von `public/`, gitignoriert) darf nie unter `public/` liegen: `public/` wird ohne Anmeldung ausgeliefert.

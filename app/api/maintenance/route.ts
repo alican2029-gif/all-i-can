@@ -7,6 +7,7 @@
 // Ein Fehler bei einer Firma bricht den Lauf für die übrigen nicht ab. Die Antwort enthält nur Zähler; Einzelheiten stehen im Server-Protokoll.
 // Nur mit Authorization: Bearer <CRON_SECRET>. Variablen nur auf dem Server: CRON_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, optional AI_LOG_RETENTION_DAYS (nie unter 30).
 import { cronAuthorized } from '../../../src/lib/server/cronAuth';
+import { parseJsonObject } from '../../../src/lib/jsonBodyLogic';
 import { emptyTotals, retentionCutoff, retentionDays } from '../../../src/lib/maintenanceLogic';
 
 export const runtime = 'nodejs';
@@ -30,8 +31,9 @@ async function supa<T>(path: string, init: { method: 'GET' | 'POST'; body?: unkn
 export async function POST(req: Request): Promise<Response> {
   if (!cronAuthorized(req)) return Response.json({ error: 'Nicht berechtigt' }, { status: 401, headers: NO_STORE });
   if (!env('SUPABASE_URL') || !env('SUPABASE_SERVICE_ROLE_KEY')) return Response.json({ error: 'Supabase ist nicht angebunden.' }, { status: 501, headers: NO_STORE });
-  let body: { action?: unknown };
-  try { body = await req.json(); } catch { return Response.json({ error: 'Kein gültiges JSON' }, { status: 400, headers: NO_STORE }); }
+  const parsed = await parseJsonObject(req);
+  if (!parsed) return Response.json({ error: 'Kein gültiges JSON-Objekt' }, { status: 400, headers: NO_STORE });
+  const body = parsed as { action?: unknown };
   if (body.action !== 'daily') return Response.json({ error: 'Unbekannte Aktion (daily)' }, { status: 400, headers: NO_STORE });
 
   const t = emptyTotals();

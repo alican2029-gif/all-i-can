@@ -1,6 +1,7 @@
 // Nur für Server-Routen (app/api/**): Supabase mit service_role (umgeht RLS – deshalb prüft jede Route selbst,
 // wer anruft). Die Schlüssel stehen in .env.local ohne NEXT_PUBLIC_-Präfix und gelangen nie in den Browser.
 import { publicMessage } from './errorLogic';
+import { BAD_BODY_MESSAGE, parseJsonObject } from '../jsonBodyLogic';
 import { UNKNOWN_IP, ipConfigFromEnv, ipLimit, resolveClientIp } from '../clientIpLogic';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 
@@ -60,7 +61,9 @@ export async function caller(req: Request): Promise<Caller> {
 export const isOperator = (userId: string) => env('OPERATOR_USER_IDS').split(',').map((x) => x.trim()).filter(Boolean).includes(userId);
 
 export async function readJson<T>(req: Request): Promise<T> {
-  try { return (await req.json()) as T; } catch { throw new HttpError(400, 'Ungültige Anfrage.'); }
+  const b = await parseJsonObject(req);   // nur ein JSON-Objekt; null, Array, Text, Zahl, leer → 400 (QA-Lauf 1, F2)
+  if (!b) throw new HttpError(400, BAD_BODY_MESSAGE);
+  return b as T;
 }
 export const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

@@ -12,7 +12,7 @@ start.log
 public/vendor
 .vendor-defekt
 .sb-test.tgz
-public/_sql/
+.transport/
 
 # Zwischenstand des TypeScript-Compilers
 tsconfig.tsbuildinfo

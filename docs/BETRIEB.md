@@ -20,6 +20,7 @@ Internet ──443──► Caddy/Nginx (HTTPS, Header, Größenlimit)
 4. **Der Proxy reicht die Sicherheits-Header unverändert durch** (CSP mit Nonce, HSTS, `X-Frame-Options` …) und ergänzt nichts Widersprüchliches. Keine zweite CSP im Proxy.
    **HTML-Antworten werden nie zwischengespeichert** (kein Proxy-Cache, kein CDN-Cache für Seiten): die CSP-Nonce (H2) ist je Anfrage neu, eine zwischengespeicherte Seite käme mit veralteter Nonce und die Skripte würden blockiert. Nur `/_next/static/` und `public/` dürfen gecacht werden. Der `X-Real-IP`-Kopf wird vom Proxy hart mit der echten Client-Adresse überschrieben (siehe Abschnitt 2), sonst ist die IP-Bremse (H5) fälschbar.
 5. **`.env.local` bleibt auf dem Server**, Rechte `600`, getrennt und verschlüsselt gesichert (nicht im Git). Schlüssel nie in Chat, Tickets oder Dateien im Repo.
+7. **`public/` enthält nur echte Auslieferungsdateien** (Icons, Manifest, `vendor/`, Worker). Alles in `public/` ist ohne Anmeldung abrufbar. Migrations-Transportdateien, Sicherungen, Protokolle und Archive gehören nie dorthin (lokal: `.transport/`, gitignoriert; `middleware.ts` antwortet auf `/_sql/*` zusätzlich mit 404).
 6. n8n und Node-Prozess sind nur von außen über den Proxy bzw. gar nicht erreichbar (n8n: nur `127.0.0.1`, siehe Abschnitt 6).
 
 ## 2. Server einrichten (einmalig)

@@ -3,6 +3,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp } from './src/lib/csp';
 
 export function middleware(req: NextRequest) {
+  // Transportdateien gehören nie in den Webroot (QA-Lauf 1, F1); sollte dort wieder etwas liegen, wird es nicht ausgeliefert
+  if (req.nextUrl.pathname.startsWith('/_sql')) return new NextResponse(null, { status: 404 });
   const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp({
     nonce, dev: process.env.NODE_ENV !== 'production', production: process.env.NODE_ENV === 'production',

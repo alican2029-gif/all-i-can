@@ -58,5 +58,5 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 
 ## 8. Git
 - Ein Commit je Teilpaket, Nachricht „AP <Nr>: <Inhalt> (PG16-Gesamttest, in Supabase eingespielt), ROADMAP“.
-- `tsconfig.tsbuildinfo`, `public/_sql/`, `.env*` nicht committen.
+- `tsconfig.tsbuildinfo`, `.transport/`, `.env*` nicht committen.
 - Skills: `.claude/skills/supabase-migration`, `qm-modul-bauen`, `browser-test`, `pg16-gesamttest`, `db-regeln`.

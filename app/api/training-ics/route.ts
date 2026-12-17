@@ -4,6 +4,7 @@
 // POST /api/training-ics   Body: { calName?: string, events: IcsEvent[] }   → text/calendar (Anhang)
 // Später mit Supabase: GET /api/training-ics?session=<id> liest den Termin aus der Datenbank (siehe unten, noch nicht aktiv).
 import { buildIcs, type IcsEvent } from '../../../src/lib/ics';
+import { parseJsonObject } from '../../../src/lib/jsonBodyLogic';
 import { fail, throttleIp } from '../../../src/lib/server/supa';
 
 export const runtime = 'nodejs';
@@ -27,8 +28,8 @@ function clean(e: Partial<IcsEvent>): IcsEvent | null {
 
 export async function POST(req: Request): Promise<Response> {
   try { throttleIp('ics', req, 60); } catch (e) { return fail(e); }   // offen ohne Anmeldung: Bremse je Client-Adresse (H5)
-  let body: { calName?: unknown; events?: unknown };
-  try { body = await req.json(); } catch { return Response.json({ error: 'Kein gültiges JSON' }, { status: 400 }); }
+  const body = await parseJsonObject(req);
+  if (!body) return Response.json({ error: 'Kein gültiges JSON-Objekt' }, { status: 400 });
   const raw = Array.isArray(body.events) ? body.events.slice(0, 50) : [];
   const events = raw.map((e) => clean((e ?? {}) as Partial<IcsEvent>)).filter((e): e is IcsEvent => !!e);
   if (!events.length) return Response.json({ error: 'Kein gültiger Termin (Datum JJJJ-MM-TT, Uhrzeit HH:MM, Dauer 15–1440 min, Titel)' }, { status: 400 });
