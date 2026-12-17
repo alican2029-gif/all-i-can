@@ -5,6 +5,7 @@
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
 //   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
+import { listOrEmptyWithoutRight, type RpcResult } from '../noRightLogic';
 import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, PulseQuestionDraft, PulseRound, PulseView, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizSource, QuizView } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
@@ -44,9 +45,7 @@ async function load(orgId: string): Promise<Partial<AppState>> {
   const pulses = await Promise.all(list.filter((x) => x.kind === 'puls' && x.status === 'offen')
     .map(async (x) => ({ ...one<PulseView>(await c.rpc('live_pulse_view', { p_session: x.id })), sessionId: x.id })));
   // Ohne Moderationsrecht (z. B. Tablet-Gerätekonto) bleibt der Puls-Verlauf leer; jeder andere Fehler wird nicht verschluckt
-  const history = await c.rpc('live_pulse_history', { p_org: orgId });
-  if (history.error && history.error.code !== '42501') throw history.error;
-  const rounds = history.error ? [] : (history.data as PulseRound[]);
+  const rounds = listOrEmptyWithoutRight(await c.rpc('live_pulse_history', { p_org: orgId }) as RpcResult<PulseRound[]>);
   return { livePulses: pulses, pulseRounds: rounds, liveQa: qa, liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
 }
 registerAdapter({ area: AREA, slices: ['liveSessions', 'liveParticipants', 'liveBoards', 'liveQuizzes', 'liveQa', 'livePulses', 'pulseRounds', 'serverAudit'], load });
