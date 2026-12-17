@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuCalendarClock, LuCheck, LuCircleCheck, LuClipboardCheck, LuFileText, LuGrid3X3, LuLightbulb, LuPlay, LuPlus, LuPrinter, LuSend, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUndo2, LuX } from 'react-icons/lu';
 import { AUDIT_KIND_LABEL, AUDIT_STATUS_LABEL, EVENT_LABEL, EXTERN_LABEL, FINDING_LABEL, RATING_LABEL, type AuditEventType, type AuditFinding, type AuditKind, type AuditQuestion, type AuditRating, type ExternType, type FindingKind, type QAudit } from '../types';
-import { useStore } from '../lib/store';
+import { getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays, todayISO } from '../lib/util';
 import { toast } from '../lib/toast';
+import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { useActionLock } from '../components/useActionLock';
 import { actA } from '../lib/auditStore';
 import { AREAS, CHAPTERS, GUIDE, SYSTEM_COUNT, processQuestions, productQuestions, systemQuestions } from '../lib/auditCatalog';
@@ -340,7 +341,8 @@ function NewAudit() {
     if (!(f.title || autoTitle).trim() || !f.lead.trim() || ((kind === 'system' && !f.chapters.length && !proc) || (kind === 'prozess' && !proc) || (kind === 'produkt' && !f.productGroup) || (kind === 'extern' && !f.body.trim()))) { toast('Bitte die markierten Felder ausfüllen.', 'warn'); return; }
     const a = actA.create({ kind, title: f.title || autoTitle, date: f.date, lead: f.lead, team: f.team, auditee: f.auditee, chapters: f.chapters, processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, areas, process: (kind === 'prozess' || kind === 'system') && proc ? proc.name : undefined, productGroup: f.productGroup || undefined, article: f.article, sample: kind === 'produkt' ? Number(f.sample) || null : null, externType: kind === 'extern' ? f.externType : undefined, body: kind === 'extern' ? f.body : undefined, supplierId: supplierAudit ? f.supplierId : undefined });
     draftChapters = null; draftSupplier = null;
-    toast(`${a.nr} geplant – erscheint im Auditprogramm und in „Meine Aufgaben“ von ${a.lead}.`);
+    trackNr('audits', a.id);
+    void savedNr('audits', () => getState().audits.find((x) => x.id === a.id)?.nr, a.nr).then((nr) => toast(`${nr} geplant – erscheint im Auditprogramm und in „Meine Aufgaben“ von ${a.lead}.`)).catch(() => undefined);
     go(`/audit/${a.id}`);
   };
   if (!perm.editAudit) return <ToolFrame title="Neues Audit" icon={<LuPlus />} steps={STEPS}><LockBanner>Audits planen dürfen Bearbeiter und QM-Leitung.</LockBanner></ToolFrame>;
@@ -391,6 +393,7 @@ function AuditDetail({ id }: { id: string }) {
   const a = s.audits.find((x) => x.id === id);
   const [filter, setFilter] = useState<'alle' | 'offen' | 'abw'>('alle');
   const lock = useActionLock();
+  const nrPending = useNrPending(id);
   if (!a) return <ToolFrame title="Audit" icon={<LuShieldCheck />} steps={STEPS} back={{ to: '/audit', label: 'Zur Übersicht' }}><Empty>Audit nicht gefunden.</Empty></ToolFrame>;
   if (perm.seeOnlyReleased && a.status !== 'abgeschlossen') return <ToolFrame title="Audit" icon={<LuShieldCheck />} steps={STEPS} back={{ to: '/audit', label: 'Zur Übersicht' }}><Empty>Dieser Auditbericht ist noch nicht freigegeben.</Empty></ToolFrame>;
   const sc = score(a);
@@ -402,7 +405,7 @@ function AuditDetail({ id }: { id: string }) {
 
   return (
     <ToolFrame
-      title={`${a.nr} · ${a.title}`} icon={<LuShieldCheck />}
+      title={`${nrPending ? 'Nummer wird vergeben …' : a.nr} · ${a.title}`} icon={<LuShieldCheck />}
       subtitle={`${a.kind === 'extern' ? EXTERN_LABEL[a.externType ?? 'kunde'] + (a.body ? ' – ' + a.body : '') : AUDIT_KIND_LABEL[a.kind]} · ${fmtDate(a.date)} · Auditor ${a.lead}${a.scope ? ' · ' + a.scope : ''}`}
       steps={STEPS} status={AUDIT_AMPEL[a.status]} statusLabel={AUDIT_STATUS_LABEL[a.status]}
       onExport={() => go(`/audit/${a.id}/bericht`)} exportLabel="Bericht / PDF"

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuCheck, LuCircleCheck, LuExternalLink, LuFileText, LuFlag, LuFolderKanban, LuChartGantt, LuLink, LuPlus, LuPrinter, LuScale, LuSearch, LuShieldAlert, LuSparkles, LuStar, LuTarget, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
 import { PATENT_RISK_LABEL, PROJ_STATUS_LABEL, PROJ_TYPE_LABEL, REQ_KIND_LABEL, VERIFY_LABEL, rpz, type PatentRisk, type ProjClass, type ProjReq, type ProjStatus, type ProjTask, type ProjType, type Project, type ReqKind, type SotaKind, type VerifyStatus } from '../types';
-import { useStore } from '../lib/store';
+import { getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays, todayISO } from '../lib/util';
 import { toast } from '../lib/toast';
+import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { actP } from '../lib/projectStore';
 import { PATENT_DBS, PHASES, benchGaps, benchTotals, depConflicts, gateChecks, health, lastPhase, msLate, planTemplate, plannedPct, pos, progressOf, range, shift, suggestCriteria, suggestPatentSearch, suggestReqs, suggestSota, suggestVerification, taskLate } from '../lib/projectLogic';
 import { personKey } from '../lib/tasks';
@@ -181,7 +182,8 @@ function NewProject() {
     setTried(true);
     if (f.title.trim().length < 5 || f.goal.trim().length < 20 || !f.lead.trim() || f.end <= f.start) { toast('Bitte die markierten Felder ausfüllen.', 'warn'); return; }
     const p = actP.create({ ...f, budget: Number(f.budget) || null });
-    toast(`${p.nr} angelegt.`);
+    trackNr('projekte', p.id);
+    void savedNr('projekte', () => getState().projects.find((x) => x.id === p.id)?.nr, p.nr).then((nr) => toast(`${nr} angelegt.`)).catch(() => undefined);
     go(`/projekte/${p.id}`);
   };
   if (!perm.editProject) return <ToolFrame title="Neues Projekt" icon={<LuPlus />} steps={STEPS}><LockBanner>Projekte anlegen dürfen Bearbeiter und QM-Leitung.</LockBanner></ToolFrame>;
@@ -224,6 +226,7 @@ const TABS: Record<ProjClass, [Tab, string][]> = {
 };
 
 function ProjectDetail({ id, tab }: { id: string; tab?: string }) {
+  const nrPending = useNrPending(id);
   const perm = usePerm();
   const s = useStore((x) => x);
   const p = s.projects.find((x) => x.id === id);
@@ -233,7 +236,7 @@ function ProjectDetail({ id, tab }: { id: string; tab?: string }) {
   const ed = perm.editProject && p.status !== 'abgeschlossen';
   const printDoc = t === 'lastenheft' ? 'lastenheft' : t === 'pflichtenheft' ? 'pflichtenheft' : 'steckbrief';
   return (
-    <ToolFrame title={`${p.nr} · ${p.title}`} icon={<LuFolderKanban />}
+    <ToolFrame title={`${nrPending ? 'Nummer wird vergeben …' : p.nr} · ${p.title}`} icon={<LuFolderKanban />}
       subtitle={<span className="flex flex-wrap items-center gap-2"><ClsBadge c={p.cls} />{PROJ_TYPE_LABEL[p.type]} · Projektleiter {p.lead} · {fmtDate(p.start)} – {fmtDate(p.end)}</span>}
       steps={STEPS} status={h.status} statusLabel={h.label} onExport={() => go(`/projekte/${p.id}/druck/${printDoc}`)} exportLabel={printDoc === 'steckbrief' ? 'Projektsteckbrief / PDF' : `${printDoc === 'lastenheft' ? 'Lastenheft' : 'Pflichtenheft'} / PDF`}
       back={{ to: '/projekte', label: 'Zum Portfolio' }}

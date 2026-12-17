@@ -32,6 +32,23 @@ Umgebung: Test-Firma „all-i-can“ auf `localhost:3001` (Entwicklungsserver, S
 - Konsole: außer F1 keine Fehler. Keine unbehandelten Fehler/Promise-Rejections, keine CSP-Verletzung außer F1. Keine 4xx/5xx bei Fetch-Aufrufen (per Wrapper beobachtet).
 - Druckansicht `#/8d/<id>/druck`: 794 px Breite (A4), kein horizontales Überlaufen, keine abgeschnittenen Felder, alle D1–D8-Blöcke, Unterschriftenblock, Gültigkeitshinweis und Audit-Anhang vorhanden.
 
+## Endstand nach dem Fix-Paket (17.12.2026)
+
+| Nr. | Stand |
+|---|---|
+| F1 | behoben (Commit a4c4d26): `dataUrl.ts` statt `fetch(data:)`, CSP unverändert; bei echtem Upload-Fehler roter Hinweis mit „Erneut versuchen“. Das Foto liegt dafür nur im Arbeitsspeicher (weg nach Reload). Im Browser geprüft |
+| F2 | behoben für Fehlermeldung, Analyse, 8D, Risiken, Audit, Projekte, Shopfloor (Toast und Überschrift mit Server-Nummer). Im Browser geprüft für Fehlermeldung und Analyse; die übrigen nur im Code. CAPA-Maßnahmen haben keine Nummer |
+| F3 | behoben: Doppelklick-Sperre in 8D, Audit, FMEA; Begründungsdialog bei „Zur Überarbeitung zurück“ und „Freigabe aufheben“ (8D). Im Browser geprüft für „Freigabe aufheben“ |
+| F4 | behoben (Logik-Test); nicht live mit echtem Fehler nachgestellt |
+| F5 | behoben: Grenzen 200/4000 Zeichen, Umbruch in Kopfzeilen |
+| F7 | behoben: leer, Format, zu groß, nicht lesbar |
+| F10 | behoben: „Erstellt von“ aus dem Audit-Trail |
+| F11 | Entscheidung Inhaber: Mittelweg. Hinweisdialog vor der 8D-Freigabe bei offenen Maßnahmen (freiwillige Begründung im Audit-Trail) ist eingebaut. Kennzeichnung „nach Freigabe erledigt“ im Audit-Trail braucht eine Migration und steht als Nachzügler in der ROADMAP |
+| F12 | Maßnahmenzeile bei 1024 px behoben (Doppel-Toasts und Badge nicht angefasst) |
+| F6, F8, F9, F13 | geparkt |
+
+Aufgeräumt: F-2026-010 und A-2026-006 sind abgeschlossen (Meldung „Abgeschlossen“). Die früheren QA-Vorgänge waren bereits abgeschlossen oder deaktiviert; nichts wurde gelöscht.
+
 ## Funde
 
 ### F1 – kritisch – Foto-Upload scheitert an der CSP, Pflichtfoto geht still verloren

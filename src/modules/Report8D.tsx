@@ -222,7 +222,7 @@ export function ReportEditor({ id }: { id: string }) {
   const [showMissing, setShowMissing] = useState(false);
   const nrPending = useNrPending(id);
   const lock = useActionLock();
-  const [reasonFor, setReasonFor] = useState<'back' | 'unrelease' | null>(null);
+  const [reasonFor, setReasonFor] = useState<'back' | 'unrelease' | 'release' | null>(null);
 
   if (!r || !d || !a) return <Empty>8D-Report nicht gefunden. <Link to="/8d" className="font-semibold text-brand-700 underline">Zur Liste</Link></Empty>;
   if (perm.seeOnlyReleased && r.status !== 'freigegeben') return <Empty>Dieser 8D-Report ist noch nicht freigegeben und für deine Rolle nicht sichtbar.</Empty>;
@@ -269,10 +269,19 @@ export function ReportEditor({ id }: { id: string }) {
   });
   const approve = () => lock.run(() => {
     if (!complete) { setShowMissing(true); toast('Freigabe nicht möglich – Pflichtangaben fehlen.', 'warn'); return; }
+    const open = measures.filter((m) => !m.done).length;
+    if (open > 0) { setReasonFor('release'); return; }
     act.setReportStatus(r.id, 'freigegeben');
     toast(`${r.nr} freigegeben.`);
   });
+  const openMeasures = measures.filter((m) => !m.done).length;
   const revert = (reason: string) => lock.run(() => {
+    if (reasonFor === 'release') {
+      act.setReportStatus(r.id, 'freigegeben', `trotz ${openMeasures} offener Maßnahme${openMeasures === 1 ? '' : 'n'} freigegeben${reason ? `: ${reason}` : ''}`);
+      setReasonFor(null);
+      toast(`${r.nr} freigegeben.`);
+      return;
+    }
     const unrelease = reasonFor === 'unrelease';
     act.setReportStatus(r.id, 'in_arbeit', unrelease ? `Freigabe aufgehoben: ${reason}` : `zur Überarbeitung zurückgegeben: ${reason}`);
     setReasonFor(null);
@@ -483,7 +492,7 @@ export function ReportEditor({ id }: { id: string }) {
         {showMissing && !complete && <div className="mt-3"><Notice kind="err">Noch offen: {missing.map((m) => m.k).join(', ')}.</Notice></div>}
         <p className="mt-2 text-[11px] text-slate-500">Status: {statusLabel(r.status)}</p>
       </Card>
-      {reasonFor && <ReasonDialog title={reasonFor === 'back' ? 'Zur Überarbeitung zurückgeben' : 'Freigabe aufheben'} hint={reasonFor === 'back' ? 'Der Report wird wieder bearbeitbar.' : 'Der freigegebene Report wird wieder bearbeitbar und gilt nicht mehr als freigegeben.'} confirmLabel={reasonFor === 'back' ? 'Zurückgeben' : 'Freigabe aufheben'} onConfirm={revert} onClose={() => setReasonFor(null)} />}
+      {reasonFor && <ReasonDialog title={reasonFor === 'release' ? 'Trotz offener Maßnahmen freigeben?' : reasonFor === 'back' ? 'Zur Überarbeitung zurückgeben' : 'Freigabe aufheben'} hint={reasonFor === 'release' ? `Es ${openMeasures === 1 ? 'ist noch 1 offene Maßnahme' : `sind noch ${openMeasures} offene Maßnahmen`} vorhanden. Eine Freigabe ist möglich, z. B. bei langfristiger Wirksamkeitsprüfung – eine kurze Begründung ist freiwillig und steht im Audit-Trail.` : reasonFor === 'back' ? 'Der Report wird wieder bearbeitbar.' : 'Der freigegebene Report wird wieder bearbeitbar und gilt nicht mehr als freigegeben.'} confirmLabel={reasonFor === 'release' ? 'Trotzdem freigeben' : reasonFor === 'back' ? 'Zurückgeben' : 'Freigabe aufheben'} minLength={reasonFor === 'release' ? 0 : 5} optional={reasonFor === 'release'} onConfirm={revert} onClose={() => setReasonFor(null)} />}
     </ToolFrame>
   );
 }

@@ -7,10 +7,11 @@ import {
   LuArrowUpRight, LuCheck, LuCircleCheck, LuClipboardList, LuPencil, LuPlus, LuShieldAlert, LuSparkles, LuTarget, LuTriangleAlert, LuWandSparkles,
 } from 'react-icons/lu';
 import type { AppState, Risk, RiskKind, RiskRating } from '../types';
-import { act, useStore } from '../lib/store';
+import { act, getState, useStore } from '../lib/store';
 import { canAccess, usePerm, type Area } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { toast } from '../lib/toast';
+import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { cx, fmtDate, todayISO } from '../lib/util';
 import { PersonList, PersonNote } from '../components/PersonField';
 import { activeProcs, procNr } from '../lib/mapLogic';
@@ -320,7 +321,7 @@ function RiskDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
   const chance = d.kind === 'chance';
   const save = () => {
     if (init.id) { if (actR.updateRisk(init.id, d)) { toast('Gespeichert.'); onClose(); } }
-    else { const r = actR.addRisk(d); if (r) { toast(`${r.nr} angelegt.`); onClose(); go(`/risiken/matrix/${r.id}`); } }
+    else { const r = actR.addRisk(d); if (r) { trackNr('risiken', r.id); void savedNr('risiken', () => (getState().risks ?? []).find((x) => x.id === r.id)?.nr, r.nr).then((nr) => toast(`${nr} angelegt.`)).catch(() => undefined); onClose(); go(`/risiken/matrix/${r.id}`); } }
   };
   return (
     <Dialog label={init.id ? 'Bearbeiten' : chance ? 'Neue Chance' : 'Neues Risiko'} onClose={onClose} wide>

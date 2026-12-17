@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { LuArrowUpRight, LuCheck, LuCircleCheck, LuClock, LuListChecks, LuPlay, LuPlus, LuRepeat, LuSparkles, LuSquareCheck, LuTriangleAlert, LuUsers, LuX } from 'react-icons/lu';
 import { SFM_CAT_LABEL, SFM_PRIO_LABEL, type Defect, type Measure, type SfmCat, type SfmMeeting, type SfmPoint, type SfmPrio, type ArticleRef } from '../types';
-import { act, useStore } from '../lib/store';
+import { act, getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays } from '../lib/util';
 import { toast } from '../lib/toast';
+import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { actS } from '../lib/sfmStore';
 import { SFM_AMPEL, SFM_STATUS_LABEL, agenda, areaToLocation, closeBlockers, escalationReasons, guessErrorType, lastClosedMeeting, sfmDue, sfmStatus, similarPoints, suggestForPoint, type SfmSuggestion } from '../lib/sfmLogic';
 import { ToolFrame } from '../components/ToolFrame';
@@ -296,7 +297,8 @@ function SfmNew({ defectId }: { defectId?: string }) {
     setTried(true);
     if (err.title || !f.area || (f.sofort.trim() && !f.sofortOwner.trim()) || f.title.trim().length < 5) { toast('Bitte die markierten Pflichtfelder ausfüllen.', 'warn'); return; }
     const p = actS.addPoint({ ...f, defectId: f.defectId || null, sofortDue: f.sofort.trim() ? f.sofortDue || addDays(1) : '' });
-    toast(`${p.nr} steht in der offenen Punkteliste.`);
+    trackNr('shopfloor', p.id);
+    void savedNr('shopfloor', () => getState().sfmPoints.find((x) => x.id === p.id)?.nr, p.nr).then((nr) => toast(`${nr} steht in der offenen Punkteliste.`)).catch(() => undefined);
     go(`/sfm/${p.id}`);
   };
   if (!perm.raiseSfm) return <ToolFrame title="Neuer OPL-Punkt" icon={<LuPlus />} steps={STEPS} back={{ to: '/sfm', label: 'Zur Punkteliste' }}><LockBanner>Deine Rolle darf keine Punkte einbringen.</LockBanner></ToolFrame>;
@@ -345,6 +347,7 @@ function SfmNew({ defectId }: { defectId?: string }) {
 // Detail eines Punktes
 // =====================================================================================================
 function SfmDetail({ id }: { id: string }) {
+  const nrPending = useNrPending(id);
   const perm = usePerm();
   const all = useStore((s) => s.sfmPoints);
   const measures = useStore((s) => s.measures);
@@ -373,7 +376,7 @@ function SfmDetail({ id }: { id: string }) {
 
   return (
     <ToolFrame
-      title={`${p.nr} · ${p.title}`} icon={<LuUsers />}
+      title={`${nrPending ? 'Nummer wird vergeben …' : p.nr} · ${p.title}`} icon={<LuUsers />}
       subtitle={<span className="flex flex-wrap items-center gap-2"><PrioBadge p={p.prio} /><CatChip c={p.cat} />{p.area} · eingebracht von {p.raisedBy} am {fmtDate(p.createdAt)}</span>}
       steps={STEPS} status={SFM_AMPEL[st]} statusLabel={SFM_STATUS_LABEL[st]} onExport={() => window.print()}
       back={{ to: '/sfm', label: 'Zur Punkteliste' }}
@@ -646,7 +649,7 @@ function QuickAdd({ meetingId, canAdd }: { meetingId: string; canAdd: boolean })
   const add = () => {
     if (t.trim().length < 5 || !area) { toast('Thema (mind. 5 Zeichen) und Bereich angeben.', 'warn'); return; }
     const p = actS.addPoint({ title: t, description: '', area, cat, prio, article: '' }, meetingId);
-    toast(`${p.nr} aufgenommen – erscheint unter „Neu“.`); setT(''); setArea('');
+    trackNr('shopfloor', p.id); void savedNr('shopfloor', () => getState().sfmPoints.find((x) => x.id === p.id)?.nr, p.nr).then((nr) => toast(`${nr} aufgenommen – erscheint unter „Neu“.`)).catch(() => undefined); setT(''); setArea('');
   };
   return (
     <Card title="Neuer Punkt aus der Runde" icon={<LuPlus />}>
