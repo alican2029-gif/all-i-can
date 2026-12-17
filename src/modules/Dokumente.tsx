@@ -163,7 +163,7 @@ function Register({ tab }: { tab: Tab }) {
 
   const tabs: { k: Tab; label: string; show: boolean; icon: ReactNode }[] = [
     { k: 'gueltig', label: 'Gültige Dokumente', show: true, icon: <LuFiles aria-hidden /> },
-    { k: 'karten', label: 'Prüfkarten nach Arbeitsplatz', show: true, icon: <LuClipboardCheck aria-hidden /> },
+    { k: 'karten', label: 'Prüfkarten', show: true, icon: <LuClipboardCheck aria-hidden /> },
     { k: 'arbeit', label: 'In Arbeit', show: seeWork, icon: <LuPencil aria-hidden /> },
     { k: 'archiv', label: 'Archiv', show: seeArchive, icon: <LuArchive aria-hidden /> },
     { k: 'lesestatus', label: 'Lesestatus', show: seeArchive, icon: <LuBookOpenCheck aria-hidden /> },
@@ -175,7 +175,7 @@ function Register({ tab }: { tab: Tab }) {
         { label: 'Prozess modellieren', icon: <LuWorkflow />, onClick: () => go('/dokumente/neu/prozess'), testId: 'dok-new-proc' },
         { label: 'Neue Prüfkarte', icon: <LuClipboardCheck />, onClick: () => go('/dokumente/neu/pruefkarte'), testId: 'dok-new-pk' },
         { label: 'Aus Datei importieren', icon: <LuUpload />, onClick: () => go('/dokumente/import'), testId: 'dok-import' },
-        { label: 'Werker-Ansicht', icon: <LuMonitor />, onClick: () => go('/karten/auswahl'), testId: 'dok-werker' },
+        { label: 'Prüfkarten an der Maschine', icon: <LuMonitor />, onClick: () => go('/karten/auswahl'), testId: 'dok-werker' },
         { label: 'Als PDF exportieren', icon: <LuDownload />, onClick: () => window.print() },
       ]} /></> : <Btn variant="ghost" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
       banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> {toRead.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link to={`/dokumente/${d.id}`} className="font-semibold underline">{d.nr} {d.title}</Link></span>)}</Notice> : undefined}

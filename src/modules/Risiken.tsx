@@ -13,6 +13,7 @@ import { go, Link } from '../lib/router';
 import { toast } from '../lib/toast';
 import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { cx, fmtDate, todayISO } from '../lib/util';
+import { plural } from '../lib/plural';
 import { PersonList, PersonNote } from '../components/PersonField';
 import { activeProcs, procNr } from '../lib/mapLogic';
 import { catFilter, catLabel, catOptions } from '../lib/picklists';
@@ -26,7 +27,7 @@ import { ToolFrame } from '../components/ToolFrame';
 import { AuditCompact } from '../components/AuditTrail';
 import { Drawer } from '../components/Drawer';
 import { StackBar } from '../components/MiniCharts';
-import { Btn, Card, Dialog, Empty, Notice } from '../components/ui';
+import { Btn, Card, Dialog, Empty, Hint, Notice } from '../components/ui';
 
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
 const lbl = 'mb-1 block text-xs font-semibold text-slate-700';
@@ -58,7 +59,7 @@ export function RisikenPage({ param, sub }: { param?: string; sub?: string }) {
   const withoutAction = risks.filter((r) => currentScore(r) >= ACTION_FROM && riskStatus(s, r) === 'offen').length;
   const [riskDlg, setRiskDlg] = useState<{ id?: string; draft: RiskDraft } | null>(null);
   const status = counts.kritisch || withoutAction ? 'offen' : issues ? 'in_pruefung' : 'freigegeben';
-  const statusLabel = counts.kritisch || withoutAction ? `${counts.kritisch} kritisch · ${withoutAction} ohne Maßnahme` : issues ? `${issues} offene Punkte` : 'alles behandelt';
+  const statusLabel = counts.kritisch || withoutAction ? `${counts.kritisch} kritisch · ${withoutAction} ohne Maßnahme` : issues ? plural(issues, 'offener Punkt', 'offene Punkte') : 'alles behandelt';
   const riskId = param === 'matrix' && sub ? sub : null;
   const risk = riskId ? (s.risks ?? []).find((r) => r.id === riskId) : undefined;
   if (legacy) return <Empty>Weiterleitung zur Managementbewertung …</Empty>;
@@ -107,7 +108,7 @@ function MatrixTab({ s, onNew }: { s: AppState; onNew: (k: RiskKind) => void }) 
         </div>
         <RiskGrid m={m} kind={kind} list={list} pos={pos} moves={moves} sel={cell} onCell={(i, l) => setCell(cell && cell.i === i && cell.l === l ? null : { i, l })} impactLbl={impactLbl} />
         <div className="mt-3"><StackBar testId="rk-bands" parts={(['kritisch', 'hoch', 'mittel', 'gering'] as Band[]).map((b) => ({ label: `${bandText(kind, b)} (${b === 'kritisch' ? '15–25' : b === 'hoch' ? '10–14' : b === 'mittel' ? '5–9' : '1–4'})`, n: counts[b], color: kind === 'chance' ? ({ kritisch: '#0f766e', hoch: '#14b8a6', mittel: '#67e8f9', gering: '#cbd5e1' } as Record<Band, string>)[b] : BAND_HEX[b] }))} /></div>
-        <p className="mt-2 text-xs text-slate-600">{kind === 'risiko' ? <>Risikowert = Auswirkung × Wahrscheinlichkeit (1–25). Ab {ACTION_FROM} ist eine Maßnahme Pflicht – oder eine begründete Akzeptanz durch die QM-Leitung. Nicht verwechseln mit der RPZ der FMEA (B × A × E).</> : <>Chancen: Nutzen × Wahrscheinlichkeit. Große Chancen sollten mit Maßnahme und Verantwortlichem verfolgt werden.</>}</p>
+        <p className="mt-2 text-xs text-slate-600">{kind === 'risiko' ? <>Risikowert = Auswirkung × Wahrscheinlichkeit (1–25). Ab {ACTION_FROM} ist eine Maßnahme Pflicht – oder eine begründete Akzeptanz durch die QM-Leitung. Nicht verwechseln mit der RPZ <Hint term="rpz" className="align-middle" /> der FMEA (B × A × E).</> : <>Chancen: Nutzen × Wahrscheinlichkeit. Große Chancen sollten mit Maßnahme und Verantwortlichem verfolgt werden.</>}</p>
       </Card>
       <Card title={cell ? `${sorted.length} Einträge im Feld Auswirkung ${cell.i} × Wahrscheinlichkeit ${cell.l}` : `${kind === 'chance' ? 'Chancen' : 'Risiken'} nach ${view === 'ziel' ? 'Ziel-' : ''}Wert`} icon={<LuClipboardList />} right={cell ? <Btn small variant="ghost" onClick={() => setCell(null)}>Alle zeigen</Btn> : undefined}>
         {!sorted.length ? <Empty>Keine Einträge.</Empty> : (

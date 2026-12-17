@@ -33,9 +33,9 @@ export function TeamTile() {
   if (!posts.length) return null;
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="relative flex h-12 items-center gap-2 rounded-xl bg-neutral-800 px-4 text-base font-bold text-white" data-testid="karten-team">
-        <LuTrophy size={22} aria-hidden /><span className="hidden lg:inline">Team</span>
-        {fresh > 0 && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-black text-neutral-950" aria-label={`${fresh} neue Beiträge`}>{fresh}</span>}
+      <button type="button" onClick={() => setOpen(true)} className="relative flex h-12 items-center gap-2 rounded-xl bg-neutral-800 px-4 text-base font-bold text-white" data-testid="karten-team" title="Team-Board: Beiträge und Erfolge des Teams" aria-label="Team-Board öffnen">
+        <LuTrophy size={22} aria-hidden /><span className="hidden md:inline">Team-Board</span>
+        {fresh > 0 && <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-black text-neutral-950" aria-label={`${fresh} neue Beiträge`} title={`${fresh} neue Beiträge`}>{fresh}</span>}
       </button>
       {open && (
         <Dialog label="Team-Board" onClose={() => setOpen(false)} wide>

@@ -20,7 +20,8 @@ import { IsNotTable } from '../components/IsNotTable';
 import { DecisionMatrix } from '../components/DecisionMatrix';
 import { QualityCard, Ring, scoreOf, type StepCrit } from '../components/Quality';
 import { Celebrate } from '../components/Celebrate';
-import { Ampel, Btn, Card, Collapsible, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField } from '../components/ui';
+import { plural } from '../lib/plural';
+import { Ampel, Btn, Card, Collapsible, Empty, Hint, LockBanner, Notice, PhotoGrid, SelectField, TextField } from '../components/ui';
 import { ClosureCard } from '../components/ClosureCard';
 
 const STEPS: [string, string, string] = [
@@ -39,7 +40,7 @@ export function ReportList() {
 
   return (
     <ToolFrame
-      title="3. 8D-Reports"
+      title="8D-Reports"
       icon={<LuFileText />}
       subtitle="8D-Report Generator – von der Meldung bis zum Abschluss"
       steps={STEPS}
@@ -59,7 +60,7 @@ export function ReportList() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-extrabold text-brand-800">{r.nr}</span><Ampel status={r.status} /><span className="text-[11px] text-slate-500">{d?.nr}</span></div>
                       <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{d?.article}</div>
-                      <div className="text-xs text-slate-500">{d?.errorType} · erstellt {fmtDate(r.createdAt)} · {ms.length} Maßnahmen{open ? ` (${open} offen)` : ''}{r.approvedAt ? ` · freigegeben ${fmtDate(r.approvedAt)}` : ''}</div>
+                      <div className="text-xs text-slate-500">{d?.errorType} · erstellt {fmtDate(r.createdAt)} · {plural(ms.length, 'Maßnahme', 'Maßnahmen')}{open ? ` (${open} offen)` : ''}{r.approvedAt ? ` · freigegeben ${fmtDate(r.approvedAt)}` : ''}</div>
                     </div>
                     <LuArrowRight className="text-slate-500" />
                   </Link>
@@ -254,8 +255,8 @@ export function ReportEditor({ id }: { id: string }) {
     { k: 'D1', title: 'Team', items: [{ text: 'Teamleiter benannt', ok: checks[0].ok }, { text: 'Sponsor festgelegt', ok: r.sponsor.trim().length > 1 }, { text: 'Mindestens 2 Teammitglieder / alle Fachbereiche', ok: r.d1Team.trim().length > 8 }, { text: 'Kunde / Ansprechpartner genannt', ok: r.d1Partner.trim().length > 1, excellent: true }] },
     { k: 'D2', title: 'Problem', items: [{ text: 'Problembeschreibung (WAS, WO)', ok: r.d2Problem.trim().length >= 30 }, { text: 'IST / IST-NICHT in mind. 2 Dimensionen', ok: isNotFilled >= 2 }, { text: 'Menge / Umfang angegeben', ok: !!d.qty || r.isNot.wieviel.is.trim().length > 1 }, { text: 'Fotos / Medien verlinkt', ok: d.photos.length > 0, excellent: true }, { text: 'Lückenanalyse (SOLL ↔ IST) dokumentiert', ok: r.d2Gap.trim().length > 10, excellent: true }] },
     { k: 'D3', title: 'Sofortmaßnahmen', items: [{ text: 'Maßnahme beschrieben (oder Begründung)', ok: checks[2].ok }, { text: 'Wirksamkeit nachgewiesen', ok: r.d3Effect.trim().length > 10 }, { text: 'Restrisiko / Nebenwirkungen bewertet', ok: r.d3Risk.trim().length > 5, excellent: true }] },
-    { k: 'D4', title: 'Ursachen', items: [{ text: 'Technische Ursache Auftreten (TUA)', ok: checks[3].ok }, { text: 'Technische Ursache Nicht-Entdeckung (TUN)', ok: r.d4Tun.trim().length > 8 }, { text: 'Systemische Ursache (SUA oder SUN)', ok: r.d4Sua.trim().length > 8 || r.d4Sun.trim().length > 8 }, { text: 'Ursachen bewertet (Ishikawa: bestätigt / ausgeschlossen)', ok: evaluated >= 1, excellent: true }] },
-    { k: 'D5', title: 'Abstellmaßnahmen', items: [{ text: 'Maßnahme mit Verantwortlichem und Termin', ok: checks[4].ok }, { text: 'Je Ursache (TUA/TUN/SUA/SUN) eine Maßnahme', ok: d5.length >= [r.d4RootCause, r.d4Tun, r.d4Sua, r.d4Sun].filter((x) => x.trim().length > 8).length && d5.length > 0 }, { text: 'Auswahl per Entscheidungsmatrix nachvollziehbar', ok: !!matrixUsed, excellent: true }] },
+    { k: 'D4', title: 'Ursachen', items: [{ text: 'Technische Ursache – Auftreten (TUA)', ok: checks[3].ok }, { text: 'Technische Ursache – Nicht-Entdeckung (TUN)', ok: r.d4Tun.trim().length > 8 }, { text: 'Systemische Ursache – Auftreten (SUA) oder Nicht-Entdeckung (SUN)', ok: r.d4Sua.trim().length > 8 || r.d4Sun.trim().length > 8 }, { text: 'Ursachen bewertet (Ishikawa: bestätigt / ausgeschlossen)', ok: evaluated >= 1, excellent: true }] },
+    { k: 'D5', title: 'Abstellmaßnahmen', items: [{ text: 'Maßnahme mit Verantwortlichem und Termin', ok: checks[4].ok }, { text: 'Je Ursache (TUA, TUN, SUA, SUN) eine Maßnahme', ok: d5.length >= [r.d4RootCause, r.d4Tun, r.d4Sua, r.d4Sun].filter((x) => x.trim().length > 8).length && d5.length > 0 }, { text: 'Auswahl per Entscheidungsmatrix nachvollziehbar', ok: !!matrixUsed, excellent: true }] },
     { k: 'D6', title: 'Wirksamkeit', items: [{ text: 'Prüfmethode und Ergebnis', ok: checks[5].ok }, { text: 'Ergebnis „wirksam“', ok: r.d6Result === 'wirksam' }, { text: 'Sofortmaßnahme (D3) aufgehoben', ok: r.d6Lifted, excellent: true }] },
     { k: 'D7', title: 'Vorbeugung', items: [{ text: 'Vorbeugung beschrieben / Maßnahme / FMEA-Verweis', ok: checks[6].ok }, { text: 'Checkliste vollständig bearbeitet', ok: d7Done === D7_ITEMS.length }, { text: 'Verantwortlicher für Überleitung', ok: D7_ITEMS.some((i) => r.d7Checks[i.key].owner.trim()), excellent: true }] },
     { k: 'D8', title: 'Abschluss', items: [{ text: 'Abschlusstext und -datum', ok: checks[7].ok }, { text: 'Ursache verstanden & Maßnahmen dauerhaft wirksam', ok: r.d8Understood && r.d8Effective }, { text: 'Review-Partner benannt', ok: r.reviewPartner.trim().length > 1, excellent: true }, { text: 'Aufwand dokumentiert', ok: r.effort.length > 0, excellent: true }] },
@@ -316,7 +317,7 @@ export function ReportEditor({ id }: { id: string }) {
       subtitle={`${d.article} · ${d.nr}`}
       steps={STEPS}
       status={r.status}
-      headerExtra={<Ring pct={score.pct} size={46} />}
+      headerExtra={<div className="flex items-center gap-2" data-testid="score-ring"><Ring pct={score.pct} size={46} /><span className="text-xs font-semibold text-slate-700">{score.pct} % fertig</span></div>}
       onExport={() => go(`/8d/${r.id}/druck`)}
       exportLabel="Als PDF exportieren"
       back={{ to: '/8d', label: 'Zur 8D-Liste' }}
@@ -388,7 +389,7 @@ export function ReportEditor({ id }: { id: string }) {
           </div>
           <PhotoGrid photos={d.photos} />
           <Collapsible title={`IST / IST-NICHT-Analyse (${isNotFilled}/4 Dimensionen)`} defaultOpen={isNotFilled > 0}>
-            <p className="mb-3 text-xs text-slate-600">Nur Fakten sammeln – keine „Warum“-Fragen und keine Schlussfolgerungen auf die Ursache (die folgen in D4).</p>
+            <p className="mb-3 text-xs text-slate-600"><Hint term="istnicht" className="mr-1.5 align-middle" />Nur Fakten sammeln – keine „Warum“-Fragen und keine Schlussfolgerungen auf die Ursache (die folgen in D4).</p>
             <IsNotTable value={r.isNot} locked={locked} onChange={(v) => set({ isNot: v })} />
           </Collapsible>
           <TextField label="GAP – Lückenanalyse (Was ist der Unterschied SOLL ↔ IST? Was ist wirklich das Problem?)" multiline rows={3} disabled={locked} value={r.d2Gap} onCommit={(v) => set({ d2Gap: v })} />
@@ -400,7 +401,7 @@ export function ReportEditor({ id }: { id: string }) {
           <Notice kind={d.blocked ? 'warn' : 'info'}>Sofort-Sperre laut Meldung: <b>{d.blocked ? 'Ja – Ware gesperrt' : 'Nein'}</b> (aus Fehleraufnahme übernommen).</Notice>
           <TextField label="Sofortmaßnahmen (Eindämmung)" required multiline rows={4} disabled={locked} value={r.d3Containment} onCommit={(v) => set({ d3Containment: v })} error={showMissing && !checks[2].ok && 'Pflichtfeld'} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label="Wirksamkeitsnachweis (fängt die Maßnahme den Fehler zu 100 % ab?)" multiline rows={3} disabled={locked} value={r.d3Effect} onCommit={(v) => set({ d3Effect: v })} placeholder="Daten / Test / Dummy-Prüfung" />
+            <TextField label="Wirksamkeitsnachweis (fängt die Maßnahme den Fehler zu 100 % ab?)" help="wirksamkeit" multiline rows={3} disabled={locked} value={r.d3Effect} onCommit={(v) => set({ d3Effect: v })} placeholder="Daten / Test / Dummy-Prüfung" />
             <TextField label="Restrisiko & Nebenwirkungen" multiline rows={3} disabled={locked} value={r.d3Risk} onCommit={(v) => set({ d3Risk: v })} placeholder="z. B. Mehraufwand Prüfung, Lieferverzug" />
           </div>
           <TextField label="Kunden-Stellungnahme (Entwurf / Versandtext)" multiline rows={5} disabled={locked} value={r.d3Customer} onCommit={(v) => set({ d3Customer: v })} hint="Optional – per KI-Helfer als Entwurf formulierbar, immer fachlich prüfen." />
@@ -411,10 +412,10 @@ export function ReportEditor({ id }: { id: string }) {
         <div className="space-y-4">
           <Notice>Menschliches Versagen ist das Symptom, nicht die Ursache. Analysiere die Systemlücke, die den Fehler ermöglicht hat – ohne Schuldzuweisung.</Notice>
           <div className="grid gap-4 md:grid-cols-2">
-            <TextField label="TUA · Technische Ursache – Auftreten" required multiline rows={4} auto disabled={locked} value={r.d4RootCause} onCommit={(v) => set({ d4RootCause: v })} error={showMissing && !checks[3].ok && 'Pflichtfeld'} hint="Warum ist der Fehler entstanden?" />
-            <TextField label="TUN · Technische Ursache – Nicht-Entdeckung" multiline rows={4} disabled={locked} value={r.d4Tun} onCommit={(v) => set({ d4Tun: v })} hint="Warum wurde der Fehler nicht entdeckt?" />
-            <TextField label="SUA · Systemische Ursache – Auftreten" multiline rows={4} disabled={locked} value={r.d4Sua} onCommit={(v) => set({ d4Sua: v })} hint="Warum hat das Managementsystem die technische Ursache zugelassen?" />
-            <TextField label="SUN · Systemische Ursache – Nicht-Entdeckung" multiline rows={4} disabled={locked} value={r.d4Sun} onCommit={(v) => set({ d4Sun: v })} hint="Warum hat das Prüfsystem die Entdeckung nicht erzwungen?" />
+            <TextField label="Technische Ursache – Auftreten (TUA)" help="tua" required multiline rows={4} auto disabled={locked} value={r.d4RootCause} onCommit={(v) => set({ d4RootCause: v })} error={showMissing && !checks[3].ok && 'Pflichtfeld'} hint="Warum ist der Fehler entstanden?" />
+            <TextField label="Technische Ursache – Nicht-Entdeckung (TUN)" help="tun" multiline rows={4} disabled={locked} value={r.d4Tun} onCommit={(v) => set({ d4Tun: v })} hint="Warum wurde der Fehler nicht entdeckt?" />
+            <TextField label="Systemische Ursache – Auftreten (SUA)" help="sua" multiline rows={4} disabled={locked} value={r.d4Sua} onCommit={(v) => set({ d4Sua: v })} hint="Warum hat das Managementsystem die technische Ursache zugelassen?" />
+            <TextField label="Systemische Ursache – Nicht-Entdeckung (SUN)" help="sun" multiline rows={4} disabled={locked} value={r.d4Sun} onCommit={(v) => set({ d4Sun: v })} hint="Warum hat das Prüfsystem die Entdeckung nicht erzwungen?" />
           </div>
           <div>
             <div className="mb-1 flex items-center justify-between"><span className="text-xs font-bold text-slate-700">5-Warum-Kette (aus {a.nr})</span><Link to={`/analyse/${a.id}`} className="no-print text-xs font-semibold text-brand-700 underline">Analyse öffnen</Link></div>
@@ -435,7 +436,7 @@ export function ReportEditor({ id }: { id: string }) {
         <div className="mt-4"><Collapsible title="Entscheidungsmatrix – Maßnahmen nachvollziehbar auswählen" defaultOpen={!!matrixUsed}>
           <DecisionMatrix value={r.decision} locked={locked} onChange={(v) => set({ decision: v })} />
         </Collapsible></div>
-        <div className="mt-3"><Notice>Poka-Yoke zuerst denken: <b>hart</b> (mechanische Codierung, Anschlag, Prozessabschaltung) verhindert den Fehler – <b>weich</b> (Checkliste, Farbmarkierung, Signal) weist nur darauf hin. Lösung gemeinsam mit den Betroffenen finden.</Notice></div>
+        <div className="mt-3"><Notice>Poka-Yoke <Hint term="pokayoke" className="align-middle" /> zuerst denken: <b>hart</b> (mechanische Codierung, Anschlag, Prozessabschaltung) verhindert den Fehler – <b>weich</b> (Checkliste, Farbmarkierung, Signal) weist nur darauf hin. Lösung gemeinsam mit den Betroffenen finden.</Notice></div>
       </Card>
 
       <Card id="D6" title="D6 · Wirksamkeitsprüfung">

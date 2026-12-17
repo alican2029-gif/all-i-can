@@ -23,6 +23,7 @@ import { go, Link } from '../lib/router';
 import { useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { cx, fmtDate, fmtDateTime } from '../lib/util';
+import { plural } from '../lib/plural';
 import type { AppState, HandoverItem, HandoverKind, HandoverScope, HandoverTraffic, ShiftHandover, Status } from '../types';
 
 const STEPS: [string, string, string] = [
@@ -67,7 +68,7 @@ function Overview() {
   return (
     <ToolFrame title="Schichtübergabe" icon={<LuNotebookPen />} subtitle={`Logbuch je Arbeitsplatz oder Shopfloor-Bereich · laufende Schicht: ${shift.name}, ${fmtDate(day)}`} steps={STEPS}
       status={wait.length ? 'in_pruefung' : openAll ? 'in_arbeit' : 'freigegeben'}
-      statusLabel={wait.length ? `${wait.length} warten auf Übernahme` : openAll ? `${openAll} offene Punkte` : 'Nichts offen'}
+      statusLabel={wait.length ? `${wait.length} warten auf Übernahme` : openAll ? plural(openAll, 'offener Punkt', 'offene Punkte') : 'Nichts offen'}
       ai={<Assistant s={s} />}>
       {wait.length > 0 && (
         <Card title="Wartet auf Übernahme" icon={<LuArrowRightLeft />}>
@@ -396,12 +397,12 @@ export function HandoverTile({ machine }: { machine: string }) {
   const h = currentOf(list, 'arbeitsplatz', wp.id, day, shift.code);
   const waiting = list.filter((x) => x.scope === 'arbeitsplatz' && x.refId === wp.id && x.status === 'uebergeben' && x.id !== h?.id);
   const open = carriedItems(list, handoverItemsOf(s), { id: h?.id ?? '-', scope: 'arbeitsplatz', refId: wp.id }).length;
-  const label = waiting.length ? 'Vorschicht wartet auf Übernahme' : h ? STATUS_LABEL[h.status] : `${shift.name}: noch nicht begonnen`;
+  const label = waiting.length ? 'Vorschicht wartet auf Übernahme' : h ? STATUS_LABEL[h.status] : `${/schicht/i.test(shift.name) ? shift.name : shift.name + 'schicht'}: noch nicht begonnen`;
   const tone = waiting.length ? 'bg-amber-400 text-neutral-950' : h?.status === 'uebernommen' ? 'bg-emerald-600 text-white' : 'bg-neutral-800 text-white';
   return (
     <Link to={`/uebergabe/a/${encodeURIComponent(wp.id)}`} className={`relative flex h-12 items-center gap-2 rounded-xl px-4 text-base font-bold ${tone}`} data-testid="karten-handover" data-state={waiting.length ? 'wartet' : h?.status ?? 'keine'}>
       <LuNotebookPen size={22} aria-hidden /><span className="hidden lg:inline">Übergabe · </span><span className="max-w-[14rem] truncate">{label}</span>
-      {open > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white" aria-label={`${open} offene Punkte`}>{open} offen</span>}
+      {open > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-black text-white" aria-label={plural(open, 'offener Punkt', 'offene Punkte')}>{open} offen</span>}
     </Link>
   );
 }

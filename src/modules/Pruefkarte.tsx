@@ -186,7 +186,7 @@ export function PkCard({ d, r, c, format, photoUrl }: { d: Dokument; r: DokRevis
       <header className="flex shrink-0 items-center gap-5 px-5" style={{ height: L.kopf, background: '#111827', color: '#fff' }}>
         <div className="min-w-0"><div className="text-[13px] font-bold tracking-[0.2em]" style={{ color: '#9CA3AF' }}>ARTIKEL</div><div className="truncate text-[32px] font-black leading-none tracking-tight">{c.article || '—'}</div></div>
         <div className="h-10 w-px" style={{ background: '#374151' }} />
-        <div className="min-w-0 flex-1 truncate text-[24px] font-bold">{c.part || '—'}</div>
+        <div className="min-w-0 flex-1 line-clamp-2 text-[22px] font-bold leading-[1.1]" title={c.part}>{c.part || '—'}</div>
         <div className="flex shrink-0 items-center gap-2.5 rounded-lg px-4 py-2" style={{ background: '#FFD400', color: '#111827' }}><LuFactory size={30} strokeWidth={2.5} aria-hidden /><span className="text-[28px] font-black leading-none">{c.machine || '—'}</span></div>
       </header>
       <div className="flex" style={{ height: bodyH, padding: L.pad, gap: L.gap }}>
@@ -831,7 +831,7 @@ function MachineView({ machine }: { machine: string }) {
   return (
     <div className="fixed inset-0 flex select-none flex-col bg-neutral-950 text-white" data-testid="karten-maschine">
       <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-3 px-3 py-2">
-        <Link to="/karten/auswahl" className="flex h-12 w-12 items-center justify-center rounded-xl bg-neutral-900 text-neutral-300" aria-label="Arbeitsplatz wechseln"><LuLayoutGrid size={24} aria-hidden /></Link>
+        <Link to="/karten/auswahl" className="flex h-12 items-center justify-center gap-2 rounded-xl bg-neutral-900 px-3 text-base font-bold text-neutral-300" aria-label="Arbeitsplatz wechseln" title="Arbeitsplatz wechseln"><LuLayoutGrid size={24} aria-hidden /><span className="hidden md:inline">Arbeitsplatz</span></Link>
         <div className="flex items-center gap-2 rounded-xl px-4 py-2 text-neutral-950" style={{ background: '#FFD400' }}><LuFactory size={24} strokeWidth={2.5} aria-hidden /><span className="text-2xl font-black leading-none">{machine}</span></div>
         {n > 1 && (
           <div className="mx-auto flex min-w-0 items-center gap-2" aria-label={`Karte ${idx + 1} von ${n}`}>

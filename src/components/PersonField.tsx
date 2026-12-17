@@ -7,7 +7,7 @@ import { personOptions, personStatus } from '../lib/people';
 import { TextField } from './ui';
 
 const NOTE = {
-  unbekannt: { cls: 'text-amber-700', icon: <LuTriangleAlert aria-hidden />, text: 'Nicht in Benutzer-/Mitarbeiterliste – Freitext (Schreibweise prüfen)' },
+  unbekannt: { cls: 'text-amber-700', icon: <LuTriangleAlert aria-hidden />, text: 'Name steht nicht in der Mitarbeiterliste – bitte Schreibweise prüfen.' },
   inaktiv: { cls: 'text-slate-500', icon: <LuCircleMinus aria-hidden />, text: 'Konto deaktiviert bzw. ausgeschieden' },
   leser: { cls: 'text-slate-500', icon: <LuCircleMinus aria-hidden />, text: 'Konto nur mit Leserecht – kann Aufgaben nicht abschließen' },
 } as const;

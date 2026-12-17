@@ -1,8 +1,21 @@
-import { LuHistory, LuLock } from 'react-icons/lu';
+import { LuCopy, LuHistory, LuLock } from 'react-icons/lu';
 import { ROLE_LABEL, type AuditEntry } from '../types';
 import { auditForDoc, useStore } from '../lib/store';
 import { fmtDateTime } from '../lib/util';
 import { Card } from './ui';
+import { toast } from '../lib/toast';
+
+/** Prüfsumme gekürzt (erste 8 + letzte 4 Zeichen) mit Kopierknopf für den vollen Wert. */
+function HashCell({ hash }: { hash: string }) {
+  const short = hash.length > 14 ? `${hash.slice(0, 8)}…${hash.slice(-4)}` : hash;
+  const copy = () => { navigator.clipboard?.writeText(hash).then(() => toast('Prüfsumme kopiert.'), () => toast('Kopieren nicht möglich.', 'warn')); };
+  return (
+    <span className="inline-flex items-center gap-1" title={hash}>
+      <span data-testid="audit-hash">{short}</span>
+      <button type="button" onClick={copy} aria-label="Prüfsumme kopieren" className="tap-off inline-flex h-6 w-6 items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-brand-700"><LuCopy aria-hidden /></button>
+    </span>
+  );
+}
 
 const ROLE_CHIP: Record<string, string> = {
   melder: 'bg-sky-50 text-sky-800 border-sky-200',
@@ -56,7 +69,7 @@ export function AuditTable({ type, id }: { type: AuditEntry['entityType']; id: s
                   <td className="whitespace-nowrap px-4 py-2 text-slate-600">{fmtDateTime(a.ts)}</td>
                   <td className="px-2 py-2">{a.user && <span className="mr-1 block whitespace-nowrap text-xs font-semibold text-slate-800">{a.user}</span>}<RoleChip role={a.role} /></td>
                   <td className="px-2 py-2 text-slate-800">{a.text}</td>
-                  <td className="px-4 py-2 font-mono text-[10px] text-slate-500">{a.hash}</td>
+                  <td className="whitespace-nowrap px-4 py-2 font-mono text-[10px] text-slate-500"><HashCell hash={a.hash} /></td>
                 </tr>
               ))}
             </tbody>

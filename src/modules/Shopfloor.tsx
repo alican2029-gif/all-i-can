@@ -11,7 +11,7 @@ import { actS } from '../lib/sfmStore';
 import { SFM_AMPEL, SFM_STATUS_LABEL, agenda, areaToLocation, closeBlockers, escalationReasons, guessErrorType, lastClosedMeeting, sfmDue, sfmStatus, similarPoints, suggestForPoint, type SfmSuggestion } from '../lib/sfmLogic';
 import { ToolFrame } from '../components/ToolFrame';
 import { PersonField } from '../components/PersonField';
-import { Ampel, Btn, Card, Empty, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
+import { Ampel, Btn, Card, Empty, Hint, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
 import { ArticlePicker } from '../components/ArticlePicker';
 import { hitLabel, refForText } from '../lib/articles';
 
@@ -77,7 +77,7 @@ function SfmList() {
     <ToolFrame
       title="Shopfloor-Meeting (OPL)"
       icon={<LuUsers />}
-      subtitle="Offene Punkteliste aller produktionsnahen Teams – Sofortmaßnahme, Langfristmaßnahme, Eskalation"
+      subtitle={<>Offene Punkteliste (OPL <Hint term="opl" className="ml-1 align-middle" />) aller produktionsnahen Teams – Sofortmaßnahme, Langfristmaßnahme, Eskalation</>}
       steps={STEPS}
       status={late.length ? 'offen' : open.length ? 'in_arbeit' : 'freigegeben'}
       statusLabel={late.length ? `${late.length} überfällig` : open.length ? `${open.length} offen` : 'Alles erledigt'}

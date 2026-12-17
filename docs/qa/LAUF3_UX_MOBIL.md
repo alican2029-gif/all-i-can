@@ -3,7 +3,25 @@
 ## Stand der Umsetzung
 
 **Paket 1 (Layout, Navigation, Tippflächen, 8D-Freigabe): umgesetzt und live geprüft (17.12.2026)** – W1, W2, W3, W4, W6, W7, O1, O2.
-**Paket 2 (Texte, Begriffe, Kleinkram): offen** – W5, K1–K8, O3, O4 (mit den Korrekturen unten).
+**Paket 2 (Texte, Begriffe, Kleinkram): umgesetzt und live geprüft (17.12.2026)** – W5, K1–K8, O3, O4. **QA-Lauf 3 ist damit vollständig abgeschlossen.**
+
+### Paket 2 – was geändert wurde
+| Fund | Umsetzung |
+|---|---|
+| W3-Nachprüfung | Die 44-px-Regel traf Knöpfe, Felder, Reiter und Checkbox-Zeilen in `main`, **keine** `<a>`-Links in Fließtext. Aber: ca. 22 unterstrichene Link-Knöpfe (z. B. Personennamen in Tabellenzellen) wurden mit aufgebläht → Ausnahme in `globals.css` für Link-Knöpfe in `p/li/td/th/span/b`. Geprüft: Zeilen wieder 20 bzw. 40 px, echte Aktionen („Erledigt“) bleiben 44 px. |
+| W5 | Neues Glossar `src/lib/glossary.ts` + Komponente `Hint` („?“ mit Ein-Satz-Erklärung, Popover am Rand begrenzt, Escape schließt, Tooltip als Fallback). 8D: „Technische Ursache – Auftreten (TUA)“ usw. mit „?“, ebenso Wirksamkeitsnachweis, IST/IST-NICHT, Poka-Yoke; Prüfliste „Je Ursache (TUA, TUN, SUA, SUN)“. „?“ außerdem bei RPZ (Kennzahlen, FMEA, Risiken), AP (FMEA), CAPA (Cockpit), OPL (Shopfloor), PPM (Lieferanten), Poka-Yoke (Kennzahlen). Ein eigenes Glossar-Fenster in der App gab es nicht, die Erklärungen stehen am Begriff. |
+| K1 | `src/lib/plural.ts` + Test (`plural.test.ts`); angewendet in Audit (Maßnahme/Feststellung), Risiken und Übergabe (offener Punkt), 8D-Liste. Cockpit-Eskalationsstufe: „Erinnerung an die verantwortliche Person“ (Standard der Auswahlliste; bereits gespeicherte Listen behalten ihren Text und sind unter Auswahllisten änderbar). |
+| K2 | Statuswerte unverändert. Tooltip am Status-Badge (`Ampel`) aus `STATUS_GLOSSARY` (Offen, In Arbeit, In Prüfung, Abgeschlossen, Erledigt, Freigegeben, Gültig, Archiv). |
+| K3 | Neue Meldung ohne Status-Badge; Stern direkt hinter dem Feldnamen (Label und Stern in einem Element); „0 von 5 Fotos“ einzeilig; Satz zum Pflichtfoto. |
+| K4 | Titel der Prüfkarte bis zu zwei Zeilen; „Spätschicht: noch nicht begonnen“ (Schichtname + „schicht“, falls nicht schon enthalten); Trophäe „Team-Board“ mit Text ab 768 px, Tooltip und Beschriftung; Rasterknopf „Arbeitsplatz wechseln“ mit Tooltip/Text; einheitlich „Prüfkarten an der Maschine“ (Dokumente-Menü), Reiter „Prüfkarten“. |
+| K5 / K6 | 8D-Kopf: „21 % fertig“ neben dem Ring. Hinweis bei unbekanntem Namen: „Name steht nicht in der Mitarbeiterliste – bitte Schreibweise prüfen.“ |
+| K7 | `Trend` hat `neutral` und `short`: „8D in Bearbeitung“ neutral grau; neue Meldungen, kritische Risiken und überfällige Maßnahmen bleiben rot bei Zunahme. „in 30 Tagen“ ausgeschrieben ab 640 px, am Handy „in 30 T.“. |
+| K8 | „Jän.“ unverändert. Titel „8D-Reports“ ohne Zählnummer, Startkarte „8D-Reports“ wie im Menü. Personenauswahl im Cockpit nicht angefasst. |
+| O3 | Audit-Trail: Prüfsumme gekürzt (8 + 4 Zeichen, voller Wert im Tooltip) mit Kopierknopf; Tabelle passt bei 1024 px ohne inneres Scrollen. Natives Datumsfeld bleibt. |
+| O4 | Pareto: Tooltip je Balken, Beschriftung bis 22 Zeichen, am Handy zusätzlich lesbare Liste mit vollen Namen, Anteil und kumulierten Prozent. |
+
+**Live-Prüfung (nur lesend, keine neuen Daten):** 375 px und 1024 px: kein Seiten-Scroll; „?“-Popover bleibt im Bildschirm (375 px: 79–367); Portal nötig, weil animierte Karten `position: fixed` sonst verschieben. tsc und 380 Logik-Tests grün, keine Migration.
+
 
 ### Korrekturen des Inhabers (gelten vor den Funden unten)
 - **K4:** „Spät“ meint die **Spätschicht**, nicht „zu spät“. Für Paket 2: „Spätschicht: noch nicht begonnen“, nicht „Heute noch offen“.

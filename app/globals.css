@@ -33,6 +33,8 @@ body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-i
   main button:not(.tap-off), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]) { min-height: 44px; }
   .tap { min-height: 44px; display: inline-flex; align-items: center; }
   main [role=tab] { min-height: 44px; }
+  /* Ausnahme (WCAG 2.5.8 „Inline“): Link-Knöpfe mit Unterstreichung in Fließtext, Listen und Tabellenzellen bleiben so hoch wie ihre Zeile – sonst blähen sie Zeilen auf. */
+  main :is(p, li, td, th, span, b) > button[class*="underline"]:not(.tap) { min-height: 0; }
   main label:has(> input[type=checkbox]), main label:has(> input[type=radio]) { min-height: 44px; display: inline-flex; align-items: center; }
 }
 

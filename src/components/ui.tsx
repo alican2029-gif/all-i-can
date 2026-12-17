@@ -5,6 +5,7 @@ import type { Status } from '../types';
 import { createPortal } from 'react-dom';
 import { cx } from '../lib/util';
 import { onToast, type ToastMsg } from '../lib/toast';
+import { GLOSSARY, STATUS_GLOSSARY, type GlossaryKey } from '../lib/glossary';
 
 // ---- Ampel -----------------------------------------------------------------------------
 const AMPEL: Record<Status, { dot: string; bg: string; text: string; label: string }> = {
@@ -17,7 +18,7 @@ const AMPEL: Record<Status, { dot: string; bg: string; text: string; label: stri
 export function Ampel({ status, label, big }: { status: Status; label?: string; big?: boolean }) {
   const a = AMPEL[status];
   return (
-    <span data-ampel={status} className={cx('inline-flex items-center gap-2 rounded-full border font-semibold', a.bg, a.text, big ? 'px-3.5 py-1.5 text-sm' : 'px-2.5 py-0.5 text-xs')}>
+    <span data-ampel={status} title={STATUS_GLOSSARY[label ?? a.label]} className={cx('inline-flex items-center gap-2 rounded-full border font-semibold', a.bg, a.text, big ? 'px-3.5 py-1.5 text-sm' : 'px-2.5 py-0.5 text-xs')}>
       <span className={cx('rounded-full', a.dot, big ? 'h-3.5 w-3.5' : 'h-2.5 w-2.5')} />
       {label ?? a.label}
     </span>
@@ -67,16 +68,48 @@ export function Card({ title, icon, right, children, className, id, tone }: { ti
   );
 }
 
+// ---- „?“-Hinweis: Fachbegriff in einem Satz (Texte in src/lib/glossary.ts) ------------------------------
+export function Hint({ term, className }: { term: GlossaryKey; className?: string }) {
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const ref = useRef<HTMLButtonElement>(null);
+  const g = GLOSSARY[term];
+  useEffect(() => {
+    if (!pos) return;
+    const close = () => setPos(null);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', key); window.addEventListener('scroll', close, true);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', key); window.removeEventListener('scroll', close, true); };
+  }, [pos]);
+  const toggle = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    e.preventDefault(); e.stopPropagation();
+    if (pos) { setPos(null); return; }
+    const r = ref.current!.getBoundingClientRect();
+    const w = Math.min(288, window.innerWidth - 16);
+    setPos({ left: Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), top: r.bottom + 6 });
+  };
+  return (
+    <>
+      <button ref={ref} type="button" onClick={toggle} onMouseDown={(e) => e.stopPropagation()} aria-expanded={!!pos} aria-label={`Erklärung: ${g.term}`} title={g.term + ': ' + g.text} data-hint={term}
+        className={cx('tap-off inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[11px] font-bold leading-none text-slate-600 hover:border-brand-400 hover:text-brand-700', className)}>?</button>
+      {pos && createPortal(
+        <span role="tooltip" style={{ position: 'fixed', left: pos.left, top: pos.top, width: Math.min(288, window.innerWidth - 16) }} onMouseDown={(e) => e.stopPropagation()}
+          className="z-50 block rounded-xl border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case leading-snug tracking-normal text-slate-700 shadow-xl">
+          <b className="block text-slate-900">{g.term}</b>{g.text}
+        </span>, document.body)}
+    </>
+  );
+}
+
 // ---- Felder ----------------------------------------------------------------------------
 const FIELD = 'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-500 disabled:bg-slate-50 disabled:text-slate-600';
 const fieldCls = (err?: string | false | null) => cx(FIELD, err ? 'border-red-400 bg-red-50/40' : 'border-slate-200 hover:border-slate-300');
 
-function FieldShell({ label, required, error, hint, auto, children, lock }: { label: string; required?: boolean; error?: string | false | null; hint?: string; auto?: boolean; children: ReactNode; lock?: boolean }) {
+function FieldShell({ label, required, error, hint, auto, children, lock, help }: { label: string; help?: GlossaryKey; required?: boolean; error?: string | false | null; hint?: string; auto?: boolean; children: ReactNode; lock?: boolean }) {
   return (
     <label className="block">
       <span className="mb-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
-        {label}
-        {required && <span className="text-red-600" title="Pflichtfeld">*</span>}
+        <span>{label}{required && <span className="text-red-600" title="Pflichtfeld"> *</span>}</span>
+        {help && <Hint term={help} />}
         {auto && <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700"><LuLink /> automatisch übernommen</span>}
         {lock && auto && <LuLock className="text-slate-500" />}
       </span>
@@ -89,14 +122,14 @@ function FieldShell({ label, required, error, hint, auto, children, lock }: { la
 
 interface TF {
   label: string; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void;
-  required?: boolean; error?: string | false | null; hint?: string; disabled?: boolean; multiline?: boolean; rows?: number;
+  required?: boolean; error?: string | false | null; hint?: string; help?: GlossaryKey; disabled?: boolean; multiline?: boolean; rows?: number;
   placeholder?: string; type?: string; list?: string; auto?: boolean; name?: string; min?: string; max?: string;
   /** Zeichengrenze; Standard: Kurztext 200, mehrzeilig 4000, Zahl/Datum keine */
   maxLength?: number;
 }
 
 /** Textfeld: onChange live, onCommit beim Verlassen des Feldes (nur bei echter Änderung → saubere Audit-Einträge) */
-export function TextField({ label, value, onChange, onCommit, required, error, hint, disabled, multiline, rows = 3, placeholder, type = 'text', list, auto, name, min, max, maxLength }: TF) {
+export function TextField({ label, value, onChange, onCommit, required, error, hint, help, disabled, multiline, rows = 3, placeholder, type = 'text', list, auto, name, min, max, maxLength }: TF) {
   const [v, setV] = useState(value);
   const focused = useRef(false);
   const limit = maxLength ?? fieldLimit({ multiline, type });
@@ -110,7 +143,7 @@ export function TextField({ label, value, onChange, onCommit, required, error, h
     onBlur: () => { focused.current = false; if (v !== value) onCommit?.(v); },
   };
   return (
-    <FieldShell label={label} required={required} error={error} hint={hint} auto={auto} lock={disabled}>
+    <FieldShell label={label} required={required} error={error} hint={hint} help={help} auto={auto} lock={disabled}>
       {multiline ? <textarea {...common} rows={rows} /> : <input {...common} type={type} list={list} min={min} max={max} />}
       {showCounter(v.length, limit) && <span className="mt-1 block text-right text-[11px] text-slate-500" aria-live="polite">{v.length} / {limit} Zeichen</span>}
     </FieldShell>
@@ -266,7 +299,8 @@ export function Toaster() {
   );
 }
 
-export interface Trend { delta: number; text: string; goodWhenDown?: boolean }
+/** `neutral`: Richtung wird nicht bewertet (kein Rot/Grün). `short`: kürzerer Text für schmale Kacheln (Handy). */
+export interface Trend { delta: number; text: string; short?: string; goodWhenDown?: boolean; neutral?: boolean }
 /** Kennzahl-Kachel. Mit `to` klickbar (Hover-Effekt + Pfeil), mit `trend` Vergleich zum Vorzeitraum. */
 export const Stat = ({ label, value, tone = 'plain', sub, to, trend }: { label: string; value: ReactNode; tone?: 'plain' | 'red' | 'amber' | 'green'; sub?: string; to?: string; trend?: Trend }) => {
   const good = trend ? (trend.goodWhenDown ?? true ? trend.delta < 0 : trend.delta > 0) : false;
@@ -278,8 +312,8 @@ export const Stat = ({ label, value, tone = 'plain', sub, to, trend }: { label: 
       </div>
       <div className={cx('mt-1 text-3xl font-extrabold', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-600' : tone === 'green' ? 'text-emerald-600' : 'text-slate-900')}>{value}</div>
       {trend && (
-        <div className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold', trend.delta === 0 ? 'bg-slate-100 text-slate-600' : good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')} data-trend={trend.delta}>
-          {trend.delta === 0 ? '→' : trend.delta > 0 ? '▲' : '▼'} {trend.text}
+        <div className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold', trend.delta === 0 || trend.neutral ? 'bg-slate-100 text-slate-700' : good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')} data-trend={trend.delta}>
+          {trend.delta === 0 ? '→' : trend.delta > 0 ? '▲' : '▼'} {trend.short ? <><span className="sm:hidden">{trend.short}</span><span className="hidden sm:inline">{trend.text}</span></> : trend.text}
         </div>
       )}
       {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}

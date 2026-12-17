@@ -56,7 +56,7 @@ const MODS: Partial<Record<Area, ModInfo>> = {
   pruefmittel: { title: 'Prüfmittel', icon: <LuGauge />, what: 'Kalibrierstatus jedes Prüfmittels, Fristen, Zertifikate – gesperrt, solange es nicht kalibriert ist.', when: 'Du willst wissen, ob ein Messmittel freigegeben ist, oder eine Kalibrierung ist fällig.', count: (s) => ({ n: (s.assets ?? []).filter((a) => a.active && a.kind === 'pruefmittel' && assetAmpel(a).ampel !== 'gruen').length, label: 'gesperrt/fällig' }) },
   sfm: { title: 'Shopfloor-Meeting', icon: <LuUsers />, what: 'Die kurze Runde am Board: Probleme sammeln, Sofortmaßnahme festlegen, dranbleiben.', when: 'Täglich mit den produktionsnahen Teams.', count: (s) => ({ n: s.sfmPoints.filter((p) => !p.closedAt).length, label: 'offene Punkte' }) },
   analyse: { title: '5W & Ishikawa', icon: <LuGitBranch />, what: 'Fünfmal „Warum?“ fragen und mögliche Ursachen nach den 7M ordnen (Mensch, Maschine, Methode …).', when: 'Ein Fehler soll nicht wiederkommen.', count: (s) => ({ n: s.analyses.filter((a) => a.status !== 'freigegeben').length, label: 'in Arbeit' }) },
-  '8d': { title: '8D-Report', icon: <LuFileText />, what: 'Der Standardweg für Reklamationen: von Team und Sofortmaßnahme bis Abschluss – druckfertig für den Kunden.', when: 'Ein Kunde reklamiert oder ein Fehler ist schwerwiegend.', count: (s) => ({ n: s.reports.filter((r) => r.status !== 'freigegeben').length, label: 'in Bearbeitung' }) },
+  '8d': { title: '8D-Reports', icon: <LuFileText />, what: 'Der Standardweg für Reklamationen: von Team und Sofortmaßnahme bis Abschluss – druckfertig für den Kunden.', when: 'Ein Kunde reklamiert oder ein Fehler ist schwerwiegend.', count: (s) => ({ n: s.reports.filter((r) => r.status !== 'freigegeben').length, label: 'in Bearbeitung' }) },
   capa: { title: 'Maßnahmen-Cockpit', icon: <LuListChecks />, what: 'Alle offenen Maßnahmen aus allen Werkzeugen an einem Ort – mit Ampel bei Überfälligkeit.', when: 'Du willst wissen, was noch offen ist und was brennt.', count: (s) => { const n = s.measures.filter((m) => measureState(m).overdue).length; return { n, label: 'überfällig', alert: n > 0 }; } },
   aufgaben: { title: 'Meine Aufgaben', icon: <LuListTodo />, what: 'Deine persönliche Liste: alles, wofür du verantwortlich bist – überfällig, heute, in 14 Tagen.', when: 'Jeden Morgen als Erstes.', count: (s, me) => { const n = tasksFor(s, me).filter((t) => ['ueberfaellig', 'heute'].includes(bucketOf(t))).length; return { n, label: 'heute fällig', alert: n > 0 }; } },
   fmea: { title: 'FMEA', icon: <LuTriangleAlert />, what: 'Risiken bewerten, bevor sie passieren: Bedeutung × Auftreten × Entdeckung = Risikozahl (RPZ).', when: 'Neuer Prozess, neues Produkt oder nach einem 8D.', count: (s) => { const n = s.fmea.filter((f) => rpz(f) > 100).length; return { n, label: 'Risiken > 100', alert: n > 0 }; } },
@@ -204,7 +204,7 @@ export function StartPage() {
           {[
             ['erkennen', 'Fehlermeldung', 'Artikel, Charge, Fotos, Sperre'],
             ['verstehen', '5W & Ishikawa', 'übernimmt den Fehler – du findest die Ursache'],
-            ['loesen', '8D-Report', 'D1–D4 sind schon ausgefüllt'],
+            ['loesen', '8D-Reports', 'D1–D4 sind schon ausgefüllt'],
             ['umsetzen', 'Maßnahme', 'mit Verantwortlichem und Frist'],
             ['umsetzen', 'Meine Aufgaben', 'erscheint bei der zuständigen Person'],
             ['vorbeugen', 'FMEA', 'Risiko wird neu bewertet'],

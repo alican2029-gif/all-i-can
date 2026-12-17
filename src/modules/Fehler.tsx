@@ -345,7 +345,7 @@ export function FehlerEditor({ id }: { id?: string }) {
       icon={<LuClipboardList />}
       subtitle={isNew ? 'Pflichtfelder sind mit * markiert' : `${defect!.article} · erfasst ${fmtDate(defect!.createdAt)} von ${defect!.reporter}`}
       steps={STEPS}
-      status={status}
+      status={isNew ? undefined : status}
       statusLabel={status === 'freigegeben' ? 'Abgeschlossen' : undefined}
       onExport={() => window.print()}
       back={{ to: '/fehler', label: 'Zur Meldungsliste' }}
@@ -407,7 +407,8 @@ export function FehlerEditor({ id }: { id?: string }) {
           <div className="no-print mt-3">
             <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} data-testid="photo-input" aria-label="Foto aufnehmen oder hochladen" />
             <Btn variant="soft" icon={<LuCamera />} onClick={() => fileRef.current?.click()} disabled={busy || v.photos.length >= 5}>{busy ? 'Foto wird verarbeitet …' : 'Foto aufnehmen / hochladen'}</Btn>
-            <span className="ml-3 text-[11px] text-slate-500">{v.photos.length} von max. 5 Fotos</span>
+            <span className="ml-3 whitespace-nowrap text-[11px] text-slate-500">{v.photos.length} von 5 Fotos</span>
+            <p className="mt-2 text-[11px] text-slate-500">Pflicht: Mindestens ein Foto – es belegt den Fehler und hilft bei der Ursachensuche.</p>
             {eff('photos') && <p className="mt-2 text-[11px] font-medium text-red-600" role="alert">{eff('photos')}</p>}
             {photoErrs.length > 0 && <div className="mt-2"><Notice kind="err"><ul className="space-y-0.5" role="alert">{photoErrs.map((m) => <li key={m}>{m}</li>)}</ul></Notice></div>}
           </div>

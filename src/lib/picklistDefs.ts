@@ -84,7 +84,7 @@ export const PICKLIST_DEFS: PickListDef[] = [
   {
     key: 'eskalation', title: 'Eskalationsstufen', module: 'Maßnahmen', usedIn: 'Maßnahmen-Cockpit (überfällige Maßnahmen)',
     hint: 'Drei feste Stufen nach Tagen Überfälligkeit – nur die Bezeichnung ist änderbar.',
-    defaults: ['Stufe 1 – Erinnerung an Verantwortlichen', 'Stufe 2 – Eskalation an QM-Leitung', 'Stufe 3 – Eskalation an Geschäftsleitung'].map((label) => ({ label })),
+    defaults: ['Stufe 1 – Erinnerung an die verantwortliche Person', 'Stufe 2 – Eskalation an QM-Leitung', 'Stufe 3 – Eskalation an Geschäftsleitung'].map((label) => ({ label })),
     fixed: true,
   },
   {

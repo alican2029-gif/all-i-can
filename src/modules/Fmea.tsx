@@ -10,7 +10,7 @@ import { rowAp, stepProgress, versionLabel } from '../lib/fmeaLogic';
 import { cx, fmtDate } from '../lib/util';
 import { toast } from '../lib/toast';
 import { ToolFrame } from '../components/ToolFrame';
-import { Ampel, Btn, Card, Collapsible, Empty, LockBanner, SelectField, Stat, TextField } from '../components/ui';
+import { Ampel, Btn, Card, Collapsible, Empty, Hint, LockBanner, SelectField, Stat, TextField } from '../components/ui';
 import { FmeaEditor } from './fmea/Editor';
 import { FmeaPrint } from './fmea/Print';
 
@@ -82,7 +82,7 @@ export function FmeaPage({ param, sub }: { param?: string; sub?: string }) {
     <ToolFrame
       title="FMEA-Ordner"
       icon={<LuFolderOpen />}
-      subtitle="Projekte, Familien-FMEAs, Varianten und Bausteine – professionell nach AIAG-VDA"
+      subtitle={<>Projekte, Familien-FMEAs, Varianten und Bausteine – nach AIAG-VDA · RPZ <Hint term="rpz" className="ml-1 align-middle" /> · Aufgabenpriorität (AP <Hint term="ap" className="ml-1 align-middle" />)</>}
       steps={STEPS}
       banner={perm.seeOnlyReleased ? <LockBanner>Rolle <b>Auditor / Leser</b>: nur freigegebene FMEAs im Lese-Modus.</LockBanner> : undefined}
     >

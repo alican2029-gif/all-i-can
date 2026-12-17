@@ -16,7 +16,7 @@ import { Link } from '../lib/router';
 import { rpz } from '../types';
 import { sfmDue } from '../lib/sfmLogic';
 import { ToolFrame } from '../components/ToolFrame';
-import { Btn, Card, Empty, Notice, Stat } from '../components/ui';
+import { Btn, Card, Empty, Hint, Notice, Stat } from '../components/ui';
 import { defectTypeLabel, isRestType, restTypeLabel } from '../lib/picklists';
 import { allMeasures } from '../lib/measureSource';
 
@@ -38,6 +38,18 @@ function pareto(items: string[]): Bar[] {
 }
 
 function ParetoChart({ data, total }: { data: Bar[]; total: number }) {
+  return (
+    <>
+      <ParetoSvg data={data} total={total} />
+      {/* Am Handy ist die Achsenschrift klein: dieselben Werte als lesbare Liste mit vollen Namen */}
+      <ol className="mt-2 space-y-1 text-sm text-slate-700 sm:hidden" data-testid="pareto-list">
+        {data.map((d, i) => <li key={d.label} className="flex justify-between gap-3"><span className="min-w-0 [overflow-wrap:anywhere]">{i + 1}. {d.label}</span><b className="shrink-0">{d.n} · {Math.round(d.pct)} %</b></li>)}
+      </ol>
+    </>
+  );
+}
+
+function ParetoSvg({ data, total }: { data: Bar[]; total: number }) {
   const W = 640, H = 300, L = 66, R = 44, T = 16, B = 110;
   const iw = W - L - R, ih = H - T - B;
   const max = Math.ceil(Math.max(...data.map((d) => d.n), 1) / 4) * 4;
@@ -59,9 +71,10 @@ function ParetoChart({ data, total }: { data: Bar[]; total: number }) {
       <text x={W - R - 2} y={yp(80) - 4} textAnchor="end" fontSize="10" fill="#dc2626">80 %</text>
       {data.map((d, i) => (
         <g key={d.label}>
+          <title>{`${d.label}: ${d.n} (kumuliert ${Math.round(d.pct)} %)`}</title>
           <rect x={L + bw * i + bw * 0.15} y={y(d.n)} width={bw * 0.7} height={T + ih - y(d.n)} rx="3" fill={cut >= 0 && i <= cut ? '#008291' : '#99cdd3'} />
           <text x={L + bw * i + bw * 0.5} y={y(d.n) + 16} textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff">{d.n}</text>
-          <text transform={`translate(${L + bw * i + bw / 2 + 4},${T + ih + 12}) rotate(-40)`} textAnchor="end" fontSize="10" fill="#334155">{d.label.length > 16 ? d.label.slice(0, 15) + '…' : d.label}</text>
+          <text transform={`translate(${L + bw * i + bw / 2 + 4},${T + ih + 12}) rotate(-40)`} textAnchor="end" fontSize="10" fill="#334155">{d.label.length > 22 ? d.label.slice(0, 21) + '…' : d.label}</text>
         </g>
       ))}
       <polyline points={line} fill="none" stroke="#f59e0b" strokeWidth="2.5" />
@@ -114,14 +127,14 @@ export function DashboardPage() {
     <ToolFrame
       title="Kennzahlen"
       icon={<LuChartColumn />}
-      subtitle="Lagebild aller Fehler, 8D-Reports, Risiken und Maßnahmen"
+      subtitle={<>Lagebild aller Fehler, 8D-Reports, Risiken und Maßnahmen · Risikozahl (RPZ <Hint term="rpz" className="ml-1 align-middle" />)</>}
       steps={STEPS}
     >
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat to="/fehler" label="Offene Meldungen" value={openD} tone={openD ? 'amber' : 'green'} trend={{ delta: tD.delta, text: `${tD.cur} neu in 30 T. (davor ${tD.prev})` }} sub={`von ${defects.length} gesamt`} />
-        <Stat to="/8d" label="8D in Bearbeitung" value={open8D} tone={open8D ? 'amber' : 'green'} trend={{ delta: t8.delta, text: `${t8.cur} neu in 30 T. (davor ${t8.prev})` }} sub={`${reports.length} Reports`} />
-        <Stat to="/fmea" label="FMEA RPZ > 100" value={critical} tone={critical ? 'red' : 'green'} trend={{ delta: tF.delta, text: `${tF.cur} neu in 30 T. (davor ${tF.prev})` }} sub={`${fmea.length} Zeilen`} />
-        <Stat to="/capa" label="Überfällige Maßnahmen" value={overdue} tone={overdue ? 'red' : 'green'} trend={{ delta: overdue - overdue30, text: `vor 30 T.: ${overdue30}` }} sub={`${measures.filter((m) => !m.done).length} offen`} />
+        <Stat to="/fehler" label="Offene Meldungen" value={openD} tone={openD ? 'amber' : 'green'} trend={{ delta: tD.delta, text: `${tD.cur} neu in 30 Tagen (davor ${tD.prev})`, short: `${tD.cur} neu in 30 T. (davor ${tD.prev})` }} sub={`von ${defects.length} gesamt`} />
+        <Stat to="/8d" label="8D in Bearbeitung" value={open8D} tone={open8D ? 'amber' : 'green'} trend={{ delta: t8.delta, text: `${t8.cur} neu in 30 Tagen (davor ${t8.prev})`, short: `${t8.cur} neu in 30 T. (davor ${t8.prev})`, neutral: true }} sub={`${reports.length} Reports`} />
+        <Stat to="/fmea" label="FMEA RPZ > 100" value={critical} tone={critical ? 'red' : 'green'} trend={{ delta: tF.delta, text: `${tF.cur} neu in 30 Tagen (davor ${tF.prev})`, short: `${tF.cur} neu in 30 T. (davor ${tF.prev})` }} sub={`${fmea.length} Zeilen`} />
+        <Stat to="/capa" label="Überfällige Maßnahmen" value={overdue} tone={overdue ? 'red' : 'green'} trend={{ delta: overdue - overdue30, text: `vor 30 Tagen: ${overdue30}`, short: `vor 30 T.: ${overdue30}` }} sub={`${measures.filter((m) => !m.done).length} offen`} />
       </div>
 
       <TeamTeaser />
@@ -271,7 +284,7 @@ function DetectionCard({ det, total }: { det: ReturnType<typeof detection>; tota
           <b>Fehler werden zu spät entdeckt.</b>{' '}
           {warnInt && <>{det.lateInternalPct.toFixed(0)} % der internen Meldungen fallen erst in Endkontrolle oder Versand auf. </>}
           {warnCust && <>{det.customerPct.toFixed(0)} % aller Fehler findet erst der Kunde (enthält alle erfassten Kundenreklamationen – „Intern“ oben zeigt die Prüfkette im Werk). </>}
-          Jeder Schritt später kostet ein Vielfaches (Zehnerregel). Prüfen, wo Werker-Selbstprüfung, Erststückprüfung oder Poka-Yoke direkt am Entstehungsort greifen können.
+          Jeder Schritt später kostet ein Vielfaches (Zehnerregel). Prüfen, wo Werker-Selbstprüfung, Erststückprüfung oder Poka-Yoke <Hint term="pokayoke" className="align-middle" /> direkt am Entstehungsort greifen können.
         </Notice></div>
       )}
       <ul className="space-y-1.5 text-sm">

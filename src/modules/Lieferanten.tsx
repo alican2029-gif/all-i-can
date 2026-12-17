@@ -7,7 +7,7 @@ import { kpiTotals, LEVEL_TEXT, supplierKpis, type RepeatRule, type SupplierKpi 
 import { DEFAULT_RATING, rate, type RatingResult, type RatingRule } from '../lib/supplierRating';
 import { PrintDoc, DocSection } from '../components/PrintDoc';
 import { ToolFrame } from '../components/ToolFrame';
-import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
+import { Btn, Card, Empty, Hint, Notice, SelectField, TextField } from '../components/ui';
 import {
   actSuppliers, auditResultOf, canEditSuppliers, checklistOf, resolveSupplier, rulesOf, scorecardSealOk, scorecardSnapFor, scorecardsOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
   supplierLabel, supplierNorm, usageOf, type Res, type SupplierImportPlan, type SupplierInput, type SupplierModule,
@@ -337,7 +337,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
   const defNr = new Map(s.defects.map((d) => [d.id, d.nr]));
   return (
     <div className="space-y-4">
-      <Card title="Reklamationscontrolling & PPM" icon={<LuChartColumn />} right={
+      <Card title={<>Reklamationscontrolling & PPM <Hint term="ppm" className="ml-1 align-middle" /></>} icon={<LuChartColumn />} right={
         <select aria-label="Zeitraum" value={rk} onChange={(e) => setRk(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm" data-testid="sup-range">{rs.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="sup-totals">
           {([['PPM gesamt', fmtPpm(tot.ppm)], ['Gelieferte Teile', tot.deliveredQty.toLocaleString('de-AT')], ['Reklamationen', `${tot.complaints} (${tot.open} offen)`], ['Liefertreue', fmtPct(tot.onTimeRate)], ['Eskaliert', String(tot.escalated)]] as const).map(([l, v]) => (

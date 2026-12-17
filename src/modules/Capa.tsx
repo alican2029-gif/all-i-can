@@ -8,7 +8,7 @@ import { Link } from '../lib/router';
 import { cx, fmtDate, todayISO } from '../lib/util';
 import { isOverdue } from '../lib/pruefLogic';
 import { ToolFrame } from '../components/ToolFrame';
-import { Btn, Card, Empty, LockBanner, Stat } from '../components/ui';
+import { Btn, Card, Empty, Hint, LockBanner, Stat } from '../components/ui';
 
 const STEPS: [string, string, string] = [
   'Zentrale Übersicht aller Maßnahmen aus 8D-Reports (D5/D7), der Prozess-FMEA, dem Produkt-Pareto, dem Shopfloor-Meeting und aus Audit-Feststellungen – eine Liste statt vieler Excel-Tabellen.',
@@ -63,7 +63,7 @@ export function CapaPage() {
     <ToolFrame
       title="Maßnahmen-Cockpit (CAPA)"
       icon={<LuListChecks />}
-      subtitle="Alle offenen Maßnahmen aus 8D, FMEA, Pareto, Shopfloor und Audits mit Eskalation"
+      subtitle={<>Alle offenen Maßnahmen aus 8D, FMEA, Pareto, Shopfloor und Audits mit Eskalation (CAPA <Hint term="capa" className="ml-1 align-middle" />)</>}
       steps={STEPS}
       onExport={() => window.print()}
       banner={!perm.editCapa ? <LockBanner>Für deine Rolle ist das Cockpit nur lesbar.</LockBanner> : undefined}

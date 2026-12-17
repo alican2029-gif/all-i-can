@@ -5,6 +5,7 @@ import { getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays, todayISO } from '../lib/util';
+import { plural } from '../lib/plural';
 import { toast } from '../lib/toast';
 import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { useActionLock } from '../components/useActionLock';
@@ -82,7 +83,7 @@ function Cockpit() {
 
   return (
     <ToolFrame title="Audits" icon={<LuShieldCheck />} subtitle="Systemaudit ISO 9001:2026 · Prozessaudit · Produktaudit · externe Audits · Auditprogramm" steps={STEPS}
-      status={lateM.length || tl.some((t) => t.date < todayISO()) ? 'offen' : openF.length ? 'in_arbeit' : 'freigegeben'} statusLabel={lateM.length ? `${lateM.length} Maßnahmen überfällig` : openF.length ? `${openF.length} Feststellungen offen` : 'Alles im Plan'}
+      status={lateM.length || tl.some((t) => t.date < todayISO()) ? 'offen' : openF.length ? 'in_arbeit' : 'freigegeben'} statusLabel={lateM.length ? `${plural(lateM.length, 'Maßnahme', 'Maßnahmen')} überfällig` : openF.length ? `${plural(openF.length, 'Feststellung', 'Feststellungen')} offen` : 'Alles im Plan'}
       onExport={() => window.print()} headerExtra={perm.editAudit && <Btn icon={<LuPlus />} onClick={() => { draftChapters = null; go('/audit/neu'); }} data-testid="audit-new">Neues Audit</Btn>}
       ai={<PlanningAi />}
       audit={{ type: 'qaudit', id: '*' }}
@@ -132,7 +133,7 @@ function Cockpit() {
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]"><Link to={`/audit/${a.id}`} className="font-bold text-brand-700 hover:underline">{a.nr}</Link><span className="text-slate-500">{a.kind === 'extern' ? EXTERN_LABEL[a.externType ?? 'kunde'] : AUDIT_KIND_LABEL[a.kind]}</span><span className="text-slate-500">· {fmtDate(a.date)} · {a.lead}</span></div>
                   <Link to={`/audit/${a.id}`} className="block truncate text-sm font-semibold text-slate-900 hover:underline">{a.title}</Link>
                 </div>
-                <div className="text-right text-xs">{sc.pct !== null && <div className="font-bold text-slate-800">{sc.pct} %{a.kind !== 'extern' ? ` · ${sc.grade}` : ''}</div>}<div className="text-slate-500">{a.findings.length} Feststellungen{op ? ` · ${op} offen` : ''}</div></div>
+                <div className="text-right text-xs">{sc.pct !== null && <div className="font-bold text-slate-800">{sc.pct} %{a.kind !== 'extern' ? ` · ${sc.grade}` : ''}</div>}<div className="text-slate-500">{plural(a.findings.length, 'Feststellung', 'Feststellungen')}{op ? ` · ${op} offen` : ''}</div></div>
                 <Ampel status={AUDIT_AMPEL[a.status]} label={AUDIT_STATUS_LABEL[a.status]} />
               </li>
             ); })}
@@ -622,7 +623,7 @@ function AuditAi({ a }: { a: QAudit }) {
   return (
     <Card tone="ai" title="KI-Assistent: Vorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="audit-ai">
-        <li><b>Letztes vergleichbares Audit:</b> {prev ? <><Link to={`/audit/${prev.id}`} className="font-semibold text-brand-700 underline">{prev.nr}</Link> ({fmtDate(prev.date)}) – {prev.findings.length} Feststellungen{openPrev.length ? <span className="font-bold text-red-700">, {openPrev.length} noch offen – unbedingt nachprüfen!</span> : ', alle geschlossen'}</> : 'keines – Erstaudit'}</li>
+        <li><b>Letztes vergleichbares Audit:</b> {prev ? <><Link to={`/audit/${prev.id}`} className="font-semibold text-brand-700 underline">{prev.nr}</Link> ({fmtDate(prev.date)}) – {plural(prev.findings.length, 'Feststellung', 'Feststellungen')}{openPrev.length ? <span className="font-bold text-red-700">, {openPrev.length} noch offen – unbedingt nachprüfen!</span> : ', alle geschlossen'}</> : 'keines – Erstaudit'}</li>
         {sfm.length > 0 && <li><b>Offene Shopfloor-Punkte im Bereich ({sfm.length}):</b> {sfm.slice(0, 3).map((p) => <Link key={p.id} to={`/sfm/${p.id}`} className="block text-brand-700 hover:underline">{p.nr} {p.title}</Link>)}</li>}
         {rk.length > 0 && <li><b>Kundenreklamationen der Produktgruppe:</b> {rk.length} – Fehlerbilder als Prüfschwerpunkt nehmen: {Array.from(new Set(rk.map((d) => d.fehlerbild || d.errorType))).slice(0, 4).join(', ')}</li>}
         {a.questions.some((q) => q.new2026) && <li><b>ISO 9001:2026:</b> {a.questions.filter((q) => q.new2026).length} Fragen mit neuen Schwerpunkten (Qualitätskultur, Ethik, Risiken/Chancen getrennt, Änderungsplanung, Klima).</li>}
