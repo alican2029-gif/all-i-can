@@ -1,6 +1,6 @@
 // Risiken & Chancen (ISO 9001:2026 6.1): 5×5-Matrix (X = Auswirkung, Y = Wahrscheinlichkeit),
 // Klick → Seitenleiste „Wie mindern wir das Risiko?“. Die Managementbewertung (9.3) ist ein eigenes Werkzeug
-// (Managementbewertung.tsx) und liest die Risiken von hier aus (9.3.2 f, g).
+// (Managementbewertung.tsx) und liest die Risiken von hier aus (9.3.2 g, h).
 import { SupplierPicker } from '../components/SupplierPicker';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -45,7 +45,7 @@ const bandText = (k: RiskKind, b: Band) => (k === 'chance' ? CHANCE_BAND_LABEL[b
 const STEPS: [string, string, string] = [
   'Risiken und Chancen (ISO 9001:2026, 6.1.2 / 6.1.3) laufend bewerten und steuern: bei neuen Prozessen, Produkten, Anlagen oder Lieferanten, nach größeren 8D oder Auditabweichungen und einmal im Jahr im Risiko-Workshop vor der Managementbewertung.',
   'Je Risiko: Titel, Kategorie, Prozess, Auswirkung und Wahrscheinlichkeit (je 1–5), verantwortliche Person, Behandlung, Ziel nach Maßnahmen, Maßnahmen und nächste Überprüfung.',
-  'Der Status rechnet sich selbst (offen → in Behandlung → Wirksamkeit prüfen → gemindert). Maßnahmen laufen ins Maßnahmen-Cockpit und zu „Meine Aufgaben“. Die Managementbewertung übernimmt den Stand automatisch (9.3.2 f, g).',
+  'Der Status rechnet sich selbst (offen → in Behandlung → Wirksamkeit prüfen → gemindert). Maßnahmen laufen ins Maßnahmen-Cockpit und zu „Meine Aufgaben“. Die Managementbewertung übernimmt den Stand automatisch (9.3.2 g, h).',
 ];
 
 export function RisikenPage({ param, sub }: { param?: string; sub?: string }) {

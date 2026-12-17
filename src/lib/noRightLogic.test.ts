@@ -14,3 +14,10 @@ test('echte Fehler werden nicht verschluckt', () => {
     assert.throws(() => listOrEmptyWithoutRight({ data: null, error: { code, message: 'x' } }));
   }
 });
+
+import { viewOrNullWithoutRight } from './noRightLogic.ts';
+test('Ansicht: Daten durchgereicht, 42501 ergibt null (Modul aus), echte Fehler bleiben', () => {
+  assert.deepEqual(viewOrNullWithoutRight({ data: { a: 1 }, error: null }), { a: 1 });
+  assert.equal(viewOrNullWithoutRight({ data: null, error: { code: '42501', message: 'Live-Sitzung nicht gefunden oder keine Berechtigung' } }), null);
+  for (const code of ['PGRST301', '500', undefined]) assert.throws(() => viewOrNullWithoutRight({ data: null, error: { code, message: 'x' } }));
+});

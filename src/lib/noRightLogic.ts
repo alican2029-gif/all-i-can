@@ -7,3 +7,12 @@ export function listOrEmptyWithoutRight<T>(res: RpcResult<T[]>): T[] {
   }
   return res.data ?? [];
 }
+
+/** Einzelne Ansicht (z. B. Live-Quiz): ohne Recht oder bei abgeschaltetem Modul (42501) wird sie ausgelassen (null), jeder andere Fehler wird weitergereicht. */
+export function viewOrNullWithoutRight<T>(res: RpcResult<T>): T | null {
+  if (res.error) {
+    if (res.error.code === '42501') return null;
+    throw res.error;
+  }
+  return res.data;
+}

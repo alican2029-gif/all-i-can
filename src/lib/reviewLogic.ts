@@ -1,6 +1,6 @@
 // Managementbewertung (ISO 9001:2026, 9.3) – die Eingaben nach 9.3.2 a–h werden aus den Live-Daten aller Module berechnet.
 // Gliederung (Anzeige/Druck/KI): a Maßnahmen früherer Bewertungen · b Themen (extern/intern) · c Veränderungen bei interessierten Parteien
-// (nur Freitext, keine berechnete Zahl) · d Leistung und Wirksamkeit des QM-Systems (d1–d7) · e Ressourcen · f Risiken · g Chancen · h Verbesserung.
+// (nur Freitext, keine berechnete Zahl) · d Leistung und Wirksamkeit des QM-Systems (d1–d7) · e Möglichkeiten der Verbesserung · f Ressourcen · g Wirksamkeit Risikomaßnahmen · h Wirksamkeit Chancenmaßnahmen.
 // Die JSON-Schlüssel in ReviewData bleiben aus Kompatibilität mit gespeicherten Freigaben (Snapshots) unverändert; neue Felder sind optional.
 // Kein Abtippen in Word/Excel: dieselben Zahlen wie in den Modulen, eingefroren erst bei der Freigabe (Snapshot + SHA-256).
 // Datensparsamkeit: In ReviewData stehen keine Personennamen – nur Zahlen, Fehlerarten, Lieferanten (Firmen) und Maßnahmentitel.
@@ -56,7 +56,7 @@ export interface ReviewData {
   d_resources: { machines: number; machinesBlocked: number; maintenanceDue: number; trainingOk: number; trainingExpiring: number; trainingMissing: number; trainingQuotaPct: number | null; bottlenecks: number };
   /** Risiken (ohne Chancen); chances bleibt als Zählwert für ältere Freigaben erhalten */
   e_risks: { risks: number; chances: number; kritisch: number; hoch: number; mittel: number; gering: number; withoutAction: number; mitigated: number; effectivenessDue: number; reviewOverdue: number; measuresOpen: number; measuresOverdue: number };
-  /** Chancen getrennt von Risiken (9.3.2 g); fehlt in älteren Freigaben */
+  /** Chancen getrennt von Risiken (9.3.2 h); fehlt in älteren Freigaben */
   e_chances?: { chances: number; used: number; inTreatment: number; withoutMeasure: number; effectivenessDue: number; reviewOverdue: number; measuresOpen: number; measuresOverdue: number };
   f_improvement: { sfmClosed: number; sfmOpen: number; projectsDone: number; projectsActive: number };
   /** Puls-Check (anonyme Stimmungsabfragen): nur Aggregate der Runden im Zeitraum; fehlt in älteren Freigaben */

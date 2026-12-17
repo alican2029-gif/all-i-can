@@ -5,7 +5,7 @@
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
 //   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
-import { listOrEmptyWithoutRight, type RpcResult } from '../noRightLogic';
+import { listOrEmptyWithoutRight, viewOrNullWithoutRight, type RpcResult } from '../noRightLogic';
 import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, PulseQuestionDraft, PulseRound, PulseView, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizSource, QuizView } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
 import { getActiveOrg, registerAdapter, reloadArea, runQueued } from './adapter';
@@ -22,6 +22,10 @@ const participant = (r: PRow): LiveParticipant => ({ id: r.id, sessionId: r.sess
 const entry = (r: AuditTrailRow): AuditEntry => ({ id: `al-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, hash: r.hash, entityType: 'live', entityId: r.entity_id, ref: r.ref ?? '', text: r.text });
 const one = <T>(r: { data: unknown; error: unknown }): T => { if (r.error) throw r.error; return r.data as T; };
 
+const notNull = <T>(x: T | null): x is T => x !== null;
+/** Ansicht einer Sitzung; ist das Modul „Live“ abgeschaltet (42501), fehlt sie – der Start darf daran nicht scheitern */
+const view = <T>(sessionId: string, r: RpcResult<T>): (T & { sessionId: string }) | null => { const v = viewOrNullWithoutRight(r); return v ? { ...v, sessionId } : null; };
+
 async function load(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   // 4f: abgelaufene, nicht beendete Sitzungen der eigenen Firma werden hier geschlossen (ohne Berechtigung: 0, kein Fehler).
@@ -35,15 +39,19 @@ async function load(orgId: string): Promise<Partial<AppState>> {
   // Teilnehmende nur für offene Sitzungen
   const open = list.filter((x) => x.status === 'offen').map((x) => x.id);
   const people = open.length ? one<PRow[]>(await c.from('live_participants').select(PARTICIPANT_COLS).in('session_id', open).order('no').limit(1000)) : [];
-  const boards = await Promise.all(list.filter((x) => x.status === 'offen' && x.kind === 'board')
-    .map(async (x) => ({ ...one<BoardView>(await c.rpc('live_board_view', { p_session: x.id })), sessionId: x.id })));
+  const boards = (await Promise.all(list.filter((x) => x.status === 'offen' && x.kind === 'board')
+    .map(async (x) => view<BoardView>(x.id, await c.rpc('live_board_view', { p_session: x.id })))))
+    .filter(notNull);
   // Quiz: offene und die zuletzt beendeten (abgebrochene Versuche bleiben im Verlauf sichtbar)
-  const quizzes = await Promise.all(list.filter((x) => x.kind === 'quiz').slice(0, 20)
-    .map(async (x) => ({ ...one<QuizView>(await c.rpc('live_quiz_view', { p_session: x.id })), sessionId: x.id })));
-  const qa = await Promise.all(list.filter((x) => x.kind === 'qa').slice(0, 20)
-    .map(async (x) => ({ ...one<QaView>(await c.rpc('live_qa_view', { p_session: x.id })), sessionId: x.id })));
-  const pulses = await Promise.all(list.filter((x) => x.kind === 'puls' && x.status === 'offen')
-    .map(async (x) => ({ ...one<PulseView>(await c.rpc('live_pulse_view', { p_session: x.id })), sessionId: x.id })));
+  const quizzes = (await Promise.all(list.filter((x) => x.kind === 'quiz').slice(0, 20)
+    .map(async (x) => view<QuizView>(x.id, await c.rpc('live_quiz_view', { p_session: x.id })))))
+    .filter(notNull);
+  const qa = (await Promise.all(list.filter((x) => x.kind === 'qa').slice(0, 20)
+    .map(async (x) => view<QaView>(x.id, await c.rpc('live_qa_view', { p_session: x.id })))))
+    .filter(notNull);
+  const pulses = (await Promise.all(list.filter((x) => x.kind === 'puls' && x.status === 'offen')
+    .map(async (x) => view<PulseView>(x.id, await c.rpc('live_pulse_view', { p_session: x.id })))))
+    .filter(notNull);
   // Ohne Moderationsrecht (z. B. Tablet-Gerätekonto) bleibt der Puls-Verlauf leer; jeder andere Fehler wird nicht verschluckt
   const rounds = listOrEmptyWithoutRight(await c.rpc('live_pulse_history', { p_org: orgId }) as RpcResult<PulseRound[]>);
   return { livePulses: pulses, pulseRounds: rounds, liveQa: qa, liveQuizzes: quizzes, liveSessions: list, liveParticipants: people.map(participant), liveBoards: boards, serverAudit: { [AREA]: one<AuditTrailRow[]>(audit).map(entry).reverse() } };
