@@ -1,8 +1,8 @@
 import type { AccessLevel, Role } from '../types';
-import { featureOn } from './featureLogic';
+import { featureOn, lagerAreaLabel } from './featureLogic';
 import { getState, useStore } from './store';
 
-export type Area = 'start' | 'lieferanten' | 'kosten' | 'dashboard' | 'fehler' | 'pruefmittel' | 'termine' | 'normen' | 'fehlerbilder' | 'pruefregeln' | 'analyse' | '8d' | 'fmea' | 'capa' | 'pruef' | 'mass' | 'pareto' | 'einstellungen' | 'sfm' | 'audit' | 'aufgaben' | 'projekte' | 'dokumente' | 'karten' | 'anlagen' | 'fsk' | 'schulungen' | 'struktur' | 'risiken' | 'managementbewertung' | 'verwaltung' | 'profil' | 'auswahllisten' | 'artikel' | 'uebergabe' | 'checklisten' | 'lpa' | 'team' | 'lehrlinge' | 'live';
+export type Area = 'start' | 'lieferanten' | 'kosten' | 'dashboard' | 'fehler' | 'pruefmittel' | 'termine' | 'normen' | 'fehlerbilder' | 'pruefregeln' | 'analyse' | '8d' | 'fmea' | 'capa' | 'pruef' | 'mass' | 'pareto' | 'einstellungen' | 'sfm' | 'audit' | 'aufgaben' | 'projekte' | 'dokumente' | 'karten' | 'anlagen' | 'fsk' | 'schulungen' | 'struktur' | 'risiken' | 'managementbewertung' | 'verwaltung' | 'profil' | 'auswahllisten' | 'artikel' | 'uebergabe' | 'checklisten' | 'lpa' | 'team' | 'lehrlinge' | 'live' | 'pruef_lager';
 
 const ACCESS: Record<Role, Area[]> = {
   melder: ['aufgaben', 'fehler', 'sfm', 'pruef', 'dokumente', 'karten', 'anlagen', 'pruefmittel', 'struktur', 'uebergabe', 'lpa'],
@@ -27,7 +27,14 @@ export const rightsAccess = (role: Role, area: Area) => {
 export const canAccess = (role: Role, area: Area) => rightsAccess(role, area) && featureOn(getState().features, area);
 /** Alle Bereiche, die eine Rechte-Stufe grundsätzlich sehen darf (für die Bereichs-Auswahl in der Verwaltung) */
 export const areasForRole = (role: Role) => ACCESS[role].filter((a) => a !== 'einstellungen');
-export const AREA_LABEL: Record<Area, string> = { lpa: 'LPA-Audits', start: 'Start', lieferanten: 'Lieferanten', kosten: 'Fehlerkosten & Einsparungen', dashboard: 'Kennzahlen', aufgaben: 'Meine Aufgaben', pareto: 'Produkt-Pareto', fehler: 'Fehleraufnahme', sfm: 'Shopfloor-Meeting (OPL)', pruef: 'Prüf-Routing (WE)', mass: 'Maßprotokoll', analyse: '5W & Ishikawa', '8d': '8D-Reports', capa: 'Maßnahmen-Cockpit (CAPA)', fmea: 'FMEA-Ordner', projekte: 'Projekte', audit: 'Audits', termine: 'Termine & Fristen', dokumente: 'Dokumente', karten: 'Prüfkarten an der Maschine', anlagen: 'Anlagen', pruefmittel: 'Prüfmittel', normen: 'Normen-Cockpit', fehlerbilder: 'Fehlerbild-Katalog', pruefregeln: 'Prüfregeln & Lagerplätze', fsk: 'Fehlersammelkarte', schulungen: 'Schulungen & Qualifikationen', struktur: 'Prozesslandkarte & Organigramm', risiken: 'Risiken & Chancen', managementbewertung: 'Managementbewertung', einstellungen: 'Einstellungen', verwaltung: 'Verwaltung', profil: 'Mein Profil', auswahllisten: 'Auswahllisten', artikel: 'Artikelstamm', uebergabe: 'Schichtübergabe', checklisten: 'Checklisten', team: 'Team-Board', lehrlinge: 'Lehrlingsplan', live: 'Live-Sitzungen' };
+export const AREA_LABEL: Record<Area, string> = { lpa: 'LPA-Audits', start: 'Start', lieferanten: 'Lieferanten', kosten: 'Fehlerkosten & Einsparungen', dashboard: 'Kennzahlen', aufgaben: 'Meine Aufgaben', pareto: 'Produkt-Pareto', fehler: 'Fehleraufnahme', sfm: 'Shopfloor-Meeting (OPL)', pruef: 'Prüf-Routing (WE)', mass: 'Maßprotokoll', analyse: '5W & Ishikawa', '8d': '8D-Reports', capa: 'Maßnahmen-Cockpit (CAPA)', fmea: 'FMEA-Ordner', projekte: 'Projekte', audit: 'Audits', termine: 'Termine & Fristen', dokumente: 'Dokumente', karten: 'Prüfkarten an der Maschine', anlagen: 'Anlagen', pruefmittel: 'Prüfmittel', normen: 'Normen-Cockpit', fehlerbilder: 'Fehlerbild-Katalog', pruefregeln: 'Prüfregeln & Lagerplätze', fsk: 'Fehlersammelkarte', schulungen: 'Schulungen & Qualifikationen', struktur: 'Prozesslandkarte & Organigramm', risiken: 'Risiken & Chancen', managementbewertung: 'Managementbewertung', einstellungen: 'Einstellungen', verwaltung: 'Verwaltung', profil: 'Mein Profil', auswahllisten: 'Auswahllisten', artikel: 'Artikelstamm', uebergabe: 'Schichtübergabe', checklisten: 'Checklisten', team: 'Team-Board', lehrlinge: 'Lehrlingsplan', live: 'Live-Sitzungen', pruef_lager: 'Prüflager & Lagerplätze (Teil des Prüf-Routings)' };
+
+/** Lagerplatz-/Prüflager-Teil des Prüf-Routings an? (Teil-Flag pruef_lager; aus = „Wareneingangsprüfung“ ohne Lagerort, Scan und Umbuchung) */
+export const lagerOn = () => featureOn(getState().features, 'pruef_lager');
+export const useLager = () => useStore((s) => featureOn(s.features, 'pruef_lager'));
+/** Anzeigename eines Bereichs; Prüf-Routing heißt ohne Lagerteil „Wareneingangsprüfung“, die Regelseite „Prüfregeln“ */
+export const areaLabelFor = (area: Area, lager: boolean, fallback: string = AREA_LABEL[area]): string => lagerAreaLabel(area, lager, fallback);
+export const areaLabel = (area: Area, fallback?: string) => areaLabelFor(area, lagerOn(), fallback);
 export const homeFor = (_role: Role): string => '/start';
 
 export interface Perm {

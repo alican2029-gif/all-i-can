@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AI_ACTIONS } from './aiProxyLogic.ts';
 import {
-  AI_ACTIONS_EXEMPT, AI_ACTION_FEATURES, AI_FEATURES, FEATURE_CATALOG, NEVER_OFF_REASON, SWITCHABLE, aiActionFeatures, dependentsOf,
-  featureOffMessage, featureOn, setFeatureError,
+  AI_ACTIONS_EXEMPT, AI_ACTION_FEATURES, AI_FEATURES, FEATURE_CATALOG, NEVER_OFF_REASON, QMS_KERN_FLAGS, QMS_KERN_OFF, SWITCHABLE, aiActionFeatures, dependentsOf,
+  featureDef, featureOffMessage, featureOn, isQmsKern, setFeatureError,
 } from './featureLogic.ts';
 
-const SQL = readFileSync(new URL('../../supabase/migrations/20261215120000_feature_flags.sql', import.meta.url), 'utf8');
+// Der Katalog wird in der letzten Migration neu definiert, die feature_catalog() anlegt
+const SQL = readFileSync(new URL('../../supabase/migrations/20261217100000_qms_kern_profil.sql', import.meta.url), 'utf8');
 const PERM = readFileSync(new URL('./perm.ts', import.meta.url), 'utf8');
 
 /** feature_catalog() aus der Migration lesen: ('key', def, never_off, '{a,b}'::text[]) */
@@ -15,7 +16,7 @@ const sqlCatalog = [...SQL.matchAll(/\('([a-z0-9_]+)', (true|false), (true|false
   .map((m) => ({ key: m[1], def: m[2] === 'true', neverOff: m[3] === 'true', requires: m[4] ? m[4].split(',') : [] }));
 
 test('Katalog in TypeScript == feature_catalog() der Datenbank (Schlüssel, Standard, Nie-aus, Voraussetzungen, Reihenfolge)', () => {
-  assert.equal(sqlCatalog.length, 42);
+  assert.equal(sqlCatalog.length, 43);
   assert.deepEqual(FEATURE_CATALOG.map((f) => ({ ...f })), sqlCatalog);
 });
 
@@ -29,9 +30,9 @@ test('jeder Bereich der App ist im Katalog (schaltbar oder „nie aus“)', () =
 });
 
 test('Standard: alle Module an, KI-Schalter aus; Nie-aus-Bereiche haben eine Begründung', () => {
-  for (const f of FEATURE_CATALOG) assert.equal(featureOn({}, f.key), !AI_FEATURES.includes(f.key), f.key);
+  for (const f of FEATURE_CATALOG) assert.equal(featureOn({}, f.key), !AI_FEATURES.includes(f.key), f.key);   // Katalogstandard = bisheriges Verhalten (auch pruef_lager)
   assert.deepEqual(FEATURE_CATALOG.filter((f) => f.neverOff).map((f) => f.key).sort(), Object.keys(NEVER_OFF_REASON).sort());
-  assert.equal(SWITCHABLE.length, 42 - 5 - 2);
+  assert.equal(SWITCHABLE.length, 43 - 5 - 2);
   assert.equal(featureOn(undefined, 'kosten'), true);
   assert.equal(featureOn(null, 'ai_asset_chat'), false);
 });
@@ -76,4 +77,39 @@ test('Meldungen: KI-Schalter behalten ihre bisherigen Texte, Module die allgemei
   assert.equal(featureOffMessage('kosten'), 'Dieses Modul ist für Ihre Firma nicht aktiviert.');
   assert.equal(featureOffMessage('ai_asset_chat'), 'Die Anlagen-KI ist für diese Firma nicht eingeschaltet.');
   assert.equal(featureOffMessage('ai_live_content'), 'Die Firma hat „KI darf Live-Inhalte auswerten“ nicht eingeschaltet.');
+});
+
+test('Startprofil „QMS-Kern“: genau 6 Bereiche geparkt, KI aus, alles andere an', () => {
+  assert.deepEqual([...QMS_KERN_OFF].sort(), ['anlagen', 'lehrlinge', 'live', 'pruef_lager', 'team', 'uebergabe']);
+  const keys = new Set(FEATURE_CATALOG.map((f) => f.key));
+  for (const k of QMS_KERN_OFF) assert.ok(keys.has(k), k);
+  for (const f of FEATURE_CATALOG) {
+    if (f.neverOff) continue;
+    const want = AI_FEATURES.includes(f.key) ? false : !QMS_KERN_OFF.includes(f.key);
+    assert.equal(featureOn(QMS_KERN_FLAGS, f.key), AI_FEATURES.includes(f.key) ? false : want, f.key);
+  }
+  // Kern-Module bleiben an, auch die Wareneingangsprüfung samt Regeln und Maßprotokoll
+  for (const k of ['pruef', 'pruefregeln', 'mass', 'projekte', 'fmea', 'kosten', 'sfm', 'fsk', 'lpa', 'karten', 'audit', 'managementbewertung']) assert.equal(featureOn(QMS_KERN_FLAGS, k), true, k);
+  assert.equal(isQmsKern(QMS_KERN_FLAGS), true);
+  assert.equal(isQmsKern({}), false);
+  assert.equal(isQmsKern({ ...QMS_KERN_FLAGS, live: true }), false);
+});
+
+test('Profil lässt sich Schritt für Schritt anwenden und zurücknehmen, ohne Abhängigkeiten zu verletzen', () => {
+  const l = (k: string) => k;
+  let f: Record<string, boolean> = {};
+  for (const k of QMS_KERN_OFF) { assert.equal(setFeatureError(f, k, false, l), null, `aus ${k}`); f = { ...f, [k]: false }; }
+  assert.equal(isQmsKern(f), true);
+  for (const k of [...QMS_KERN_OFF].reverse()) { assert.equal(setFeatureError(f, k, true, l), null, `an ${k}`); f = { ...f, [k]: true }; }
+  assert.equal(isQmsKern(f), false);
+});
+
+test('pruef_lager: braucht das Prüf-Routing; ohne Wareneingangsprüfung nicht einschaltbar, mit ausgeschaltetem Lager bleibt die Prüfung an', () => {
+  assert.deepEqual(featureDef('pruef_lager')!.requires, ['pruef']);
+  assert.deepEqual(dependentsOf('pruef'), ['pruef_lager']);
+  assert.match(setFeatureError({ pruef: false, pruef_lager: false }, 'pruef_lager', true, (k) => k)!, /braucht zuerst: pruef/);
+  assert.match(setFeatureError({}, 'pruef', false, (k) => k)!, /pruef_lager/);
+  assert.equal(setFeatureError({ pruef_lager: false }, 'pruef', false, (k) => k), null);
+  assert.equal(featureOn(QMS_KERN_FLAGS, 'pruef'), true);
+  assert.equal(featureOn(QMS_KERN_FLAGS, 'pruef_lager'), false);
 });

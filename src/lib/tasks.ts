@@ -4,6 +4,7 @@ import { measureState } from './store';
 import { PERSON } from './pruefStore';
 import { isOpen, nextStep, ruleOf } from './pruefLogic';
 import { locFor } from './masterData';
+import { featureOn } from './featureLogic';
 import { daysBetween, todayISO } from './util';
 import { currentName, displayName } from './auth';
 import { personKey, personOptions } from './people';
@@ -92,8 +93,10 @@ export function tasksFor(s: AppState, person: string, withDone = false): Task[] 
   });
   // 6) Prüfaufträge, deren nächster Schritt bei der Abteilung dieser Person liegt
   const dept = (s.users ?? []).find((u) => u.active && u.dept && personKey(displayName(u)) === k)?.dept || (Object.entries(PERSON) as [string, string][]).find(([, n]) => personKey(n) === k)?.[0];
-  if (dept) s.orders.filter((o) => isOpen(o) && nextStep(o, ruleOf(s.routingRules, o.cat), locFor(o.lagerort, s)).dept === dept).forEach((o) => {
-    const st = nextStep(o, ruleOf(s.routingRules, o.cat), locFor(o.lagerort, s));
+  const lager = featureOn(s.features, 'pruef_lager');
+  // ausgeschaltetes Prüf-Routing (Wareneingangsprüfung): keine Prüfaufträge in „Meine Aufgaben“
+  if (dept && featureOn(s.features, 'pruef')) s.orders.filter((o) => isOpen(o) && nextStep(o, ruleOf(s.routingRules, o.cat), locFor(o.lagerort, s), lager).dept === dept).forEach((o) => {
+    const st = nextStep(o, ruleOf(s.routingRules, o.cat), locFor(o.lagerort, s), lager);
     out.push({ id: 'o' + o.id, source: 'Prüfauftrag', origin: `${o.nr} · Kat. ${o.cat}`, title: o.article, sub: `${st.label} · ${o.supplier}`, due: o.due, to: `/pruef/${o.id}`, done: false });
   });
   // 7) Dokumente: Lesebestätigung der gültigen Fassung, fällige Überprüfung, eigener Entwurf

@@ -6,7 +6,7 @@ import { useStore } from '../lib/store';
 import { actP, type NewOrder } from '../lib/pruefStore';
 import { SKIP_CATS, SKIP_EVERY, skipLot } from '../lib/quality';
 import { CSV_FIELDS, CSV_TEMPLATE, KAT_ORDER, ampelOf, download, isOpen, isOverdue, mapHeader, mayAct, nextStep, normPlace, parseCsv, parseDate, parseLagerort, placeFor, protocolSummary, ruleOf, targetFor, toCsv, type CsvKey } from '../lib/pruefLogic';
-import { usePerm } from '../lib/perm';
+import { areaLabelFor, usePerm, useLager } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, todayISO } from '../lib/util';
 import { toast } from '../lib/toast';
@@ -18,11 +18,18 @@ import { SupplierPicker } from '../components/SupplierPicker';
 import { refForText } from '../lib/articles';
 
 
-const STEPS: [string, string, string] = [
+const STEPS_NO_LAGER: [string, string, string] = [
+  'Ersetzt Prüf-Mails: Jede prüfpflichtige Lieferung bekommt eine Prüfkategorie (A–S) und eine zuständige Abteilung. Die Wareneingangsprüfung läuft ohne Lagerplatz-Verwaltung.',
+  'Einkauf wählt die Kategorie statt nur „Prüfpflichtig“ (oder Import aus dem ERP). Danach erledigt jede Abteilung nur ihren Schritt: Wareneingang bestätigen, Prüfling anfordern oder liefern, prüfen, abschließen.',
+  'Die App leitet die Aufgabe automatisch an die nächste Abteilung weiter, überwacht Fristen, legt bei n.i.O. eine gesperrte Fehlermeldung an, verknüpft Sonderfälle mit dem 8D und protokolliert jeden Schritt revisionssicher.',
+];
+const STEPS_LAGER: [string, string, string] = [
   'Ersetzt Prüf-Mails und Sammel-Prüfplätze: Jede prüfpflichtige Lieferung bekommt eine Prüfkategorie (A–S), einen eindeutigen Prüflagerplatz und eine zuständige Abteilung.',
   'Einkauf wählt die Kategorie statt nur „Prüfpflichtig“ (oder Import aus dem ERP). Danach erledigt jede Abteilung nur ihren Schritt: buchen/scannen, Prüfling anfordern oder liefern, prüfen, umbuchen.',
   'Die App leitet die Aufgabe automatisch an die nächste Abteilung weiter, überwacht Fristen, legt bei n.i.O. eine gesperrte Fehlermeldung an, verknüpft Sonderfälle mit dem 8D und protokolliert jeden Schritt revisionssicher.',
 ];
+const useSteps = () => (useLager() ? STEPS_LAGER : STEPS_NO_LAGER);
+/** Name des Moduls: ohne Lagerteil „Wareneingangsprüfung“ */
 
 const DEPT_CHIP: Record<string, string> = { QS: 'bg-brand-50 text-brand-800', TE: 'bg-violet-50 text-violet-800', WE: 'bg-amber-50 text-amber-900', LO: 'bg-emerald-50 text-emerald-800', EK: 'bg-slate-100 text-slate-700' };
 export const DeptChip = ({ d }: { d: Dept | null | undefined }) => d ? <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', DEPT_CHIP[d] ?? 'bg-sky-50 text-sky-800')} title={deptLabel(d)}>{d}</span> : <span className="text-xs text-slate-500">–</span>;
@@ -49,12 +56,14 @@ export function PruefPage({ param }: { param?: string }) {
 // ---- Übersicht / Abteilungs-Dashboard -----------------------------------------------------
 function Overview() {
   const perm = usePerm();
+  const lager = useLager();
+  const STEPS = useSteps();
   const { role, dept, rules, locs } = useCtx();
   const orders = useStore((s) => s.orders);
   const today = todayISO();
   const [filter, setFilter] = useState<'alle' | Dept>('alle');
   const [done, setDone] = useState(false);
-  const withStep = useMemo(() => orders.map((o) => ({ o, step: nextStep(o, ruleOf(rules, o.cat), locOf(locs, o.lagerort)), rule: ruleOf(rules, o.cat) })), [orders, rules, locs]);
+  const withStep = useMemo(() => orders.map((o) => ({ o, step: nextStep(o, ruleOf(rules, o.cat), locOf(locs, o.lagerort), lager), rule: ruleOf(rules, o.cat) })), [orders, rules, locs, lager]);
   const mine = withStep.filter((x) => x.step.dept === dept && isOpen(x.o));
   const list = withStep.filter((x) => (done ? !isOpen(x.o) : isOpen(x.o)) && (filter === 'alle' || x.step.dept === filter || x.rule.dept === filter));
   const overdue = withStep.filter((x) => isOverdue(x.o, today)).length;
@@ -72,21 +81,21 @@ function Overview() {
 
   return (
     <ToolFrame
-      title="Prüf-Routing (Wareneingang)" icon={<LuPackageCheck />} steps={STEPS}
-      subtitle="Wareneingang → Prüfplatz → Prüfstelle → Umbuchung · Verantwortungsmatrix A–S"
+      title={lager ? 'Prüf-Routing (Wareneingang)' : 'Wareneingangsprüfung'} icon={<LuPackageCheck />} steps={STEPS}
+      subtitle={lager ? 'Wareneingang → Prüfplatz → Prüfstelle → Umbuchung · Verantwortungsmatrix A–S' : 'Wareneingang → Prüfstelle → Prüfergebnis · Verantwortungsmatrix A–S'}
       onExport={() => window.print()}
       headerExtra={<>
         {canCreate && <Btn icon={<LuPlus />} onClick={() => go('/pruef/neu')} data-testid="new-order">Neuer Prüfauftrag</Btn>}
         {canCreate && <Btn variant="ghost" icon={<LuUpload />} onClick={() => go('/pruef/import')}>Import aus {erpName()}</Btn>}
-        <Btn variant="ghost" icon={<LuTable />} onClick={() => go('/pruefregeln')}>Prüfregeln & Lagerplätze</Btn>
+        <Btn variant="ghost" icon={<LuTable />} onClick={() => go('/pruefregeln')}>{areaLabelFor('pruefregeln', lager)}</Btn>
       </>}
       banner={role === 'leser' ? <LockBanner>Rolle <b>Leser</b>: nur Ansicht.</LockBanner> : undefined}
     >
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className={cx('grid grid-cols-2 gap-3', lager ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
         <Stat label={`Meine Aufgaben (${dept})`} value={<span data-testid="my-count">{mine.length}</span>} tone={mine.length ? 'amber' : 'green'} sub={deptLabel(dept)} />
         <Stat label="Überfällig" value={overdue} tone={overdue ? 'red' : 'green'} sub="Prüffrist überschritten" />
         <Stat label="Sonderfälle (8D)" value={sonder} tone={sonder ? 'red' : 'plain'} sub="Kategorie S offen" />
-        <Stat label="Umbuchung offen" value={rebook} tone={rebook ? 'amber' : 'plain'} sub="Prüfung fertig" />
+        {lager && <Stat label="Umbuchung offen" value={rebook} tone={rebook ? 'amber' : 'plain'} sub="Prüfung fertig" />}
       </div>
 
       {isStoreDept(dept) && role !== 'leser' && (
@@ -121,7 +130,7 @@ function Overview() {
 
       <Card title="Alle Prüfaufträge" right={
         <div className="no-print flex flex-wrap gap-1.5">
-          <Btn small variant="ghost" icon={<LuFileDown />} onClick={() => download(`Umbuchungsliste_${today}.csv`, toCsv([['Prüfauftrag', 'Bestellnummer', 'Artikelnummer', 'Bezeichnung', 'Von Lagerplatz', 'Nach Lagerplatz', 'Ergebnis', 'Prüfhaken'], ...orders.filter((o) => o.stage === 'abgeschlossen').map((o) => [o.nr, o.orderNo, o.articleNo, o.article, o.bookedPlace, o.finalPlace, o.result === 'nio' ? 'n.i.O.' : 'i.O.', ruleOf(rules, o.cat).keepHook ? 'bleibt' : 'entfernen'])]), 'text/csv')}>Umbuchungsliste für {erpName()}</Btn>
+          {lager && <Btn small variant="ghost" icon={<LuFileDown />} onClick={() => download(`Umbuchungsliste_${today}.csv`, toCsv([['Prüfauftrag', 'Bestellnummer', 'Artikelnummer', 'Bezeichnung', 'Von Lagerplatz', 'Nach Lagerplatz', 'Ergebnis', 'Prüfhaken'], ...orders.filter((o) => o.stage === 'abgeschlossen').map((o) => [o.nr, o.orderNo, o.articleNo, o.article, o.bookedPlace, o.finalPlace, o.result === 'nio' ? 'n.i.O.' : 'i.O.', ruleOf(rules, o.cat).keepHook ? 'bleibt' : 'entfernen'])]), 'text/csv')}>Umbuchungsliste für {erpName()}</Btn>}
         </div>}>
         <div className="no-print mb-3 flex flex-wrap items-center gap-1.5">
           {(['alle', ...departments().map((d) => d.code).filter((c) => c === 'WE' || rules.some((r) => r.dept === c) || locs.some((l) => l.dept === c))] as ('alle' | Dept)[]).map((k) => (
@@ -133,13 +142,13 @@ function Overview() {
         {list.length === 0 ? <Empty>Keine Einträge.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="orders">
-              <thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfauftrag / Artikel</th><th className="pr-2">Prüfplatz</th><th className="pr-2">Stand</th><th className="pr-2">Jetzt dran</th><th className="pr-2">Frist</th></tr></thead>
+              <thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfauftrag / Artikel</th>{lager && <th className="pr-2">Prüfplatz</th>}<th className="pr-2">Stand</th><th className="pr-2">Jetzt dran</th><th className="pr-2">Frist</th></tr></thead>
               <tbody>
                 {list.map(({ o, step, rule }) => (
                   <tr key={o.id} className="cursor-pointer border-b border-slate-100 hover:bg-slate-50" onClick={() => go(`/pruef/${o.id}`)} data-order={o.nr}>
                     <td className="py-2 pr-2"><KatBadge k={o.cat} /></td>
                     <td className="pr-2"><div className="font-semibold text-slate-900"><Link to={`/pruef/${o.id}`} className="rounded underline-offset-2 hover:underline">{o.article}</Link></div><div className="text-[11px] text-slate-500">{o.nr} · {o.supplier}{o.source === 'erp' ? ` · aus ${erpName()}` : ''}</div></td>
-                    <td className="pr-2 font-mono text-xs">{o.bookedPlace || placeFor(rule, locOf(locs, o.lagerort)) || '–'}</td>
+                    {lager && <td className="pr-2 font-mono text-xs">{o.bookedPlace || placeFor(rule, locOf(locs, o.lagerort)) || '–'}</td>}
                     <td className="pr-2"><Ampel status={ampelOf(o)} label={STAGE_LABEL[o.stage].split(' – ')[0]} /></td>
                     <td className="pr-2"><DeptChip d={step.dept} /></td>
                     <td className={cx('pr-2 text-xs', isOverdue(o, today) ? 'font-bold text-red-600' : 'text-slate-600')}>{o.due ? fmtDate(o.due) : '–'}</td>
@@ -150,7 +159,7 @@ function Overview() {
           </div>
         )}
       </Card>
-      {!perm.editAnalysis && role === 'melder' && <Notice>Als <b>Melder</b> ({deptLabel(dept)}) erledigst du Buchen, Liefern und Umbuchen. Prüfentscheidungen trifft die QS/TE.</Notice>}
+      {!perm.editAnalysis && role === 'melder' && <Notice>Als <b>Melder</b> ({deptLabel(dept)}) erledigst du {lager ? 'Buchen, Liefern und Umbuchen' : 'Wareneingang bestätigen, Liefern und Abschließen'}. Prüfentscheidungen trifft die QS/TE.</Notice>}
     </ToolFrame>
   );
 }
@@ -191,7 +200,9 @@ function CatAi({ text, onApply, disabled }: { text: string; onApply: (k: PruefKa
 
 // ---- Kategorie-Auswahl (statt „Prüfpflichtig“-Haken) --------------------------------------
 function CatPicker({ value, onChange, rules, disabled }: { value: PruefKat | ''; onChange: (k: PruefKat) => void; rules: RoutingRule[]; disabled?: boolean }) {
-  const phases: PruefPhase[] = ['muster', 'serie', 'hochregal', 'laufend', 'sonder'];
+  const lager = useLager();
+  // ohne Lagerteil gibt es den Hochregal-Fluss (Kategorie H) nicht zur Auswahl; vorhandene Aufträge bleiben unberührt
+  const phases: PruefPhase[] = lager ? ['muster', 'serie', 'hochregal', 'laufend', 'sonder'] : ['muster', 'serie', 'laufend', 'sonder'];
   return (
     <div className="space-y-3" role="radiogroup" aria-label="Prüfkategorie">
       {phases.map((ph) => (
@@ -204,7 +215,7 @@ function CatPicker({ value, onChange, rules, disabled }: { value: PruefKat | '';
                 <KatBadge k={r.cat} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-slate-800">{r.scenario}</span>
-                  <span className="mt-0.5 block text-[11px] text-slate-500">{r.dept ? <>Zuständig: <b>{deptLabel(r.dept)}</b> · Prüfplatz {r.suffix}</> : <b className="text-slate-600">Keine Prüfung</b>}</span>
+                  <span className="mt-0.5 block text-[11px] text-slate-500">{r.dept ? <>Zuständig: <b>{deptLabel(r.dept)}</b>{lager && <> · Prüfplatz {r.suffix}</>}</> : <b className="text-slate-600">Keine Prüfung</b>}</span>
                 </span>
                 {value === r.cat && <LuCheck className="mt-1 text-brand-700" />}
               </button>
@@ -219,6 +230,8 @@ function CatPicker({ value, onChange, rules, disabled }: { value: PruefKat | '';
 // ---- Neuer Prüfauftrag -------------------------------------------------------------------
 function NewOrderPage() {
   const { role, rules } = useCtx();
+  const lager = useLager();
+  const STEPS = useSteps();
   const reports = useStore((s) => s.reports);
   const openReports = reports.filter((r) => r.status !== 'freigegeben');
   const [f, setF] = useState<{ cat: PruefKat | ''; orderNo: string; articleNo: string; article: string; articleRef?: ArticleRef; supplier: string; supplierId?: string; qty: string; unit: string; expected: string; lagerort: Lagerort | ''; reportId: string; note: string }>({ cat: '', orderNo: '', articleNo: '', article: '', supplier: '', qty: '', unit: 'Stk', expected: '', lagerort: '', reportId: '', note: '' });
@@ -228,21 +241,23 @@ function NewOrderPage() {
   const err = {
     cat: !f.cat && 'Bitte Prüfkategorie wählen – der Haken „Prüfpflichtig“ allein reicht nicht.',
     orderNo: !f.orderNo.trim() && 'Pflichtfeld', article: !f.article.trim() && 'Pflichtfeld', articleNo: !f.articleNo.trim() && 'Pflichtfeld', supplier: !f.supplier.trim() && 'Pflichtfeld',
-    lagerort: !f.lagerort && 'Pflichtfeld – bestimmt den Prüflagerplatz (Präfix des Lagerorts)',
+    lagerort: lager && !f.lagerort && 'Pflichtfeld – bestimmt den Prüflagerplatz (Präfix des Lagerorts)',
     reportId: f.cat === 'S' && !f.reportId && 'Sonderfall S braucht die Verknüpfung zum laufenden 8D-Report.',
   };
   const ok = !Object.values(err).some(Boolean);
   const save = () => {
     setTried(true);
     if (!ok) { toast('Bitte Pflichtfelder ergänzen.', 'warn'); return; }
-    const [o] = actP.addOrders([{ cat: f.cat as PruefKat, orderNo: f.orderNo.trim(), articleNo: f.articleNo.trim(), article: f.article.trim(), articleRef: f.articleRef, supplier: f.supplier.trim(), supplierId: f.supplierId, qty: f.qty ? Number(f.qty.replace(',', '.')) : null, unit: f.unit, expected: f.expected, lagerort: f.lagerort as Lagerort, reportId: f.reportId || null, note: f.note.trim() }]);
-    toast(rule?.flow === 'keine' ? 'Angelegt – keine Prüfung nötig.' : `Angelegt – Wareneingang bucht auf ${placeFor(rule!, locOf(allLocations(), f.lagerort))}.`);
+    // Ohne Lagerteil ist die Spalte lagerort (Datenbank: Pflicht) mit dem ersten aktiven Lagerort belegt; er hat dann keine Wirkung
+    const lagerort = (lager ? f.lagerort : (locations()[0]?.code ?? '')) as Lagerort;
+    const [o] = actP.addOrders([{ cat: f.cat as PruefKat, orderNo: f.orderNo.trim(), articleNo: f.articleNo.trim(), article: f.article.trim(), articleRef: f.articleRef, supplier: f.supplier.trim(), supplierId: f.supplierId, qty: f.qty ? Number(f.qty.replace(',', '.')) : null, unit: f.unit, expected: f.expected, lagerort, reportId: f.reportId || null, note: f.note.trim() }]);
+    toast(rule?.flow === 'keine' ? 'Angelegt – keine Prüfung nötig.' : lager ? `Angelegt – Wareneingang bucht auf ${placeFor(rule!, locOf(allLocations(), f.lagerort))}.` : 'Angelegt – Wareneingang bestätigt die Lieferung.');
     go(`/pruef/${o.id}`);
   };
   const e = (k: keyof typeof err) => (tried ? err[k] : false);
 
   return (
-    <ToolFrame title="Neuer Prüfauftrag" icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: 'Prüf-Routing' }}
+    <ToolFrame title="Neuer Prüfauftrag" icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: lager ? 'Prüf-Routing' : 'Wareneingangsprüfung' }}
       ai={<CatAi text={`${f.article} ${f.note}`} disabled={!allowed} onApply={(k) => setF({ ...f, cat: k })} />}>
       {!allowed && <LockBanner>Prüfaufträge legen Einkauf, QS oder TE (Rolle Bearbeiter) an.</LockBanner>}
       <Card title="Bestellung">
@@ -255,7 +270,7 @@ function NewOrderPage() {
             onChange={(name, supplierId) => setF((x) => ({ ...x, supplier: name, supplierId }))} />
           <div className="grid grid-cols-[1fr_90px] gap-2"><TextField label="Menge" value={f.qty} onChange={(v) => setF({ ...f, qty: v })} disabled={!allowed} /><TextField label="Einheit" value={f.unit} onChange={(v) => setF({ ...f, unit: v })} disabled={!allowed} /></div>
           <TextField label="Liefertermin" type="date" value={f.expected} onChange={(v) => setF({ ...f, expected: v })} disabled={!allowed} />
-          <SelectField label="Lagerort" required value={f.lagerort} options={locations().map((l) => ({ value: l.code, label: `${l.name} (${l.code})` }))} onChange={(v) => setF({ ...f, lagerort: v as Lagerort })} error={e('lagerort')} disabled={!allowed} />
+          {lager && <SelectField label="Lagerort" required value={f.lagerort} options={locations().map((l) => ({ value: l.code, label: `${l.name} (${l.code})` }))} onChange={(v) => setF({ ...f, lagerort: v as Lagerort })} error={e('lagerort')} disabled={!allowed} />}
           <TextField label="Bemerkung" value={f.note} onChange={(v) => setF({ ...f, note: v })} disabled={!allowed} placeholder="z. B. Folgewerkzeug, neuer Lieferant, Serienlieferung …" />
         </div>
       </Card>
@@ -268,7 +283,7 @@ function NewOrderPage() {
       {rule && (
         <Notice kind={rule.flow === 'keine' ? 'warn' : 'ok'}>
           {rule.flow === 'keine' ? <><b>Keine Prüfung:</b> {rule.note}</> : <>
-            <b>So läuft es automatisch:</b> Wareneingang bucht auf <b className="font-mono">{f.lagerort ? placeFor(rule, locOf(allLocations(), f.lagerort)) : `…${rule.suffix}`}</b> → {rule.flow === 'qs_bestellt' ? `${rule.dept} fordert Prüfling an (Länge/Anzahl) → Wareneingang liefert` : rule.flow === 'hochregal' ? 'Lager-Team lagert aus und prüft' : `Wareneingang liefert an Prüfstelle ${rule.dept}`} → Prüfung ({rule.dueDays} Tage Frist) → Umbuchung auf {f.lagerort ? targetFor(locOf(allLocations(), f.lagerort), true) : 'Freigabeplatz'}{rule.keepHook ? ' · Prüfhaken bleibt gesetzt' : ' · Prüfhaken wird danach entfernt'}.
+            {!lager ? <><b>So läuft es automatisch:</b> {rule.flow === 'qs_bestellt' ? `${rule.dept} fordert Prüfling an (Länge/Anzahl) → Wareneingang liefert` : `Wareneingang liefert an Prüfstelle ${rule.dept}`} → Prüfung ({rule.dueDays} Tage Frist) → Ergebnis i.O. / n.i.O.{rule.keepHook ? ' · Prüfhaken bleibt gesetzt' : ' · Prüfhaken wird danach entfernt'}.</> : <><b>So läuft es automatisch:</b> Wareneingang bucht auf <b className="font-mono">{f.lagerort ? placeFor(rule, locOf(allLocations(), f.lagerort)) : `…${rule.suffix}`}</b> → {rule.flow === 'qs_bestellt' ? `${rule.dept} fordert Prüfling an (Länge/Anzahl) → Wareneingang liefert` : rule.flow === 'hochregal' ? 'Lager-Team lagert aus und prüft' : `Wareneingang liefert an Prüfstelle ${rule.dept}`} → Prüfung ({rule.dueDays} Tage Frist) → Umbuchung auf {f.lagerort ? targetFor(locOf(allLocations(), f.lagerort), true) : 'Freigabeplatz'}{rule.keepHook ? ' · Prüfhaken bleibt gesetzt' : ' · Prüfhaken wird danach entfernt'}.</>}
             {rule.note && <div className="mt-1">{rule.note}</div>}
           </>}
         </Notice>
@@ -285,9 +300,12 @@ const FLOW_STAGES: Record<string, PruefAuftrag['stage'][]> = {
   hochregal: ['bestellt', 'eingegangen', 'in_pruefung', 'abgeschlossen', 'umgebucht'],
   keine: ['keine_pruefung'],
 };
+const SHORT_NO_LAGER: Record<string, string> = { eingegangen: 'Eingegangen', umgebucht: 'Abgeschlossen' };
 const SHORT: Record<string, string> = { bestellt: 'Bestellt', eingegangen: 'Prüfplatz', angefordert: 'Angefordert', an_pruefstelle: 'Prüfstelle', in_pruefung: 'Prüfung', abgeschlossen: 'Ergebnis', umgebucht: 'Umgebucht', keine_pruefung: 'Keine Prüfung' };
 
 function OrderDetail({ id }: { id: string }) {
+  const lager = useLager();
+  const STEPS = useSteps();
   const o = useStore((s) => s.orders.find((x) => x.id === id));
   const { role, dept, rules, locs } = useCtx();
   const reports = useStore((s) => s.reports);
@@ -296,7 +314,7 @@ function OrderDetail({ id }: { id: string }) {
   if (!o) return <Empty>Prüfauftrag nicht gefunden. <Link to="/pruef" className="font-semibold text-brand-700 underline">Zur Übersicht</Link></Empty>;
   const rule = ruleOf(rules, o.cat);
   const loc = locOf(locs, o.lagerort);
-  const step = nextStep(o, rule, loc);
+  const step = nextStep(o, rule, loc, lager);
   const may = mayAct(role, dept, step);
   const report = o.reportId ? reports.find((r) => r.id === o.reportId) : undefined;
   const stages = FLOW_STAGES[rule.flow];
@@ -304,7 +322,7 @@ function OrderDetail({ id }: { id: string }) {
   const editable = o.stage === 'bestellt' && (role === 'bearbeiter' || role === 'leitung');
 
   return (
-    <ToolFrame title={`${o.nr} · ${o.article}`} icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: 'Prüf-Routing' }}
+    <ToolFrame title={`${o.nr} · ${o.article}`} icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: lager ? 'Prüf-Routing' : 'Wareneingangsprüfung' }}
       subtitle={<>{o.supplier} · Bestellung {o.orderNo} · Art.-Nr. {o.articleNo} · {o.qty ?? '–'} {o.unit}</>}
       status={ampelOf(o)} statusLabel={STAGE_LABEL[o.stage]} onExport={() => window.print()}
       banner={o.cat === 'S' ? <Notice kind="err"><b>Sonderfall – laufender 8D.</b> {report ? <>Verknüpft mit <Link to={`/8d/${report.id}`} className="font-semibold underline">{report.nr}</Link> – {report.title || report.d2Problem.slice(0, 80)}</> : 'Kein 8D verknüpft!'}</Notice> : undefined}
@@ -315,7 +333,7 @@ function OrderDetail({ id }: { id: string }) {
       <ol className="flex flex-wrap gap-1.5" aria-label="Ablauf" data-testid="flow">
         {stages.map((st, i) => (
           <li key={st} className={cx('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold', i < cur ? 'bg-emerald-50 text-emerald-800' : i === cur ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-500 ring-1 ring-slate-200')}>
-            {i < cur ? <LuCheck /> : <span className="text-[10px]">{i + 1}</span>}{SHORT[st]}
+            {i < cur ? <LuCheck /> : <span className="text-[10px]">{i + 1}</span>}{lager ? SHORT[st] : (SHORT_NO_LAGER[st] ?? SHORT[st])}
           </li>
         ))}
       </ol>
@@ -323,11 +341,11 @@ function OrderDetail({ id }: { id: string }) {
       {step.action ? (
         <Card title={<>Jetzt dran: {step.dept ? deptLabel(step.dept) : '–'}</>} icon={<LuArrowRight />} className="border-brand-200 ring-1 ring-brand-100" right={<DeptChip d={step.dept} />}>
           <p className="mb-3 text-base font-semibold text-slate-900" data-testid="next-step">{step.label}</p>
-          {!may.ok ? <LockBanner>{may.why}</LockBanner> : <StepAction o={o} step={step.action} place={placeFor(rule, loc)} rule={rule} protocolSummaryText={protocol ? protocolSummary(protocol) : null} />}
+          {!may.ok ? <LockBanner>{may.why}</LockBanner> : <StepAction o={o} step={step.action} place={placeFor(rule, loc)} lager={lager} rule={rule} protocolSummaryText={protocol ? protocolSummary(protocol) : null} />}
           {may.ok && role === 'leitung' && step.dept !== dept && <p className="mt-2 text-[11px] text-slate-500">Du handelst als QM-Leitung in Vertretung von {step.dept} – wird im Audit-Trail vermerkt.</p>}
         </Card>
       ) : (
-        <Notice kind={o.stage === 'keine_pruefung' ? 'warn' : 'ok'}>{o.stage === 'keine_pruefung' ? <><b>Keine Prüfung nötig.</b> {rule.note}</> : <><b>Erledigt.</b> Ware liegt auf {o.finalPlace}. {rule.keepHook ? 'Prüfhaken bleibt gesetzt (fortlaufende Prüfung).' : `Prüfhaken in ${erpName()} entfernt.`}</>}</Notice>
+        <Notice kind={o.stage === 'keine_pruefung' ? 'warn' : 'ok'}>{o.stage === 'keine_pruefung' ? <><b>Keine Prüfung nötig.</b> {rule.note}</> : <><b>Erledigt.</b> {lager ? <>Ware liegt auf {o.finalPlace}. </> : null}{rule.keepHook ? 'Prüfhaken bleibt gesetzt (fortlaufende Prüfung).' : `Prüfhaken in ${erpName()} entfernt.`}</>}</Notice>
       )}
 
       <SkipLotCard o={o} />
@@ -340,8 +358,8 @@ function OrderDetail({ id }: { id: string }) {
             {editable && <div className="mt-2"><SelectField label="Kategorie ändern" value={o.cat} placeholder="" options={KAT_ORDER.filter((k) => k !== 'S' || o.reportId).map((k) => ({ value: k, label: `${k} – ${ruleOf(rules, k).scenario.slice(0, 60)}` }))} onCommit={(v) => actP.updateOrder(o.id, { cat: v as PruefKat })} /></div>}
           </div>
           <div className="space-y-2 text-sm">
-            <Row k="Prüflagerplatz" v={<span className="font-mono font-bold">{o.bookedPlace || placeFor(rule, loc) || '–'}</span>} />
-            <Row k="Lagerort" v={editable ? <select aria-label="Lagerort" className="rounded-lg border border-slate-200 px-2 py-1 text-sm" value={o.lagerort} onChange={(e) => actP.updateOrder(o.id, { lagerort: e.target.value as Lagerort })}>{locs.filter((l) => l.active || l.code === o.lagerort).map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}</select> : `${loc.name} (${loc.code})`} />
+            {lager && <Row k="Prüflagerplatz" v={<span className="font-mono font-bold">{o.bookedPlace || placeFor(rule, loc) || '–'}</span>} />}
+            {lager && <Row k="Lagerort" v={editable ? <select aria-label="Lagerort" className="rounded-lg border border-slate-200 px-2 py-1 text-sm" value={o.lagerort} onChange={(e) => actP.updateOrder(o.id, { lagerort: e.target.value as Lagerort })}>{locs.filter((l) => l.active || l.code === o.lagerort).map((l) => <option key={l.code} value={l.code}>{l.name} ({l.code})</option>)}</select> : `${loc.name} (${loc.code})`} />}
             <Row k="Liefertermin" v={fmtDate(o.expected)} />
             {o.stage !== 'bestellt' && <Row k="Termingerecht" v={<OnTimeEdit o={o} />} />}
             <Row k="Prüffrist" v={o.due ? fmtDate(o.due) : 'ab Wareneingang'} />
@@ -383,7 +401,7 @@ function OnTimeEdit({ o }: { o: PruefAuftrag }) {
 
 const Row = ({ k, v }: { k: string; v: ReactNode }) => <div className="flex gap-2"><span className="w-28 shrink-0 text-xs font-semibold text-slate-500">{k}</span><span className="min-w-0 flex-1">{v}</span></div>;
 
-function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: PruefAuftrag; step: NonNullable<ReturnType<typeof nextStep>['action']>; place: string; rule: RoutingRule; protocolSummaryText: ReturnType<typeof protocolSummary> | null }) {
+function StepAction({ o, step, place, rule, lager, protocolSummaryText: sm }: { o: PruefAuftrag; step: NonNullable<ReturnType<typeof nextStep>['action']>; place: string; rule: RoutingRule; lager: boolean; protocolSummaryText: ReturnType<typeof protocolSummary> | null }) {
   const role = useStore((s) => s.role);
   const [scan, setScan] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -395,6 +413,21 @@ function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: Prue
   const ref = useRef<HTMLInputElement>(null);
   const late = !!o.expected && todayISO() > o.expected;
 
+  // Ohne Lagerteil: Wareneingang nur bestätigen (kein Scan). Intern wird der Soll-Platz unverändert gebucht, damit Ablauf und Datenbank gleich bleiben.
+  if (step === 'buchen' && !lager) return (
+    <div className="space-y-2">
+      <div role="radiogroup" aria-label="Lieferung termingerecht?" className="flex flex-wrap items-center gap-2" data-testid="on-time">
+        <span className="text-sm font-semibold text-slate-700">Termingerecht geliefert? <span className="text-red-600">*</span></span>
+        {([[true, 'Ja'], [false, 'Nein']] as const).map(([v, l]) => (
+          <button key={l} type="button" role="radio" aria-checked={onTime === v} onClick={() => setOnTime(v)} data-testid={`on-time-${v ? 'ja' : 'nein'}`}
+            className={cx('min-w-[88px] rounded-xl px-4 py-3 text-base font-bold ring-1', onTime === v ? (v ? 'bg-emerald-600 text-white ring-emerald-600' : 'bg-red-600 text-white ring-red-600') : 'bg-white text-slate-700 ring-slate-300')}>{l}</button>
+        ))}
+        {o.expected && <span className={cx('text-xs', late ? 'font-semibold text-amber-700' : 'text-slate-500')}>Liefertermin {fmtDate(o.expected)}{late ? ' – heute ist später' : ''}</span>}
+      </div>
+      {msg && <Notice kind={msg.ok ? 'ok' : 'err'}>{msg.msg}</Notice>}
+      <Btn icon={<LuCheck />} data-testid="book" onClick={() => { if (onTime === null) { setMsg({ ok: false, msg: 'Bitte angeben, ob die Lieferung termingerecht kam.' }); return; } const r = actP.bookIn(o.id, place, onTime); setMsg(r); if (r.ok) toast('Wareneingang bestätigt.'); }}>Wareneingang bestätigen</Btn>
+    </div>
+  );
   if (step === 'buchen') return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (onTime === null) { setMsg({ ok: false, msg: 'Bitte angeben, ob die Lieferung termingerecht kam.' }); return; } const r = actP.bookIn(o.id, scan, onTime); setMsg(r); setScan(''); if (r.ok) toast(r.msg); else ref.current?.focus(); }}>
       <div className="rounded-2xl bg-slate-900 px-4 py-3 text-center text-white"><div className="text-[11px] uppercase tracking-widest text-slate-400">Soll-Lagerplatz</div><div className="font-mono text-3xl font-bold tracking-wider" data-testid="soll-place">{place}</div></div>
@@ -416,7 +449,7 @@ function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: Prue
   );
   if (step === 'anfordern') return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600">Ware liegt auf <b className="font-mono">{o.bookedPlace}</b>. Lege fest, was du zur Prüfung brauchst (nicht jede Lieferung braucht dieselbe Menge).</p>
+      <p className="text-sm text-slate-600">{lager ? <>Ware liegt auf <b className="font-mono">{o.bookedPlace}</b>.</> : 'Ware ist eingegangen.'} Lege fest, was du zur Prüfung brauchst (nicht jede Lieferung braucht dieselbe Menge).</p>
       <div className="grid grid-cols-2 gap-2"><TextField label="Länge [mm] (Langware)" value={len} onChange={setLen} placeholder="z. B. 1000" /><TextField label="Anzahl [Stk.]" required value={cnt} onChange={setCnt} placeholder="z. B. 3" /></div>
       <Btn icon={<LuArrowRight />} disabled={!cnt.trim()} data-testid="request" onClick={() => { actP.requestSample(o.id, len.trim(), cnt.trim()); toast('Angefordert – Wareneingang liefert.'); }}>QS bestellt – an Wareneingang senden</Btn>
     </div>
@@ -434,7 +467,7 @@ function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: Prue
     </div>
   );
   if (step === 'abschliessen') {
-    const fin = (r: 'io' | 'nio' | 'sonder') => { const res = actP.finish(o.id, r, note); if (res.ok) { toast(res.msg); if (res.defectId) go(`/fehler/${res.defectId}`); } else toast(res.msg, 'warn'); };
+    const fin = (r: 'io' | 'nio' | 'sonder') => { const res = actP.finish(o.id, r, note); if (res.ok) { if (!lager) actP.rebook(o.id); toast(res.msg); if (res.defectId) go(`/fehler/${res.defectId}`); } else toast(res.msg, 'warn'); };
     return (
       <div className="space-y-3">
         {sm ? <Notice kind={sm.nokOpen ? 'err' : sm.complete ? 'ok' : 'warn'}>Maßprotokoll: {sm.measured}/{sm.total} gemessen · <b>{sm.nok} NON-CONFORM</b>{sm.nokOpen ? ' – i.O. gesperrt' : ''}</Notice> : <Notice>Kein Maßprotokoll verknüpft – optional über „Verknüpfte Vorgänge“ anlegen.</Notice>}
@@ -448,6 +481,12 @@ function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: Prue
     );
   }
   // umbuchen
+  if (!lager) return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-600">{rule.keepHook ? 'Prüfhaken bleibt gesetzt (jede Lieferung wird geprüft).' : `Prüfhaken in ${erpName()} entfernen – sonst wird die nächste Lieferung wieder doppelt geprüft.`}</p>
+      <Btn icon={<LuCheck />} data-testid="rebook" onClick={() => { actP.rebook(o.id); toast('Prüfauftrag abgeschlossen.'); }}>Prüfauftrag abschließen</Btn>
+    </div>
+  );
   return (
     <div className="space-y-2">
       <div className="rounded-2xl bg-slate-900 px-4 py-3 text-white"><div className="text-[11px] uppercase tracking-widest text-slate-400">Von → Nach</div><div className="font-mono text-lg font-bold">{o.bookedPlace} → {o.finalPlace}</div></div>
@@ -461,6 +500,8 @@ function StepAction({ o, step, place, rule, protocolSummaryText: sm }: { o: Prue
 interface ImpRow { data: Partial<Record<CsvKey, string>>; cat: PruefKat | ''; lagerort: Lagerort; dup: boolean; skip: boolean }
 function ImportPage() {
   const { role, rules } = useCtx();
+  const lager = useLager();
+  const STEPS = useSteps();
   const orders = useStore((s) => s.orders);
   const [rows, setRows] = useState<ImpRow[]>([]);
   const [info, setInfo] = useState('');
@@ -482,13 +523,13 @@ function ImportPage() {
   const active = rows.filter((r) => !r.skip);
   const invalid = active.filter((r) => !r.cat || !r.data.orderNo || !r.data.article);
   const run = () => {
-    const list: NewOrder[] = active.map((r) => ({ cat: r.cat as PruefKat, orderNo: r.data.orderNo ?? '', articleNo: r.data.articleNo ?? '', article: r.data.article ?? '', supplier: r.data.supplier ?? '', qty: r.data.qty ? Number(r.data.qty.replace(',', '.')) || null : null, unit: r.data.unit || 'Stk', expected: parseDate(r.data.expected ?? ''), lagerort: r.lagerort, note: '', reportId: null, source: 'erp' }));
+    const list: NewOrder[] = active.map((r) => ({ cat: r.cat as PruefKat, orderNo: r.data.orderNo ?? '', articleNo: r.data.articleNo ?? '', article: r.data.article ?? '', supplier: r.data.supplier ?? '', qty: r.data.qty ? Number(r.data.qty.replace(',', '.')) || null : null, unit: r.data.unit || 'Stk', expected: parseDate(r.data.expected ?? ''), lagerort: lager ? r.lagerort : (locations()[0]?.code ?? r.lagerort), note: '', reportId: null, source: 'erp' }));
     actP.addOrders(list);
     toast(`${list.length} Prüfaufträge importiert.`);
     go('/pruef');
   };
   return (
-    <ToolFrame title={`Import aus ${erpName()} (CSV)`} icon={<LuUpload />} steps={STEPS} back={{ to: '/pruef', label: 'Prüf-Routing' }}>
+    <ToolFrame title={`Import aus ${erpName()} (CSV)`} icon={<LuUpload />} steps={STEPS} back={{ to: '/pruef', label: lager ? 'Prüf-Routing' : 'Wareneingangsprüfung' }}>
       {!allowed && <LockBanner>Import nur für Bearbeiter / QM-Leitung.</LockBanner>}
       <Card title="1. Datei wählen">
         <p className="mb-3 text-sm text-slate-600">CSV-Export der prüfpflichtigen Bestellungen aus {erpName()} (Trennzeichen ; oder ,). Spalten werden über ihre Überschrift erkannt: {CSV_FIELDS.map((f) => f.label).join(', ')}.</p>
@@ -506,7 +547,7 @@ function ImportPage() {
         <Card title="2. Prüfen & Kategorie festlegen" right={<span className="text-xs text-slate-500">{active.length} von {rows.length} werden importiert</span>}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-2">Import</th><th>Bestellung / Artikel</th><th>Lieferant</th><th>Kategorie</th><th>Lagerort</th><th>Prüfplatz</th></tr></thead>
+              <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-2">Import</th><th>Bestellung / Artikel</th><th>Lieferant</th><th>Kategorie</th>{lager && <><th>Lagerort</th><th>Prüfplatz</th></>}</tr></thead>
               <tbody>
                 {rows.map((r, i) => {
                   const upd = (p: Partial<ImpRow>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -517,8 +558,8 @@ function ImportPage() {
                       <td><div className="font-semibold">{r.data.article}</div><div className="text-[11px] text-slate-500">{r.data.orderNo} · {r.data.articleNo}</div></td>
                       <td className="text-xs">{r.data.supplier}</td>
                       <td><select aria-label="Kategorie" value={r.cat} onChange={(e) => upd({ cat: e.target.value as PruefKat })} className={cx('rounded-lg border px-2 py-1 text-sm', !r.cat ? 'border-red-400' : 'border-slate-200')}><option value="">– wählen –</option>{KAT_ORDER.filter((k) => k !== 'S').map((k) => <option key={k} value={k}>{k} – {ruleOf(rules, k).scenario.slice(0, 40)}</option>)}</select></td>
-                      <td><select aria-label="Lagerort" value={r.lagerort} onChange={(e) => upd({ lagerort: e.target.value as Lagerort })} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">{locations().map((l) => <option key={l.code} value={l.code}>{l.code}</option>)}</select></td>
-                      <td className="font-mono text-xs">{rule ? placeFor(rule, locOf(allLocations(), r.lagerort)) || 'keine Prüfung' : '–'}</td>
+                      {lager && <><td><select aria-label="Lagerort" value={r.lagerort} onChange={(e) => upd({ lagerort: e.target.value as Lagerort })} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">{locations().map((l) => <option key={l.code} value={l.code}>{l.code}</option>)}</select></td>
+                      <td className="font-mono text-xs">{rule ? placeFor(rule, locOf(allLocations(), r.lagerort)) || 'keine Prüfung' : '–'}</td></>}
                     </tr>
                   );
                 })}
@@ -541,33 +582,40 @@ const RULE_STEPS: [string, string, string] = [
   'Änderungen gelten für neue Prüfaufträge; laufende behalten ihre Regel. Ändern darf nur die QM-Leitung, jede Änderung steht im Audit-Trail.',
 ];
 
+const RULE_STEPS_NO_LAGER: [string, string, string] = [
+  'Einrichtung der Wareneingangsprüfung: Welche Prüfkategorie prüft welche Abteilung, mit welcher Frist.',
+  'Je Kategorie zuständige Abteilung und Prüffrist festlegen.',
+  'Änderungen gelten für neue Prüfaufträge; laufende behalten ihre Regel. Ändern darf nur die QM-Leitung, jede Änderung steht im Audit-Trail.',
+];
+
 export function MatrixPage() {
   const { role, rules, locs } = useCtx();
+  const lager = useLager();
   const edit = role === 'leitung';
   return (
-    <ToolFrame title="Prüfregeln & Lagerplätze" icon={<LuTable />} subtitle="Verantwortungsmatrix des Prüf-Routings und Lagerorte – Einrichtung, gilt für neue Prüfaufträge" steps={RULE_STEPS} onExport={() => window.print()} audit={{ type: 'rule', id: '*' }}>
+    <ToolFrame title={lager ? 'Prüfregeln & Lagerplätze' : 'Prüfregeln'} icon={<LuTable />} subtitle={lager ? 'Verantwortungsmatrix des Prüf-Routings und Lagerorte – Einrichtung, gilt für neue Prüfaufträge' : 'Verantwortungsmatrix der Wareneingangsprüfung – Einrichtung, gilt für neue Prüfaufträge'} steps={lager ? RULE_STEPS : RULE_STEPS_NO_LAGER} onExport={() => window.print()} audit={{ type: 'rule', id: '*' }}>
       {!edit && <LockBanner>Nur die QM-Leitung darf die Matrix ändern. Änderungen gelten für neue Prüfaufträge und werden protokolliert.</LockBanner>}
       <Card title="Verantwortungsmatrix">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="matrix">
-            <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfphase / Szenario</th><th className="pr-2">Verantwortlich</th><th className="pr-2">Platz</th><th className="pr-2">Ablauf</th><th className="pr-2">Frist</th><th>Prüfhaken</th></tr></thead>
+            <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfphase / Szenario</th><th className="pr-2">Verantwortlich</th>{lager && <th className="pr-2">Platz</th>}<th className="pr-2">Ablauf</th><th className="pr-2">Frist</th><th>Prüfhaken</th></tr></thead>
             <tbody>
               {KAT_ORDER.map((k) => ruleOf(rules, k)).map((r) => (
                 <tr key={r.cat} className={cx('border-b border-slate-100 align-top', r.cat === 'X' && 'text-red-700')}>
                   <td className="py-2 pr-2"><KatBadge k={r.cat} /></td>
                   <td className="pr-2"><div className="text-[11px] font-semibold text-slate-500">{PHASE_LABEL[r.phase]}</div>{r.scenario}{r.note && <div className="mt-0.5 text-[11px] text-slate-500">{r.note}</div>}</td>
                   <td className="pr-2">{edit && r.flow !== 'keine' ? <select aria-label={`Verantwortlich ${r.cat}`} value={r.dept ?? ''} onChange={(e) => actP.updateRule(r.cat, { dept: e.target.value as Dept })} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">{departments().map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select> : r.dept ? deptLabel(r.dept) : 'Keine Prüfung'}</td>
-                  <td className="pr-2 font-mono text-xs">{r.suffix ? Array.from(new Set(locs.filter((l) => l.active).map((l) => l.testPrefix + r.suffix))).join(' / ') : '–'}</td>
-                  <td className="pr-2 text-xs">{r.flow === 'standard' ? 'WE liefert an Prüfstelle' : r.flow === 'qs_bestellt' ? 'Prüfstelle fordert an („QS bestellt“)' : r.flow === 'hochregal' ? 'Lager-Team lagert aus & prüft' : '–'}</td>
+                  {lager && <td className="pr-2 font-mono text-xs">{r.suffix ? Array.from(new Set(locs.filter((l) => l.active).map((l) => l.testPrefix + r.suffix))).join(' / ') : '–'}</td>}
+                  <td className="pr-2 text-xs">{r.flow === 'standard' ? 'WE liefert an Prüfstelle' : r.flow === 'qs_bestellt' ? 'Prüfstelle fordert an („QS bestellt“)' : r.flow === 'hochregal' ? (lager ? 'Lager-Team lagert aus & prüft' : 'Prüfung im Lager (Hochregal)') : '–'}</td>
                   <td className="pr-2">{edit && r.flow !== 'keine' ? <input type="number" min={1} max={30} aria-label={`Frist ${r.cat}`} value={r.dueDays} onChange={(e) => actP.updateRule(r.cat, { dueDays: Math.max(1, Number(e.target.value) || 1) })} className="w-16 rounded-lg border border-slate-200 px-2 py-1 text-sm" /> : r.dueDays ? `${r.dueDays} T.` : '–'}</td>
-                  <td className="text-xs">{r.flow === 'keine' ? 'nicht setzen' : r.keepHook ? 'bleibt gesetzt' : 'nach Umbuchung entfernen'}</td>
+                  <td className="text-xs">{r.flow === 'keine' ? 'nicht setzen' : r.keepHook ? 'bleibt gesetzt' : lager ? 'nach Umbuchung entfernen' : 'nach Prüfung entfernen'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
-      <LocationsCard locs={locs} edit={edit} />
+      {lager && <LocationsCard locs={locs} edit={edit} />}
     </ToolFrame>
   );
 }

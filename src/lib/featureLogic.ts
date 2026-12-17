@@ -19,7 +19,20 @@ export const FEATURE_CATALOG: readonly FeatureDef[] = [
   F('managementbewertung'), F('audit', ['capa', 'struktur']), F('checklisten'), F('termine'), F('schulungen'),
   F('dokumente'), F('normen'), F('fehlerbilder', ['artikel']), F('pruefregeln'), F('artikel'), F('lieferanten'),
   F('ai_live_content', ['live'], { def: false }), F('ai_asset_chat', ['anlagen'], { def: false }),
+  // Teil-Flag (kein Menüpunkt): Lagerplatz-/Prüflager-Teil des Prüf-Routings. Katalogstandard = bisheriges Verhalten (an),
+  // neue Firmen starten über das Profil „QMS-Kern“ mit aus.
+  F('pruef_lager', ['pruef']),
 ];
+
+/**
+ * Startprofil „QMS-Kern“ (neue Firmen): diese Bereiche sind geparkt (aus), alles andere ist an, KI-Schalter bleiben aus.
+ * Nichts wird gelöscht; Host/Admin schalten sie unter Verwaltung → Module & Funktionen einzeln wieder ein.
+ * Spiegel von org_apply_profile() in der Datenbank (Migration qms_kern_profil); featureLogic.test.ts vergleicht beide.
+ */
+export const QMS_KERN_OFF: readonly string[] = ['lehrlinge', 'team', 'live', 'anlagen', 'uebergabe', 'pruef_lager'];
+export const QMS_KERN_FLAGS: Readonly<Record<string, boolean>> = Object.fromEntries(QMS_KERN_OFF.map((k) => [k, false]));
+/** Entspricht der Firma genau dem Profil „QMS-Kern“? (Nie-aus-Bereiche und KI-Schalter zählen nicht) */
+export const isQmsKern = (flags: FeatureFlags | null | undefined) => FEATURE_CATALOG.every((f) => AI_FEATURES.includes(f.key) || f.neverOff || featureOn(flags, f.key) === !QMS_KERN_OFF.includes(f.key));
 
 /** Sensible KI-Schalter (Standard aus); liegen in der Datenbank als Spalten von org_settings */
 export const AI_FEATURES: readonly string[] = ['ai_live_content', 'ai_asset_chat'];
@@ -94,3 +107,7 @@ export const AI_ACTION_FEATURES: Record<string, readonly string[]> = {
 };
 export const AI_ACTIONS_EXEMPT: readonly string[] = ['import_scan', 'ping'];
 export const aiActionFeatures = (action: string): readonly string[] => AI_ACTION_FEATURES[action] ?? [];
+
+/** Anzeigename: Prüf-Routing heißt ohne Lagerteil (pruef_lager aus) „Wareneingangsprüfung“, die Regelseite „Prüfregeln“; sonst der Ausgangsname */
+export const lagerAreaLabel = (area: string, lager: boolean, fallback: string): string =>
+  !lager && area === 'pruef' ? 'Wareneingangsprüfung' : !lager && area === 'pruefregeln' ? 'Prüfregeln' : fallback;

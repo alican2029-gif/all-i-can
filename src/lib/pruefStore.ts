@@ -12,6 +12,7 @@ import { alignText, applyFallback, markupText, emptyRow, evalRow, fmtNum, fmtTol
 import { addDays, clip, sha256, todayISO, uid, uuid } from './util';
 import { deptLabel, erpName, locFor, locLabel } from './masterData';
 import { toast } from './toast';
+import { featureOn } from './featureLogic';
 import type { ProcessEvent } from './processEventLogic';
 import { markupProblem } from './markup';
 import { activeLabelFor, restTypeLabel } from './picklists';
@@ -452,7 +453,7 @@ export const stageInfo = (o: PruefAuftrag) => {
   const s = getState();
   const rule = ruleOf(s.routingRules, o.cat);
   const loc = locFor(o.lagerort, s);
-  return { rule, step: nextStep(o, rule, loc), place: placeFor(rule, loc), label: STAGE_LABEL[o.stage] };
+  return { rule, step: nextStep(o, rule, loc, featureOn(s.features, 'pruef_lager')), place: placeFor(rule, loc), label: STAGE_LABEL[o.stage] };
 };
 
 // ---------- Supabase-Modus ----------

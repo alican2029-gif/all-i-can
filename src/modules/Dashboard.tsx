@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { LuChartColumn, LuCheck, LuClipboardList, LuFileText, LuListChecks, LuTriangleAlert, LuPackageCheck, LuSparkles, LuX, LuChevronDown } from 'react-icons/lu';
 import { act } from '../lib/store';
 import { useCurrentUser } from '../lib/auth';
-import { usePerm } from '../lib/perm';
+import { areaLabel, canAccess, usePerm } from '../lib/perm';
 import { toast } from '../lib/toast';
 import { classifyErrorType, detection, trend30 } from '../lib/quality';
 import type { Defect } from '../types';
@@ -91,6 +91,8 @@ export function DashboardPage() {
   const measures = useStore(allMeasures);
   const sfmOpen = useStore((s) => s.sfmPoints).filter((p) => !p.closedAt);
   const orders = useStore((s) => s.orders);
+  // Wareneingangsprüfung ausgeschaltet (Feature-Flag pruef): keine Kachel, keine Zähler, keine Links
+  const pruefOn = useStore((s) => canAccess(s.role, 'pruef'));
   const protocols = useStore((s) => s.protocols);
 
   const [origin, setOrigin] = useState<'alle' | 'intern' | 'reklamation'>('alle');
@@ -117,7 +119,7 @@ export function DashboardPage() {
   const preview: { label: string; alert?: boolean; warn?: boolean }[] = [
     { label: `${critical} kritische Risiken (RPZ > 100)`, alert: critical > 0 },
     { label: `${defects.filter((d) => d.status === 'offen').length} Meldungen ohne Analyse`, warn: defects.some((d) => d.status === 'offen') },
-    { label: `${orders.filter(isOpen).length} offene Prüfaufträge` },
+    ...(pruefOn ? [{ label: `${orders.filter(isOpen).length} offene Prüfaufträge` }] : []),
     { label: `${sfmLate} OPL überfällig`, alert: sfmLate > 0 },
     { label: `Datenqualität: ${fd.length ? Math.round(restPct) : 0} % „${restTypeLabel()}“`, warn: restPct > 10 },
   ];
@@ -176,7 +178,7 @@ export function DashboardPage() {
   
         <div data-testid="detection"><DetectionCard det={det} total={fd.length} /></div>
   
-        <WareneingangCard orders={orders} protocols={protocols} />
+        {pruefOn && <WareneingangCard orders={orders} protocols={protocols} />}
   
         <div className="grid gap-4 md:grid-cols-2">
           <Card title="Offene Arbeit" icon={<LuClipboardList />}>
@@ -185,7 +187,7 @@ export function DashboardPage() {
               <li className="flex justify-between"><Link to="/8d" className="text-brand-700 hover:underline">8D-Reports in Prüfung</Link><b>{reports.filter((r) => r.status === 'in_pruefung').length}</b></li>
               <li className="flex justify-between"><Link to="/sfm" className="text-brand-700 hover:underline">Shopfloor-OPL offen (davon überfällig)</Link><b>{sfmOpen.length} ({sfmOpen.filter((p) => sfmDue(p, measures).late).length})</b></li>
               <li className="flex justify-between"><Link to="/capa" className="text-brand-700 hover:underline">Offene Maßnahmen</Link><b>{measures.filter((m) => !m.done).length}</b></li>
-              <li className="flex justify-between"><Link to="/pruef" className="text-brand-700 hover:underline">Offene Prüfaufträge</Link><b>{orders.filter(isOpen).length}</b></li>
+              {pruefOn && <li className="flex justify-between"><Link to="/pruef" className="text-brand-700 hover:underline">Offene Prüfaufträge</Link><b>{orders.filter(isOpen).length}</b></li>}
             </ul>
           </Card>
           <Card title="Höchste Risiken (FMEA)" icon={<LuTriangleAlert />}>
@@ -216,7 +218,7 @@ function WareneingangCard({ orders, protocols }: { orders: PruefAuftrag[]; proto
   const bySup = Object.values(done.reduce<Record<string, { s: string; n: number; nio: number }>>((a, o) => { const k = o.supplier || '–'; a[k] = a[k] ?? { s: k, n: 0, nio: 0 }; a[k].n++; if (o.result === 'nio') a[k].nio++; return a; }, {})).sort((a, b) => b.nio / b.n - a.nio / a.n || b.n - a.n).slice(0, 5);
   const nokDims = protocols.reduce((n, p) => n + protocolSummary(p).nok, 0);
   return (
-    <Card title="Wareneingang & Prüfung" icon={<LuPackageCheck />} right={<Link to="/pruef" className="text-xs font-semibold text-brand-700 hover:underline">Zum Prüf-Routing</Link>}>
+    <Card title="Wareneingang & Prüfung" icon={<LuPackageCheck />} right={<Link to="/pruef" className="text-xs font-semibold text-brand-700 hover:underline">Zu: {areaLabel('pruef', 'Prüf-Routing')}</Link>}>
       <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
         <div className="grid grid-cols-2 gap-2 text-sm">
           <div className="rounded-2xl bg-slate-50 p-3"><div className="text-[11px] font-semibold uppercase text-slate-500">Offene Prüfaufträge</div><div className="text-2xl font-extrabold">{open.length}</div></div>

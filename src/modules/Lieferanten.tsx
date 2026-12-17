@@ -348,7 +348,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
         {!list.length ? <div className="mt-3"><Empty>Noch keine Lieferanten im Stamm.</Empty></div> : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="sup-kpi-table">
-              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th className="pr-2">Eskalation</th><th className="pr-2 text-right">Audit</th><th className="pr-2 text-right">Kosten weiterbel.</th><th>Bewertung</th></tr></thead>
+              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th className="pr-2">Eskalation</th><th className="pr-2 text-right">Audit</th>{canAccess(s.role, 'kosten') && <th className="pr-2 text-right">Kosten weiterbel.</th>}<th>Bewertung</th></tr></thead>
               <tbody>
                 {list.map((k) => (
                   <tr key={k.supplier.id} className="border-t border-slate-100" data-kpi={k.supplier.name}>
@@ -363,7 +363,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
                     <td className="pr-2"><LevelBadge l={k.level} /></td>
                     {(() => { const au = auditResultOf(k.supplier, r.to, s); return <>
                       <td className="pr-2 text-right" data-audit>{au ? <Link to={`/audit/${au.id}`} className="text-brand-700 hover:underline" title={`${au.nr} vom ${fmtDate(au.date)}`}>{au.pct} %</Link> : <span className="text-xs text-slate-400">–</span>}</td>
-                      <td className="pr-2 text-right" data-cost>{(() => { const ids = new Set(k.defectIds); const v = costsOf(s).filter((c) => !c.removed && c.chargeable && c.date >= r.from && c.date <= r.to && (c.supplierId === k.supplier.id || ids.has(c.refId))).reduce((a, c) => a + c.amount, 0); return v ? eur(v) : <span className="text-xs text-slate-400">–</span>; })()}</td>
+                      {canAccess(s.role, 'kosten') && <td className="pr-2 text-right" data-cost>{(() => { const ids = new Set(k.defectIds); const v = costsOf(s).filter((c) => !c.removed && c.chargeable && c.date >= r.from && c.date <= r.to && (c.supplierId === k.supplier.id || ids.has(c.refId))).reduce((a, c) => a + c.amount, 0); return v ? eur(v) : <span className="text-xs text-slate-400">–</span>; })()}</td>}
                       <td><ClassBadge r={rate(k, au?.pct ?? null, rating)} /></td></>; })()}
                   </tr>
                 ))}

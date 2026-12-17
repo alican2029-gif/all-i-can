@@ -114,6 +114,9 @@ export async function POST(req: Request) {
       const { data, error } = await a.rpc('org_create', { p_name: name, p_slug: slug, p_host_user: userId, p_first_name: firstName, p_last_name: lastName, p_site_code: 'HQ', p_site_name: siteName });
       if (error) throw new HttpError(400, `Firma anlegen: ${error.message}`);
       orgId = data as string;
+      // Startprofil „QMS-Kern“ (Lehrlingsplan, Team-Board, Live, Anlagen, Schichtübergabe, Lagerplatz-Teil geparkt); nichts wird gelöscht, Host/Admin schalten einzeln wieder ein
+      const pf = await a.rpc('org_apply_profile', { p_org: orgId, p_profile: 'qms_kern' });
+      if (pf.error) throw new HttpError(400, `Firma angelegt, Startprofil fehlgeschlagen (Host wendet es unter Verwaltung → Module & Funktionen an): ${pf.error.message}`);
     }
 
     // 3. Startwerte + Branchen-Vorlage

@@ -26,7 +26,7 @@ export const TOOL_WORDS: Record<string, string> = {
   pareto: 'Produkt-Pareto Quartal Reklamationsquote Liefermengen',
   fehler: 'Fehleraufnahme Fehlermeldung Reklamation Meldung Sperre',
   sfm: 'Shopfloor Meeting OPL offene Punkte Rundgang',
-  pruef: 'Prüf-Routing Wareneingang WE Prüfauftrag',
+  pruef: 'Prüf-Routing Wareneingangsprüfung Wareneingang WE Prüfauftrag',
   karten: 'Prüfkarten Werker Maschine Arbeitsplatz Tablet',
   anlagen: 'Anlagen Maschinen Instandhaltung Wartung',
   pruefmittel: 'Prüfmittel Kalibrierung Messmittel',

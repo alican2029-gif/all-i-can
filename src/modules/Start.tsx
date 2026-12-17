@@ -5,6 +5,7 @@ import {
   LuListChecks, LuListTodo, LuPackageCheck, LuPlus, LuRuler, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUsers, LuWrench, LuGrid3X3, LuGraduationCap, LuNetwork, LuShieldAlert, LuClipboardCheck, LuCalendarClock, LuGauge, LuNotebookPen, LuChevronDown } from 'react-icons/lu';
 import { measureState, useStore } from '../lib/store';
 import { canAccess, usePerm, type Area } from '../lib/perm';
+import { featureOn } from '../lib/featureLogic';
 import { aiMode } from '../lib/aiBackend';
 import { useCurrentUser } from '../lib/auth';
 import { bucketOf, defaultMe, tasksFor } from '../lib/tasks';
@@ -241,7 +242,10 @@ const Legend = ({ icon, title, text }: { icon: ReactNode; title: string; text: s
 );
 
 function ModCard({ a, s, me, tone, compact, tag }: { a: Area; s: AppState; me: string; tone?: StageKey; compact?: boolean; tag?: string }) {
-  const m = MODS[a];
+  const base = MODS[a];
+  const lager = featureOn(s.features, 'pruef_lager');
+  // Ohne Lagerteil heißt das Prüf-Routing „Wareneingangsprüfung" und kennt weder Scan noch Umbuchung
+  const m = base && a === 'pruef' && !lager ? { ...base, title: 'Wareneingangsprüfung', what: 'Sagt beim Wareneingang, wer was prüft, und hält das Ergebnis fest.' } : base;
   if (!m) return null;
   const c = m.count?.(s, me);
   const t = tone ? TONE[tone] : null;

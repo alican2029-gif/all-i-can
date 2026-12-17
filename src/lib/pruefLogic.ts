@@ -38,18 +38,18 @@ export const normPlace = (s: string) => s.trim().toUpperCase().replace(/\s+/g, '
 // Ablauf: wer ist in welcher Stufe dran, was ist zu tun?
 export interface NextStep { dept: Dept | null; label: string; action: 'buchen' | 'anfordern' | 'liefern' | 'starten' | 'abschliessen' | 'umbuchen' | null; /** Lager-Team startet die Prüfung selbst (Hochregal) */ byStore?: boolean }
 
-export function nextStep(o: PruefAuftrag, rule: RoutingRule, loc: StorageLocation): NextStep {
+export function nextStep(o: PruefAuftrag, rule: RoutingRule, loc: StorageLocation, lager = true): NextStep {
   const pd = rule.dept;
   switch (o.stage) {
-    case 'bestellt': return { dept: 'WE', label: `Bei Anlieferung auf Prüfplatz ${placeFor(rule, loc)} buchen (scannen)`, action: 'buchen' };
+    case 'bestellt': return { dept: 'WE', label: lager ? `Bei Anlieferung auf Prüfplatz ${placeFor(rule, loc)} buchen (scannen)` : 'Wareneingang bestätigen (Ware ist angeliefert)', action: 'buchen' };
     case 'eingegangen':
-      if (rule.flow === 'qs_bestellt') return { dept: pd, label: 'Ware liegt im Prüflager – Prüfling anfordern (Länge / Anzahl festlegen)', action: 'anfordern' };
+      if (rule.flow === 'qs_bestellt') return { dept: pd, label: lager ? 'Ware liegt im Prüflager – Prüfling anfordern (Länge / Anzahl festlegen)' : 'Ware ist eingegangen – Prüfling anfordern (Länge / Anzahl festlegen)', action: 'anfordern' };
       if (rule.flow === 'hochregal') return { dept: loc.dept, label: 'Ware auslagern und Prüfung starten', action: 'starten', byStore: true };
-      return { dept: 'WE', label: `Prüfling an Prüfstelle ${pd ?? ''} übergeben (scannen)`, action: 'liefern' };
+      return { dept: 'WE', label: lager ? `Prüfling an Prüfstelle ${pd ?? ''} übergeben (scannen)` : `Prüfling an Prüfstelle ${pd ?? ''} übergeben`, action: 'liefern' };
     case 'angefordert': return { dept: 'WE', label: `Angeforderten Prüfling (${o.request?.count || '?'} Stk.${o.request?.length ? ', ' + o.request.length + ' mm' : ''}) an Prüfstelle ${pd ?? ''} liefern`, action: 'liefern' };
     case 'an_pruefstelle': return { dept: pd, label: 'Prüfling ist da – Prüfung starten', action: 'starten' };
     case 'in_pruefung': return { dept: pd, label: 'Prüfen und Ergebnis festhalten (i.O. / n.i.O.)', action: 'abschliessen' };
-    case 'abgeschlossen': return { dept: loc.dept, label: `Ware umbuchen auf ${o.finalPlace}`, action: 'umbuchen' };
+    case 'abgeschlossen': return { dept: lager ? loc.dept : (pd ?? 'WE'), label: lager ? `Ware umbuchen auf ${o.finalPlace}` : 'Prüfauftrag abschließen (ohne Lagerbuchung)', action: 'umbuchen' };
     default: return { dept: null, label: o.stage === 'keine_pruefung' ? 'Keine Prüfung nötig' : 'Erledigt', action: null };
   }
 }

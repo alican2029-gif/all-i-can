@@ -11,6 +11,8 @@ import { clip, sha256, todayISO, uid, uuid } from './util';
 import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
 import { toast } from './toast';
+import { cloudEnabled } from './db/env';
+import { QMS_KERN_FLAGS } from './featureLogic';
 import { withDefectIds } from './picklists';
 import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter, kiCloud } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
@@ -48,7 +50,8 @@ function load(): AppState {
       }
     }
   } catch { /* ignore */ }
-  const s = demoExtras(migrate(seedState()));
+  // Lokaler Prototyp: frischer Browser startet wie eine neue Firma im Profil „QMS-Kern“ (geparkte Bereiche aus, einzeln wieder einschaltbar)
+  const s = { ...demoExtras(migrate(seedState())), ...(cloudEnabled ? {} : { features: { ...QMS_KERN_FLAGS } }) };
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
   return s;
 }

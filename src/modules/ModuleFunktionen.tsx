@@ -4,10 +4,10 @@
 import { useState } from 'react';
 import { LuLock } from 'react-icons/lu';
 import { useStore } from '../lib/store';
-import { usePerm } from '../lib/perm';
+import { areaLabelFor, usePerm } from '../lib/perm';
 import { NAV } from '../components/Shell';
-import { Card, Notice } from '../components/ui';
-import { FEATURE_CATALOG, NEVER_OFF_REASON, dependentsOf, featureDef, featureOn } from '../lib/featureLogic';
+import { Btn, Card, Notice } from '../components/ui';
+import { FEATURE_CATALOG, NEVER_OFF_REASON, QMS_KERN_OFF, dependentsOf, featureDef, featureOn, isQmsKern } from '../lib/featureLogic';
 import { featureLabel, setFeature } from '../lib/featureStore';
 import { cloudEnabled } from '../lib/db/env';
 import { toast } from '../lib/toast';
@@ -46,8 +46,36 @@ function ModuleRow({ k, label }: { k: string; label: string }) {
   );
 }
 
+/** Startprofil „QMS-Kern“: parkt Lehrlingsplan, Team-Board, Live-Sitzungen, Anlagen, Schichtübergabe und den Lagerplatz-Teil der Wareneingangsprüfung */
+function ProfileCard() {
+  const perm = usePerm();
+  const flags = useStore((s) => s.features);
+  const [busy, setBusy] = useState(false);
+  const active = isQmsKern(flags);
+  const apply = async () => {
+    setBusy(true);
+    try {
+      for (const k of QMS_KERN_OFF) if (featureOn(flags, k)) await setFeature(k, false);
+      toast('Profil „QMS-Kern“ angewendet.');
+    } catch (e) { toast((e as { message?: string }).message ?? 'Nicht vollständig angewendet.', 'warn'); }
+    setBusy(false);
+  };
+  return (
+    <Card title="Startprofil „QMS-Kern“">
+      <div data-testid="profile-card" className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-1 text-sm text-slate-700">
+          Geparkt: {QMS_KERN_OFF.map(featureLabel).join(', ')}. Alles andere bleibt an. Nichts wird gelöscht – die Bereiche lassen sich unten einzeln wieder einschalten.
+          <span className={cx('ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold', active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')}>{active ? 'Profil aktiv' : 'Profil nicht aktiv'}</span>
+        </p>
+        <Btn variant="soft" disabled={!perm.editSettings || busy || active} onClick={() => void apply()} data-testid="apply-profile">QMS-Kern-Profil anwenden</Btn>
+      </div>
+    </Card>
+  );
+}
+
 export function ModuleTab() {
   const perm = usePerm();
+  const lager = featureOn(useStore((s) => s.features), 'pruef_lager');
   const labels = new Map(NAV.map((n) => [n.area as string, n.label]));
   const switchable = new Set(FEATURE_CATALOG.filter((f) => !f.neverOff && !f.key.startsWith('ai_')).map((f) => f.key));
   return (
@@ -67,15 +95,22 @@ export function ModuleTab() {
         </div>
       )}
 
+      <ProfileCard />
+
       {GROUPS.map((g) => {
         const rows = NAV.filter((n) => n.group === g && switchable.has(n.area));
         if (!rows.length) return null;
         return (
           <Card key={g} title={g}>
-            <ul className="divide-y divide-slate-100">{rows.map((n) => <ModuleRow key={n.area} k={n.area} label={n.label} />)}</ul>
+            <ul className="divide-y divide-slate-100">{rows.map((n) => <ModuleRow key={n.area} k={n.area} label={areaLabelFor(n.area, lager, n.label)} />)}</ul>
           </Card>
         );
       })}
+
+      <Card title="Teilfunktionen">
+        <ul className="divide-y divide-slate-100"><ModuleRow k="pruef_lager" label="Prüflager & Lagerplätze (Teil der Wareneingangsprüfung)" /></ul>
+        <p className="mt-1 text-xs text-slate-600">Aus: Die Wareneingangsprüfung läuft ohne Lagerort, Prüflagerplatz, Scan, Umbuchung und Hochregal-Fluss. An: voller Ablauf „Prüf-Routing“.</p>
+      </Card>
 
       <Card title="Immer aktiv">
         <ul className="space-y-1.5 text-sm text-slate-700" data-testid="feature-never-off">

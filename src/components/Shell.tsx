@@ -9,7 +9,8 @@ import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
 import { measureState, useStore } from '../lib/store';
 import { displayName, fullName, initials, logout, useCurrentUser } from '../lib/auth';
-import { canAccess, type Area } from '../lib/perm';
+import { areaLabelFor, canAccess, type Area } from '../lib/perm';
+import { featureOn } from '../lib/featureLogic';
 import { Link, useRoute } from '../lib/router';
 import { cx } from '../lib/util';
 import { Toaster } from './ui';
@@ -87,14 +88,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const { path } = useRoute();
   const overdue = useStore((s) => allMeasures(s).filter((m) => measureState(m).overdue).length);
   const dept = useStore((s) => s.dept ?? 'QS');
-  const myTasks = useStore((s) => s.orders.filter((o) => isOpen(o) && nextStep(o, ruleOf(s.routingRules, o.cat), locOf(allLocations(s), o.lagerort)).dept === (s.dept ?? 'QS')).length);
+  const lager = useStore((s) => featureOn(s.features, 'pruef_lager'));
+  const lbl = (n: { area: Area; label: string }) => areaLabelFor(n.area, lager, n.label);
+  const myTasks = useStore((s) => (featureOn(s.features, 'pruef') ? s.orders.filter((o) => isOpen(o) && nextStep(o, ruleOf(s.routingRules, o.cat), locOf(allLocations(s), o.lagerort), featureOn(s.features, 'pruef_lager')).dept === (s.dept ?? 'QS')).length : 0));
   const sfmLate = useStore((s) => s.sfmPoints.filter((p) => !p.closedAt && sfmDue(p, s.measures).late).length);
   const myLate = useStore((s) => { const p = s.me ?? defaultMe(s); return tasksFor(s, p).filter((t) => bucketOf(t) === 'ueberfaellig').length; });
   // Dokumente: eigene offene Lesebestätigungen, für die QM-Leitung zusätzlich wartende Freigaben
   const dokOpen = useStore((s) => { const p = s.me ?? defaultMe(s); return (s.dokumente ?? []).filter((d) => mustRead(s, d, p)).length + (s.role === 'leitung' ? (s.dokumente ?? []).filter((d) => openRev(d)?.status === 'in_pruefung').length : 0); });
   useStore((s) => s.apprenticeships?.length); // Ausbildungspersonen sehen den Eintrag, sobald ihre Lehrlinge geladen sind
   const allowed = NAV.filter((n) => canAccess(role, n.area));
-  const tools = allowed.map((n) => ({ area: n.area, to: n.to, label: n.label }));
+  const tools = allowed.map((n) => ({ area: n.area, to: n.to, label: lbl(n) }));
   const extra = allowed.filter((n) => !CORE.has(n.area));
   const [showAll, setShowAll] = useState(() => navPref(user?.id) === 'alle');
   // Wenig Werkzeuge (z. B. Melder) → nichts verstecken; aktive Seite nie verstecken
@@ -129,7 +132,7 @@ export function Shell({ children }: { children: ReactNode }) {
             (i === 0 || items[i - 1].group !== n.group) && <div key={'g' + n.group} className={cx('px-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-500', i === 0 ? 'pt-1' : 'pt-4')}>{n.group}</div>,
             <Link key={n.to} to={n.to} className={cx('flex items-center gap-3 rounded-xl px-3 py-2 max-xl:min-h-11 text-[13.5px] font-medium transition', isActive(path, n.to) ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25' : 'text-slate-600 hover:bg-black/[0.04]')}>
               <span className="text-lg">{n.icon}</span>
-              <span className="flex-1">{n.label}</span>
+              <span className="flex-1">{lbl(n)}</span>
               {badge(n.area)}
             </Link>,
           ])}
@@ -184,7 +187,7 @@ export function Shell({ children }: { children: ReactNode }) {
               (i === 0 || allowed[i - 1].group !== n.group) && <div key={'g' + n.group} className="px-1 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-600">{n.group}</div>,
               <Link key={n.to} to={n.to} className={cx('flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-[15px] font-medium', isActive(path, n.to) ? 'bg-brand-600 text-white' : 'text-slate-800 active:bg-slate-100')}>
                 <span className="text-xl">{n.icon}</span>
-                <span className="flex-1">{n.label}</span>
+                <span className="flex-1">{lbl(n)}</span>
                 {badge(n.area)}
               </Link>,
             ])}

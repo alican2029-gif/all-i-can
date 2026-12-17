@@ -81,7 +81,8 @@ $$;
 
 alter table public.org_settings add column if not exists feature_flags jsonb not null default '{}';
 alter table public.org_settings drop constraint if exists org_settings_feature_flags_check;
-alter table public.org_settings add constraint org_settings_feature_flags_check check (public.feature_flags_error(feature_flags) is null);
+-- NOT VALID: bei einem erneuten Lauf auf befüllter Datenbank kennt der Katalog dieser Migration spätere Schlüssel (z. B. pruef_lager) noch nicht; neue Schreibvorgänge werden trotzdem geprüft, die Migration qms_kern_profil validiert wieder vollständig.
+alter table public.org_settings add constraint org_settings_feature_flags_check check (public.feature_flags_error(feature_flags) is null) not valid;
 
 -- ---------- 2. Lesen ----------
 -- Wirksamer Wert (intern, ohne Rechteprüfung – nur für Trigger und andere Funktionen): fehlender Schlüssel = Standard, unbekannter Schlüssel = offen
