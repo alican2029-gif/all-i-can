@@ -54,6 +54,22 @@ select public.feature_flag_set(:ORG_Q, 'pruef_lager', false) as x \gset
 :OP
 select public.t_ok(not public.feature_value(:ORG_Q, 'pruef_lager') and (select count(*) = 1 from public.audit_log where org_id = :ORG_Q and entity_type = 'settings' and text = 'Modul „Prüflager & Lagerplätze“ eingeschaltet'), 'pruef_lager: Bezeichnung im Audit-Trail');
 
+-- ---------- 3b. Profil überschreibt keine anderen Schalter und verletzt keine Abhängigkeit ----------
+:AS_SVC
+select public.feature_flag_set(:ORG_Q, 'kosten', false) as x \gset
+select public.feature_flag_set(:ORG_Q, 'live', true) as x \gset
+select public.feature_flag_set(:ORG_Q, 'ai_live_content', true) as x \gset
+select public.feature_flag_set(:ORG_Q, 'lehrlinge', true) as x \gset
+select public.org_apply_profile(:ORG_Q) as p3 \gset
+:OP
+select public.t_ok(not public.feature_value(:ORG_Q, 'kosten') and public.feature_value(:ORG_Q, 'ai_live_content') and public.feature_value(:ORG_Q, 'live'), 'Profil: andere Schalter und KI-Flag unverändert, Live bleibt wegen aktivem KI-Schalter an');
+select public.t_ok(not public.feature_value(:ORG_Q, 'lehrlinge') and (select feature_flags ->> 'schulungen' is null from public.org_settings where org_id = :ORG_Q), 'Profil: Lehrlinge wieder geparkt, Schulungen nicht angefasst');
+:AS_SVC
+select public.feature_flag_set(:ORG_Q, 'ai_live_content', false) as x \gset
+select public.feature_flag_set(:ORG_Q, 'live', false) as x \gset
+select public.feature_flag_set(:ORG_Q, 'kosten', true) as x \gset
+:OP
+
 -- ---------- 4. Demo-Befüllung läuft im Profil ohne Abbruch durch ----------
 :AS_SVC
 select public.org_setup(:ORG_Q, :DEPTS, :LOCS, :LISTS, 'metall', :TPL, null, 'Europe/Vienna') as r1 \gset

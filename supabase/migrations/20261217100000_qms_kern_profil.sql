@@ -127,7 +127,8 @@ begin
   if not exists (select 1 from public.organizations where id = p_org) then raise exception 'Firma nicht gefunden' using errcode = '23503'; end if;
   insert into public.org_settings (org_id, erp_name, updated_by) values (p_org, '', public.actor_name(p_org)) on conflict (org_id) do nothing;
   foreach k in array v_off loop
-    if public.feature_value(p_org, k) then v_new := v_new || jsonb_build_object(k, false); v_changed := v_changed || k; end if;
+    -- nur die 6 Bereiche, nie andere Schalter; ein Bereich mit aktivem Abhängigen (z. B. KI-Schalter) bleibt an, damit nichts verletzt wird
+    if public.feature_value(p_org, k) and not exists (select 1 from public.feature_catalog() d where k = any (d.requires) and public.feature_value(p_org, d.key)) then v_new := v_new || jsonb_build_object(k, false); v_changed := v_changed || k; end if;
   end loop;
   if v_changed = '{}' then return public.feature_flags_merged(p_org); end if;   -- schon im Profil: nichts zu tun, kein Audit
   perform set_config('allican.feature_write', 'on', true);

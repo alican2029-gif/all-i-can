@@ -250,6 +250,7 @@ function NewOrderPage() {
     if (!ok) { toast('Bitte Pflichtfelder ergänzen.', 'warn'); return; }
     // Ohne Lagerteil ist die Spalte lagerort (Datenbank: Pflicht) mit dem ersten aktiven Lagerort belegt; er hat dann keine Wirkung
     const lagerort = (lager ? f.lagerort : (locations()[0]?.code ?? '')) as Lagerort;
+    if (!lagerort) { toast('Es ist kein aktiver Lagerort hinterlegt – bitte Host/Admin unter Verwaltung → Stammdaten einen Lagerort anlegen.', 'warn'); return; }
     const [o] = actP.addOrders([{ cat: f.cat as PruefKat, orderNo: f.orderNo.trim(), articleNo: f.articleNo.trim(), article: f.article.trim(), articleRef: f.articleRef, supplier: f.supplier.trim(), supplierId: f.supplierId, qty: f.qty ? Number(f.qty.replace(',', '.')) : null, unit: f.unit, expected: f.expected, lagerort, reportId: f.reportId || null, note: f.note.trim() }]);
     toast(rule?.flow === 'keine' ? 'Angelegt – keine Prüfung nötig.' : lager ? `Angelegt – Wareneingang bucht auf ${placeFor(rule!, locOf(allLocations(), f.lagerort))}.` : 'Angelegt – Wareneingang bestätigt die Lieferung.');
     go(`/pruef/${o.id}`);
