@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { TeamTeaser } from '../components/TeamTeaser';
 import {
   LuArrowRight, LuChartColumn, LuFiles, LuCircleCheck, LuClipboardList, LuFileText, LuFolderKanban, LuGitBranch, LuHistory, LuLayoutDashboard,
-  LuListChecks, LuListTodo, LuPackageCheck, LuPlus, LuRuler, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUsers, LuWrench, LuGrid3X3, LuGraduationCap, LuNetwork, LuShieldAlert, LuClipboardCheck, LuCalendarClock, LuGauge, LuNotebookPen } from 'react-icons/lu';
+  LuListChecks, LuListTodo, LuPackageCheck, LuPlus, LuRuler, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUsers, LuWrench, LuGrid3X3, LuGraduationCap, LuNetwork, LuShieldAlert, LuClipboardCheck, LuCalendarClock, LuGauge, LuNotebookPen, LuChevronDown } from 'react-icons/lu';
 import { measureState, useStore } from '../lib/store';
 import { canAccess, usePerm, type Area } from '../lib/perm';
 import { aiMode } from '../lib/aiBackend';
@@ -19,6 +19,7 @@ import { Link, go } from '../lib/router';
 import { rpz, type AppState } from '../types';
 import { cx, todayISO } from '../lib/util';
 import { LogoMark, BRAND } from '../components/Logo';
+import { START_TOP_N, pickTop } from '../lib/startLogic';
 
 // =====================================================================================================
 // Startseite: freundlicher Einstieg – wer bin ich, was steht heute an, wie hängt alles zusammen?
@@ -89,6 +90,20 @@ export function StartPage() {
   const today = tasks.filter((t) => bucketOf(t) === 'heute').length;
   const week = tasks.filter((t) => bucketOf(t) === 'woche').length;
   const stageOpen = (k: StageKey) => (STAGES.find((x) => x.k === k)?.areas.filter(can) ?? []).filter((a) => a !== 'pareto').reduce((n, a) => n + (MODS[a]?.count?.(s, me).n ?? 0), 0);
+  const toolCards = useMemo(() => {
+    const all: { a: Area; tone?: StageKey; tag: string }[] = [
+      ...stages.flatMap((st) => st.areas.map((a) => ({ a, tone: st.k as StageKey | undefined, tag: `${STAGES.findIndex((x) => x.k === st.k) + 1} · ${st.verb}` }))),
+      ...(['struktur', 'risiken', 'managementbewertung', 'dokumente', 'audit', 'termine', 'projekte'] as Area[]).filter(can).map((a) => ({ a, tone: undefined, tag: 'Rund um den Kreislauf' })),
+    ];
+    return all.filter((c) => !!MODS[c.a]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [role, s.features, s.allowedAreas, s.userLevel]);
+  const top = pickTop(role, toolCards.map((c) => c.a));
+  const [allTools, setAllTools] = useState(false);
+  const shownTools = allTools ? toolCards : top.map((a) => toolCards.find((c) => c.a === a)!);
+  const explainKey = `allican.start.explain.${user?.id ?? ''}`;
+  const [explainOpen, setExplainOpen] = useState(() => { try { return localStorage.getItem(explainKey) === '1'; } catch { return false; } });
+  const toggleExplain = () => { const v = !explainOpen; setExplainOpen(v); try { localStorage.setItem(explainKey, v ? '1' : '0'); } catch { /* privat-Modus */ } };
   const dateLine = new Date().toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
@@ -125,8 +140,33 @@ export function StartPage() {
 
       <TeamTeaser />
 
+      {/* ---------- Werkzeuge: Top-6, Rest hinter „Alle Werkzeuge“ ---------- */}
+      <section aria-labelledby="tools-title">
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-2 px-1">
+          <div>
+            <h2 id="tools-title" className="text-2xl font-extrabold tracking-tight text-slate-900">{allTools ? 'Alle Werkzeuge auf einen Blick' : 'Deine wichtigsten Werkzeuge'}</h2>
+            <p className="text-sm text-slate-600">Wozu es da ist, wann du es brauchst – und was gerade offen ist.</p>
+          </div>
+          {toolCards.length > START_TOP_N && (
+            <button type="button" onClick={() => setAllTools(!allTools)} aria-expanded={allTools} data-testid="tools-toggle" className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <LuChevronDown className={cx('transition', allTools && 'rotate-180')} aria-hidden />{allTools ? 'Nur die wichtigsten' : `Alle Werkzeuge (${toolCards.length})`}
+            </button>
+          )}
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="tools">
+          {shownTools.map((c) => <ModCard key={c.a} a={c.a} s={s} me={me} tone={c.tone} tag={c.tag} />)}
+        </ul>
+      </section>
+
+      {/* ---------- So funktioniert ALL I CAN (Standard: zu, Zustand je Person gemerkt) ---------- */}
+      <section className="rounded-[28px] border border-black/5 bg-white shadow-card" data-testid="explain">
+        <button type="button" onClick={toggleExplain} aria-expanded={explainOpen} aria-controls="explain-body" data-testid="explain-toggle" className="flex w-full items-center justify-between gap-3 rounded-[28px] px-5 py-4 text-left sm:px-7">
+          <span><span className="block text-lg font-extrabold tracking-tight text-slate-900">So funktioniert ALL I CAN</span><span className="block text-sm text-slate-600">Der Kreislauf in fünf Schritten, „Einmal erfasst – überall da“, Ampel, KI-Entwürfe und Audit-Trail.</span></span>
+          <LuChevronDown className={cx('shrink-0 text-xl text-slate-600 transition', explainOpen && 'rotate-180')} aria-hidden />
+        </button>
+        {explainOpen && <div id="explain-body" className="space-y-6 border-t border-slate-100 p-3 sm:p-5">
       {/* ---------- Der Kreislauf ---------- */}
-      <section className="rounded-[28px] border border-black/5 bg-white p-5 shadow-card sm:p-7" aria-labelledby="loop-title">
+      <section className="p-2 sm:p-3" aria-labelledby="loop-title">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider" style={{ color: BRAND.teal }}>So arbeitet ALL I CAN</p>
@@ -156,7 +196,7 @@ export function StartPage() {
       </section>
 
       {/* ---------- Einmal erfasst ---------- */}
-      <section className="rounded-[28px] border border-black/5 bg-white p-5 shadow-card sm:p-7" aria-labelledby="flow-title">
+      <section className="p-2 sm:p-3" aria-labelledby="flow-title">
         <p className="text-xs font-bold uppercase tracking-wider" style={{ color: BRAND.teal }}>Keine Doppelarbeit</p>
         <h2 id="flow-title" className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Einmal erfasst – überall da</h2>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Ein Beispiel: Ein Kratzer an einem Getriebegehäuse wird in der Halle gemeldet. So reisen die Daten durch die App.</p>
@@ -180,23 +220,13 @@ export function StartPage() {
         </ol>
       </section>
 
-      {/* ---------- Alle Werkzeuge ---------- */}
-      <section aria-labelledby="tools-title">
-        <div className="mb-3 px-1">
-          <h2 id="tools-title" className="text-2xl font-extrabold tracking-tight text-slate-900">Alle Werkzeuge auf einen Blick</h2>
-          <p className="text-sm text-slate-600">Wozu es da ist, wann du es brauchst – und was gerade offen ist.</p>
-        </div>
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="tools">
-          {stages.flatMap((st) => st.areas.map((a) => <ModCard key={a} a={a} s={s} me={me} tone={st.k} tag={`${STAGES.findIndex((x) => x.k === st.k) + 1} · ${st.verb}`} />))}
-          {(['struktur', 'risiken', 'managementbewertung', 'dokumente', 'audit', 'termine', 'projekte'] as Area[]).filter(can).map((a) => <ModCard key={a} a={a} s={s} me={me} tag="Rund um den Kreislauf" />)}
-        </ul>
-      </section>
-
       {/* ---------- So liest du die App ---------- */}
       <section className="grid gap-3 md:grid-cols-3" aria-label="So liest du die App">
         <Legend icon={<span className="flex gap-1" aria-hidden><i className="h-3 w-3 rounded-full bg-red-500" /><i className="h-3 w-3 rounded-full bg-amber-400" /><i className="h-3 w-3 rounded-full bg-emerald-500" /></span>} title="Die Ampel" text="Rot = offen, Gelb = in Arbeit oder Prüfung, Grün = freigegeben. Steht oben in jedem Werkzeug." />
         <Legend icon={<LuSparkles className="text-amber-600" aria-hidden />} title="KI-Vorschläge" text="Sind immer nur ein Entwurf. Erst wenn du „Prüfen & übernehmen“ klickst, landet etwas im Formular." />
         <Legend icon={<LuHistory style={{ color: BRAND.teal }} aria-hidden />} title="Audit-Trail" text="Jede Änderung wird mit Zeit und Person protokolliert und kann nicht verändert werden – wie ISO 9001 es verlangt." />
+      </section>
+        </div>}
       </section>
     </div>
   );
