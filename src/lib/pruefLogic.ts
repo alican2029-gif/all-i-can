@@ -1,4 +1,4 @@
-// Fachlogik Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Normen-Cockpit).
+// Fachlogik Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Toleranztabellen).
 // Bewusst als feste, nachvollziehbare Regeln – die KI liest nur Zeichnungen, gerechnet wird hier.
 import type { Dept, Lagerort, MassAlign, MassMarkup, StorageLocation, MassProtokoll, MassRow, NormRow, NormTable, PruefAuftrag, PruefKat, PruefStage, Role, RoutingRule, DimKind } from '../types.ts';
 import { MARK_KIND_LABEL } from '../types.ts';
@@ -71,7 +71,7 @@ export function mayAct(role: Role, dept: Dept, step: NextStep): { ok: boolean; w
 }
 
 // ---------------------------------------------------------------------------------------
-// Normen-Cockpit – Startwerte ISO 2768-1 (Allgemeintoleranzen). Alles editierbar und versioniert über den Audit-Trail.
+// Toleranztabellen – Startwerte ISO 2768-1 (Allgemeintoleranzen). Alles editierbar und versioniert über den Audit-Trail.
 const LIN_RANGES: [number, number][] = [[0.5, 3], [3, 6], [6, 30], [30, 120], [120, 400], [400, 1000], [1000, 2000], [2000, 4000]];
 const LIN: Record<string, (number | null)[]> = {
   f: [0.05, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, null],
@@ -114,13 +114,13 @@ export function parseGeneralTol(s: string): { code: string; cls: string } | null
 export const GENERAL_TOL_OPTIONS = ['ISO 2768-f', 'ISO 2768-m', 'ISO 2768-c', 'ISO 2768-v', 'EN 755-9', 'DIN ISO 20457'];
 
 export interface Lookup { plus: number; minus: number; ref: string }
-/** Toleranz-Fallback: kein Toleranzwert am Maß → Allgemeintoleranz der Zeichnung im Normen-Cockpit nachschlagen. */
+/** Toleranz-Fallback: kein Toleranzwert am Maß → Allgemeintoleranz der Zeichnung in den Toleranztabellen nachschlagen. */
 export function lookupTol(norms: NormTable[], general: string, kind: DimKind, nominal: number | null, leg: number | null, crit2: number | null): Lookup | { error: string } {
   const g = parseGeneralTol(general);
   if (!g) return { error: 'Keine Allgemeintoleranz im Schriftfeld erkannt – bitte im Kopf auswählen.' };
   const t = norms.find((n) => n.code === g.code && (n.cls === g.cls || !g.cls && !n.cls) && n.kind === kind);
-  if (!t) return { error: `Im Normen-Cockpit gibt es keine Tabelle „${general}“ für ${kind === 'winkel' ? 'Winkel' : kind === 'radius' ? 'Radien/Fasen' : 'Längenmaße'}.` };
-  if (!t.active || !t.rows.length) return { error: `Tabelle „${t.title}“ ist noch leer / inaktiv – Werte im Normen-Cockpit nachtragen.` };
+  if (!t) return { error: `Im Toleranztabellen gibt es keine Tabelle „${general}“ für ${kind === 'winkel' ? 'Winkel' : kind === 'radius' ? 'Radien/Fasen' : 'Längenmaße'}.` };
+  if (!t.active || !t.rows.length) return { error: `Tabelle „${t.title}“ ist noch leer / inaktiv – Werte in den Toleranztabellen nachtragen.` };
   const v = t.lookup === 'schenkel' ? leg : nominal;
   if (v == null || !isFinite(v)) return { error: t.lookup === 'schenkel' ? 'Für Winkel die Länge des kürzeren Schenkels eintragen.' : 'Soll-Maß fehlt.' };
   if (t.lookup === 'nennmass' && t.code === 'ISO 2768' && v < 0.5) return { error: 'Nennmaße unter 0,5 mm: ISO 2768 gilt nicht – Toleranz direkt angeben.' };

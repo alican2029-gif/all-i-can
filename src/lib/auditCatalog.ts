@@ -1,5 +1,5 @@
 // Fragenkataloge für interne Audits. Eigene Formulierungen (kein Normtext) – Kapitelstruktur ISO 9001:2026
-// (veröffentlicht 16.09.2026, Harmonized Structure 4–10). „new2026“ markiert Schwerpunkte der Revision.
+// (veröffentlicht 16.09.2026, Harmonized Structure 4–10). „new2026“ markiert Schwerpunkte der Revision (Kennzeichnung ohne Aussage über Normpflichten; maßgeblich ist der Normtext).
 // Prozess- und Produktaudit sind eigene Leitfragen nach dem Turtle-Prinzip bzw. Produktmerkmalen – angelehnt an
 // die Logik von VDA 6.3 / VDA 6.5, aber keine Wiedergabe der VDA-Fragenkataloge.
 import type { AuditQuestion } from '../types';
@@ -17,7 +17,7 @@ const ALL = [...AREAS];
 type Q = [ref: string, text: string, hint: string, evidence: string, areas: string[], new2026?: boolean];
 const SYS: Q[] = [
   ['4.1', 'Welche internen und externen Themen beeinflussen die Fähigkeit, die geplanten Ergebnisse zu erreichen – und wann wurden sie zuletzt bewertet?', 'Nach Markt, Technik, Recht, Personal, Lieferkette fragen. Gibt es ein Datum der letzten Bewertung und wurden Folgen abgeleitet?', 'Kontextanalyse / SWOT, Protokoll Managementbewertung', [GL, QM], true],
-  ['4.1', 'Ist geprüft, ob der Klimawandel für das Unternehmen relevant ist (z. B. Hitze in der Halle, Lieferketten, Kundenanforderungen)?', 'Seit Amendment 2024 Pflicht, in 2026 übernommen. Auch „nicht relevant“ muss begründet sein.', 'Kontextanalyse mit Klima-Bewertung', [GL, QM], true],
+  ['4.1', 'Ist geprüft, ob der Klimawandel für das Unternehmen relevant ist (z. B. Hitze in der Halle, Lieferketten, Kundenanforderungen)?', 'Festzustellen ist, ob der Klimawandel relevant ist (Amendment 2024). Das Ergebnis sollte nachvollziehbar festgehalten sein – das ist eine Empfehlung, keine Normpflicht; auch „nicht relevant“ ist ein zulässiges Ergebnis.', 'Kontextanalyse mit Klima-Bewertung', [GL, QM],],
   ['4.1', 'Wie wird die Qualitätskultur im Kontext beschrieben – wo steht das Unternehmen heute?', 'Neu 2026: Kultur als Teil des Kontexts. Befragungen, Fehlerkultur, Umgang mit Meldungen ansprechen.', 'Mitarbeiterbefragung, Kultur-Check, Kennzahl Meldungen je MA', [GL, QM, PE], true],
   ['4.2', 'Welche interessierten Parteien sind relevant, welche Anforderungen haben sie und wie werden diese überwacht?', 'Kunden, Mitarbeiter, Behörden, Lieferanten, Eigentümer, Nachbarn. Klimabezogene Anforderungen beachten.', 'Liste interessierte Parteien mit Anforderungen', [GL, QM], true],
   ['4.3', 'Ist der Anwendungsbereich dokumentiert und sind Ausschlüsse nachvollziehbar begründet?', 'Standorte, Produkte, ausgelagerte Prozesse prüfen. Passt er zum Zertifikat?', 'QM-Handbuch / Geltungsbereich, Zertifikat', [QM]],
@@ -26,10 +26,10 @@ const SYS: Q[] = [
   ['5.1.1', 'Wie wird ethisches Verhalten gefördert und wie können Mitarbeiter Bedenken ohne Nachteile melden?', 'Neu 2026: Ethik/Integrität. Verhaltenskodex, Hinweisgeberweg, Beispiele aus der Praxis.', 'Verhaltenskodex, Hinweisgebersystem, Unterweisung', [GL, PE], true],
   ['5.1.2', 'Wie wird die Kundenorientierung sichergestellt (Anforderungen, Risiken, Zufriedenheit)?', 'Kundenspezifische Anforderungen bekannt? Reklamationsquote im Blick?', 'Kundenanforderungs-Matrix, Reklamationskennzahl', [GL, VT]],
   ['5.2', 'Passt die Qualitätspolitik zum Kontext und zur strategischen Ausrichtung, ist sie bekannt und verstanden?', 'Neu 2026: Bezug zu Kontext/Strategie. 2–3 Mitarbeiter fragen, was die Politik für ihre Arbeit bedeutet.', 'Qualitätspolitik (Aushang, Intranet)', [GL, ...ALL], true],
-  ['5.3', 'Sind Rollen, Verantwortungen und Befugnisse festgelegt – inkl. wer über Verbesserungschancen berichtet?', 'Neu 2026: Verantwortung für Berichten von Verbesserungschancen. Organigramm, Stellenbeschreibungen, Vertretungen.', 'Organigramm, Stellenbeschreibungen, Funktionsmatrix', [GL, PE, QM], true],
+  ['5.3', 'Sind Rollen, Verantwortungen und Befugnisse festgelegt – inkl. wer über Verbesserungsmöglichkeiten berichtet?', 'Verantwortung für das Berichten von Verbesserungsmöglichkeiten klären. Organigramm, Stellenbeschreibungen, Vertretungen.', 'Organigramm, Stellenbeschreibungen, Funktionsmatrix', [GL, PE, QM], true],
   ['6.1.1', 'Wie werden bei der Planung des QM-Systems Risiken und Chancen aus Kontext und Anforderungen ermittelt?', 'Gibt es einen nachvollziehbaren Weg von 4.1/4.2 zu den Risiken/Chancen?', 'Risiko- und Chancenregister', [GL, QM]],
-  ['6.1.2', 'Wie werden Risiken bestimmt, analysiert und bewertet, die die Lieferung konformer Produkte gefährden – und welche Maßnahmen folgen?', 'Neu 2026: getrennte Anforderung Risiken. Bewertungsmethode (z. B. FMEA, Risikomatrix) und Wirksamkeit prüfen.', 'Risikoregister, FMEA, Maßnahmenverfolgung', [GL, QM, PR, EK], true],
-  ['6.1.3', 'Wie werden Chancen erkannt, bewertet und genutzt?', 'Neu 2026: eigenes Kapitel. Beispiele: Automatisierung, neue Märkte, Verbesserungsvorschläge.', 'Chancenregister, Verbesserungsvorschläge, Projekte', [GL, QM], true],
+  ['6.1.2', 'Wie werden Risiken bestimmt, analysiert und bewertet, die die Lieferung konformer Produkte gefährden – und welche Maßnahmen folgen?', 'Risiken werden getrennt von Chancen betrachtet (6.1.3). Bewertungsmethode (z. B. FMEA, Risikomatrix) und Wirksamkeit prüfen.', 'Risikoregister, FMEA, Maßnahmenverfolgung', [GL, QM, PR, EK], true],
+  ['6.1.3', 'Wie werden Chancen erkannt, bewertet und genutzt?', 'Getrennte Betrachtung der Chancen (waren bereits in 6.1 enthalten, jetzt eigener Punkt). Beispiele: Automatisierung, neue Märkte, Verbesserungsvorschläge.', 'Chancenregister, Verbesserungsvorschläge, Projekte', [GL, QM], true],
   ['6.2', 'Sind messbare Qualitätsziele für relevante Funktionen festgelegt, mit Plan (wer, was, bis wann) und Bewertung?', 'Ziel → Kennzahl → Ist-Wert → Maßnahme. Ziele auch auf Bereichsebene (z. B. Ausschuss Stanzerei).', 'Zielmatrix, Kennzahlen-Board', [GL, QM, PR]],
   ['6.3', 'Wie werden Änderungen am QM-System geplant (Zweck, Folgen, Ressourcen, Verantwortung) und wie wird ihre Umsetzung überwacht?', 'Neu 2026: Änderungsplanung gestärkt. Beispiel einer Organisations- oder Prozessänderung durchgehen.', 'Änderungsantrag, Projektplan, Kommunikation', [GL, QM], true],
   ['7.1.2', 'Sind ausreichend und qualifizierte Personen für die Prozesse verfügbar?', 'Engpässe, Springer, Qualifikationsmatrix.', 'Personalplanung, Qualifikationsmatrix', [PE, PR]],
@@ -40,7 +40,7 @@ const SYS: Q[] = [
   ['7.2', 'Ist die Kompetenz festgelegt, nachgewiesen und die Wirksamkeit von Schulungen bewertet?', 'Stichprobe Mitarbeiter: Qualifikation lt. Matrix vs. Tätigkeit, Schulungsnachweis, Wirksamkeitskontrolle.', 'Qualifikationsmatrix, Schulungsnachweise', [PE, ...ALL]],
   ['7.3', 'Sind sich Mitarbeiter der Qualitätspolitik, der Ziele, ihres Beitrags, der Folgen von Fehlern und der Qualitätskultur bewusst?', 'Neu 2026: Bewusstsein für Qualitätskultur und ethisches Verhalten. Direkt am Arbeitsplatz fragen.', 'Interview am Arbeitsplatz', ALL, true],
   ['7.4', 'Ist die interne und externe Kommunikation geregelt (was, wann, mit wem, wie)?', 'Shopfloor-Meeting, Aushänge, Kundenkommunikation.', 'Kommunikationsmatrix, Shopfloor-Protokolle', [GL, QM, PR]],
-  ['7.5', 'Ist klar, welche Dokumente (Vorgaben) und welche Aufzeichnungen (Nachweise) geführt werden – und sind sie gelenkt?', 'Neu 2026: „verfügbar als dokumentierte Information“ (Vorgabe) vs. „als Nachweis“ (Aufzeichnung). Aktualität am Arbeitsplatz prüfen.', 'Dokumentenmatrix, Freigabevermerke, Archivierung', [QM, ...ALL], true],
+  ['7.5', 'Ist klar, welche Dokumente (Vorgaben) und welche Aufzeichnungen (Nachweise) geführt werden – und sind sie gelenkt?', 'Vorgaben (Dokumente) und Nachweise (Aufzeichnungen) unterscheiden. Aktualität am Arbeitsplatz prüfen.', 'Dokumentenmatrix, Freigabevermerke, Archivierung', [QM, ...ALL],],
   ['8.1', 'Wie wird die Produktion geplant und gesteuert (Kriterien, Ressourcen, Freigaben, Notfallpläne)?', 'Arbeitspläne, Erstteilfreigabe, Notfallplan bei Ausfall einer Schlüsselanlage.', 'Arbeitspläne, Notfallpläne', [PR, QM]],
   ['8.2.1', 'Wie wird mit Kunden kommuniziert – auch über vereinbarte Verantwortlichkeiten bei Notfall-/Ausweichmaßnahmen?', 'Neu 2026: Kommunikation zu Notfallmaßnahmen. Reklamationsbearbeitung, Lieferverzug.', 'Kundenkorrespondenz, Notfallplan, 8D-Kommunikation', [VT, QM], true],
   ['8.2.2', 'Werden Anforderungen vor Angebotsabgabe vollständig ermittelt (inkl. gesetzlicher Anforderungen)?', 'Stichprobe Angebot: technische Klärung, Normen, Sondermaße.', 'Angebote, Machbarkeitsprüfung', [VT, EW]],
@@ -128,3 +128,23 @@ export const GUIDE: { phase: string; items: string[] }[] = [
   { phase: 'Bewertung', items: ['Konform: Forderung erfüllt und nachgewiesen.', 'Verbesserungspotenzial: erfüllt, aber besser möglich – keine Maßnahme verpflichtend.', 'Nebenabweichung: Einzelfall, System funktioniert grundsätzlich – Korrekturmaßnahme nötig.', 'Hauptabweichung: Forderung nicht umgesetzt oder systematischer Ausfall, Risiko für Produkt/Kunde – sofortige Maßnahme, Nachaudit.'] },
   { phase: 'Abschluss & Bericht', items: ['Abschlussgespräch: Stärken zuerst, dann Feststellungen, Fristen vereinbaren.', 'Bericht innerhalb von 5 Arbeitstagen, Freigabe durch QM-Leitung.', 'Jede Abweichung braucht Ursache, Maßnahme, Verantwortlichen und Frist – die Maßnahme läuft im Maßnahmen-Cockpit.', 'Wirksamkeit vor dem Schließen prüfen; Hauptabweichungen mit Nachaudit.'] },
 ];
+
+/** So bereitet sich ein Bereich auf ein Audit vor – Alltagssprache, ohne Norm-Deutsch (für Mitarbeiter ohne QM-Ausbildung) */
+export const PREP_TIPS: string[] = [
+  'Lesen Sie die Fragen unten durch und markieren Sie, was in Ihrem Alltag wirklich vorkommt. Nicht jede Frage trifft jede Person.',
+  'Legen Sie bereit, was Sie zeigen können: Ordner, Liste, Foto, Bildschirm. Die Spalte „Das wird gern gezeigt“ gibt Beispiele.',
+  'Prüfen Sie, ob Ihre Unterlagen aktuell sind: Datum oder Stand vorhanden, am Arbeitsplatz hängt die neueste Version, nichts Veraltetes liegt herum.',
+  'Erklären Sie in eigenen Worten, was Sie tun und warum. Normtexte müssen Sie nicht kennen. „Das weiß ich nicht, ich frage nach“ ist eine gute Antwort.',
+  'Sagen Sie offen, wo etwas noch nicht rund läuft. Das Audit soll helfen, besser zu werden, und sucht keine Schuldigen.',
+];
+
+export interface SheetItem { id: string; ref: string; text: string; evidence: string }
+export interface DepartmentSheet { area: string; items: SheetItem[]; chapters: { ch: string; title: string; items: SheetItem[] }[] }
+/** Vorbereitungsblatt je Bereich: dieselben Fragen wie im Systemaudit (kein eigener Katalog), gruppiert nach Kapitel, mit erwartetem Nachweis */
+export function departmentSheet(area: string): DepartmentSheet {
+  const items = systemQuestions([], area).map((q) => ({ id: q.id, ref: q.ref, text: q.text, evidence: q.evidence }));
+  const chapters = CHAPTERS.map((c) => ({ ...c, items: items.filter((i) => i.ref.split('.')[0] === c.ch) })).filter((c) => c.items.length);
+  return { area, items, chapters };
+}
+/** Anzahl Fragen je Bereich (für die Auswahl) */
+export const areaCounts = (): Record<string, number> => Object.fromEntries(AREAS.map((a) => [a, systemQuestions([], a).length]));

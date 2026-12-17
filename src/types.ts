@@ -386,7 +386,7 @@ export interface AppState {
   fmeaProjects: FmeaProject[];
   fmeaDocs: FmeaDoc[];
   fmeaBlocks: FmeaBlock[];
-  // --- Modul 6/7: Prüf-Routing, Maßprotokoll, Normen-Cockpit ---
+  // --- Modul 6/7: Prüf-Routing, Maßprotokoll, Toleranztabellen ---
   dept?: Dept;
   /** Auswahllisten je Firma (fehlt eine Liste, gelten die Startwerte) */
   picklists?: Partial<Record<PickListKey, PickItem[]>>;
@@ -726,7 +726,7 @@ export interface PruefAuftrag {
   onTime?: boolean;
 }
 
-// ===== Modul 7: Maßprotokoll (FB-MP-01) & Normen-Cockpit ===================================
+// ===== Modul 7: Maßprotokoll (FB-MP-01) & Toleranztabellen ===================================
 export type DimKind = 'linear' | 'radius' | 'winkel';
 export const DIMKIND_LABEL: Record<DimKind, string> = { linear: 'Längenmaß', radius: 'Radius / Fase', winkel: 'Winkel (°)' };
 export interface NormRow { id: string; from: number; to: number; plus: number; minus: number; c2From?: number | null; c2To?: number | null }
@@ -1274,7 +1274,7 @@ export interface ReviewDecision { id: string; kind: 'verbesserung' | 'aenderung'
 export interface ManagementReview {
   id: string; nr: string; year: number; from: string; to: string;
   status: 'entwurf' | 'freigegeben';
-  /** Veränderungen bei externen und internen Themen (9.3.2 b) – das weiß nur die Leitung */
+  /** Veränderungen bei externen und internen Themen (9.3.2 b, c: Themen und interessierte Parteien) – das weiß nur die Leitung */
   context: string;
   /** Übernommene Bewertung (KI-Vorschlag oder eigener Text) */
   aiSummary: string; aiSource: string; aiAcceptedBy: string; aiAcceptedAt: string | null;

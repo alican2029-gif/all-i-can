@@ -26,7 +26,7 @@ import { refForText } from '../lib/articles';
 import { pickOptions } from '../lib/picklists';
 
 const STEPS: [string, string, string] = [
-  'Erstellt das Maßprotokoll aus der Zeichnung: Bei DXF Bemaßungen, bei PDF Maßtexte anklicken (Ballon + Maßzeile), sonst liest die KI die Maße; fehlende Toleranzen ergänzt die App aus dem Normen-Cockpit (z. B. ISO 2768-m).',
+  'Erstellt das Maßprotokoll aus der Zeichnung: Bei DXF Bemaßungen, bei PDF Maßtexte anklicken (Ballon + Maßzeile), sonst liest die KI die Maße; fehlende Toleranzen ergänzt die App aus den Toleranztabellen (z. B. ISO 2768-m).',
   'Zeichnung (DXF/PDF/Bild) hochladen oder skizzieren, Ballons setzen und verschieben, Hinweise mit „Markieren“ eintragen, optional 3D-Modell (STL/STEP) anhängen, „Protokoll generieren“. Dann Ist-Scan (DXF der Messmaschine) hochladen, mit 2 Punkten oder Best-Fit ausrichten und messen – oder IST von Hand eintragen; Freigabe JA/NEIN.',
   'Abweichung und CONFORM/NON-CONFORM rechnet die App wie eure Excel-Formeln. Abschluss mit Unterschrift + SHA-256-Siegel (inkl. Ballons, Messwegen, Scans, Markierungen und 3D-Modell), Export in die Excel-Vorlage, Ergebnis fließt in den Prüfauftrag; n.i.O. wird zur gesperrten Fehlermeldung.',
 ];
@@ -46,10 +46,10 @@ function List() {
   const rows = role === 'leser' ? all.filter((p) => p.status === 'freigegeben') : all;
   const canEdit = role === 'bearbeiter' || role === 'leitung';
   return (
-    <ToolFrame title="Maßprotokoll" icon={<LuRuler />} steps={STEPS} subtitle="KI-Zeichnungsanalyse · Toleranz-Fallback aus dem Normen-Cockpit"
+    <ToolFrame title="Maßprotokoll" icon={<LuRuler />} steps={STEPS} subtitle="KI-Zeichnungsanalyse · Toleranz-Fallback aus den Toleranztabellen"
       headerExtra={<>
         {canEdit && <Btn icon={<LuPlus />} data-testid="new-protocol" onClick={() => { const p = actP.addProtocol(null); go(`/mass/${p.id}`); }}>Neues Maßprotokoll</Btn>}
-        <Btn variant="ghost" icon={<LuBookOpen />} onClick={() => go('/normen')}>Normen-Cockpit</Btn>
+        <Btn variant="ghost" icon={<LuBookOpen />} onClick={() => go('/normen')}>Toleranztabellen</Btn>
       </>}
       banner={role === 'leser' ? <LockBanner>Rolle <b>Leser</b>: nur abgeschlossene Protokolle im Lese-Modus.</LockBanner> : undefined}>
       <Card>
@@ -167,7 +167,7 @@ function Editor({ id }: { id: string }) {
         right={<div className="no-print flex flex-wrap gap-1.5">
           {vorgabe && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => actP.addRow(p.id)} data-testid="add-row">Maß</Btn>}
           {vorgabe && <Btn small variant="ghost" icon={<LuListOrdered />} onClick={() => actP.renumber(p.id)}>1…n</Btn>}
-          {vorgabe && <Btn small variant="ghost" icon={<LuRefreshCw />} onClick={() => { actP.recalcAll(p.id); toast('Toleranzen neu nachgeschlagen.'); }}>Normen neu</Btn>}
+          {vorgabe && <Btn small variant="ghost" icon={<LuRefreshCw />} onClick={() => { actP.recalcAll(p.id); toast('Toleranzen neu nachgeschlagen.'); }}>Toleranzen neu</Btn>}
         </div>}>
         {drafts.length > 0 && (
           <div className="mb-3 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="draft-box">
@@ -310,7 +310,7 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
     <Card tone="ai" title="KI-Zeichnungsanalyse" icon={<LuSparkles className="text-amber-500" />} right={<span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', aiMode() === 'n8n' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{aiMode() === 'n8n' ? AI_LABEL.n8n : aiMode() === 'ollama' ? 'Lokale KI liest keine Zeichnungen' : AI_LABEL.sim}</span>}>
       <ol className="mb-3 list-decimal space-y-1 pl-4 text-xs text-slate-600">
         <li>Liest das Schriftfeld (Allgemeintoleranz, Zeichnungsnr.) und alle Prüfmaße.</li>
-        <li>Toleranz direkt am Maß → wird übernommen. Keine Toleranz → die <b>App</b> schlägt sie im Normen-Cockpit nach (feste Regel, nicht KI).</li>
+        <li>Toleranz direkt am Maß → wird übernommen. Keine Toleranz → die <b>App</b> schlägt sie in den Toleranztabellen nach (feste Regel, nicht KI).</li>
         <li>Alles landet als <b>Entwurf</b> in der Tabelle – erst dein ✓ übernimmt es.</li>
       </ol>
       <div className="flex flex-col gap-2">
@@ -325,7 +325,7 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
   );
 }
 
-// ---- Normen-Cockpit --------------------------------------------------------------------------
+// ---- Toleranztabellen --------------------------------------------------------------------------
 export function NormenCockpit() {
   const role = useStore((s) => s.role);
   const norms = useStore((s) => s.norms);
@@ -338,12 +338,12 @@ export function NormenCockpit() {
   const [nn, setNn] = useState({ code: '', cls: '', title: '', kind: 'linear' as DimKind, crit2Label: '' });
 
   return (
-    <ToolFrame title="Normen-Cockpit" icon={<LuScale />} steps={[
+    <ToolFrame title="Toleranztabellen" icon={<LuScale />} steps={[
       'Zentrale Toleranz-Datenbank: Allgemeintoleranzen (ISO 2768), Profilnormen (EN 755-9), Kunststoff (DIN ISO 20457) und eigene Werk-/Kundennormen.',
       'Je Tabelle Nennmaßbereiche mit oberem/unterem Abmaß – bei Bedarf mit Zusatzkriterium (z. B. umschreibender Kreis CD bei Strangpressprofilen). Werte aus eurer gekauften Normausgabe übernehmen.',
-      'Jedes Maßprotokoll schlägt fehlende Toleranzen hier nach. Fertige Protokolle behalten ihre Werte (eingefroren); offene können „Normen neu“ nachschlagen. Jede Änderung steht im Audit-Trail.',
+      'Jedes Maßprotokoll schlägt fehlende Toleranzen hier nach. Fertige Protokolle behalten ihre Werte (eingefroren); offene können „Toleranzen neu“ nachschlagen. Jede Änderung steht im Audit-Trail.',
     ]} audit={{ type: 'norm', id: '*' }}>
-      {!edit && <LockBanner>Nur die QM-Leitung darf Normtabellen ändern.</LockBanner>}
+      {!edit && <LockBanner>Nur die QM-Leitung darf Toleranztabellen ändern.</LockBanner>}
       <Notice kind="warn">Die mitgelieferten ISO-2768-Werte sind Startwerte – bitte einmal gegen eure Normausgabe prüfen. EN 755-9 und DIN ISO 20457 sind als leere Struktur angelegt, weil die Normtabellen urheberrechtlich geschützt sind.</Notice>
 
       <Card title="Nachschlagen testen" icon={<LuScale />}>

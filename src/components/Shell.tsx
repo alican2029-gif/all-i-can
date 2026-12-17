@@ -61,7 +61,7 @@ export const NAV: { area: Area; to: string; label: string; icon: ReactNode; grou
   { group: 'Managementsystem', area: 'termine', to: '/termine', label: 'Termine & Fristen', icon: <LuCalendarClock /> },
   { group: 'Managementsystem', area: 'schulungen', to: '/schulungen', label: 'Schulungen & Qualifikationen', icon: <LuGraduationCap /> },
   { group: 'Managementsystem', area: 'dokumente', to: '/dokumente', label: 'Dokumente', icon: <LuFiles /> },
-  { group: 'System', area: 'normen', to: '/normen', label: 'Normen-Cockpit', icon: <LuScale /> },
+  { group: 'System', area: 'normen', to: '/normen', label: 'Toleranztabellen', icon: <LuScale /> },
   { group: 'System', area: 'fehlerbilder', to: '/fehlerbilder', label: 'Fehlerbild-Katalog', icon: <LuBookOpen /> },
   { group: 'System', area: 'pruefregeln', to: '/pruefregeln', label: 'Prüfregeln & Lagerplätze', icon: <LuTable /> },
   { group: 'System', area: 'artikel', to: '/artikel', label: 'Artikelstamm', icon: <LuBoxes /> },

@@ -435,7 +435,7 @@ function MerkmalForm({ d, m, nr, multi, edit }: { d: Dokument; m: PkMerkmal; nr:
             </div>
             <TextField label="Obere Toleranz (+)" value={String(m.plus).replace('.', ',')} disabled={!edit} onCommit={num('plus')} hint={`Höchstwert ${fmtZahl(osg, stellen(m))} ${m.einheit}`} error={edit && !(m.plus > m.minus) && 'Muss größer als die untere Toleranz sein'} name="pk-plus" />
             <TextField label="Untere Toleranz (−)" value={String(m.minus).replace('.', ',')} disabled={!edit} onCommit={num('minus')} hint={`Mindestwert ${fmtZahl(usg, stellen(m))} ${m.einheit}`} name="pk-minus" />
-            <p className="text-xs text-slate-600 sm:col-span-2">Zeichnungsangabe: <b>{sollText(m)}</b>. Fehlt die Toleranz an der Zeichnung, schlägt der KI-Assistent die Allgemeintoleranz aus dem Normen-Cockpit vor.</p>
+            <p className="text-xs text-slate-600 sm:col-span-2">Zeichnungsangabe: <b>{sollText(m)}</b>. Fehlt die Toleranz an der Zeichnung, schlägt der KI-Assistent die Allgemeintoleranz aus den Toleranztabellen vor.</p>
           </>
         ) : (
           <TextField label="i.O.-Kriterium (wenige Worte)" required value={m.kriterium} disabled={!edit} onCommit={(v) => set({ kriterium: v.trim() })} placeholder="z. B. Keine Kratzer" error={edit && !m.kriterium.trim() && 'Pflichtfeld'} />
@@ -582,7 +582,7 @@ export function PkSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bool
       <div className="hidden lg:block"><Card title="Live-Vorschau: so sieht es der Werker" icon={<LuEye />}><PkPreview d={d} r={r} /></Card></div>
       {perm.editDok && r.card && (r.status === 'entwurf' || r.status === 'in_pruefung') && (
         <Card tone="ai" title="KI-Assistent: Prüfkarte" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
-          <p className="mb-3 text-xs text-slate-600">Prüft Toleranz (Normen-Cockpit), Eignung des Prüfmittels, Schutzausrüstung, Reaktion und Fehlermeldungen zum Artikel. Vorschläge sind <b>Entwürfe</b> – erst „Prüfen &amp; übernehmen“ ändert die Karte.</p>
+          <p className="mb-3 text-xs text-slate-600">Prüft Toleranz (Toleranztabellen), Eignung des Prüfmittels, Schutzausrüstung, Reaktion und Fehlermeldungen zum Artikel. Vorschläge sind <b>Entwürfe</b> – erst „Prüfen &amp; übernehmen“ ändert die Karte.</p>
           <Btn variant="soft" icon={<LuSparkles />} className="!justify-start" onClick={() => setHints(cardHints(s, d, r.card!))} data-testid="pk-ai">Prüfkarte prüfen</Btn>
           {hints.length > 0 && (
             <ul className="mt-3 space-y-3" aria-label="KI-Vorschläge">

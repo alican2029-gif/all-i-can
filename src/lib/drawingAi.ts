@@ -23,7 +23,7 @@ Antwort (JSON):
     { "feature": "Radius", "kind": "radius", "nominal": 2, "confidence": 0.8 } ] }
 
 Regeln für den Prompt: nur ablesen, nichts erfinden; plus/minus nur, wenn direkt am Maß angegeben
-(sonst weglassen – die App ergänzt die Allgemeintoleranz aus dem Normen-Cockpit); Werte als Zahl mit Punkt;
+(sonst weglassen – die App ergänzt die Allgemeintoleranz aus den Toleranztabellen); Werte als Zahl mit Punkt;
 "minus" als negative Zahl; unsichere Werte mit "confidence" < 0.8 markieren.`;
 
 const KIND: Record<string, DimKind> = { linear: 'linear', laenge: 'linear', 'länge': 'linear', radius: 'radius', fase: 'radius', winkel: 'winkel', angle: 'winkel' };

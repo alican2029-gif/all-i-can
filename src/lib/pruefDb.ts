@@ -1,4 +1,4 @@
-// Supabase-Typen für Prüf-Routing, Maßprotokolle und Normen-Cockpit (passend zu supabase/migrations/*_pruefen.sql,
+// Supabase-Typen für Prüf-Routing, Maßprotokolle und Toleranztabellen (passend zu supabase/migrations/*_pruefen.sql,
 // Tabellen routing_rules, inspection_orders, protocols, protocol_rows, norm_tables) + Umwandlung Zeile ⇄ App.
 // Schreiben: actP (pruefStore.ts) ändert wie bisher die Bestände; im Supabase-Modus vergleicht store.commit vorher/nachher
 // (diffPruefen) und schreibt nur Feldänderungen. Ablauf, Frist, Lagerplätze und Ergebnis eines Prüfauftrags sowie Status und

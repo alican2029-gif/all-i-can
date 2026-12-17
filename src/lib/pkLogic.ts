@@ -234,12 +234,12 @@ export function cardHints(s: AppState, d: Dokument, c: Pruefkarte): PkHint[] {
 
   c.merkmale.forEach((m, i) => {
     const pre = multi ? `Merkmal ${i + 1}: ` : '';
-    // 1) Toleranz fehlt → Allgemeintoleranz aus dem Normen-Cockpit (ISO 2768)
+    // 1) Toleranz fehlt → Allgemeintoleranz aus den Toleranztabellen (ISO 2768)
     const mm = toMm(m.soll, m.einheit);
     if (m.art === 'mess' && mm !== null && m.plus === 0 && m.minus === 0 && m.soll > 0) {
       for (const cls of ['m', 'f']) {
         const hit = lookupTol(s.norms ?? [], `ISO 2768-${cls}`, 'linear', mm, null, null);
-        if ('plus' in hit) add(`${pre}Toleranz aus ISO 2768-${cls}`, `Bei „${m.merkmal || 'Merkmal'}“ steht keine Toleranz. Laut Normen-Cockpit gilt ${hit.ref}. Nur übernehmen, wenn die Zeichnung diese Allgemeintoleranz angibt.`, setM(m.id, { plus: hit.plus, minus: hit.minus, stellen: Math.max(m.stellen, dez(hit.plus), dez(hit.minus)) }));
+        if ('plus' in hit) add(`${pre}Toleranz aus ISO 2768-${cls}`, `Bei „${m.merkmal || 'Merkmal'}“ steht keine Toleranz. Laut Toleranztabellen gilt ${hit.ref}. Nur übernehmen, wenn die Zeichnung diese Allgemeintoleranz angibt.`, setM(m.id, { plus: hit.plus, minus: hit.minus, stellen: Math.max(m.stellen, dez(hit.plus), dez(hit.minus)) }));
       }
     }
     // 2) Prüfmittel-Eignung: Toleranzfeld mindestens 10 × Auflösung (Faustregel der Messtechnik)

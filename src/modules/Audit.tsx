@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { LuArrowLeft, LuCalendarClock, LuCheck, LuCircleCheck, LuClipboardCheck, LuFileText, LuGrid3X3, LuLightbulb, LuPlay, LuPlus, LuPrinter, LuSend, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUndo2, LuX } from 'react-icons/lu';
+import { LuArrowLeft, LuCalendarClock, LuCheck, LuCircleCheck, LuClipboardCheck, LuClipboardList, LuFileText, LuGrid3X3, LuLightbulb, LuPlay, LuPlus, LuPrinter, LuSend, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUndo2, LuX } from 'react-icons/lu';
 import { AUDIT_KIND_LABEL, AUDIT_STATUS_LABEL, EVENT_LABEL, EXTERN_LABEL, FINDING_LABEL, RATING_LABEL, type AuditEventType, type AuditFinding, type AuditKind, type AuditQuestion, type AuditRating, type ExternType, type FindingKind, type QAudit } from '../types';
 import { getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
@@ -10,7 +10,7 @@ import { toast } from '../lib/toast';
 import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { useActionLock } from '../components/useActionLock';
 import { actA } from '../lib/auditStore';
-import { AREAS, CHAPTERS, GUIDE, SYSTEM_COUNT, processQuestions, productQuestions, systemQuestions } from '../lib/auditCatalog';
+import { AREAS, CHAPTERS, GUIDE, PREP_TIPS, SYSTEM_COUNT, areaCounts, departmentSheet, processQuestions, productQuestions, systemQuestions } from '../lib/auditCatalog';
 import { AUDIT_AMPEL, GRADE_TEXT, auditOrphan, auditableProcs, chapterTitle, coverage, procOfAudit, daysUntil, evidenceFor, findingDraft, measureDraft, previousFindings, reportBlockers, score, timeline, yearOf } from '../lib/auditLogic';
 import { personKey } from '../lib/tasks';
 import { Redirect } from '../components/Redirect';
@@ -27,6 +27,8 @@ const STEPS: [string, string, string] = [
   'Audit anlegen (Art, Termin, Auditor, Umfang) – die App stellt die Fragen aus dem Katalog zusammen. Je Frage bewerten (konform / Verbesserungspotenzial / Neben- / Hauptabweichung) und den Nachweis notieren. Abweichungen bekommen Ursache, Maßnahme, Verantwortlichen und Frist.',
   'Abweichungen werden automatisch zu Feststellungen, Maßnahmen landen im Maßnahmen-Cockpit und in „Meine Aufgaben“ der Verantwortlichen. Der Bericht entsteht automatisch, die QM-Leitung gibt ihn frei (SHA-256), das Auditprogramm zeigt die Abdeckung über die Jahre.',
 ];
+/** Hinweis zum Geräte-Diktat (Tastatur-Mikrofon des Geräts; die App nimmt kein Audio auf) */
+const DICTATE_TIP = 'Tipp: Sie können per Tastatur-Mikrofon diktieren. Bitte keine Personennamen oder Kundendaten diktieren und Text vor dem Speichern prüfen.';
 const KIND_ICON: Record<AuditKind, string> = { system: 'ISO', prozess: 'PRZ', produkt: 'PRD', extern: 'EXT' };
 const RATING_CLS: Record<Exclude<AuditRating, ''>, string> = { ok: 'border-emerald-600 bg-emerald-700 text-white', vp: 'border-sky-600 bg-sky-700 text-white', neben: 'border-amber-500 bg-amber-500 text-amber-950', haupt: 'border-red-600 bg-red-600 text-white', na: 'border-slate-500 bg-slate-500 text-white' };
 const FIND_CLS: Record<FindingKind, string> = { haupt: 'bg-red-600 text-white', neben: 'bg-amber-500 text-amber-950', vp: 'bg-sky-700 text-white', positiv: 'bg-emerald-700 text-white' };
@@ -292,10 +294,38 @@ function Katalog() {
   const [ch, setCh] = useState('');
   const [area, setArea] = useState('');
   const [only26, setOnly26] = useState(false);
+  const [view, setView] = useState<'auditor' | 'abteilung'>('auditor');
+  const [dept, setDept] = useState<string>(AREAS[0]);
+  const counts = useMemo(() => areaCounts(), []);
+  const sheet = departmentSheet(dept);
   const qs = kind === 'system' ? systemQuestions(ch ? [ch] : [], area || undefined).filter((q) => !only26 || q.new2026) : kind === 'prozess' ? processQuestions() : productQuestions();
   return (
     <ToolFrame title="Fragen & Leitfaden" icon={<LuLightbulb />} subtitle="Leitfragen je Normkapitel und Bereich, Hilfestellung für Auditoren" steps={STEPS} onExport={() => window.print()} exportLabel="Checkliste drucken">
       <Tabs cur="katalog" />
+      <div className="no-print flex flex-wrap gap-1.5" role="tablist" aria-label="Sicht">
+        {([['auditor', 'Sicht für Auditoren'], ['abteilung', 'Sicht für Abteilungen (Vorbereitungsblatt)']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} data-testid={`katalog-view-${k}`} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', view === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>)}
+      </div>
+      {view === 'abteilung' ? (
+        <Card title={`Vorbereitungsblatt: ${dept}`} icon={<LuClipboardList />}>
+          <div className="no-print mb-3 flex flex-wrap items-center gap-2">
+            <label className="text-xs font-semibold text-slate-700">Abteilung <select value={dept} onChange={(e) => setDept(e.target.value)} aria-label="Abteilung" data-testid="dept-select" className="ml-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm">{AREAS.map((a) => <option key={a} value={a}>{a} ({counts[a]})</option>)}</select></label>
+            <span className="text-xs text-slate-600">Was wird in dieser Abteilung gefragt – und was sollte bereitliegen?</span>
+          </div>
+          <div className="avoid-break mb-4 rounded-2xl border border-brand-200 bg-brand-50 p-4" data-testid="prep-tips">
+            <h3 className="mb-1.5 text-sm font-bold text-slate-900">So bereiten Sie sich vor</h3>
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-800">{PREP_TIPS.map((t) => <li key={t}>{t}</li>)}</ol>
+          </div>
+          <p className="mb-2 hidden text-xs print:block">Bereich: <b>{dept}</b> · Audit-Termin: ____________ · Ansprechpartner: ____________________</p>
+          {sheet.chapters.length ? sheet.chapters.map((c) => (
+            <section key={c.ch} className="mb-4" data-testid={`prep-ch-${c.ch}`}>
+              <h3 className="mb-1 text-sm font-bold text-slate-900">{c.ch} {c.title}</h3>
+              <table className="w-full border-collapse text-sm"><thead><tr className="text-left text-xs text-slate-700"><th className="w-14 border border-slate-300 px-2 py-1">Punkt</th><th className="border border-slate-300 px-2 py-1">Das wird gefragt</th><th className="w-2/5 border border-slate-300 px-2 py-1">Das wird gern gezeigt</th><th className="w-12 border border-slate-300 px-2 py-1">Bereit</th></tr></thead>
+                <tbody>{c.items.map((q) => <tr key={q.id} className="avoid-break align-top"><td className="border border-slate-300 px-2 py-1 font-bold">{q.ref}</td><td className="border border-slate-300 px-2 py-1">{q.text}</td><td className="border border-slate-300 px-2 py-1 text-slate-800">{q.evidence}</td><td className="border border-slate-300 px-2 py-1 text-center">☐</td></tr>)}</tbody></table>
+            </section>
+          )) : <Empty>Für diese Abteilung sind keine Fragen hinterlegt.</Empty>}
+          <p className="mt-2 text-[11px] text-slate-600">Dieselben Fragen wie im Systemaudit – kein eigener Katalog. Die Hinweise für Auditoren sehen Sie in der Sicht für Auditoren.</p>
+        </Card>
+      ) : <>
       <Card title="Auditor-Leitfaden" icon={<LuClipboardCheck />}>
         <div className="grid gap-4 md:grid-cols-2">{GUIDE.map((g) => <div key={g.phase}><h3 className="mb-1 text-sm font-bold text-slate-900">{g.phase}</h3><ul className="list-disc space-y-0.5 pl-5 text-sm text-slate-700">{g.items.map((i) => <li key={i}>{i}</li>)}</ul></div>)}</div>
       </Card>
@@ -312,6 +342,7 @@ function Katalog() {
         <ol className="space-y-2" data-testid="catalog">{qs.map((q) => <li key={q.id} className="avoid-break rounded-xl border border-slate-200 p-3 text-sm"><div className="flex flex-wrap items-center gap-1.5"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10.5px] font-bold text-white">{q.ref}</span>{q.new2026 && <span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">NEU 2026</span>}{q.areas.length > 0 && <span className="text-[11px] text-slate-500">{q.areas.length === AREAS.length ? 'alle Bereiche' : q.areas.join(' · ')}</span>}</div><div className="mt-1 font-semibold text-slate-900">{q.text}</div><div className="mt-0.5 text-xs text-slate-600"><b>Worauf achten:</b> {q.hint}</div>{q.evidence && <div className="text-xs text-slate-500"><b>Typische Nachweise:</b> {q.evidence}</div>}</li>)}</ol>
         <p className="mt-3 text-[11px] text-slate-500">Eigene Leitfragen, keine Wiedergabe des Normtexts. Kapitelstruktur ISO 9001:2026 (veröffentlicht 16.09.2026). Prozess- und Produktaudit angelehnt an die Logik von VDA 6.3 / 6.5 – für Kundenaudits nach VDA bitte den Original-Fragenkatalog verwenden.</p>
       </Card>
+      </>}
     </ToolFrame>
   );
 }
@@ -444,6 +475,7 @@ function AuditDetail({ id }: { id: string }) {
           <div className="no-print flex gap-1">{([['alle', 'Alle'], ['offen', 'Offen'], ['abw', 'Abweichungen']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFilter(k)} className={cx('rounded-full border px-2.5 py-1 text-[11px] font-bold', filter === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>)}</div>
         }>
           <div className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${sc.total ? (sc.rated / sc.total) * 100 : 0}%` }} /></div>
+          {ed && <p className="no-print -mt-1 mb-3 text-[11px] text-slate-500" data-testid="dictate-tip">{DICTATE_TIP}</p>}
           {chapters.map((c) => (
             <div key={c} className="mb-4">
               <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{/^\d+$/.test(c) ? `${c} · ${chapterTitle(c)}` : c === 'Prozess' ? 'Prozess (Turtle)' : c === 'Produkt' ? 'Produktmerkmale' : c}</h3>
@@ -501,7 +533,7 @@ function QuestionCard({ a, q, canEdit }: { a: QAudit; q: AuditQuestion; canEdit:
       </div>
       {(ans.rating || canEdit) && (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          <TextField label={ans.rating === 'neben' || ans.rating === 'haupt' ? 'Nachweis (Pflicht bei Abweichung)' : 'Nachweis – was wurde gesehen?'} value={ans.evidence} disabled={!canEdit} onCommit={(v) => actA.answer(a.id, q.id, { evidence: v })} error={(ans.rating === 'neben' || ans.rating === 'haupt') && !ans.evidence.trim() && 'Nachweis eintragen'} placeholder={q.evidence} />
+          <TextField label={ans.rating === 'neben' || ans.rating === 'haupt' ? 'Nachweis (Pflicht bei Abweichung)' : 'Nachweis – was wurde gesehen?'} value={ans.evidence} disabled={!canEdit} onCommit={(v) => actA.answer(a.id, q.id, { evidence: v })} error={(ans.rating === 'neben' || ans.rating === 'haupt') && !ans.evidence.trim() && 'Nachweis eintragen'} placeholder={q.evidence} hint={canEdit && ans.rating ? DICTATE_TIP : undefined} />
           <TextField label="Notiz / Beobachtung" value={ans.note} disabled={!canEdit} onCommit={(v) => actA.answer(a.id, q.id, { note: v })} />
         </div>
       )}
@@ -542,7 +574,7 @@ function FindingCard({ a, f }: { a: QAudit; f: AuditFinding }) {
         {ed && !f.measureId && !f.qid && <button type="button" onClick={() => actA.removeFinding(a.id, f.id)} className="ml-auto text-[11px] text-red-700 underline">entfernen</button>}
       </div>
       <div className="mt-2 grid gap-2">
-        <TextField label="Feststellung (Forderung – Nachweis – Abweichung)" multiline rows={2} value={f.text} disabled={!ed} onCommit={(v) => u({ text: v })} />
+        <TextField label="Feststellung (Forderung – Nachweis – Abweichung)" multiline rows={2} value={f.text} disabled={!ed} onCommit={(v) => u({ text: v })} hint={ed ? DICTATE_TIP : undefined} />
         {ed && draft && draft !== f.text && (
           <div data-suggestion className="flex flex-wrap items-start gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2 text-xs">
             <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
@@ -584,7 +616,7 @@ function AddFinding({ id, external }: { id: string; external: boolean }) {
     <div className="mt-3 grid gap-2 rounded-2xl border border-dashed border-slate-300 p-3 sm:grid-cols-[11rem_7rem_1fr_auto] sm:items-end" data-testid="add-finding">
       <SelectField label="Art" value={kind} options={(Object.keys(FINDING_LABEL) as FindingKind[]).map((k) => ({ value: k, label: FINDING_LABEL[k] }))} onChange={(v) => setKind((v || 'neben') as FindingKind)} />
       <TextField label="Bezug" value={ref} onChange={setRef} placeholder="z. B. 7.1.5" />
-      <TextField label={external ? 'Feststellung laut externem Bericht' : 'Feststellung'} value={t} onChange={setT} />
+      <TextField label={external ? 'Feststellung laut externem Bericht' : 'Feststellung'} value={t} onChange={setT} hint={DICTATE_TIP} />
       <Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (t.trim().length < 5) return toast('Feststellung beschreiben.', 'warn'); actA.addFinding(id, kind, ref, t); setT(''); setRef(''); }}>Erfassen</Btn>
     </div>
   );

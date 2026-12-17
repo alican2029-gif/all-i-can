@@ -1,4 +1,4 @@
-// Aktionen Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Normen-Cockpit).
+// Aktionen Modul 6 (Prüf-Routing) und Modul 7 (Maßprotokoll & Toleranztabellen).
 // Jede Änderung läuft über commit() → LocalStorage + unveränderbarer Audit-Trail.
 // Bereich „pruefen“ auf Supabase (AP 1f): commit speichert die Feldänderungen; jeder Schritt eines Prüfauftrags und Status/Siegel eines
 // Maßprotokolls laufen zusätzlich über die RPCs (unten). Den Audit-Trail schreibt dann die Datenbank.
@@ -205,7 +205,7 @@ export const actP = {
     if ('supplierId' in patch && (patch.supplierId ?? '') !== (p.supplierId ?? '') && !text) parts.push(patch.supplierId ? `Lieferantenstamm verknüpft: ${supplierById(patch.supplierId)?.name ?? ''}` : 'Lieferant als Freitext (nicht im Lieferantenstamm)');
     if (!parts.length && !patch.file) return;
     if ('supplierId' in patch && !patch.supplierId) delete next.supplierId;
-    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, () => next) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (parts.join(', ') || 'Zeichnung hinterlegt') + (recalc ? ' – Toleranzen aus Normen-Cockpit neu nachgeschlagen' : '') });
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, () => next) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (parts.join(', ') || 'Zeichnung hinterlegt') + (recalc ? ' – Toleranzen aus Toleranztabellen neu nachgeschlagen' : '') });
   },
 
   /** 3D-Modell (AP 2l) hinterlegen oder entfernen; nicht nach der Unterschrift */
@@ -369,7 +369,7 @@ export const actP = {
   recalcAll(id: string) {
     const s = getState(); const p = s.protocols.find((x) => x.id === id);
     if (!p) return;
-    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: y.rows.map((r) => applyFallback(r, s.norms, y.generalTol, y.crit2)) })) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + 'Allgemeintoleranzen aus aktuellem Normen-Cockpit neu nachgeschlagen' });
+    commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, rows: y.rows.map((r) => applyFallback(r, s.norms, y.generalTol, y.crit2)) })) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + 'Allgemeintoleranzen aus aktuellem Toleranztabellen neu nachgeschlagen' });
   },
 
   /** Vorgabe fertig: alle KI-Entwürfe geprüft, alle Maße mit Toleranz → Protokoll für die Messung freigeben */
@@ -408,7 +408,7 @@ export const actP = {
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, (y) => ({ ...y, status: 'in_arbeit', signedBy: '', signedAt: '', hash: '' })) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + `Wieder geöffnet (vorheriges Siegel ${p.hash.slice(0, 16)}… bleibt im Audit-Trail) – Grund: „${clip(reason, 80)}“` });
   },
 
-  // ---------- Normen-Cockpit ----------
+  // ---------- Toleranztabellen ----------
   updateNorm(id: string, patch: Partial<NormTable>, text: string) {
     const n = getState().norms.find((x) => x.id === id);
     if (!n) return;

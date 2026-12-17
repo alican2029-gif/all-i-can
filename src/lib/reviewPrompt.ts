@@ -22,7 +22,7 @@ export function sanitizePayload(raw: unknown, depth = 0): unknown {
 }
 
 export function reviewUserPrompt(payload: unknown): string {
-  return `Kennzahlen der Managementbewertung (JSON, gegliedert nach ISO 9001 9.3.2 a–f; Vorperiode = gleich langer Zeitraum davor):\n${JSON.stringify(payload, null, 1)}`;
+  return `Kennzahlen der Managementbewertung (JSON, gegliedert nach ISO 9001 9.3.2 a–h: a frühere Maßnahmen, b Themen, c interessierte Parteien, d Leistung/Wirksamkeit, e Ressourcen, f Risiken, g Chancen, h Verbesserung; Vorperiode = gleich langer Zeitraum davor):\n${JSON.stringify(payload, null, 1)}`;
 }
 
 /** Alle Zahlen, die in den Kennzahlen vorkommen – als Text in deutscher und englischer Schreibweise */

@@ -1,4 +1,7 @@
-// Managementbewertung (ISO 9001:2026, 9.3) – die Eingaben nach 9.3.2 a–f werden aus den Live-Daten aller Module berechnet.
+// Managementbewertung (ISO 9001:2026, 9.3) – die Eingaben nach 9.3.2 a–h werden aus den Live-Daten aller Module berechnet.
+// Gliederung (Anzeige/Druck/KI): a Maßnahmen früherer Bewertungen · b Themen (extern/intern) · c Veränderungen bei interessierten Parteien
+// (nur Freitext, keine berechnete Zahl) · d Leistung und Wirksamkeit des QM-Systems (d1–d7) · e Ressourcen · f Risiken · g Chancen · h Verbesserung.
+// Die JSON-Schlüssel in ReviewData bleiben aus Kompatibilität mit gespeicherten Freigaben (Snapshots) unverändert; neue Felder sind optional.
 // Kein Abtippen in Word/Excel: dieselben Zahlen wie in den Modulen, eingefroren erst bei der Freigabe (Snapshot + SHA-256).
 // Datensparsamkeit: In ReviewData stehen keine Personennamen – nur Zahlen, Fehlerarten, Lieferanten (Firmen) und Maßnahmentitel.
 import type { AppState, ManagementReview } from '../types';
@@ -51,7 +54,10 @@ export interface ReviewData {
   c6_audits: { count: number; avgFulfilmentPct: number | null; major: number; minor: number; improvement: number; openFindings: number };
   c7_suppliers: { orders: number; nio: number; nioRatePct: number | null; worst: (NameCount & { total: number })[] };
   d_resources: { machines: number; machinesBlocked: number; maintenanceDue: number; trainingOk: number; trainingExpiring: number; trainingMissing: number; trainingQuotaPct: number | null; bottlenecks: number };
+  /** Risiken (ohne Chancen); chances bleibt als Zählwert für ältere Freigaben erhalten */
   e_risks: { risks: number; chances: number; kritisch: number; hoch: number; mittel: number; gering: number; withoutAction: number; mitigated: number; effectivenessDue: number; reviewOverdue: number; measuresOpen: number; measuresOverdue: number };
+  /** Chancen getrennt von Risiken (9.3.2 g); fehlt in älteren Freigaben */
+  e_chances?: { chances: number; used: number; inTreatment: number; withoutMeasure: number; effectivenessDue: number; reviewOverdue: number; measuresOpen: number; measuresOverdue: number };
   f_improvement: { sfmClosed: number; sfmOpen: number; projectsDone: number; projectsActive: number };
   /** Puls-Check (anonyme Stimmungsabfragen): nur Aggregate der Runden im Zeitraum; fehlt in älteren Freigaben */
   g_pulse?: { rounds: TrendRound[] };
@@ -99,7 +105,9 @@ export function collectReviewData(s: AppState, period: Period, today = todayISO(
   // e) Risiken
   const risks = activeRisks(s, 'risiko');
   const bc = bandCounts(risks);
+  const chances = activeRisks(s, 'chance');
   const riskMs = allMeasures(s).filter((m) => m.refType === 'risiko');
+  const msOf = (list: typeof risks) => riskMs.filter((m) => list.some((r) => r.id === m.refId));
   return {
     period, prev,
     a_previous: { review: last ? last.nr : null, decisions: lastMs.length, done: lastMs.filter((m) => m.done).length, open: lastMs.filter((m) => !m.done).map((m) => ({ title: m.title, due: m.due, overdue: !!m.due && m.due < to })) },
@@ -123,8 +131,18 @@ export function collectReviewData(s: AppState, period: Period, today = todayISO(
       mitigated: risks.filter((r) => riskStatus(s, r) === 'gemindert').length,
       effectivenessDue: risks.filter((r) => riskStatus(s, r) === 'wirksamkeit_pruefen').length,
       reviewOverdue: risks.filter((r) => r.reviewDate && r.reviewDate < to).length,
-      measuresOpen: riskMs.filter((m) => !m.done && (s.risks ?? []).some((r) => r.active && r.id === m.refId)).length,
-      measuresOverdue: riskMs.filter((m) => !m.done && m.due && m.due < to && (s.risks ?? []).some((r) => r.active && r.id === m.refId)).length,
+      measuresOpen: msOf(risks).filter((m) => !m.done).length,
+      measuresOverdue: msOf(risks).filter((m) => !m.done && m.due && m.due < to).length,
+    },
+    e_chances: {
+      chances: chances.length,
+      used: chances.filter((r) => riskStatus(s, r) === 'gemindert').length,
+      inTreatment: chances.filter((r) => riskStatus(s, r) === 'in_behandlung').length,
+      withoutMeasure: chances.filter((r) => riskStatus(s, r) === 'offen').length,
+      effectivenessDue: chances.filter((r) => riskStatus(s, r) === 'wirksamkeit_pruefen').length,
+      reviewOverdue: chances.filter((r) => r.reviewDate && r.reviewDate < to).length,
+      measuresOpen: msOf(chances).filter((m) => !m.done).length,
+      measuresOverdue: msOf(chances).filter((m) => !m.done && m.due && m.due < to).length,
     },
     f_improvement: { sfmClosed: s.sfmPoints.filter((p) => inP(p.closedAt, period)).length, sfmOpen: s.sfmPoints.filter((p) => !p.closedAt).length, projectsDone: s.projects.filter((p) => p.status === 'abgeschlossen').length, projectsActive: s.projects.filter((p) => p.status === 'aktiv').length },
     g_pulse: { rounds: pulseSnapshot(s.reviewPulse ?? [], period) },
@@ -136,17 +154,19 @@ export function aiPayload(d: ReviewData): Record<string, unknown> {
   return {
     zeitraum: `${d.period.from} bis ${d.period.to}`, vorperiode: `${d.prev.from} bis ${d.prev.to}`,
     a_massnahmen_letzte_bewertung: { beschluesse: d.a_previous.decisions, erledigt: d.a_previous.done, offen: d.a_previous.open.length, davon_ueberfaellig: d.a_previous.open.filter((x) => x.overdue).length },
+    c_interessierte_parteien: 'Wird nicht aus Daten berechnet – steht nur als Freitext in der Bewertung; keine Aussage dazu erfinden.',
     b_kontext: { prozesse: d.b_context.processes, strukturaenderungen: d.b_context.structureChanges, prozesslandkarte: d.b_context.mapState, neue_risiken: d.b_context.newRisks, neue_chancen: d.b_context.newChances },
-    c1_kundenreklamationen: { anzahl: d.c1_customer.complaints, vorperiode: d.c1_customer.complaintsPrev, veraenderung_pct: d.c1_customer.deltaPct, nach_produktgruppe: d.c1_customer.byGroup },
-    c3_prozessleistung: { interne_fehlermeldungen: d.c3_process.internal, vorperiode: d.c3_process.internalPrev, veraenderung_pct: d.c3_process.deltaPct, top_fehlerarten: d.c3_process.topTypes, pruefungen_an_der_maschine: d.c3_process.checks, davon_nio: d.c3_process.checksNio, nio_quote_pct: d.c3_process.nioRatePct },
-    c4_korrekturmassnahmen: { offene_8d: d.c4_nc.reportsOpen, abgeschlossene_8d: d.c4_nc.reportsClosed, offene_massnahmen: d.c4_nc.measuresOpen, ueberfaellige_massnahmen: d.c4_nc.measuresOverdue, erledigte_massnahmen: d.c4_nc.measuresDone, mittlere_tage_bis_8d_abschluss: d.c4_nc.avgDaysToClose },
-    c5_pruefmittel: { anzahl: d.c5_monitoring.gauges, gesperrt: d.c5_monitoring.gaugesBlocked, pruefung_faellig: d.c5_monitoring.gaugesDue },
-    c6_audits: { durchgefuehrt: d.c6_audits.count, mittlerer_erfuellungsgrad_pct: d.c6_audits.avgFulfilmentPct, hauptabweichungen: d.c6_audits.major, nebenabweichungen: d.c6_audits.minor, verbesserungspotenziale: d.c6_audits.improvement, offene_feststellungen: d.c6_audits.openFindings },
-    c7_lieferanten: { pruefauftraege: d.c7_suppliers.orders, nio: d.c7_suppliers.nio, nio_quote_pct: d.c7_suppliers.nioRatePct, auffaellig: d.c7_suppliers.worst.map((w) => ({ lieferant: w.name, nio: w.n, von: w.total })) },
-    d_ressourcen: { maschinen: d.d_resources.machines, maschinen_gesperrt: d.d_resources.machinesBlocked, wartungen_faellig: d.d_resources.maintenanceDue, pflichtqualifikationen_gueltig: d.d_resources.trainingOk, laufen_ab: d.d_resources.trainingExpiring, fehlen_oder_abgelaufen: d.d_resources.trainingMissing, schulungsquote_pct: d.d_resources.trainingQuotaPct, qualifikationsengpaesse: d.d_resources.bottlenecks },
-    e_risiken: { risiken: d.e_risks.risks, chancen: d.e_risks.chances, kritisch: d.e_risks.kritisch, hoch: d.e_risks.hoch, mittel: d.e_risks.mittel, gering: d.e_risks.gering, ohne_massnahme_ab_wert_10: d.e_risks.withoutAction, gemindert: d.e_risks.mitigated, wirksamkeit_offen: d.e_risks.effectivenessDue, ueberpruefung_ueberfaellig: d.e_risks.reviewOverdue, massnahmen_offen: d.e_risks.measuresOpen, massnahmen_ueberfaellig: d.e_risks.measuresOverdue },
-    g_puls_check: pulsePayload(d),
-    f_verbesserung: { shopfloor_punkte_geschlossen: d.f_improvement.sfmClosed, shopfloor_punkte_offen: d.f_improvement.sfmOpen, projekte_abgeschlossen: d.f_improvement.projectsDone, projekte_aktiv: d.f_improvement.projectsActive },
+    d1_kundenreklamationen: { anzahl: d.c1_customer.complaints, vorperiode: d.c1_customer.complaintsPrev, veraenderung_pct: d.c1_customer.deltaPct, nach_produktgruppe: d.c1_customer.byGroup },
+    d3_prozessleistung: { interne_fehlermeldungen: d.c3_process.internal, vorperiode: d.c3_process.internalPrev, veraenderung_pct: d.c3_process.deltaPct, top_fehlerarten: d.c3_process.topTypes, pruefungen_an_der_maschine: d.c3_process.checks, davon_nio: d.c3_process.checksNio, nio_quote_pct: d.c3_process.nioRatePct },
+    d4_korrekturmassnahmen: { offene_8d: d.c4_nc.reportsOpen, abgeschlossene_8d: d.c4_nc.reportsClosed, offene_massnahmen: d.c4_nc.measuresOpen, ueberfaellige_massnahmen: d.c4_nc.measuresOverdue, erledigte_massnahmen: d.c4_nc.measuresDone, mittlere_tage_bis_8d_abschluss: d.c4_nc.avgDaysToClose },
+    d5_pruefmittel: { anzahl: d.c5_monitoring.gauges, gesperrt: d.c5_monitoring.gaugesBlocked, pruefung_faellig: d.c5_monitoring.gaugesDue },
+    d6_audits: { durchgefuehrt: d.c6_audits.count, mittlerer_erfuellungsgrad_pct: d.c6_audits.avgFulfilmentPct, hauptabweichungen: d.c6_audits.major, nebenabweichungen: d.c6_audits.minor, verbesserungspotenziale: d.c6_audits.improvement, offene_feststellungen: d.c6_audits.openFindings },
+    d7_lieferanten: { pruefauftraege: d.c7_suppliers.orders, nio: d.c7_suppliers.nio, nio_quote_pct: d.c7_suppliers.nioRatePct, auffaellig: d.c7_suppliers.worst.map((w) => ({ lieferant: w.name, nio: w.n, von: w.total })) },
+    e_ressourcen: { maschinen: d.d_resources.machines, maschinen_gesperrt: d.d_resources.machinesBlocked, wartungen_faellig: d.d_resources.maintenanceDue, pflichtqualifikationen_gueltig: d.d_resources.trainingOk, laufen_ab: d.d_resources.trainingExpiring, fehlen_oder_abgelaufen: d.d_resources.trainingMissing, schulungsquote_pct: d.d_resources.trainingQuotaPct, qualifikationsengpaesse: d.d_resources.bottlenecks },
+    f_risiken: { risiken: d.e_risks.risks, kritisch: d.e_risks.kritisch, hoch: d.e_risks.hoch, mittel: d.e_risks.mittel, gering: d.e_risks.gering, ohne_massnahme_ab_wert_10: d.e_risks.withoutAction, gemindert: d.e_risks.mitigated, wirksamkeit_offen: d.e_risks.effectivenessDue, ueberpruefung_ueberfaellig: d.e_risks.reviewOverdue, massnahmen_offen: d.e_risks.measuresOpen, massnahmen_ueberfaellig: d.e_risks.measuresOverdue },
+    g_chancen: d.e_chances ? { chancen: d.e_chances.chances, genutzt: d.e_chances.used, in_behandlung: d.e_chances.inTreatment, ohne_massnahme: d.e_chances.withoutMeasure, wirksamkeit_offen: d.e_chances.effectivenessDue, ueberpruefung_ueberfaellig: d.e_chances.reviewOverdue, massnahmen_offen: d.e_chances.measuresOpen, massnahmen_ueberfaellig: d.e_chances.measuresOverdue } : { chancen: d.e_risks.chances },
+    zusatz_puls_check: pulsePayload(d),
+    h_verbesserung: { shopfloor_punkte_geschlossen: d.f_improvement.sfmClosed, shopfloor_punkte_offen: d.f_improvement.sfmOpen, projekte_abgeschlossen: d.f_improvement.projectsDone, projekte_aktiv: d.f_improvement.projectsActive },
   };
 }
 
@@ -186,6 +206,7 @@ export function ruleSummary(d: ReviewData): string {
   if (d.c5_monitoring.gaugesBlocked) weak.push(`${pl(d.c5_monitoring.gaugesBlocked, 'Prüfmittel ist', 'Prüfmittel sind')} gesperrt.`);
   const pulse = pulseOverview(d.g_pulse?.rounds ?? [], { from: d.period.from, to: d.period.to, dept: 'all' }).series.filter((x) => x.flags.length);
   if (pulse.length) weak.push(`Puls-Check auffällig: ${pulse.slice(0, 2).map((x) => `„${x.text}“ (${x.deptCode ? x.department : 'ohne Bereich'}) Ø ${meanText(x.last.mean)}, n = ${x.last.n}`).join('; ')}.`);
+  if (d.e_chances && (d.e_chances.measuresOverdue || d.e_chances.withoutMeasure)) weak.push(`Bei den Chancen ${d.e_chances.measuresOverdue ? `${pl(d.e_chances.measuresOverdue, 'Maßnahme ist', 'Maßnahmen sind')} überfällig` : ''}${d.e_chances.measuresOverdue && d.e_chances.withoutMeasure ? ', ' : ''}${d.e_chances.withoutMeasure ? `${pl(d.e_chances.withoutMeasure, 'Chance hat', 'Chancen haben')} noch keine Maßnahme` : ''}.`);
   if (d.c6_audits.openFindings) weak.push(`${d.c6_audits.openFindings} Abweichungen aus Audits sind nicht geschlossen.`);
   const p2 = weak.length ? weak.join(' ') : 'In den erfassten Kennzahlen gibt es keine kritischen Abweichungen.';
   const rec: string[] = [];

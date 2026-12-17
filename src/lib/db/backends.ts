@@ -20,7 +20,7 @@ export const DATA_AREAS = {
   fehler: { label: 'Fehlermeldungen, Analysen & 8D', step: '1e' },
   shopfloor: { label: 'Shopfloor-OPL & Meetings', step: '1e' },
   fehlerbilder: { label: 'Fehlerbild-Katalog', step: '1f' },
-  pruefen: { label: 'Prüf-Routing, Maßprotokolle & Normen', step: '1f' },
+  pruefen: { label: 'Prüf-Routing, Maßprotokolle & Toleranztabellen', step: '1f' },
   pruefkarten: { label: 'Arbeitsplätze, Prüfmittel & Prüfergebnisse', step: '1f' },
   fmea: { label: 'FMEA-Ordner (Projekte, FMEA, Bausteine, Versionen)', step: '1g' },
   pareto: { label: 'Produkt-Pareto (Liefermengen, Bewertung, Abschlüsse)', step: '1g' },

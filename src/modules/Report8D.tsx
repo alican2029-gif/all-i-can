@@ -10,6 +10,7 @@ import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, todayISO, uid } from '../lib/util';
 import { toast } from '../lib/toast';
+import { EIGHT_D_SELFCHECK } from '../lib/eightDSelfCheck';
 import { useNrPending } from '../lib/db/adapter';
 import { useActionLock } from '../components/useActionLock';
 import { ReasonDialog } from '../components/ReasonDialog';
@@ -482,6 +483,13 @@ export function ReportEditor({ id }: { id: string }) {
       <ClosureCard key={r.id} refType="8d" id={r.id} nr={r.nr} closed={r.status === 'freigegeben'} />
 
       <Card title="Prüfung & Freigabe" icon={<LuStamp />} className="no-print">
+        {r.status !== 'freigegeben' && (
+          <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="selfcheck-8d" role="note" aria-label="Fachliche Selbstprüfung vor der Freigabe">
+            <h3 className="mb-1 text-sm font-bold text-slate-900">Kurz gegenprüfen, bevor Sie freigeben</h3>
+            <ul className="space-y-1 text-sm text-slate-800">{EIGHT_D_SELFCHECK.map((c) => <li key={c.id}><b>{c.q}</b> <span className="text-slate-700">{c.hint}</span></li>)}</ul>
+            <p className="mt-1.5 text-xs text-slate-600">Reine Gedankenstütze – es wird nichts abgehakt oder gespeichert. Ist eine Antwort „nein“, den Report zur Überarbeitung zurückgeben.</p>
+          </div>
+        )}
         <ul className="mb-3 grid gap-1 sm:grid-cols-2">{checks.map((c) => <li key={c.k} className={cx('flex items-center gap-2 text-sm', c.ok ? 'text-emerald-700' : 'text-slate-500')}>{c.ok ? <LuCheck /> : <LuCircle />}{c.text}</li>)}</ul>
         <div className="flex flex-wrap gap-2">
           {r.status !== 'freigegeben' && r.status !== 'in_pruefung' && <Btn icon={<LuSend />} disabled={!perm.submit || lock.cooling} onClick={submit} data-testid="submit-8d">Zur Prüfung einreichen</Btn>}

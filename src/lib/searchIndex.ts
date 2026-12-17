@@ -45,7 +45,7 @@ export const TOOL_WORDS: Record<string, string> = {
   termine: 'Termine Fristen Zertifizierung Kalender',
   schulungen: 'Schulungen Qualifikationen Kompetenzmatrix Unterweisung Mitarbeiter Mitarbeitende Personal',
   dokumente: 'Dokumente Dokumentensteuerung Dokumentenlenkung Arbeitsanweisung Verfahrensanweisung Lesebestätigung',
-  normen: 'Normen-Cockpit ISO 2768 Toleranzen',
+  normen: 'Toleranztabellen ISO 2768 Toleranzen',
   fehlerbilder: 'Fehlerbild-Katalog Fehlerbilder',
   pruefregeln: 'Prüfregeln Lagerplätze Prüfkategorie',
   artikel: 'Artikelstamm Artikel Produkte Varianten Zeichnungsnummer',
