@@ -7,7 +7,7 @@ import { currentName } from '../lib/auth';
 import { LuArrowLeft, LuFileDown, LuInfo, LuSparkles } from 'react-icons/lu';
 import type { AuditEntry, Status } from '../types';
 import { Link } from '../lib/router';
-import { fmtDate, fmtDateTime } from '../lib/util';
+import { cx, fmtDate, fmtDateTime } from '../lib/util';
 import { AuditCompact, AuditTable } from './AuditTrail';
 import { Ampel, Btn, Collapsible } from './ui';
 
@@ -28,20 +28,34 @@ interface Props {
   ai?: ReactNode;
   /** Audit-Trail für dieses Dokument (rechts kompakt + unten komplett) */
   audit?: { type: AuditEntry['entityType']; id: string };
+  /** Kurzanleitung unter dem Arbeitsbereich statt darüber (Listen: erst der Inhalt) */
+  stepsLast?: boolean;
 }
 
 /** Das feste ALL-I-CAN-Layout: Kopfzeile + 3-Punkte-Kurzanleitung + Ampel + PDF | Arbeitsbereich 65 % | KI & Audit 35 % */
-export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit }: Props) {
+export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit, stepsLast }: Props) {
   const [asideOpen, setAsideOpen] = useState(false);
   const hasAside = !!(ai || audit);
   usePrintRunning(`${title}`, `ALL I CAN · Arbeitsstand · Ausdruck ${fmtDateTime(new Date().toISOString())} · ${currentName() ?? '–'}`);
+
+  const guide = (
+        <div className={cx('no-print', stepsLast && 'mt-4')}>
+          <Collapsible title="Kurzanleitung in 3 Punkten" icon={<LuInfo />}>
+            <ol className="space-y-1.5">
+              <li><b>1. Wozu dient dieses Werkzeug?</b> {steps[0]}</li>
+              <li><b>2. Was muss ich eintragen?</b> {steps[1]}</li>
+              <li><b>3. Was passiert danach automatisch mit den Daten?</b> {steps[2]}</li>
+            </ol>
+          </Collapsible>
+        </div>
+  );
 
   return (
     <div className="print-area">
       <header className="mb-4 space-y-3">
         <div className="no-print flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            {back && <Link to={back.to} className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><LuArrowLeft /> {back.label}</Link>}
+            {back && <Link to={back.to} className="tap mb-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline"><LuArrowLeft /> {back.label}</Link>}
             <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-[28px]"><span className="text-brand-700">{icon}</span><span className="min-w-0 [overflow-wrap:anywhere]">{title}</span></h1>
             {subtitle && <div className="mt-0.5 text-sm text-slate-600 [overflow-wrap:anywhere]">{subtitle}</div>}
           </div>
@@ -58,19 +72,11 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
           </div>
           <div className="mt-2 text-lg font-bold">{title}{subtitle ? ' – ' : ''}{typeof subtitle === 'string' ? subtitle : ''}{status ? ` · Status: ${statusLabel ?? status}` : ''}</div>
         </div>
-        <div className="no-print">
-          <Collapsible title="Kurzanleitung in 3 Punkten" icon={<LuInfo />}>
-            <ol className="space-y-1.5">
-              <li><b>1. Wozu dient dieses Werkzeug?</b> {steps[0]}</li>
-              <li><b>2. Was muss ich eintragen?</b> {steps[1]}</li>
-              <li><b>3. Was passiert danach automatisch mit den Daten?</b> {steps[2]}</li>
-            </ol>
-          </Collapsible>
-        </div>
+        {!stepsLast && guide}
         {banner}
       </header>
 
-      <div className={hasAside ? 'grid gap-4 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]' : 'grid gap-4'}>
+      <div className={hasAside ? 'grid gap-4 xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]' : 'grid gap-4'}>
         <div className="min-w-0 space-y-4" data-zone="arbeitsbereich">
           {children}
           {audit && <AuditTable type={audit.type} id={audit.id} />}
@@ -78,17 +84,18 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
 
         {hasAside && (
           <aside className="no-print min-w-0" data-zone="ki-audit" aria-label="KI-Assistent und Historie">
-            <button type="button" className="mb-2 flex w-full items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900 lg:hidden" onClick={() => setAsideOpen(!asideOpen)} aria-expanded={asideOpen}>
+            <button type="button" className="mb-2 flex w-full items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900 xl:hidden" onClick={() => setAsideOpen(!asideOpen)} aria-expanded={asideOpen}>
               <span className="flex items-center gap-2"><LuSparkles /> KI-Assistent &amp; Historie</span>
               <span className="text-xs">{asideOpen ? 'einklappen' : 'ausklappen'}</span>
             </button>
-            <div className={(asideOpen ? 'block' : 'hidden') + ' space-y-4 lg:sticky lg:top-4 lg:block lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto lg:pr-1'}>
+            <div className={(asideOpen ? 'block' : 'hidden') + ' space-y-4 xl:sticky xl:top-4 xl:block xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pr-1'}>
               {ai}
               {audit && <AuditCompact type={audit.type} id={audit.id} />}
             </div>
           </aside>
         )}
       </div>
+      {stepsLast && guide}
     </div>
   );
 }

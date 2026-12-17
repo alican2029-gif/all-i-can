@@ -10,7 +10,7 @@ export const LEGAL_DOCS: LegalDoc[] = ['impressum', 'datenschutz', 'lizenzen'];
 
 /** Fußzeile mit Rechtslinks – auf der Anmeldeseite und in der App (1 Klick) */
 export function LegalFooter({ className, dark }: { className?: string; dark?: boolean }) {
-  const a = cx('underline-offset-2 hover:underline', dark ? 'text-teal-50' : 'text-slate-600 hover:text-slate-900');
+  const a = cx('tap underline-offset-2 hover:underline', dark ? 'text-teal-50' : 'text-slate-600 hover:text-slate-900');
   return (
     <footer className={cx('no-print flex flex-wrap items-center gap-x-4 gap-y-1 text-xs', dark ? 'text-teal-50' : 'text-slate-600', className)} aria-label="Rechtliches">
       <Link to="/impressum" className={a}>Impressum</Link>

@@ -1,6 +1,6 @@
 import { fieldLimit, showCounter } from '../lib/fieldLimits';
 import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react';
-import { LuCheck, LuChevronDown, LuLink, LuLock, LuX, LuTriangleAlert, LuInfo } from 'react-icons/lu';
+import { LuCheck, LuChevronDown, LuEllipsis, LuLink, LuLock, LuX, LuTriangleAlert, LuInfo } from 'react-icons/lu';
 import type { Status } from '../types';
 import { createPortal } from 'react-dom';
 import { cx } from '../lib/util';
@@ -288,3 +288,30 @@ export const Stat = ({ label, value, tone = 'plain', sub, to, trend }: { label: 
   );
   return to ? <a href={'#' + to} className="block rounded-3xl" data-stat={label}>{body}</a> : body;
 };
+
+// ---- Mehr-Menü: Nebenaktionen bündeln, damit eine Hauptaktion klar bleibt -------------------------
+export function MoreMenu({ items, label = 'Mehr' }: { items: { label: string; icon?: ReactNode; onClick: () => void; testId?: string }[]; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); ref.current?.querySelector('button')?.focus(); } };
+    document.addEventListener('mousedown', down); document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
+  }, [open]);
+  return (
+    <div className="relative" ref={ref}>
+      <Btn variant="ghost" icon={<LuEllipsis />} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" data-testid="more-menu">{label}</Btn>
+      {open && (
+        <div role="menu" className="absolute left-0 top-full z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl sm:left-auto sm:right-0">
+          {items.map((it) => (
+            <button key={it.label} type="button" role="menuitem" data-testid={it.testId} onClick={() => { setOpen(false); it.onClick(); }} className="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-800 hover:bg-slate-50">
+              <span className="text-lg text-brand-700" aria-hidden>{it.icon}</span>{it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

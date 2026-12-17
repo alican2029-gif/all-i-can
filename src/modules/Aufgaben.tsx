@@ -9,11 +9,11 @@ import { actA } from '../lib/auditStore';
 import { actP } from '../lib/projectStore';
 import { BUCKET_LABEL, allPeople, bucketOf, defaultMe, overdueDays, personKey, tasksFor, toIcs, type Bucket, type Task, type TaskSource } from '../lib/tasks';
 import { ToolFrame } from '../components/ToolFrame';
-import { Btn, Card, Empty, Stat } from '../components/ui';
+import { Btn, Card, Empty, Notice, Stat } from '../components/ui';
 import { toast } from '../lib/toast';
 import { AbsenceCard } from './Vertretung';
 import { useDeputies } from '../lib/vertretungStore';
-import { actRefOf, isDeputizableTask, rangeLabel, representing, type DeputyRow } from '../lib/deputyLogic';
+import { actRefOf, isDeputizableTask, rangeLabel, representing, unseenReturns, type DeputyRow } from '../lib/deputyLogic';
 import { logDeputyActCloud } from '../lib/db/vertretung';
 import { dbMessage } from '../lib/db/client';
 
@@ -45,6 +45,7 @@ export function AufgabenPage() {
   const sources = Array.from(new Set(open.map((t) => t.source)));
   // Vertretung (E3-4): Aufgaben der heute vertretenen Personen zusätzlich, nur in der eigenen Liste; Rechte bleiben die eigenen
   const dep = useDeputies();
+  const unseenBack = unseenReturns(dep.returns).length;
   const covers = useMemo(() => (mine && dep.list ? representing(dep.list) : []), [mine, dep.list]);
   const covered = useMemo(() => covers.map((r) => ({ r, tasks: tasksFor(s, r.absentName).filter(isDeputizableTask).sort((a, c) => (a.due || '9').localeCompare(c.due || '9')) })), [covers, s]);
 
@@ -91,8 +92,9 @@ export function AufgabenPage() {
       </>}
       ai={<FocusCard tasks={open} />}
     >
-      {mine && <AbsenceCard />}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {mine && unseenBack > 0 && <Notice kind="info"><span className="flex flex-wrap items-center gap-2">Es gibt eine Übersicht zu deiner Abwesenheit. <Btn small variant="ghost" onClick={() => document.getElementById('abwesenheit')?.scrollIntoView({ behavior: 'smooth' })}>Ansehen</Btn></span></Notice>}
+      <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3 max-md:order-2 md:grid-cols-4">
         <Stat label="Offen" value={open.length} tone="amber" />
         <Stat label="Überfällig" value={late.length} tone={late.length ? 'red' : 'green'} sub={late.length ? `ältestes ${Math.max(...late.map((t) => overdueDays(t)))} Tage` : 'alles im Plan'} />
         <Stat label="Fällig in 14 Tagen" value={week.length} />
@@ -120,6 +122,9 @@ export function AufgabenPage() {
           </div>
         )}
       </Card>
+      </div>
+
+      {mine && <div id="abwesenheit" className="scroll-mt-28"><AbsenceCard /></div>}
 
       {covered.map(({ r, tasks }) => (
         <Card key={r.id} title={`In Vertretung für ${r.absentName}`} icon={<LuUsers />} right={<span className="text-xs text-slate-500">bis {rangeLabel(r.to, r.to)} · Rechte bleiben deine eigenen</span>}>
@@ -151,7 +156,7 @@ function TaskRow({ t, canTick, onTick }: { t: Task; canTick: boolean; onTick: ()
         {t.sub && <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{t.sub}</div>}
       </div>
       <div className="text-right text-xs"><div className="font-semibold uppercase text-slate-500">Frist</div><div className={cx('font-semibold', late ? 'text-red-700' : 'text-slate-800')}>{t.due ? fmtDate(t.due) : '–'}</div></div>
-      {t.action && <Btn small variant={t.done ? 'ghost' : 'success'} icon={<LuCheck />} disabled={!canTick} onClick={onTick} title={canTick ? '' : 'Für deine Rolle nicht freigegeben'}>{t.done ? 'Wieder öffnen' : 'Erledigt'}</Btn>}
+      {t.action && <Btn small variant={t.done ? 'ghost' : 'success'} icon={<LuCheck />} disabled={!canTick} onClick={onTick} title={canTick ? '' : 'Für deine Rolle nicht freigegeben'}>{t.done ? 'Wieder öffnen' : 'Als erledigt markieren'}</Btn>}
     </li>
   );
 }

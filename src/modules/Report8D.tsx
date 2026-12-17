@@ -114,11 +114,11 @@ function MeasureBlock({ report, phase, locked, draftTitle, setDraftTitle }: { re
       {!locked && (
         <div className="no-print rounded-lg border border-dashed border-brand-200 bg-brand-50/40 p-3">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-brand-800"><LuLink /> Neue {phase}-Maßnahme → geht automatisch ins Maßnahmen-Cockpit</div>
-          <div className="grid gap-2 sm:grid-cols-[1fr_150px_140px_auto]">
-            <TextField label="Maßnahme" required value={draftTitle} onChange={setDraftTitle} error={err && draftTitle.trim().length < 5 && 'Pflicht'} placeholder="Was wird getan?" data-testid={`m-title-${phase}`} />
-            <PersonField label="Verantwortlich" required value={owner} onChange={setOwner} error={err && !owner.trim() && 'Pflicht'} />
-            <TextField label="Frist" required type="date" min={todayISO()} value={due} onChange={setDue} error={err && !due && 'Pflicht'} />
-            <div className="flex items-end"><Btn small icon={<LuPlus />} onClick={add} data-testid={`m-add-${phase}`}>Hinzufügen</Btn></div>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,9rem)_auto]">
+            <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><TextField label="Maßnahme" required value={draftTitle} onChange={setDraftTitle} error={err && draftTitle.trim().length < 5 && 'Pflicht'} placeholder="Was wird getan?" data-testid={`m-title-${phase}`} /></div>
+            <div className="min-w-0"><PersonField label="Verantwortlich" required value={owner} onChange={setOwner} error={err && !owner.trim() && 'Pflicht'} /></div>
+            <div className="min-w-0"><TextField label="Frist" required type="date" min={todayISO()} value={due} onChange={setDue} error={err && !due && 'Pflicht'} /></div>
+            <div className="flex items-end sm:col-span-2 2xl:col-span-1"><Btn small icon={<LuPlus />} onClick={add} data-testid={`m-add-${phase}`}>Hinzufügen</Btn></div>
           </div>
         </div>
       )}
@@ -306,7 +306,7 @@ export function ReportEditor({ id }: { id: string }) {
   };
 
   const stepPill = (k: string, ok: boolean) => (
-    <a href={`#/8d/${r.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(k)?.scrollIntoView({ behavior: 'smooth' }); }} className={cx('flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-bold', ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-300 bg-white text-slate-600')}>{ok ? <LuCheck /> : <LuCircle />}{k}</a>
+    <a href={`#/8d/${r.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(k)?.scrollIntoView({ behavior: 'smooth' }); }} className={cx('tap flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-bold', ok ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-slate-300 bg-white text-slate-600')}>{ok ? <LuCheck /> : <LuCircle />}{k}</a>
   );
 
   return (
@@ -484,15 +484,16 @@ export function ReportEditor({ id }: { id: string }) {
         <ul className="mb-3 grid gap-1 sm:grid-cols-2">{checks.map((c) => <li key={c.k} className={cx('flex items-center gap-2 text-sm', c.ok ? 'text-emerald-700' : 'text-slate-500')}>{c.ok ? <LuCheck /> : <LuCircle />}{c.text}</li>)}</ul>
         <div className="flex flex-wrap gap-2">
           {r.status !== 'freigegeben' && r.status !== 'in_pruefung' && <Btn icon={<LuSend />} disabled={!perm.submit || lock.cooling} onClick={submit} data-testid="submit-8d">Zur Prüfung einreichen</Btn>}
-          {r.status !== 'freigegeben' && <Btn variant="success" icon={<LuStamp />} disabled={!perm.approve || lock.cooling} onClick={approve} data-testid="approve-8d" title={perm.approve ? '' : 'Nur QM-Leitung darf freigeben'}>Freigeben (Grün)</Btn>}
+          {r.status !== 'freigegeben' && <Btn variant="success" icon={<LuStamp />} disabled={!perm.approve || !complete || lock.cooling} onClick={approve} data-testid="approve-8d" title={!perm.approve ? 'Nur QM-Leitung darf freigeben' : !complete ? `Noch ${missing.length} Pflichtpunkt${missing.length === 1 ? '' : 'e'} offen` : ''}>Freigeben</Btn>}
           {r.status === 'in_pruefung' && <Btn variant="ghost" icon={<LuUndo2 />} disabled={!perm.submit || lock.cooling} onClick={() => setReasonFor('back')} data-testid="back-8d" className="ml-auto">Zur Überarbeitung zurück</Btn>}
           {r.status === 'freigegeben' && <Btn variant="warn" icon={<LuUndo2 />} disabled={!perm.approve || lock.cooling} onClick={() => setReasonFor('unrelease')} data-testid="unrelease-8d">Freigabe aufheben</Btn>}
         </div>
+        {!complete && r.status !== 'freigegeben' && <p className="mt-2 text-sm font-semibold text-amber-800" data-testid="missing-hint">Noch {missing.length} Pflichtpunkt{missing.length === 1 ? '' : 'e'} offen: {missing.map((m) => m.k).join(', ')}. Erst danach lässt sich der Report freigeben.</p>}
         {!perm.approve && r.status !== 'freigegeben' && <p className="mt-2 text-xs text-slate-500">Freigeben darf nur, wer die Stufe <b>„Bearbeiten &amp; Freigeben“</b> oder höher hat.</p>}
         {showMissing && !complete && <div className="mt-3"><Notice kind="err">Noch offen: {missing.map((m) => m.k).join(', ')}.</Notice></div>}
         <p className="mt-2 text-[11px] text-slate-500">Status: {statusLabel(r.status)}</p>
       </Card>
-      {reasonFor && <ReasonDialog title={reasonFor === 'release' ? 'Trotz offener Maßnahmen freigeben?' : reasonFor === 'back' ? 'Zur Überarbeitung zurückgeben' : 'Freigabe aufheben'} hint={reasonFor === 'release' ? `Es ${openMeasures === 1 ? 'ist noch 1 offene Maßnahme' : `sind noch ${openMeasures} offene Maßnahmen`} vorhanden. Eine Freigabe ist möglich, z. B. bei langfristiger Wirksamkeitsprüfung – eine kurze Begründung ist freiwillig und steht im Audit-Trail.` : reasonFor === 'back' ? 'Der Report wird wieder bearbeitbar.' : 'Der freigegebene Report wird wieder bearbeitbar und gilt nicht mehr als freigegeben.'} confirmLabel={reasonFor === 'release' ? 'Trotzdem freigeben' : reasonFor === 'back' ? 'Zurückgeben' : 'Freigabe aufheben'} minLength={reasonFor === 'release' ? 0 : 5} optional={reasonFor === 'release'} onConfirm={revert} onClose={() => setReasonFor(null)} />}
+      {reasonFor && <ReasonDialog title={reasonFor === 'release' ? 'Trotz offener Maßnahmen freigeben?' : reasonFor === 'back' ? 'Zur Überarbeitung zurückgeben' : 'Freigabe aufheben'} hint={reasonFor === 'release' ? `Es ${openMeasures === 1 ? 'ist noch 1 offene Maßnahme' : `sind noch ${openMeasures} offene Maßnahmen`} vorhanden. Eine Freigabe ist möglich, z. B. bei langfristiger Wirksamkeitsprüfung – bitte kurz begründen, die Begründung steht im Audit-Trail.` : reasonFor === 'back' ? 'Der Report wird wieder bearbeitbar.' : 'Der freigegebene Report wird wieder bearbeitbar und gilt nicht mehr als freigegeben.'} confirmLabel={reasonFor === 'release' ? 'Trotzdem freigeben' : reasonFor === 'back' ? 'Zurückgeben' : 'Freigabe aufheben'} minLength={5} onConfirm={revert} onClose={() => setReasonFor(null)} />}
     </ToolFrame>
   );
 }

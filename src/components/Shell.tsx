@@ -3,7 +3,7 @@ import { cloudEnabled } from '../lib/db/env';
 import { orgMeta } from '../lib/db/konto';
 import { LegalFooter } from '../modules/Legal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuFootprints, LuNotebookPen, LuSquareCheckBig, LuTrophy, LuRadio, LuSprout } from 'react-icons/lu';
+import { LuBoxes, LuEuro, LuGraduationCap, LuGrid3X3, LuWrench, LuChartColumn, LuClipboardList, LuFileText, LuGitBranch, LuLayoutDashboard, LuHouse, LuListChecks, LuPackageCheck, LuRuler, LuSettings, LuTriangleAlert, LuUsers, LuLogOut, LuUserRound, LuChevronDown, LuListTodo, LuShieldCheck, LuFolderKanban, LuFiles, LuMonitorSmartphone, LuNetwork, LuShieldAlert, LuClipboardCheck, LuGauge, LuCalendarClock, LuScale, LuBookOpen, LuTable, LuTruck, LuFootprints, LuNotebookPen, LuSquareCheckBig, LuTrophy, LuRadio, LuSprout, LuMenu, LuX } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL } from '../types';
 import { deptLabel, locOf, allLocations } from '../lib/masterData';
 import { isOpen, nextStep, ruleOf } from '../lib/pruefLogic';
@@ -22,45 +22,51 @@ import { bucketOf, defaultMe, tasksFor } from '../lib/tasks';
 import { mustRead, openRev } from '../lib/dokLogic';
 import { allMeasures } from '../lib/measureSource';
 
-export const NAV: { area: Area; to: string; label: string; short: string; icon: ReactNode; group: string }[] = [
-  { group: 'Überblick', area: 'start', to: '/start', label: 'Start', short: 'Start', icon: <LuHouse /> },
-  { group: 'Überblick', area: 'team', to: '/team', label: 'Team-Board', short: 'Team', icon: <LuTrophy /> },
-  { group: 'Überblick', area: 'live', to: '/live', label: 'Live-Sitzungen', short: 'Live', icon: <LuRadio /> },
-  { group: 'Überblick', area: 'dashboard', to: '/dashboard', label: 'Kennzahlen', short: 'Zahlen', icon: <LuLayoutDashboard /> },
-  { group: 'Überblick', area: 'fsk', to: '/fsk', label: 'Fehlersammelkarte', short: 'Trends', icon: <LuGrid3X3 /> },
-  { group: 'Überblick', area: 'aufgaben', to: '/aufgaben', label: 'Meine Aufgaben', short: 'Meine', icon: <LuListTodo /> },
-  { group: 'Überblick', area: 'pareto', to: '/pareto', label: 'Produkt-Pareto', short: 'Pareto', icon: <LuChartColumn /> },
-  { group: 'Tagesgeschäft', area: 'fehler', to: '/fehler', label: 'Fehleraufnahme', short: 'Fehler', icon: <LuClipboardList /> },
-  { group: 'Tagesgeschäft', area: 'sfm', to: '/sfm', label: 'Shopfloor-Meeting (OPL)', short: 'Shopfl.', icon: <LuUsers /> },
-  { group: 'Tagesgeschäft', area: 'pruef', to: '/pruef', label: 'Prüf-Routing (WE)', short: 'Prüfen', icon: <LuPackageCheck /> },
-  { group: 'Tagesgeschäft', area: 'lpa', to: '/lpa', label: 'LPA-Audits', short: 'LPA', icon: <LuFootprints /> },
-  { group: 'Tagesgeschäft', area: 'lehrlinge', to: '/lehrlinge', label: 'Lehrlingsplan', short: 'Lehre', icon: <LuSprout /> },
-  { group: 'Tagesgeschäft', area: 'uebergabe', to: '/uebergabe', label: 'Schichtübergabe', short: 'Übergabe', icon: <LuNotebookPen /> },
-  { group: 'Tagesgeschäft', area: 'karten', to: '/karten', label: 'Prüfkarten an der Maschine', short: 'Karten', icon: <LuMonitorSmartphone /> },
-  { group: 'Tagesgeschäft', area: 'anlagen', to: '/anlagen', label: 'Anlagen', short: 'Anlagen', icon: <LuWrench /> },
-  { group: 'Tagesgeschäft', area: 'pruefmittel', to: '/pruefmittel', label: 'Prüfmittel', short: 'Prüfm.', icon: <LuGauge /> },
-  { group: 'Tagesgeschäft', area: 'mass', to: '/mass', label: 'Maßprotokoll', short: 'Maße', icon: <LuRuler /> },
-  { group: 'Problemlösung', area: 'analyse', to: '/analyse', label: '5W & Ishikawa', short: '5W', icon: <LuGitBranch /> },
-  { group: 'Problemlösung', area: '8d', to: '/8d', label: '8D-Reports', short: '8D', icon: <LuFileText /> },
-  { group: 'Problemlösung', area: 'capa', to: '/capa', label: 'Maßnahmen-Cockpit (CAPA)', short: 'CAPA', icon: <LuListChecks /> },
-  { group: 'Problemlösung', area: 'kosten', to: '/kosten', label: 'Fehlerkosten & Einsparungen', short: 'Kosten', icon: <LuEuro /> },
-  { group: 'Vorbeugung', area: 'fmea', to: '/fmea', label: 'FMEA-Ordner', short: 'FMEA', icon: <LuTriangleAlert /> },
-  { group: 'Projekte & Entwicklung', area: 'projekte', to: '/projekte', label: 'Projekte', short: 'Projekte', icon: <LuFolderKanban /> },
-  { group: 'Managementsystem', area: 'struktur', to: '/struktur', label: 'Prozesslandkarte & Organigramm', short: 'Struktur', icon: <LuNetwork /> },
-  { group: 'Managementsystem', area: 'risiken', to: '/risiken', label: 'Risiken & Chancen', short: 'Risiken', icon: <LuShieldAlert /> },
-  { group: 'Managementsystem', area: 'managementbewertung', to: '/managementbewertung', label: 'Managementbewertung', short: 'Review', icon: <LuClipboardCheck /> },
-  { group: 'Managementsystem', area: 'audit', to: '/audit', label: 'Audits', short: 'Audit', icon: <LuShieldCheck /> },
-  { group: 'Managementsystem', area: 'checklisten', to: '/checklisten', label: 'Checklisten', short: 'Check', icon: <LuSquareCheckBig /> },
-  { group: 'Managementsystem', area: 'termine', to: '/termine', label: 'Termine & Fristen', short: 'Termine', icon: <LuCalendarClock /> },
-  { group: 'Managementsystem', area: 'schulungen', to: '/schulungen', label: 'Schulungen & Qualifikationen', short: 'Schulung', icon: <LuGraduationCap /> },
-  { group: 'Managementsystem', area: 'dokumente', to: '/dokumente', label: 'Dokumente', short: 'Doku', icon: <LuFiles /> },
-  { group: 'System', area: 'normen', to: '/normen', label: 'Normen-Cockpit', short: 'Normen', icon: <LuScale /> },
-  { group: 'System', area: 'fehlerbilder', to: '/fehlerbilder', label: 'Fehlerbild-Katalog', short: 'Fehlerb.', icon: <LuBookOpen /> },
-  { group: 'System', area: 'pruefregeln', to: '/pruefregeln', label: 'Prüfregeln & Lagerplätze', short: 'Regeln', icon: <LuTable /> },
-  { group: 'System', area: 'artikel', to: '/artikel', label: 'Artikelstamm', short: 'Artikel', icon: <LuBoxes /> },
-  { group: 'System', area: 'lieferanten', to: '/lieferanten', label: 'Lieferanten', short: 'Liefer.', icon: <LuTruck /> },
-  { group: 'System', area: 'auswahllisten', to: '/auswahllisten', label: 'Auswahllisten', short: 'Auswahl', icon: <LuListChecks /> },
-  { group: 'System', area: 'verwaltung', to: '/verwaltung', label: 'Verwaltung', short: 'Verwalt.', icon: <LuSettings /> },
+/** Handy-Leiste: feste Reihenfolge der Haupt-Tabs; fehlt ein Recht, rückt der nächste nach (max. 4) */
+const MOBILE_TABS: { area: Area; label: string }[] = [
+  { area: 'start', label: 'Start' }, { area: 'aufgaben', label: 'Aufgaben' }, { area: 'fehler', label: 'Fehler' }, { area: 'dokumente', label: 'Dokumente' },
+  { area: 'karten', label: 'Prüfkarten' }, { area: 'pruef', label: 'Wareneingang' }, { area: 'sfm', label: 'Shopfloor' },
+];
+
+export const NAV: { area: Area; to: string; label: string; icon: ReactNode; group: string }[] = [
+  { group: 'Überblick', area: 'start', to: '/start', label: 'Start', icon: <LuHouse /> },
+  { group: 'Überblick', area: 'team', to: '/team', label: 'Team-Board', icon: <LuTrophy /> },
+  { group: 'Überblick', area: 'live', to: '/live', label: 'Live-Sitzungen', icon: <LuRadio /> },
+  { group: 'Überblick', area: 'dashboard', to: '/dashboard', label: 'Kennzahlen', icon: <LuLayoutDashboard /> },
+  { group: 'Überblick', area: 'fsk', to: '/fsk', label: 'Fehlersammelkarte', icon: <LuGrid3X3 /> },
+  { group: 'Überblick', area: 'aufgaben', to: '/aufgaben', label: 'Meine Aufgaben', icon: <LuListTodo /> },
+  { group: 'Überblick', area: 'pareto', to: '/pareto', label: 'Produkt-Pareto', icon: <LuChartColumn /> },
+  { group: 'Tagesgeschäft', area: 'fehler', to: '/fehler', label: 'Fehleraufnahme', icon: <LuClipboardList /> },
+  { group: 'Tagesgeschäft', area: 'sfm', to: '/sfm', label: 'Shopfloor-Meeting (OPL)', icon: <LuUsers /> },
+  { group: 'Tagesgeschäft', area: 'pruef', to: '/pruef', label: 'Prüf-Routing (WE)', icon: <LuPackageCheck /> },
+  { group: 'Tagesgeschäft', area: 'lpa', to: '/lpa', label: 'LPA-Audits', icon: <LuFootprints /> },
+  { group: 'Tagesgeschäft', area: 'lehrlinge', to: '/lehrlinge', label: 'Lehrlingsplan', icon: <LuSprout /> },
+  { group: 'Tagesgeschäft', area: 'uebergabe', to: '/uebergabe', label: 'Schichtübergabe', icon: <LuNotebookPen /> },
+  { group: 'Tagesgeschäft', area: 'karten', to: '/karten', label: 'Prüfkarten an der Maschine', icon: <LuMonitorSmartphone /> },
+  { group: 'Tagesgeschäft', area: 'anlagen', to: '/anlagen', label: 'Anlagen', icon: <LuWrench /> },
+  { group: 'Tagesgeschäft', area: 'pruefmittel', to: '/pruefmittel', label: 'Prüfmittel', icon: <LuGauge /> },
+  { group: 'Tagesgeschäft', area: 'mass', to: '/mass', label: 'Maßprotokoll', icon: <LuRuler /> },
+  { group: 'Problemlösung', area: 'analyse', to: '/analyse', label: '5W & Ishikawa', icon: <LuGitBranch /> },
+  { group: 'Problemlösung', area: '8d', to: '/8d', label: '8D-Reports', icon: <LuFileText /> },
+  { group: 'Problemlösung', area: 'capa', to: '/capa', label: 'Maßnahmen-Cockpit (CAPA)', icon: <LuListChecks /> },
+  { group: 'Problemlösung', area: 'kosten', to: '/kosten', label: 'Fehlerkosten & Einsparungen', icon: <LuEuro /> },
+  { group: 'Vorbeugung', area: 'fmea', to: '/fmea', label: 'FMEA-Ordner', icon: <LuTriangleAlert /> },
+  { group: 'Projekte & Entwicklung', area: 'projekte', to: '/projekte', label: 'Projekte', icon: <LuFolderKanban /> },
+  { group: 'Managementsystem', area: 'struktur', to: '/struktur', label: 'Prozesslandkarte & Organigramm', icon: <LuNetwork /> },
+  { group: 'Managementsystem', area: 'risiken', to: '/risiken', label: 'Risiken & Chancen', icon: <LuShieldAlert /> },
+  { group: 'Managementsystem', area: 'managementbewertung', to: '/managementbewertung', label: 'Managementbewertung', icon: <LuClipboardCheck /> },
+  { group: 'Managementsystem', area: 'audit', to: '/audit', label: 'Audits', icon: <LuShieldCheck /> },
+  { group: 'Managementsystem', area: 'checklisten', to: '/checklisten', label: 'Checklisten', icon: <LuSquareCheckBig /> },
+  { group: 'Managementsystem', area: 'termine', to: '/termine', label: 'Termine & Fristen', icon: <LuCalendarClock /> },
+  { group: 'Managementsystem', area: 'schulungen', to: '/schulungen', label: 'Schulungen & Qualifikationen', icon: <LuGraduationCap /> },
+  { group: 'Managementsystem', area: 'dokumente', to: '/dokumente', label: 'Dokumente', icon: <LuFiles /> },
+  { group: 'System', area: 'normen', to: '/normen', label: 'Normen-Cockpit', icon: <LuScale /> },
+  { group: 'System', area: 'fehlerbilder', to: '/fehlerbilder', label: 'Fehlerbild-Katalog', icon: <LuBookOpen /> },
+  { group: 'System', area: 'pruefregeln', to: '/pruefregeln', label: 'Prüfregeln & Lagerplätze', icon: <LuTable /> },
+  { group: 'System', area: 'artikel', to: '/artikel', label: 'Artikelstamm', icon: <LuBoxes /> },
+  { group: 'System', area: 'lieferanten', to: '/lieferanten', label: 'Lieferanten', icon: <LuTruck /> },
+  { group: 'System', area: 'auswahllisten', to: '/auswahllisten', label: 'Auswahllisten', icon: <LuListChecks /> },
+  { group: 'System', area: 'verwaltung', to: '/verwaltung', label: 'Verwaltung', icon: <LuSettings /> },
 ];
 
 /** Einfache Ansicht: Das Wichtigste zuerst – der Rest steckt hinter „Mehr Werkzeuge“ (nichts geht verloren, die Startseite zeigt immer alles) */
@@ -94,6 +100,20 @@ export function Shell({ children }: { children: ReactNode }) {
   // Wenig Werkzeuge (z. B. Melder) → nichts verstecken; aktive Seite nie verstecken
   const simple = !showAll && extra.length >= 4;
   const items = simple ? allowed.filter((n) => CORE.has(n.area) || isActive(path, n.to)) : allowed;
+  const badge = (area: Area) => {
+    if (area === 'capa' && overdue > 0) return <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Überfällige Maßnahmen">{overdue}</span>;
+    if (area === 'aufgaben' && myLate > 0) return <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Meine überfälligen Aufgaben">{myLate}</span>;
+    if (area === 'sfm' && sfmLate > 0) return <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Überfällige OPL-Punkte">{sfmLate}</span>;
+    if (area === 'dokumente' && dokOpen > 0) return <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-950" title="Offene Lesebestätigungen und Freigaben">{dokOpen}</span>;
+    if (area === 'pruef' && myTasks > 0) return <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-950" title={`Aufgaben für ${deptLabel(dept)}`}>{myTasks}</span>;
+    return null;
+  };
+  // Handy: vier feste Haupt-Tabs (je nach Rechten) + „Mehr“ mit allen Werkzeugen
+  const tabs = MOBILE_TABS.map((t) => allowed.find((n) => n.area === t.area)).filter((n): n is (typeof NAV)[number] => !!n).slice(0, 4);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => { setMoreOpen(false); }, [path]);
+  useEffect(() => { if (!moreOpen) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [moreOpen]);
+  const moreDot = allowed.some((n) => !tabs.includes(n) && badge(n.area));
   const toggleNav = () => { const v = !showAll; setShowAll(v); setNavPref(user?.id, v ? 'alle' : 'einfach'); };
 
   return (
@@ -107,14 +127,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-2">
           {items.map((n, i) => [
             (i === 0 || items[i - 1].group !== n.group) && <div key={'g' + n.group} className={cx('px-3 pb-1 text-[10.5px] font-bold uppercase tracking-wider text-slate-500', i === 0 ? 'pt-1' : 'pt-4')}>{n.group}</div>,
-            <Link key={n.to} to={n.to} className={cx('flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition', isActive(path, n.to) ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25' : 'text-slate-600 hover:bg-black/[0.04]')}>
+            <Link key={n.to} to={n.to} className={cx('flex items-center gap-3 rounded-xl px-3 py-2 max-xl:min-h-11 text-[13.5px] font-medium transition', isActive(path, n.to) ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25' : 'text-slate-600 hover:bg-black/[0.04]')}>
               <span className="text-lg">{n.icon}</span>
               <span className="flex-1">{n.label}</span>
-              {n.area === 'capa' && overdue > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Überfällige Maßnahmen">{overdue}</span>}
-              {n.area === 'aufgaben' && myLate > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Meine überfälligen Aufgaben">{myLate}</span>}
-              {n.area === 'sfm' && sfmLate > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white" title="Überfällige OPL-Punkte">{sfmLate}</span>}
-              {n.area === 'dokumente' && dokOpen > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-950" title="Offene Lesebestätigungen und Freigaben">{dokOpen}</span>}
-              {n.area === 'pruef' && myTasks > 0 && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-amber-950" title={`Aufgaben für ${deptLabel(dept)}`}>{myTasks}</span>}
+              {badge(n.area)}
             </Link>,
           ])}
           {extra.length >= 4 && (
@@ -124,7 +140,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </button>
           )}
         </nav>
-        <div className="space-y-1 border-t border-black/5 px-5 py-3 text-[11px] leading-snug text-slate-500" data-role-hint>{user && <p><b className="text-slate-700">{LEVEL_LABEL[user.level]}:</b> {LEVEL_HINT[user.level]}</p>}<p className="text-slate-500">{company?.name ? `${company.name}${company.site ? ' · ' + company.site : ''} · ` : ''}{cloudEnabled ? 'Konten in der Datenbank (EU), Fachdaten noch lokal' : 'Daten lokal im Browser'}</p></div>
+        <div className="space-y-0.5 border-t border-black/5 px-5 py-3 text-[11px] leading-snug text-slate-500" data-role-hint>{user && <p className="truncate" title={LEVEL_HINT[user.level]}><b className="text-slate-700">{LEVEL_LABEL[user.level]}</b></p>}<p className="truncate text-slate-500" title={`${company?.name ? `${company.name}${company.site ? ' · ' + company.site : ''} · ` : ''}${cloudEnabled ? 'Konten in der Datenbank (EU), Fachdaten noch lokal' : 'Daten lokal im Browser'}`}>{cloudEnabled ? 'Konten in der Datenbank (EU)' : 'Daten lokal im Browser'}</p></div>
       </aside>
 
       <div className="min-w-0 flex-1">
@@ -142,16 +158,40 @@ export function Shell({ children }: { children: ReactNode }) {
         <main className="mx-auto max-w-[1400px] px-4 py-5 pb-28 md:px-6 md:pb-10">{children}<LegalFooter className="mt-10 border-t border-black/5 pt-3" /></main>
       </div>
 
-      {/* Untere Navigationsleiste (Handy) */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex overflow-x-auto border-t border-black/5 bg-white/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" aria-label="Hauptnavigation mobil">
-        {items.map((n) => (
-          <Link key={n.to} to={n.to} className={cx('relative flex min-w-[64px] flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-bold', isActive(path, n.to) ? 'text-brand-700' : 'text-slate-500')}>
+      {/* Untere Navigationsleiste (Handy): vier Haupt-Tabs + „Mehr“ */}
+      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/5 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" aria-label="Hauptnavigation mobil">
+        {tabs.map((n) => (
+          <Link key={n.to} to={n.to} className={cx('relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-bold', isActive(path, n.to) ? 'text-brand-700' : 'text-slate-600')}>
             <span className="text-xl">{n.icon}</span>
-            {n.short}
-            {n.area === 'capa' && overdue > 0 && <span className="absolute right-[22%] top-1 h-2.5 w-2.5 rounded-full bg-red-500" />}
+            <span className="max-w-full truncate">{MOBILE_TABS.find((t) => t.area === n.area)?.label}</span>
+            {(n.area === 'aufgaben' && myLate > 0) && <span className="absolute right-[22%] top-1.5 h-2.5 w-2.5 rounded-full bg-red-500" aria-label="Überfällig" />}
           </Link>
         ))}
+        <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="mobile-all-tools" data-testid="mobile-more" className={cx('relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-bold', moreOpen || !tabs.some((n) => isActive(path, n.to)) ? 'text-brand-700' : 'text-slate-600')}>
+          <span className="text-xl"><LuMenu /></span>
+          <span>Mehr</span>
+          {moreDot && <span className="absolute right-[22%] top-1.5 h-2.5 w-2.5 rounded-full bg-red-500" aria-label="Es gibt Überfälliges" />}
+        </button>
       </nav>
+      {moreOpen && (
+        <div id="mobile-all-tools" role="dialog" aria-modal="true" aria-label="Alle Werkzeuge" className="no-print fixed inset-0 z-[60] overflow-y-auto bg-white pb-24 md:hidden">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-black/5 bg-white/95 px-4 py-2 backdrop-blur">
+            <h2 className="text-lg font-semibold text-slate-900">Alle Werkzeuge</h2>
+            <button type="button" onClick={() => setMoreOpen(false)} aria-label="Schließen" className="flex h-11 w-11 items-center justify-center rounded-full text-2xl text-slate-700 hover:bg-slate-100"><LuX /></button>
+          </div>
+          <div className="px-4 pt-2">
+            {allowed.map((n, i) => [
+              (i === 0 || allowed[i - 1].group !== n.group) && <div key={'g' + n.group} className="px-1 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-600">{n.group}</div>,
+              <Link key={n.to} to={n.to} className={cx('flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-[15px] font-medium', isActive(path, n.to) ? 'bg-brand-600 text-white' : 'text-slate-800 active:bg-slate-100')}>
+                <span className="text-xl">{n.icon}</span>
+                <span className="flex-1">{n.label}</span>
+                {badge(n.area)}
+              </Link>,
+            ])}
+            <div className="mt-6 border-t border-black/5 pt-3"><LegalFooter /></div>
+          </div>
+        </div>
+      )}
       <Toaster />
     </div>
   );
@@ -176,7 +216,7 @@ function UserMenu() {
       </button>
       {open && (
         <div id="user-menu-panel" onBlur={(e) => { if (!ref.current?.contains(e.relatedTarget as Node)) setOpen(false); }} className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-          <div className="rounded-xl bg-slate-50 px-3 py-2.5"><div className="font-semibold text-slate-900">{fullName(u)}</div><div className="text-xs text-slate-500">Personalnr. {u.personalNr}{u.dept ? ` · ${deptLabel(u.dept)}` : ''}</div><div className="mt-1 inline-block rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-800">{LEVEL_LABEL[u.level]}</div><div className="mt-1 text-[11px] text-slate-500">In Formularen als „{displayName(u)}“</div></div>
+          <div className="rounded-xl bg-slate-50 px-3 py-2.5"><div className="font-semibold text-slate-900">{fullName(u)}</div><div className="text-xs text-slate-500">Personalnr. {u.personalNr}{u.dept ? ` · ${deptLabel(u.dept)}` : ''}</div><div className="mt-1 inline-block rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-800">{LEVEL_LABEL[u.level]}</div><div className="mt-1 text-[11px] text-slate-500">{LEVEL_HINT[u.level]}</div><div className="mt-1 text-[11px] text-slate-500">In Formularen als „{displayName(u)}“</div></div>
           <Link to="/profil" className="mt-1 flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><LuUserRound /> Mein Profil &amp; Passwort</Link>
           <Link to="/aufgaben" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><LuListTodo /> Meine Aufgaben</Link>
           {admin && <Link to="/verwaltung" className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><LuSettings /> Verwaltung</Link>}

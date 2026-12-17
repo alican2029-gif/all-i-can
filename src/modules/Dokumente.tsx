@@ -27,7 +27,7 @@ import { ProcAiCard, ProcEditor } from './Prozess';
 import { FlowDiagram, SopTable } from '../components/ProcView';
 import { DocSection, PrintDoc } from '../components/PrintDoc';
 import { PkCard, PkEditor, PkRegister, PkResults, PkSide, PkSpecTable, Scaled, usePhotoUrl } from './Pruefkarte';
-import { Btn, Card, Dialog, Empty, LockBanner, Notice, SelectField, TextField } from '../components/ui';
+import { Btn, Card, Dialog, Empty, LockBanner, MoreMenu, Notice, SelectField, TextField } from '../components/ui';
 import { backendOf } from '../lib/db/adapter';
 import { useRequiredLevels } from '../lib/requiredStore';
 import { useDeputies } from '../lib/vertretungStore';
@@ -170,8 +170,14 @@ function Register({ tab }: { tab: Tab }) {
   ];
 
   return (
-    <ToolFrame title="Dokumente" icon={<LuFiles />} subtitle="Dokumentensteuerung nach ISO 9001, Kapitel 7.5 – was hier als gültig steht, gilt." steps={STEPS_REGISTER} onExport={() => window.print()}
-      headerExtra={perm.editDok ? <><Btn icon={<LuFilePlus />} onClick={() => go('/dokumente/neu')} data-testid="dok-new">Neues Dokument</Btn><Btn variant="soft" icon={<LuWorkflow />} onClick={() => go('/dokumente/neu/prozess')} data-testid="dok-new-proc">Prozess modellieren</Btn><Btn variant="soft" icon={<LuClipboardCheck />} onClick={() => go('/dokumente/neu/pruefkarte')} data-testid="dok-new-pk">Neue Prüfkarte</Btn><Btn variant="soft" icon={<LuUpload />} onClick={() => go('/dokumente/import')} data-testid="dok-import">Aus Datei importieren</Btn><Btn variant="ghost" icon={<LuMonitor />} onClick={() => go('/karten/auswahl')} data-testid="dok-werker">Werker-Ansicht</Btn></> : <Btn variant="ghost" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
+    <ToolFrame title="Dokumente" icon={<LuFiles />} subtitle="Dokumentensteuerung nach ISO 9001, Kapitel 7.5 – was hier als gültig steht, gilt." steps={STEPS_REGISTER} stepsLast onExport={perm.editDok ? undefined : () => window.print()}
+      headerExtra={perm.editDok ? <><Btn icon={<LuFilePlus />} onClick={() => go('/dokumente/neu')} data-testid="dok-new">Neues Dokument</Btn><MoreMenu items={[
+        { label: 'Prozess modellieren', icon: <LuWorkflow />, onClick: () => go('/dokumente/neu/prozess'), testId: 'dok-new-proc' },
+        { label: 'Neue Prüfkarte', icon: <LuClipboardCheck />, onClick: () => go('/dokumente/neu/pruefkarte'), testId: 'dok-new-pk' },
+        { label: 'Aus Datei importieren', icon: <LuUpload />, onClick: () => go('/dokumente/import'), testId: 'dok-import' },
+        { label: 'Werker-Ansicht', icon: <LuMonitor />, onClick: () => go('/karten/auswahl'), testId: 'dok-werker' },
+        { label: 'Als PDF exportieren', icon: <LuDownload />, onClick: () => window.print() },
+      ]} /></> : <Btn variant="ghost" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
       banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> {toRead.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link to={`/dokumente/${d.id}`} className="font-semibold underline">{d.nr} {d.title}</Link></span>)}</Notice> : undefined}
       ai={perm.editDok ? (<>
         <Card tone="ai" title="KI-Assistent: Steuerungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>

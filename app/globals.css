@@ -28,6 +28,14 @@ main section, main article { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; 
 @media (prefers-reduced-motion: reduce) { main > *, main section, main article, .pop, .confetti { animation: none !important; } }
 body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom); }
 
+/* Touch-Ziele (WCAG 2.5.8 / Alltag mit Handschuhen): unter 1280 px Breite oder bei Touch-Bedienung mindestens 44 px hoch; breite Desktop-Fenster bleiben unverändert. */
+@media (max-width: 1279px), (pointer: coarse) {
+  main button:not(.tap-off), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]) { min-height: 44px; }
+  .tap { min-height: 44px; display: inline-flex; align-items: center; }
+  main [role=tab] { min-height: 44px; }
+  main label:has(> input[type=checkbox]), main label:has(> input[type=radio]) { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
 /* Sichtbarer Tastatur-Fokus (WCAG 2.4.7) – kräftig genug für 3:1 gegen den Hintergrund */
 .focus-ring:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid #006b78; outline-offset: 2px; border-color: #008291 !important;
