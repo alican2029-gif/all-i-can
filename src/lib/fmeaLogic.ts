@@ -222,7 +222,7 @@ export function checks(doc: FmeaDoc, rows: FmeaRow[]): Check[] {
     if (hasMeasure(r) && (r.actionStatus ?? 'offen') === 'abgeschlossen' && !rowAp2(r)) out.push({ level: 'warn', step: 6, text: `${t}: Maßnahme abgeschlossen, aber keine Neubewertung (B/A/E).` });
   });
   if (!doc.conclusion.trim()) out.push({ level: 'block', step: 7, text: 'Schlussfolgerung / Restrisiko-Bewertung fehlt (Schritt 7).' });
-  if (!reviewScore(doc).answered) out.push({ level: 'warn', step: 7, text: 'Review (6-Schritte-Prozess) wurde noch nicht durchgeführt.' });
+  if (!reviewScore(doc).answered) out.push({ level: 'warn', step: 7, text: 'Review der Ergebnisdokumentation (Schritt 7) wurde noch nicht durchgeführt.' });
   return out;
 }
 

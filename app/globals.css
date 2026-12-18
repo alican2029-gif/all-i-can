@@ -103,7 +103,10 @@ html[data-brand] .brand-hero .hero-dot { color: inherit; }
 @page :first { @top-right { content: none; } }
 
 @media print {
-  html, body { background: #fff !important; }
+  html, body, body > div, [data-print-doc], .paper { background: #fff !important; }
+  .paper, .paper.paper-wide { margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; max-width: none !important; }
+  [data-print-doc] { margin: 0 !important; padding: 0 !important; }
+  .watermark::before { font-size: 84px !important; letter-spacing: 8px !important; top: 50% !important; left: 50% !important; overflow: hidden; max-width: 100%; }
   .no-print { display: none !important; }
   .print-only { display: block !important; }
   .print-area { box-shadow: none !important; border: 0 !important; margin: 0 !important; padding: 0 !important; max-width: none !important; }
@@ -117,6 +120,7 @@ html[data-brand] .brand-hero .hero-dot { color: inherit; }
 .paper {
   background: #fff; max-width: 210mm; margin: 0 auto; padding: 14mm; box-shadow: 0 2px 24px rgba(0, 130, 145, .15);
 }
+.paper.paper-wide { max-width: 297mm; padding-left: 10mm; padding-right: 10mm; }
 .watermark::before {
   content: "ENTWURF"; position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%) rotate(-28deg);
   font-size: 120px; font-weight: 800; color: rgba(200, 40, 40, .08); pointer-events: none; z-index: 0; letter-spacing: 12px;

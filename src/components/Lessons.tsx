@@ -48,7 +48,7 @@ export function LessonGroups({ items, print }: { items: FmeaLessonItem[]; print?
         const list = items.filter((i) => i.group === g.key);
         if (!list.length) return null;
         return (
-          <section key={g.key} data-lesson-group={g.key}>
+          <section key={g.key} data-lesson-group={g.key} className={print ? 'avoid-break' : undefined}>
             <h4 className={cx('font-bold', print ? 'text-[10px]' : 'text-xs uppercase tracking-wide text-slate-600')} title={print ? undefined : g.hint}>{g.title}</h4>
             <ul className={cx('list-disc', print ? 'ml-4 text-[10px]' : 'mt-1.5 ml-5 space-y-1.5 text-sm text-slate-800')}>
               {list.map((i) => <li key={i.id} data-testid="lesson-item">{i.text}</li>)}
@@ -155,13 +155,13 @@ export function PrintLessons({ doc }: { doc: FmeaDoc }) {
   const items = view.mode === 'none' ? [] : view.items;
   const label = view.mode === 'frozen' ? `eingefroren bei Freigabe ${versionLabel(view.rev)}, ${fmtDateTime(view.stand)}` : view.mode === 'stored' ? `Entwurfsstand vom ${fmtDateTime(view.stand)}` : view.mode === 'preview' ? 'Entwurfsstand (Vorschau, noch nicht übernommen)' : '';
   return (
-    <section className="avoid-break mb-3" data-testid="print-lessons">
-      <h2 className="mb-1 border-b-2 border-slate-800 text-xs font-extrabold">Lessons Learned{label ? <span className="ml-2 font-normal text-slate-600">({label})</span> : null}</h2>
+    <section className="mb-3" data-testid="print-lessons">
+      <h2 className="mb-1 border-b-2 border-brand-700 text-xs font-extrabold [break-after:avoid]">Lessons Learned{label ? <span className="ml-2 font-normal text-slate-600">· {label}</span> : null}</h2>
       {view.mode === 'none' ? <p className="text-slate-600">Für diese Freigabe wurden keine Lessons Learned eingefroren.</p>
         : !items.length && !view.notes.length ? <p className="text-slate-600">Aus den Daten ergibt sich noch kein Punkt.</p> : (
           <div className="space-y-1">
             <LessonGroups items={items} print />
-            {view.notes.length > 0 && <div><h4 className="text-[10px] font-bold">Praxishinweise fürs nächste Projekt</h4><LessonNotesList notes={view.notes} print /></div>}
+            {view.notes.length > 0 && <div className="avoid-break"><h4 className="text-[10px] font-bold">Praxishinweise fürs nächste Projekt</h4><LessonNotesList notes={view.notes} print /></div>}
           </div>
         )}
     </section>

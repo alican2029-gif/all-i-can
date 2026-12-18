@@ -65,7 +65,7 @@ export function Step7({ id }: { id: string }) {
         )}
       </Card>
 
-      <Card title="Review (6-Schritte-Prozess)" icon={<LuUserCheck />} right={<div className="flex items-center gap-2"><Ring pct={rv.pct} size={52} /><span className="text-xs font-semibold text-slate-600">{rv.label}<br />{rv.answered}/{rv.total} bewertet</span></div>}>
+      <Card title="Review der Ergebnisdokumentation" icon={<LuUserCheck />} right={<div className="flex items-center gap-2"><Ring pct={rv.pct} size={52} /><span className="text-xs font-semibold text-slate-600">{rv.label}<br />{rv.answered}/{rv.total} bewertet</span></div>}>
         <p className="mb-3 text-xs text-slate-600">Prüft die Einhaltung des Vorgehens – nicht die inhaltliche Vollständigkeit. Stichprobenartig genügt.</p>
         <ul className="space-y-2">
           {REVIEW_ITEMS.map((i) => {

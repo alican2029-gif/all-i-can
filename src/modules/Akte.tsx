@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuBadgeCheck, LuClipboardCheck, LuFileWarning, LuFlaskConical, LuInfo, LuPackageCheck, LuPrinter, LuRuler, LuShieldCheck, LuWrench } from 'react-icons/lu';
 import { OrgMark } from '../components/OrgMark';
 import { Wordmark } from '../components/Logo';
-import { usePrintRunning } from '../components/PrintDoc';
+import { usePrintRunning, brandLine } from '../components/PrintDoc';
 import { Btn, Card, Empty, Stat } from '../components/ui';
 import { akteEur, akteOfArticle, akteOfSupplier, akteOpenPoints, TIMELINE_LABEL, type Akte, type AkteBadge, type AkteGroup, type AkteRow, type TimelineKind, type Tone } from '../lib/akteLogic';
 import { eurKpi } from '../lib/qualityCost';
@@ -167,7 +167,7 @@ export function AktePrint({ a, backTo }: { a: Akte | null; backTo: string }) {
   const costs = canAccess(perm.role, 'kosten');
   const printedAt = fmtDate(todayISO());
   const org = orgLine() || company?.name || '';
-  usePrintRunning(`360-Grad-Akte${a ? ` · ${a.title}` : ''}`, `${APP}${company?.name ? ' · ' + company.name : ''} · Stand ${printedAt} · ${currentName() ?? '–'} · Kopie ohne Änderungsdienst`);
+  usePrintRunning(`360-Grad-Akte${a ? ` · ${a.title}` : ''}`, `${brandLine(company?.name)} · Stand ${printedAt} · ${currentName() ?? '–'} · Kopie ohne Änderungsdienst`);
   if (!a) return <Empty>Eintrag nicht gefunden.</Empty>;
   const k = a.kpis; const m = a.empty ? { text: '', cls: 'bg-slate-100 text-slate-700 ring-slate-200', dot: 'bg-slate-400', hint: 'Noch keine Daten' } : AMPEL[a.ampel.level];
   const points = akteOpenPoints(a, 8);
