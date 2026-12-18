@@ -177,7 +177,10 @@ export const actP = {
       ...x, status: 'uebernommen', auditId: a.id,
       events: [...x.events, { id: uuid(), kind: 'uebernommen', newStart: x.start, newEnd: x.end, reason: a.nr, by: me(), at: nowIso(), auditId: a.id }],
     })), log(`Plan „${p.title}“ als Audit ${a.nr} übernommen`));
-    if (w) void w.planLink(id, a.id).catch((x) => warn(errText(x)));
+    if (w) {
+      const link = () => w.planLink(id, a.id);
+      void link().catch(() => link()).catch((x) => warn(`Audit ${a.nr} ist angelegt, die Verknüpfung mit dem Plan-Eintrag ist aber fehlgeschlagen (${errText(x)}). Bitte KEIN zweites Audit anlegen: das vorhandene Audit weiterverwenden und den Plan-Eintrag mit Grund „Audit bereits angelegt“ stornieren.`));
+    }
     if (skipped.length) warn(`Nicht übernommen (bitte im Audit nachtragen): ${skipped.join(', ')}.`);
     return a;
   },

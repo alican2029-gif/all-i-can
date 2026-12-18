@@ -18,6 +18,7 @@ import { ToolFrame } from '../components/ToolFrame';
 import { PersonField } from '../components/PersonField';
 import { Btn, Card, Collapsible, Empty, Notice, SelectField, Stat, TextField } from '../components/ui';
 
+const NAME_NOTE = 'Fehler und FMEA werden dem Prozess über den Namen zugeordnet (Fehlerort, Team, Prozessschritt).';
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 const LVL_CLS = { ok: 'bg-slate-50 text-slate-700', gelb: 'bg-amber-100 text-amber-900 ring-1 ring-amber-300', rot: 'bg-red-100 text-red-800 ring-1 ring-red-300' } as const;
 const LVL_WORD = { ok: '', gelb: 'hoch', rot: 'sehr hoch' } as const;
@@ -90,7 +91,7 @@ export function Jahresplan({ tabs }: { tabs: ReactNode }) {
 // ---------------------------------------------------------------------------------------------------
 function DensityBox({ p }: { p: Pick<AuditPlanItem, 'kind' | 'processId' | 'productGroup'> }) {
   const d = densityOf(p);
-  return <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-700" data-testid="plan-density">{d.basis.text}</p>;
+  return <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-700" data-testid="plan-density">{d.basis.text} {NAME_NOTE}</p>;
 }
 
 function AddPlan({ year, entries, onDone }: { year: number; entries: CalEntry[]; onDone: (id?: string) => void }) {
@@ -192,7 +193,7 @@ function PlanDetail({ p, entries }: { p: AuditPlanItem; entries: CalEntry[] }) {
       <Collapsible title="Auditdichte – wie oft sollte das auditiert werden?" defaultOpen={!!p.basis}>
         <div className="space-y-3">
           <p className="text-sm font-semibold text-slate-900">Empfohlen: {p.recommended ? AUDIT_INTERVAL_LABEL[p.recommended] : '–'}{p.basis?.thin ? ' (Standardwert)' : ''}</p>
-          <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-700" data-testid="plan-basis">{p.basis?.text ?? 'Noch keine Berechnung.'}</p>
+          <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-700" data-testid="plan-basis">{p.basis?.text ?? 'Noch keine Berechnung.'} {NAME_NOTE}</p>
           {ed && <Btn variant="soft" small onClick={() => actP.refreshDensity(p.id)} data-testid="plan-density-refresh">Neu berechnen</Btn>}
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectField label="Eigene Vorgabe (z. B. Kunde oder Management)" value={ov.interval} disabled={!ed} placeholder="– Empfehlung gilt –" options={intervalOptions} onChange={(v) => setOv((x) => ({ ...x, interval: v as AuditInterval | '' }))} />
