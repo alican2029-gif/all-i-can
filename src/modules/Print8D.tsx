@@ -1,6 +1,6 @@
 import { D7_ITEMS, EVAL_LABEL, ISNOT_ROWS, M7 } from '../types';
 import { useStore } from '../lib/store';
-import { apText } from '../lib/fmeaLogic';
+import { apText, withRule } from '../lib/fmeaLogic';
 import { usePerm } from '../lib/perm';
 import { fmtDate } from '../lib/util';
 import { Empty } from '../components/ui';
@@ -27,7 +27,7 @@ export function Print8D({ id }: { id: string }) {
   const d = useStore((s) => s.defects.find((x) => x.id === r?.defectId));
   const a = useStore((s) => s.analyses.find((x) => x.id === r?.analysisId));
   const ms = useStore((s) => s.measures.filter((m) => m.refType === '8d' && m.refId === id));
-  const fm = useStore((s) => s.fmea.filter((f) => f.sourceReportId === id));
+  const fm = useStore((s) => withRule(s.fmea.filter((f) => f.sourceReportId === id), s.fmeaDocs));
 
   if (!r || !d || !a) return <Empty>8D-Report nicht gefunden.</Empty>;
   if (perm.seeOnlyReleased && r.status !== 'freigegeben') return <Empty>Dieser Report ist noch nicht freigegeben.</Empty>;

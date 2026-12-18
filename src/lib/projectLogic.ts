@@ -1,7 +1,7 @@
 // Projektlogik: Phasen-Gate-Modell (A/B), Gate-Prüfungen (Poka-Yoke), Projektgesundheit, Gantt-Berechnung,
 // Benchmark-Auswertung und regelbasierte KI-Vorschläge (Kriterien, Lastenheft, Nachweise, Plan, Patentrecherche).
 import type { AppState, ProjClass, ProjCriterion, ProjMilestone, ProjReq, ProjTask, ProjType, Project, SotaKind, Status } from '../types';
-import { isApHigh } from './fmeaLogic';
+import { isApHigh, withRule } from './fmeaLogic';
 import { addDays, todayISO } from './util';
 
 export const PHASES: Record<ProjClass, { name: string; short: string; goal: string }[]> = {
@@ -28,7 +28,7 @@ export function gateChecks(p: Project, s: AppState): Check[] {
   const ms = (n: number) => p.milestones.length >= n;
   const tasksOk = p.tasks.length > 0 && p.tasks.every((t) => t.owner.trim() && t.start && t.end);
   const muss = p.reqs.filter((r) => r.kind === 'muss');
-  const rows = s.fmea.filter((r) => p.fmeaDocIds.includes(r.docId));
+  const rows = withRule(s.fmea.filter((r) => p.fmeaDocIds.includes(r.docId)), s.fmeaDocs);
   const highOpen = rows.filter((r) => isApHigh(r) && !r.measure.trim());
   if (p.cls === 'B') {
     return [

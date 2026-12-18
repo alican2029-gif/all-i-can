@@ -1,16 +1,18 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { FmeaDoc, FmeaRow, FmeaType } from '../../types';
-import { useStore } from '../../lib/store';
+import { act, useStore } from '../../lib/store';
 import { usePerm } from '../../lib/perm';
-import { AP_CLASS, AP_LABEL, CATALOG, type AP } from '../../lib/fmeaLogic';
+import { AP_CLASS, AP_LABEL, CATALOG, H_FROM, M_FROM, RULE_NAME, RULE_V2_TEXT, ruleOfDoc, type AP } from '../../lib/fmeaLogic';
 import { cx } from '../../lib/util';
 
 export function useDocCtx(id: string) {
   const perm = usePerm();
   const doc = useStore((s) => s.fmeaDocs.find((d) => d.id === id));
-  const rows = useStore((s) => s.fmea.filter((r) => r.docId === id));
+  const rawRows = useStore((s) => s.fmea.filter((r) => r.docId === id));
+  const rule = ruleOfDoc(doc);
+  const rows = useMemo(() => rawRows.map((r) => ({ ...r, ruleVersion: rule })), [rawRows, rule]);
   const locked = !doc || !perm.editFmea || doc.status === 'freigegeben' || (doc.status === 'in_pruefung' && !perm.approve);
-  return { perm, doc: doc as FmeaDoc, rows: rows as FmeaRow[], locked };
+  return { perm, doc: doc as FmeaDoc, rows: rows as FmeaRow[], locked, rule };
 }
 
 export const APBadge = ({ ap, big, title }: { ap: AP | null; big?: boolean; title?: string }) =>
@@ -62,5 +64,45 @@ export function Hint({ children }: { children: ReactNode }) {
       <button type="button" onClick={() => setOpen(!open)} className="ml-1 h-5 w-5 rounded-full bg-brand-50 text-[11px] font-bold text-brand-700" aria-label="Hinweis">?</button>
       {open && <span className="absolute left-0 top-6 z-10 w-64 rounded-xl border border-slate-200 bg-white p-3 text-xs font-normal text-slate-700 shadow-pop">{children}</span>}
     </span>
+  );
+}
+
+/** Kurzer, unaufdringlicher Hinweis bei Dokumenten nach der früheren Bewertungsregel */
+export const RuleNote = ({ doc }: { doc: FmeaDoc }) => (
+  <p className="rounded-xl bg-slate-100 px-3 py-1.5 text-[11px] text-slate-600" data-testid="rule-note">
+    {doc.versions.length ? `Revisionen ${doc.versions.map((v) => v.label).join(', ')} und der laufende Stand` : 'Dieser Stand'} wurde nach der früheren Bewertungsregel (Regel 1) erstellt; die Prioritäten bleiben unverändert. Erklärung unter „Wie wird die Priorität berechnet?“ in Schritt 5.
+  </p>
+);
+
+/** Aufklappbare Erklärung der Prioritätsregel + unaufdringlicher Hinweis bei Altbestand (Regel 1) */
+export function RuleHelp({ doc, locked }: { doc: FmeaDoc; locked?: boolean }) {
+  const rule = ruleOfDoc(doc);
+  const canSwitch = rule === 1 && !locked && doc.versions.length === 0;
+  return (
+    <details className="rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm" data-testid="rule-help">
+      <summary className="cursor-pointer font-semibold text-slate-700">Wie wird die Priorität berechnet? <span className="ml-1 text-xs font-normal text-slate-500">({RULE_NAME[rule]})</span></summary>
+      {rule === 2 ? (
+        <div className="mt-2 space-y-2 text-xs text-slate-700">
+          <ol className="list-decimal space-y-1 pl-5">{RULE_V2_TEXT.map((t) => <li key={t}>{t}</li>)}</ol>
+          <div className="overflow-x-auto">
+            <table className="text-center text-[11px]">
+              <caption className="pb-1 text-left font-semibold text-slate-600">Ab welcher Summe A + E wird die Priorität mittel / hoch?</caption>
+              <thead><tr className="text-slate-500"><th className="px-2 text-left">Bedeutung B</th>{Array.from({ length: 10 }, (_, i) => 10 - i).map((b) => <th key={b} className="px-2">{b}</th>)}</tr></thead>
+              <tbody>
+                <tr><th className="px-2 text-left font-semibold">mittel ab</th>{Array.from({ length: 10 }, (_, i) => 9 - i).map((i) => <td key={i} className="px-2">{M_FROM[i] >= 99 ? '–' : M_FROM[i]}</td>)}</tr>
+                <tr><th className="px-2 text-left font-semibold">hoch ab</th>{Array.from({ length: 10 }, (_, i) => 9 - i).map((i) => <td key={i} className="px-2 font-bold">{H_FROM[i] >= 99 ? '–' : H_FROM[i]}</td>)}</tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-2 space-y-2 text-xs text-slate-700">
+          <p>Dieses Dokument wurde nach der früheren Bewertungsregel (Stufentabelle aus Bedeutung, Auftreten und Entdeckung) erstellt. Seine Prioritäten und freigegebenen Revisionen bleiben dadurch unverändert nachvollziehbar.</p>
+          <p>Neue FMEAs verwenden die aktuelle Regel: Priorität aus Bedeutung und der Summe A + E.</p>
+          {canSwitch && <button type="button" className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50"
+            onClick={() => { if (window.confirm('Auf die aktuelle Bewertungsregel umstellen? Die Prioritäten dieses Entwurfs werden neu berechnet. Das ist nur möglich, solange noch keine Revision freigegeben wurde.')) act.updateDoc(doc.id, { scope: { ...doc.scope, ruleVersion: 2 } }, 'Bewertungsregel der Aufgabenpriorität: Regel 1 (früher) → Regel 2 (aktuell), noch keine Revision freigegeben'); }}>Entwurf auf aktuelle Regel umstellen</button>}
+        </div>
+      )}
+    </details>
   );
 }

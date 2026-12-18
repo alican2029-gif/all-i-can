@@ -943,7 +943,7 @@ for (const k of ['addDefect', 'updateDefect', 'closeDefectDirect', 'reopenDefect
 /** Inhalts-Prüfsumme einer FMEA (ohne Versionen/Bestätigungen/Zeitstempel) */
 export function contentHash(d: FmeaDoc, rows: FmeaRow[]): string {
   const { versions: _v, pendingConfirms: _p, updatedAt: _u, status: _s, ...core } = d;
-  const r = rows.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(({ status: _st, createdAt: _c, ...x }) => x);
+  const r = rows.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(({ status: _st, createdAt: _c, ruleVersion: _rv, ...x }) => x);
   return sha256(JSON.stringify({ core, r }));
 }
 

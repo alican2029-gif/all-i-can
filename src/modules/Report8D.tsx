@@ -2,7 +2,7 @@ import { SupplierPicker } from '../components/SupplierPicker';
 import { useState } from 'react';
 import { PersonField } from '../components/PersonField';
 import { LuArrowRight, LuCheck, LuCircle, LuFileText, LuLink, LuPlus, LuSend, LuSparkles, LuStamp, LuTrash2, LuUndo2 } from 'react-icons/lu';
-import { rowAp, AP_LABEL, AP_CLASS } from '../lib/fmeaLogic';
+import { rowAp, withRule, AP_LABEL, AP_CLASS } from '../lib/fmeaLogic';
 import { D7_ITEMS, EVAL_LABEL, M7, type CheckState, type Report8D } from '../types';
 import { STAGE_LABEL } from '../types';
 import { proposeA, similarFmea } from '../lib/quality';
@@ -236,7 +236,7 @@ export function ReportEditor({ id }: { id: string }) {
   const d = useStore((s) => s.defects.find((x) => x.id === r?.defectId));
   const a = useStore((s) => s.analyses.find((x) => x.id === r?.analysisId));
   const measures = useStore((s) => s.measures.filter((m) => m.refType === '8d' && m.refId === id));
-  const fmeaRows = useStore((s) => s.fmea.filter((f) => f.sourceReportId === id));
+  const fmeaRows = useStore((s) => withRule(s.fmea.filter((f) => f.sourceReportId === id), s.fmeaDocs));
   const [draftTitle, setDraftTitle] = useState<Record<'D5' | 'D7', string>>({ D5: '', D7: '' });
   const [showMissing, setShowMissing] = useState(false);
   const nrPending = useNrPending(id);
@@ -557,7 +557,7 @@ function SonderPruefungen({ reportId }: { reportId: string }) {
 
 /** 8D → FMEA: neue Ursache aktiv in die FMEA tragen (bestehende Fehlerkette neu bewerten oder neue anlegen) */
 function FmeaNudge({ r, errorType, article, hasLink, onCreate, onSkip }: { r: Report8D; errorType: string; article: string; hasLink: boolean; onCreate: () => void; onSkip: (why: string) => void }) {
-  const rows = useStore((s) => s.fmea);
+  const rows = useStore((s) => withRule(s.fmea, s.fmeaDocs));
   const docs = useStore((s) => s.fmeaDocs);
   const [why, setWhy] = useState('');
   const [later, setLater] = useState(false);
@@ -579,7 +579,7 @@ function FmeaNudge({ r, errorType, article, hasLink, onCreate, onSkip }: { r: Re
                 <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
                 <span className="ml-2">Passt zu <b>{row.nr}</b> in {doc ? <Link to={`/fmea/${doc.id}`} className="font-semibold text-brand-700 underline">{doc.nr}</Link> : 'FMEA'} ({Math.round(score * 100)} %): „{row.cause || row.failureMode}“</span>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                  <span>Auftreten neu bewerten: <b>A {row.a} → {newA}</b> · Aufgabenpriorität {AP_LABEL[rowAp(row)]} → <b className={rowAp({ b: row.b, a: newA, e: row.e }) === 'H' ? 'text-red-600' : ''}>{AP_LABEL[rowAp({ b: row.b, a: newA, e: row.e })]}</b></span>
+                  <span>Auftreten neu bewerten: <b>A {row.a} → {newA}</b> · Aufgabenpriorität {AP_LABEL[rowAp(row)]} → <b className={rowAp({ ...row, a: newA }) === 'H' ? 'text-red-600' : ''}>{AP_LABEL[rowAp({ ...row, a: newA })]}</b></span>
                   {sealed ? <span className="font-semibold text-amber-800">FMEA ist freigegeben – dort „Neue Revision“ starten.</span> : (
                     <Btn small variant="success" icon={<LuCheck />} data-testid="fmea-reassess" onClick={() => { act.updateFmea(row.id, { a: newA, sourceReportId: r.id }); toast(`${row.nr}: A ${row.a} → ${newA}, mit ${r.nr} verknüpft. Bitte im FMEA-Team bestätigen.`); }}>Prüfen & übernehmen</Btn>
                   )}

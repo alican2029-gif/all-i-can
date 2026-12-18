@@ -133,7 +133,7 @@ Reihenfolge nach Verhältnis Nutzen zu Risiko. Jedes Paket: PG16-Test, Einspiele
 | Stufe | Paket | Inhalt | Aufwand | Migration | Abhängigkeit |
 |---|---|---|---|---|---|
 | **0 Fundament** | 0.1 ✅ | RPZ aus 8D-Verweis, Dashboard, Start, Projekte, Audit-Logik durch die Aufgabenpriorität (AP) als führende Größe ersetzen; ein Vergleichswert nur klar nachrangig | S | nein | – |
-| | 0.2 | Eigenständige Skalen (Bedeutung/Auftreten/Entdeckung) und **eigene Prioritätsregel** mit Begründung, Hilfetexte neu formuliert; Abgleichtest | M | nein (oder nur Konstanten) | Entscheidung 1 (ja) |
+| | 0.2 ✅ | Eigenständige Skalen (Bedeutung/Auftreten/Entdeckung) und **eigene Prioritätsregel** mit Begründung, Hilfetexte neu formuliert; Abgleichtest | M | nein (oder nur Konstanten) | Entscheidung 1 (ja) |
 | | 0.3 | **Einklappbare Frosted-Glass-Sidebar** (Desktop/Tablet quer; mobile 4-Tab-Leiste bleibt; Druckansicht ausgeblendet; Dark-Mode-Prüfung vorab; Farben nur über `brand-*`) | M | nein | 0.2 |
 | **1 Schnelle Gewinne (ohne neue Tabelle)** | 1.1 | Benachrichtigung bei neuer Revision: Glocke für alle Lesepflichtigen, E-Mail nur bei überfälliger Bestätigung (Entscheidung 6) | S | nein (Funktion ändern, Migration als Ersatz der Funktion) | – |
 | | 1.2 | 360-Akte Lieferant + Artikel auf gemeinsamer Logik | M | nein | – |
@@ -189,6 +189,6 @@ Reihenfolge nach Verhältnis Nutzen zu Risiko. Jedes Paket: PG16-Test, Einspiele
 **Rahmen für alle Pakete:** keine neuen Hauptmenüpunkte, Erweiterungen nur in bestehenden Modulen; `.env.local` unverändert; keine KI-Modelle laden; keine fremden Firmen- oder Produktnamen in Code oder Doku.
 
 ### Fortschritt
-- [x] 0.1 (erledigt 18.12.2026: AP statt RPZ in 8D, Dashboard, Start, Projekten, Audit-Logik, 8D-Druck; RPZ nur noch als Zusatzinfo in der FMEA) · [ ] 0.2 · [ ] 0.3 · [ ] 1.1 · [ ] 1.2 · [ ] 1.3 · [ ] 2.1 · [ ] 2.2 · [ ] 2.3 · [ ] 2.4 · [ ] 2.5 · [ ] 3.1 · [ ] 3.2 · [ ] 4.1 · [ ] 4.2 · [ ] 4.3
+- [x] 0.1 (erledigt 18.12.2026: AP statt RPZ in 8D, Dashboard, Start, Projekten, Audit-Logik, 8D-Druck; RPZ nur noch als Zusatzinfo in der FMEA) · [x] 0.2 (erledigt 18.12.2026: eigene 1–10-Skalen in Alltagssprache, eigene Prioritätsregel „Summe A + E je Bedeutung“ als Bewertungsregel 2, Regelversion in `doc.scope.ruleVersion` – ohne Vermerk bleibt Regel 1, freigegebene Revisionen ändern sich nicht; aufklappbare Erklärung in Schritt 5; keine Migration; Logik-Tests 418) · [ ] 0.3 · [ ] 1.1 · [ ] 1.2 · [ ] 1.3 · [ ] 2.1 · [ ] 2.2 · [ ] 2.3 · [ ] 2.4 · [ ] 2.5 · [ ] 3.1 · [ ] 3.2 · [ ] 4.1 · [ ] 4.2 · [ ] 4.3
 
 *Dieser Plan ist der einzige führende Ausbauplan; `docs/QMS_FACHABGLEICH.md` bleibt Fachabgleich (B1, B2, B4 und Durchführungsart dort sind hier als 2.4 und 2.5 geführt).*

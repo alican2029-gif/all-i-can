@@ -3,7 +3,7 @@ import { LuArrowLeft, LuCheck, LuCircleCheck, LuExternalLink, LuFileText, LuFlag
 import { PATENT_RISK_LABEL, PROJ_STATUS_LABEL, PROJ_TYPE_LABEL, REQ_KIND_LABEL, VERIFY_LABEL, type PatentRisk, type ProjClass, type ProjReq, type ProjStatus, type ProjTask, type ProjType, type Project, type ReqKind, type SotaKind, type VerifyStatus } from '../types';
 import { getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
-import { byApDesc, isApHigh } from '../lib/fmeaLogic';
+import { byApDesc, isApHigh, withRule } from '../lib/fmeaLogic';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays, todayISO } from '../lib/util';
 import { toast } from '../lib/toast';
@@ -583,7 +583,7 @@ function TaskRow({ p, t, ed }: { p: Project; t: ProjTask; ed: boolean }) {
 function FmeaTab({ p, ed }: { p: Project; ed: boolean }) {
   const s = useStore((x) => x);
   const docs = s.fmeaDocs.filter((d) => p.fmeaDocIds.includes(d.id));
-  const rows = s.fmea.filter((r) => p.fmeaDocIds.includes(r.docId));
+  const rows = withRule(s.fmea.filter((r) => p.fmeaDocIds.includes(r.docId)), s.fmeaDocs);
   const high = rows.filter(isApHigh).sort(byApDesc);
   const pending = p.reqs.filter((r) => !r.fmeaFunctionId && r.kind !== 'kann' && !['Kosten', 'Termine'].includes(r.cat));
   const [link, setLink] = useState('');

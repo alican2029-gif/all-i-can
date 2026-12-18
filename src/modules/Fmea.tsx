@@ -6,7 +6,7 @@ import { hitLabel, refForText } from '../lib/articles';
 import { act, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
-import { rowAp, stepProgress, versionLabel } from '../lib/fmeaLogic';
+import { rowAp, ruleOfDoc, withRule, stepProgress, versionLabel } from '../lib/fmeaLogic';
 import { cx, fmtDate } from '../lib/util';
 import { toast } from '../lib/toast';
 import { ToolFrame } from '../components/ToolFrame';
@@ -24,7 +24,7 @@ function DocRow({ d, depth, variants }: { d: FmeaDoc; depth: number; variants: F
   const rows = useStore((s) => s.fmea.filter((r) => r.docId === d.id));
   const p = stepProgress(d, rows);
   const avg = Math.round(p.reduce((a, b) => a + b, 0) / 7);
-  const high = rows.filter((r) => rowAp(r) === 'H').length;
+  const high = rows.filter((r) => rowAp({ ...r, ruleVersion: ruleOfDoc(d) }) === 'H').length;
   return (
     <>
       <li style={{ marginLeft: depth * 26 }}>
@@ -74,7 +74,7 @@ export function FmeaPage({ param, sub }: { param?: string; sub?: string }) {
   if (param && sub === 'bericht') return <FmeaPrint id={param} />;
   if (param) return <FmeaEditor id={param} step={sub ?? 's1'} />;
 
-  const high = rows.filter((r) => rowAp(r) === 'H' && docs.find((d) => d.id === r.docId && (!perm.seeOnlyReleased || d.status === 'freigegeben'))).length;
+  const high = withRule(rows, docs).filter((r) => rowAp(r) === 'H' && docs.find((d) => d.id === r.docId && (!perm.seeOnlyReleased || d.status === 'freigegeben'))).length;
   const pending = docs.filter((d) => d.status === 'in_pruefung').length;
   const projDocs = (pid: string) => visible.filter((d) => d.projectId === pid);
 
@@ -82,7 +82,7 @@ export function FmeaPage({ param, sub }: { param?: string; sub?: string }) {
     <ToolFrame
       title="FMEA-Ordner"
       icon={<LuFolderOpen />}
-      subtitle={<>Projekte, Familien-FMEAs, Varianten und Bausteine – nach AIAG-VDA · Aufgabenpriorität (AP <Hint term="ap" className="ml-1 align-middle" />)</>}
+      subtitle={<>Projekte, Familien-FMEAs, Varianten und Bausteine · Aufgabenpriorität (AP <Hint term="ap" className="ml-1 align-middle" />)</>}
       steps={STEPS}
       banner={perm.seeOnlyReleased ? <LockBanner>Rolle <b>Auditor / Leser</b>: nur freigegebene FMEAs im Lese-Modus.</LockBanner> : undefined}
     >

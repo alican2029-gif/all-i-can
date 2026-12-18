@@ -1,9 +1,10 @@
+import { useMemo } from 'react';
 import { LuArrowLeft, LuPrinter, LuTable } from 'react-icons/lu';
 import { ACTION_LABEL, TEAM_ROLE_LABEL } from '../../types';
 import { useStore } from '../../lib/store';
 import { usePerm } from '../../lib/perm';
 import { Link } from '../../lib/router';
-import { AP_LABEL, reviewScore, rowAp, rowAp2, versionLabel } from '../../lib/fmeaLogic';
+import { AP_LABEL, RULE_NAME, reviewScore, rowAp, rowAp2, ruleOfDoc, versionLabel } from '../../lib/fmeaLogic';
 import { cx, fmtDate, fmtDateTime } from '../../lib/util';
 import { PrintDoc } from '../../components/PrintDoc';
 import { Btn, Empty } from '../../components/ui';
@@ -17,8 +18,9 @@ function csvEsc(s: unknown) { return `"${String(s ?? '').replace(/"/g, '""')}"`;
 export function FmeaPrint({ id }: { id: string }) {
   const perm = usePerm();
   const doc = useStore((s) => s.fmeaDocs.find((d) => d.id === id));
-  const rows = useStore((s) => s.fmea.filter((r) => r.docId === id));
+  const rawRows = useStore((s) => s.fmea.filter((r) => r.docId === id));
   const project = useStore((s) => s.fmeaProjects.find((p) => p.id === doc?.projectId));
+  const rows = useMemo(() => rawRows.map((r) => ({ ...r, ruleVersion: ruleOfDoc(doc) })), [rawRows, doc]);
   if (!doc) return <Empty>FMEA nicht gefunden.</Empty>;
   if (perm.seeOnlyReleased && doc.status !== 'freigegeben') return <Empty>Diese FMEA ist noch nicht freigegeben.</Empty>;
   const draft = doc.status !== 'freigegeben';
@@ -78,7 +80,7 @@ export function FmeaPrint({ id }: { id: string }) {
             })}
           </tbody>
         </table>
-        <p className="mb-3 text-[10px] text-slate-500">AP: {AP_LABEL.H} (H) = Maßnahme zwingend oder Begründung · {AP_LABEL.M} (M) = Maßnahme empfohlen · {AP_LABEL.L} (L) = optional. Ursprungsbewertungen bleiben unverändert; Neubewertung steht rechts.</p>
+        <p className="mb-3 text-[10px] text-slate-500">AP: {AP_LABEL.H} (H) = Maßnahme zwingend oder Begründung · {AP_LABEL.M} (M) = Maßnahme empfohlen · {AP_LABEL.L} (L) = optional. Ursprungsbewertungen bleiben unverändert; Neubewertung steht rechts. Prioritätsregel: {RULE_NAME[ruleOfDoc(doc)]}.</p>
 
         <h2 className="mb-1 border-b-2 border-slate-800 text-xs font-extrabold">7 · Ergebnisdokumentation</h2>
         <div className="mb-3 grid grid-cols-2 gap-3">

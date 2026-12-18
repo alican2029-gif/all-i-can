@@ -1,5 +1,5 @@
 import type { AppState, FmeaBlock, FmeaDoc, FmeaFunction, FmeaNode, FmeaRow, FmeaType } from '../types';
-import { SEED_BLOCKS } from './fmeaLogic';
+import { RULE_CURRENT, SEED_BLOCKS } from './fmeaLogic';
 import { uid, uuid } from './util';
 
 export const emptyScope = (): FmeaDoc['scope'] => ({ goal: '', inScope: '', outScope: '', sources: [], lessons: '', customer: '', product: '', start: '', end: '', sourceReportIds: [] });
@@ -8,7 +8,7 @@ export function newDoc(p: { nr: string; projectId: string; type: FmeaType; title
   const now = new Date().toISOString();
   return {
     id: uuid(), nr: p.nr, projectId: p.projectId, type: p.type, kind: p.kind ?? 'standard', parentId: p.parentId ?? null, title: p.title,
-    status: 'in_arbeit', rev: 1, createdAt: now, updatedAt: now, scope: emptyScope(), team: [], nodes: [], functions: [], meetings: [],
+    status: 'in_arbeit', rev: 1, createdAt: now, updatedAt: now, scope: { ...emptyScope(), ruleVersion: RULE_CURRENT }, team: [], nodes: [], functions: [], meetings: [],
     review: {}, questions: {}, summary: '', conclusion: '', residualAccepted: false, versions: [], pendingConfirms: [],
   };
 }

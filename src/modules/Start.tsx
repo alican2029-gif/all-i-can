@@ -17,7 +17,7 @@ import { activeEmployees, activeSkills, cellOf } from '../lib/skillLogic';
 import { activeProcs, mapHints } from '../lib/mapLogic';
 import { ACTION_FROM, activeRisks, currentScore, riskStatus } from '../lib/riskLogic';
 import { Link, go } from '../lib/router';
-import { isApHigh } from '../lib/fmeaLogic';
+import { isApHigh, withRule } from '../lib/fmeaLogic';
 import { type AppState } from '../types';
 import { cx, todayISO } from '../lib/util';
 import { LogoMark, BRAND } from '../components/Logo';
@@ -61,7 +61,7 @@ const MODS: Partial<Record<Area, ModInfo>> = {
   '8d': { title: '8D-Reports', icon: <LuFileText />, what: 'Der Standardweg für Reklamationen: von Team und Sofortmaßnahme bis Abschluss – druckfertig für den Kunden.', when: 'Ein Kunde reklamiert oder ein Fehler ist schwerwiegend.', count: (s) => ({ n: s.reports.filter((r) => r.status !== 'freigegeben').length, label: 'in Bearbeitung' }) },
   capa: { title: 'Maßnahmen-Cockpit', icon: <LuListChecks />, what: 'Alle offenen Maßnahmen aus allen Werkzeugen an einem Ort – mit Ampel bei Überfälligkeit.', when: 'Du willst wissen, was noch offen ist und was brennt.', count: (s) => { const n = s.measures.filter((m) => measureState(m).overdue).length; return { n, label: 'überfällig', alert: n > 0 }; } },
   aufgaben: { title: 'Meine Aufgaben', icon: <LuListTodo />, what: 'Deine persönliche Liste: alles, wofür du verantwortlich bist – überfällig, heute, in 14 Tagen.', when: 'Jeden Morgen als Erstes.', count: (s, me) => { const n = tasksFor(s, me).filter((t) => ['ueberfaellig', 'heute'].includes(bucketOf(t))).length; return { n, label: 'heute fällig', alert: n > 0 }; } },
-  fmea: { title: 'FMEA', icon: <LuTriangleAlert />, what: 'Risiken bewerten, bevor sie passieren: Bedeutung, Auftreten und Entdeckung ergeben die Aufgabenpriorität (hoch, mittel, niedrig).', when: 'Neuer Prozess, neues Produkt oder nach einem 8D.', count: (s) => { const n = s.fmea.filter(isApHigh).length; return { n, label: 'Risiken mit AP hoch', alert: n > 0 }; } },
+  fmea: { title: 'FMEA', icon: <LuTriangleAlert />, what: 'Risiken bewerten, bevor sie passieren: Bedeutung, Auftreten und Entdeckung ergeben die Aufgabenpriorität (hoch, mittel, niedrig).', when: 'Neuer Prozess, neues Produkt oder nach einem 8D.', count: (s) => { const n = withRule(s.fmea, s.fmeaDocs).filter(isApHigh).length; return { n, label: 'Risiken mit AP hoch', alert: n > 0 }; } },
   pareto: { title: 'Produkt-Pareto', icon: <LuChartColumn />, what: 'Welche wenigen Fehlerbilder machen die meisten Reklamationen aus? Je Quartal und Produktgruppe.', when: 'Quartalsauswertung und Top-5-Maßnahmen.', count: (s) => ({ n: s.defects.filter((d) => d.origin === 'reklamation').length, label: 'Reklamationen' }) },
   dashboard: { title: 'Kennzahlen', icon: <LuLayoutDashboard />, what: 'Trends, Pareto 80/20 und wo Fehler entdeckt werden – das Lagebild auf einen Blick.', when: 'Für Besprechungen und den Wochenblick.' },
   termine: { title: 'Termine & Fristen', icon: <LuCalendarClock />, what: 'Rezertifizierung, Überwachungsaudit, Kundenaudits, Reklamationsfristen und Managementbewertung mit Countdown.', when: 'Du willst wissen, welche Frist als Nächstes fällig ist.', count: (s) => { const t = todayISO(); const n = (s.auditEvents ?? []).filter((e) => !e.done && e.date < t).length; return n ? { n, label: 'überschritten', alert: true } : { n: (s.auditEvents ?? []).filter((e) => !e.done).length, label: 'offen' }; } },

@@ -280,6 +280,7 @@ export interface FmeaRow {
   a2?: number | null;
   e2?: number | null;
   justification?: string; // Begründung, wenn keine Maßnahme nötig
+  ruleVersion?: 1 | 2; // nur zur Laufzeit aus dem Dokument abgeleitet (withRule), wird nie gespeichert
   rev?: number; // Zeilen-Revision (für Familien-Abgleich)
   baseRowId?: string | null; // Familien-Zeile, von der diese Variante-Zeile stammt
   baseRev?: number | null;
@@ -661,6 +662,8 @@ export interface FmeaMeeting { id: string; date: string; topic: string; attendee
 export interface FmeaScope {
   goal: string; inScope: string; outScope: string; sources: string[]; lessons: string;
   customer: string; product: string; productRef?: ArticleRef; start: string; end: string; sourceReportIds: string[];
+  /** Bewertungsregel der Aufgabenpriorität: fehlt = 1 (Altbestand), 2 = aktuelle Regel (siehe fmeaLogic.ts) */
+  ruleVersion?: 1 | 2;
 }
 export interface FmeaConfirm { memberId: string; name: string; fn: string; ts: string; hash: string; ch: string }
 export interface FmeaVersion {

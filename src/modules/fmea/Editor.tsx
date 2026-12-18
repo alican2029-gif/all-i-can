@@ -11,7 +11,7 @@ import { Btn, Empty, LockBanner, Notice } from '../../components/ui';
 import { Step1, Step2, Step3 } from './StepsA';
 import { Step4, Step5, Step6 } from './StepsB';
 import { Step7 } from './StepC';
-import { useDocCtx } from './shared';
+import { RuleNote, useDocCtx } from './shared';
 
 const STEPS_TXT: [string, string, string] = [
   'Die FMEA bewertet Risiken vorbeugend nach AIAG-VDA in 7 Schritten: Umfang → Struktur → Funktion → Fehler → Risiko → Optimierung → Dokumentation. Sie lebt vom Wissen des Teams und bleibt als „lebendes Dokument“ aktuell.',
@@ -20,7 +20,7 @@ const STEPS_TXT: [string, string, string] = [
 ];
 
 export function FmeaEditor({ id, step }: { id: string; step: string }) {
-  const { perm, doc, rows, locked } = useDocCtx(id);
+  const { perm, doc, rows, locked, rule } = useDocCtx(id);
   const project = useStore((s) => s.fmeaProjects.find((p) => p.id === doc?.projectId));
   const parent = useStore((s) => s.fmeaDocs.find((d) => d.id === doc?.parentId));
   const famRows = useStore((s) => (doc?.parentId ? s.fmea.filter((r) => r.docId === doc.parentId) : []));
@@ -102,6 +102,7 @@ export function FmeaEditor({ id, step }: { id: string; step: string }) {
           );
         })}
       </nav>
+      {rule === 1 && <RuleNote doc={doc} />}
       {cur === 1 && <Step1 id={id} />}
       {cur === 2 && <Step2 id={id} />}
       {cur === 3 && <Step3 id={id} />}

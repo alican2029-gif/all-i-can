@@ -1,4 +1,4 @@
-// FMEA-Fachlogik nach AIAG-VDA (1. Ausgabe 2019): 7 Schritte, Bewertungskataloge, Aufgabenpriorität, Prüfungen.
+// FMEA-Fachlogik: 7 Schritte, eigene Bewertungsskalen, versionierte Aufgabenpriorität, Prüfungen.
 import type { FmeaBlock, FmeaDoc, FmeaRow, FmeaType } from '../types';
 
 export const STEP_LABEL = ['Betrachtungsumfang', 'Strukturanalyse', 'Funktionsanalyse', 'Fehleranalyse', 'Risikoanalyse', 'Optimierung', 'Dokumentation'] as const;
@@ -15,75 +15,77 @@ export const STRUCT_KINDS: Record<FmeaType, string[]> = {
 };
 export const CAUSE_ELEMENTS = ['Mensch', 'Maschine', 'Material', 'Mitwelt', 'Methode', 'Messung'] as const;
 
-// ---------- Bewertungskataloge (gekürzt, firmenspezifisch anpassbar) ----------
+// ---------- Bewertungskataloge (eigene Formulierung, 1–10; firmenspezifisch anpassbar) ----------
+// Die Skalen beschreiben in Alltagssprache, woran man eine Zahl festmacht. Sie gelten für alle Dokumente;
+// die gespeicherten Zahlen (B/A/E) werden nie umgerechnet. Nur die Prioritätsregel ist versioniert (siehe unten).
 export interface Crit { n: number; label: string; text: string }
 export interface Catalog { b: Crit[]; a: Crit[]; e: Crit[] }
 
 const E_CAT: Crit[] = [
-  { n: 10, label: 'Absolut unsicher', text: 'Fehler/Ursache wird nicht entdeckt oder es gibt kein Prüf-/Testverfahren.' },
-  { n: 9, label: 'Sehr unsicher', text: 'Entdeckung nicht einfach; zufällige Audits (< 100 %), unwahrscheinlich, dass der Fehler entdeckt wird.' },
-  { n: 8, label: 'Unsicher', text: 'Nachgelagerte visuelle/tastbare Prüfung; Verfahren unsicher oder nicht bewährt; verlässt sich auf menschliche Verifikation.' },
-  { n: 7, label: 'Sehr gering', text: 'Visuelle/tastbare Entdeckung in der Station; geringe Erfahrung mit dem Verfahren; verlässt sich auf menschliche Verifikation.' },
-  { n: 6, label: 'Gering', text: 'Messende Prüfung nachgelagert; Fähigkeit noch nicht bewährt für diese Anwendung.' },
-  { n: 5, label: 'Mäßig', text: 'Messende Prüfung/Messung in der Station; Fähigkeit für vergleichbare Produkte nachgewiesen.' },
-  { n: 4, label: 'Mäßig hoch', text: 'Nachgelagerte Prüfung entdeckt fehlerhafte Produkte und lenkt sie aus; bewährt; Fehlhandlungssicherheit durchgeführt.' },
-  { n: 3, label: 'Hoch', text: 'Prüfung in der Station entdeckt Fehler und lenkt aus; bewährt; Fehlhandlungssicherheit durchgeführt.' },
-  { n: 2, label: 'Sehr hoch', text: 'Entdeckung verhindert die Produktion fehlerhafter Produkte in der Station; Verfahren bei identischen Prozessen bestätigt.' },
-  { n: 1, label: 'Fast sicher', text: 'Fehlerhafte Produkte können physikalisch nicht produziert werden (Auslegung/Vorrichtung); Fehlhandlungssicherheit nachgewiesen.' },
+  { n: 10, label: 'Blind', text: 'Es gibt keine Kontrolle, oder sie kann diesen Fehler gar nicht finden.' },
+  { n: 9, label: 'Fast blind', text: 'Nur gelegentliche Stichproben; der Fehler wird sehr wahrscheinlich übersehen.' },
+  { n: 8, label: 'Zufall', text: 'Erst später im Ablauf, nur durch Hinsehen oder Fühlen; hängt von der Aufmerksamkeit der Person ab.' },
+  { n: 7, label: 'Schwach', text: 'Sichtkontrolle direkt am Arbeitsplatz; Methode ist noch wenig erprobt und hängt an der Person.' },
+  { n: 6, label: 'Unsicher', text: 'Messende Prüfung, aber erst später im Ablauf; für diesen Fall noch nicht nachgewiesen, dass sie zuverlässig ist.' },
+  { n: 5, label: 'Brauchbar', text: 'Messende Prüfung direkt am Arbeitsplatz; bei ähnlichen Teilen als zuverlässig belegt.' },
+  { n: 4, label: 'Gut', text: 'Spätere automatische Prüfung findet das Teil und sortiert es aus; bewährt und gegen Fehlbedienung gesichert.' },
+  { n: 3, label: 'Sehr gut', text: 'Prüfung direkt am Arbeitsplatz findet das Teil und sortiert es aus; bewährt und gegen Fehlbedienung gesichert.' },
+  { n: 2, label: 'Fast sicher', text: 'Die Anlage stoppt oder gibt das Teil gar nicht erst weiter; bei gleichem Ablauf bereits bestätigt.' },
+  { n: 1, label: 'Sicher', text: 'Ein fehlerhaftes Teil kann durch Vorrichtung oder Konstruktion gar nicht erst entstehen oder weitergegeben werden.' },
 ];
 
 export const CATALOG: Record<FmeaType, Catalog> = {
   pfmea: {
     b: [
-      { n: 10, label: 'Sehr hoch', text: 'Gesundheits-/Sicherheitsrisiko für Bediener oder Endnutzer (ohne Vorwarnung).' },
-      { n: 9, label: 'Sehr hoch', text: 'Gesundheits-/Sicherheitsrisiko mit Vorwarnung oder Nichteinhaltung gesetzlicher/behördlicher Vorgaben.' },
-      { n: 8, label: 'Hoch', text: 'Gesamte Produktion verschrottet oder Lieferstopp; beim Endnutzer Verlust der Hauptfunktion.' },
-      { n: 7, label: 'Hoch', text: 'Teil der Produktion verschrottet, Sortierung / Verlangsamung der Linie; Hauptfunktion eingeschränkt.' },
-      { n: 6, label: 'Mittel', text: '100 % Nacharbeit außerhalb der Linie; Verlust einer Komfortfunktion.' },
-      { n: 5, label: 'Mittel', text: 'Teil der Produktion Nacharbeit außerhalb der Linie; Komfortfunktion eingeschränkt.' },
-      { n: 4, label: 'Mittel', text: '100 % Nacharbeit in der Station; Qualität deutlich wahrnehmbar (Erscheinungsbild, Geräusch, Haptik).' },
-      { n: 3, label: 'Niedrig', text: 'Teil der Produktion Nacharbeit in der Station; Qualität mäßig wahrnehmbar.' },
-      { n: 2, label: 'Niedrig', text: 'Geringfügige Unannehmlichkeit bei Prozess/Arbeitsgang; Qualität geringfügig wahrnehmbar.' },
-      { n: 1, label: 'Sehr niedrig', text: 'Keine erkennbare Auswirkung.' },
+      { n: 10, label: 'Lebensgefahr', text: 'Schwere Verletzung oder Gesundheitsschaden bei Bediener oder Nutzer ist möglich – ohne dass es vorher jemand merkt.' },
+      { n: 9, label: 'Gefahr / Rechtsverstoß', text: 'Verletzungs- oder Gesundheitsgefahr, aber mit Vorwarnung erkennbar – oder ein Verstoß gegen Gesetz, Vorschrift oder Zulassung.' },
+      { n: 8, label: 'Lieferstopp', text: 'Die ganze Charge ist unbrauchbar oder die Lieferung steht; beim Kunden fällt die Hauptfunktion aus.' },
+      { n: 7, label: 'Großer Schaden', text: 'Ein Teil der Charge ist Ausschuss oder muss aufwendig aussortiert werden, die Linie wird langsamer; Hauptfunktion nur eingeschränkt.' },
+      { n: 6, label: 'Große Nacharbeit', text: 'Alle Teile müssen abseits der Linie nachgearbeitet werden; eine Komfortfunktion fällt beim Kunden aus.' },
+      { n: 5, label: 'Nacharbeit', text: 'Ein Teil der Teile muss abseits der Linie nachgearbeitet werden; Komfortfunktion eingeschränkt.' },
+      { n: 4, label: 'Deutlicher Mangel', text: 'Alle Teile müssen am Arbeitsplatz nachgebessert werden; Optik, Geräusch oder Haptik fallen den meisten Kunden auf.' },
+      { n: 3, label: 'Spürbarer Mangel', text: 'Einzelne Teile müssen am Arbeitsplatz nachgebessert werden; der Mangel fällt manchen Kunden auf.' },
+      { n: 2, label: 'Kleiner Mangel', text: 'Kleine Störung im Ablauf; der Mangel fällt nur bei genauem Hinsehen auf.' },
+      { n: 1, label: 'Ohne Folgen', text: 'Weder im Werk noch beim Kunden ist eine Auswirkung zu bemerken.' },
     ],
     a: [
-      { n: 10, label: 'Extrem hoch', text: 'Neuer Prozess ohne Erfahrung; keine Vermeidungsmaßnahme, Auftreten nicht vorhersehbar.' },
-      { n: 9, label: 'Sehr hoch', text: 'Vermeidungsmaßnahmen kaum wirksam; erste Anwendung unter geänderten Bedingungen.' },
-      { n: 8, label: 'Sehr hoch', text: 'Fehlerursache tritt häufig auf; Standards/Arbeitsanweisungen fehlen oder werden nicht eingehalten.' },
-      { n: 7, label: 'Hoch', text: 'Ähnlicher Prozess mit Problemen; Vermeidung nur teilweise wirksam.' },
-      { n: 6, label: 'Hoch', text: 'Gelegentliches Auftreten; Vermeidungsmaßnahmen vorhanden, aber nicht systematisch geprüft.' },
-      { n: 5, label: 'Mäßig', text: 'Gelegentlich aus vergleichbaren Prozessen bekannt; Standardanweisungen vorhanden.' },
-      { n: 4, label: 'Mäßig', text: 'Vereinzelt aus vergleichbaren Prozessen; vorbeugende Instandhaltung, Poka-Yoke teilweise umgesetzt.' },
-      { n: 3, label: 'Niedrig', text: 'Bewährter Prozess mit Serienerfahrung; wirksame Vermeidung (Poka-Yoke, SPC, Wartung).' },
-      { n: 2, label: 'Sehr niedrig', text: 'Bewährter Prozess; Fähigkeit nachgewiesen; Vermeidung robust und überwacht.' },
-      { n: 1, label: 'Äußerst niedrig', text: 'Ursache kann nicht auftreten (durch Vermeidung beseitigt) oder Fehler in Serie ausgeschlossen.' },
+      { n: 10, label: 'Fast sicher', text: 'Neuer, nie erprobter Ablauf ohne jeden Schutz; der Fehler wird mit hoher Wahrscheinlichkeit auftreten.' },
+      { n: 9, label: 'Sehr wahrscheinlich', text: 'Stark geänderte Bedingungen, kaum Schutzmaßnahmen, noch keine Erfahrung.' },
+      { n: 8, label: 'Regelmäßig', text: 'Der Fehler tritt regelmäßig auf; Arbeitsanweisungen fehlen oder werden nicht befolgt.' },
+      { n: 7, label: 'Immer wieder', text: 'Beim Vorgängerprozess gab es immer wieder Probleme; der Schutz wirkt nur zum Teil.' },
+      { n: 6, label: 'Ab und zu', text: 'Der Fehler tritt hin und wieder auf; Schutz ist vorhanden, wird aber nicht regelmäßig kontrolliert.' },
+      { n: 5, label: 'Kommt vor', text: 'Aus ähnlichen Abläufen bekannt; eine Standardanweisung gilt.' },
+      { n: 4, label: 'Selten', text: 'Nur vereinzelt bekannt; Wartungsplan und Fehlervermeidung (z. B. Poka-Yoke) sind teilweise umgesetzt.' },
+      { n: 3, label: 'Sehr selten', text: 'Bewährter Ablauf mit Serienerfahrung; Schutz wirkt nachweislich (z. B. Poka-Yoke, SPC, Wartung).' },
+      { n: 2, label: 'Praktisch nie', text: 'In der Serie noch nie beobachtet; Prozessfähigkeit nachgewiesen, Schutz wird laufend überwacht.' },
+      { n: 1, label: 'Ausgeschlossen', text: 'Die Ursache kann technisch nicht auftreten (beseitigt oder gesperrt).' },
     ],
     e: E_CAT,
   },
   dfmea: {
     b: [
-      { n: 10, label: 'Sehr hoch', text: 'Auswirkung auf den sicheren Betrieb, Gesundheit von Nutzern oder Dritten.' },
-      { n: 9, label: 'Sehr hoch', text: 'Nichteinhaltung von gesetzlichen und behördlichen Vorgaben.' },
-      { n: 8, label: 'Hoch', text: 'Verlust einer Hauptfunktion, die für den normalen Betrieb über die vorgesehene Lebensdauer notwendig ist.' },
-      { n: 7, label: 'Hoch', text: 'Herabsetzung (Einschränkung) einer Hauptfunktion.' },
-      { n: 6, label: 'Mittel', text: 'Verlust einer Komfortfunktion.' },
-      { n: 5, label: 'Mittel', text: 'Herabsetzung einer Komfortfunktion.' },
-      { n: 4, label: 'Mittel', text: 'Wahrnehmbare Qualität (Erscheinungsbild, Geräusch, Haptik) durch die meisten Kunden beeinträchtigt.' },
-      { n: 3, label: 'Niedrig', text: 'Wahrnehmbare Qualität durch viele Kunden beeinträchtigt.' },
-      { n: 2, label: 'Niedrig', text: 'Wahrnehmbare Qualität durch einige Kunden beeinträchtigt.' },
-      { n: 1, label: 'Sehr niedrig', text: 'Keine wahrnehmbare Auswirkung.' },
+      { n: 10, label: 'Lebensgefahr', text: 'Der sichere Betrieb ist gefährdet; Nutzer oder Dritte können schwer verletzt werden.' },
+      { n: 9, label: 'Rechtsverstoß', text: 'Das Produkt erfüllt eine gesetzliche oder behördliche Vorgabe nicht.' },
+      { n: 8, label: 'Hauptfunktion weg', text: 'Eine Hauptfunktion, die über die Lebensdauer gebraucht wird, fällt ganz aus.' },
+      { n: 7, label: 'Hauptfunktion schwach', text: 'Eine Hauptfunktion arbeitet nur noch eingeschränkt.' },
+      { n: 6, label: 'Komfort weg', text: 'Eine Komfortfunktion fällt ganz aus.' },
+      { n: 5, label: 'Komfort schwach', text: 'Eine Komfortfunktion arbeitet nur noch eingeschränkt.' },
+      { n: 4, label: 'Deutlicher Mangel', text: 'Optik, Geräusch oder Haptik fallen den meisten Kunden negativ auf.' },
+      { n: 3, label: 'Spürbarer Mangel', text: 'Optik, Geräusch oder Haptik fallen vielen Kunden negativ auf.' },
+      { n: 2, label: 'Kleiner Mangel', text: 'Optik, Geräusch oder Haptik fallen nur wenigen Kunden auf.' },
+      { n: 1, label: 'Ohne Folgen', text: 'Es ist keine Auswirkung zu bemerken.' },
     ],
     a: [
-      { n: 10, label: 'Extrem hoch', text: 'Erstmalige Anwendung neuer Technologie ohne Erfahrung; keine Standards; Auftreten nicht bestimmbar.' },
-      { n: 9, label: 'Sehr hoch', text: 'Neues Design, keine Erfahrung; Standards unzureichend; Vermeidung nicht nachgewiesen.' },
-      { n: 8, label: 'Sehr hoch', text: 'Neues Design/neue Anwendung; Standards nur teilweise anwendbar.' },
-      { n: 7, label: 'Hoch', text: 'Design mit Änderungen gegenüber Vorgänger; geringe Absicherung durch Tests.' },
-      { n: 6, label: 'Hoch', text: 'Ähnliche Anwendung mit bekannten Schwächen; Vermeidung teilweise wirksam.' },
-      { n: 5, label: 'Mäßig', text: 'Vergleichbares Design; Absicherung durch Erprobung, aber begrenzte Felderfahrung.' },
-      { n: 4, label: 'Mäßig', text: 'Bewährtes Design mit kleinen Änderungen; Standards und Simulation angewandt.' },
-      { n: 3, label: 'Niedrig', text: 'Bewährtes Design mit Felderfahrung; Standards und Best Practices berücksichtigt.' },
-      { n: 2, label: 'Sehr niedrig', text: 'Nahezu identisches, robustes Design mit langer Felderfahrung.' },
-      { n: 1, label: 'Äußerst niedrig', text: 'Fehler durch Vermeidungsmaßnahmen und fehlerfreie Serienfertigung in der Vergangenheit praktisch ausgeschlossen.' },
+      { n: 10, label: 'Fast sicher', text: 'Neue Technik ohne Erfahrung und ohne Regelwerk; wie oft der Fehler auftritt, lässt sich nicht abschätzen.' },
+      { n: 9, label: 'Sehr wahrscheinlich', text: 'Neue Konstruktion, keine Erfahrung; Absicherung durch Regeln oder Tests fehlt weitgehend.' },
+      { n: 8, label: 'Wahrscheinlich', text: 'Neue Konstruktion oder neuer Einsatz; vorhandene Regeln passen nur zum Teil.' },
+      { n: 7, label: 'Häufiger', text: 'Gegenüber dem Vorgänger verändert; wenig durch Tests abgesichert.' },
+      { n: 6, label: 'Bekannte Schwäche', text: 'Ähnlicher Einsatz mit bekannten Schwächen; Gegenmaßnahmen wirken nur zum Teil.' },
+      { n: 5, label: 'Kommt vor', text: 'Vergleichbare Konstruktion; durch Erprobung abgesichert, aber wenig Erfahrung im Feld.' },
+      { n: 4, label: 'Selten', text: 'Bewährte Konstruktion mit kleinen Änderungen; Regeln und Simulation wurden angewendet.' },
+      { n: 3, label: 'Sehr selten', text: 'Bewährte Konstruktion mit Felderfahrung; Regelwerk und gute Praxis berücksichtigt.' },
+      { n: 2, label: 'Praktisch nie', text: 'Nahezu gleiche, robuste Konstruktion mit langer Felderfahrung.' },
+      { n: 1, label: 'Ausgeschlossen', text: 'Der Fehler kann durch die Konstruktion nicht entstehen.' },
     ],
     e: E_CAT,
   },
@@ -92,21 +94,52 @@ export const CATALOG: Record<FmeaType, Catalog> = {
 export const critText = (type: FmeaType, k: 'b' | 'a' | 'e', n: number) => CATALOG[type][k].find((c) => c.n === n);
 
 // ---------- Aufgabenpriorität AP (H / M / L) ----------
-// Vereinfachte, monotone Abbildung der AIAG-VDA-Logik. Sie bildet die in der Schulung gezeigten Kernregeln ab
-// (z. B. B 9–10 mit A 6–10 → H; B 1 → L; A 1 → L). Die vollständige Originaltabelle ist lizenzpflichtig und kann hinterlegt werden.
+// Die Regel ist versioniert, damit freigegebene Revisionen nie rückwirkend ihre Priorität ändern:
+//  · Regel 1 (Altbestand): bisherige Stufentabelle, unverändert. Gilt für jedes Dokument ohne Vermerk.
+//  · Regel 2 (Standard für neue FMEAs): eigene Summenregel, siehe RULE_V2_TEXT. Vermerk in doc.scope.ruleVersion (JSON, keine Migration).
 export type AP = 'H' | 'M' | 'L';
+export type RuleVersion = 1 | 2;
+export const RULE_CURRENT: RuleVersion = 2;
+export const RULE_NAME: Record<RuleVersion, string> = { 1: 'Bewertungsregel 1 (früher)', 2: 'Bewertungsregel 2 (aktuell)' };
+
 const sBand = (s: number) => (s >= 9 ? 4 : s >= 7 ? 3 : s >= 5 ? 2 : s >= 2 ? 1 : 0);
 const oBand = (o: number) => (o >= 8 ? 4 : o >= 6 ? 3 : o >= 4 ? 2 : o >= 2 ? 1 : 0);
 const dBand = (d: number) => (d >= 7 ? 3 : d >= 5 ? 2 : d >= 2 ? 1 : 0);
 // [S-Band][O-Band][D-Band]
 const T: AP[][][] = [
-  [['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L']], // S 1
-  [['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'M'], ['L', 'L', 'M', 'M']], // S 2–4
-  [['L', 'L', 'L', 'L'], ['L', 'L', 'M', 'M'], ['L', 'L', 'M', 'M'], ['L', 'M', 'M', 'M'], ['M', 'M', 'M', 'H']], // S 5–6
-  [['L', 'L', 'L', 'L'], ['L', 'L', 'M', 'M'], ['L', 'M', 'M', 'M'], ['L', 'M', 'M', 'H'], ['M', 'H', 'H', 'H']], // S 7–8
-  [['L', 'L', 'L', 'L'], ['L', 'L', 'M', 'M'], ['L', 'M', 'H', 'H'], ['M', 'H', 'H', 'H'], ['H', 'H', 'H', 'H']], // S 9–10
+  [['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L']], // B 1
+  [['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'L'], ['L', 'L', 'L', 'M'], ['L', 'L', 'M', 'M']], // B 2–4
+  [['L', 'L', 'L', 'L'], ['L', 'L', 'M', 'M'], ['L', 'L', 'M', 'M'], ['L', 'M', 'M', 'M'], ['M', 'M', 'M', 'H']], // B 5–6
+  [['L', 'L', 'L', 'L'], ['L', 'L', 'M', 'M'], ['L', 'M', 'M', 'M'], ['L', 'M', 'M', 'H'], ['M', 'H', 'H', 'H']], // B 7–8
+  [['L', 'L', 'L', 'L'], ['L', 'L', 'M', 'M'], ['L', 'M', 'H', 'H'], ['M', 'H', 'H', 'H'], ['H', 'H', 'H', 'H']], // B 9–10
 ];
-export const apOf = (b: number, a: number, e: number): AP => T[sBand(b)][oBand(a)][dBand(e)];
+/** Regel 1 (Altbestand, eingefroren – nicht ändern) */
+export const apOfV1 = (b: number, a: number, e: number): AP => T[sBand(b)][oBand(a)][dBand(e)];
+
+/** Regel 2: Ab dieser Summe A + E (2–20) wird die Priorität je Bedeutung B = 1…10 „hoch“ bzw. „mittel“ (99 = nie). Mit steigendem B sinken die Schwellen. */
+export const H_FROM: readonly number[] = [99, 99, 99, 99, 17, 15, 13, 11, 7, 6];
+export const M_FROM: readonly number[] = [99, 17, 15, 13, 11, 10, 9, 7, 5, 4];
+export const RULE_V2_TEXT = [
+  'Die Priorität hängt an der Bedeutung B (wie schlimm ist die Folge) und an der Summe A + E (wie wahrscheinlich entsteht der Fehler und rutscht ungefunden durch).',
+  'Je schlimmer die Folge, desto kleiner darf die Summe sein: Sicherheit und Gesetz (B 9–10) werden schon ab A + E = 7 bzw. 6 „hoch“, bei B 1–4 gibt es nie „hoch“, bei B 1 immer „niedrig“.',
+  'Ist die Ursache ausgeschlossen (A = 1), ist die Priorität immer „niedrig“; ein schlechterer B-, A- oder E-Wert macht die Priorität nie besser.',
+];
+/** Regel 2 (Standard): Tabelle H_FROM / M_FROM, monoton in B, A und E */
+export const apOfV2 = (b: number, a: number, e: number): AP => {
+  if (a <= 1) return 'L';
+  const i = Math.min(10, Math.max(1, Math.round(b))) - 1;
+  const sum = a + e;
+  return sum >= H_FROM[i] ? 'H' : sum >= M_FROM[i] ? 'M' : 'L';
+};
+/** Regelversion eines Dokuments: ohne Vermerk = Regel 1 (Altbestand) */
+export const ruleOfDoc = (d?: { scope?: { ruleVersion?: number } } | null): RuleVersion => (d?.scope?.ruleVersion === 2 ? 2 : 1);
+/** Fehlerketten mit der Regelversion ihres Dokuments versehen (für Listen über mehrere FMEAs) */
+export function withRule<T extends { docId: string }>(rows: T[], docs: { id: string; scope?: { ruleVersion?: number } }[]): (T & { ruleVersion: RuleVersion })[] {
+  const m = new Map(docs.map((d) => [d.id, ruleOfDoc(d)]));
+  return rows.map((r) => ({ ...r, ruleVersion: m.get(r.docId) ?? 1 }));
+}
+type Scored = { b: number; a: number; e: number; ruleVersion?: RuleVersion };
+export const apOf = (b: number, a: number, e: number, rule: RuleVersion = 1): AP => (rule === 2 ? apOfV2(b, a, e) : apOfV1(b, a, e));
 export const AP_LABEL: Record<AP, string> = { H: 'Hoch', M: 'Mittel', L: 'Niedrig' };
 export const AP_RULE: Record<AP, string> = {
   H: 'Höchste Priorität: Das Team MUSS eine Maßnahme zur Verbesserung von Auftreten und/oder Entdeckung festlegen – oder begründen, warum die bestehenden Maßnahmen angemessen sind.',
@@ -115,17 +148,17 @@ export const AP_RULE: Record<AP, string> = {
 };
 export const AP_CLASS: Record<AP, string> = { H: 'bg-red-600 text-white', M: 'bg-amber-400 text-slate-900', L: 'bg-emerald-100 text-emerald-900' };
 
-export const rowAp = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => apOf(r.b, r.a, r.e);
+export const rowAp = (r: Scored) => apOf(r.b, r.a, r.e, r.ruleVersion ?? 1);
 /** Führende Größe für Listen und Kennzahlen: Aufgabenpriorität „hoch“ (statt RPZ-Schwelle). */
-export const isApHigh = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => rowAp(r) === 'H';
+export const isApHigh = (r: Scored) => rowAp(r) === 'H';
 const AP_RANK: Record<AP, number> = { H: 2, M: 1, L: 0 };
 /** Sortierung absteigend: erst AP, bei gleicher AP das Produkt B×A×E (nur Tiebreaker, nicht angezeigt als Maßstab). */
-export const byApDesc = (x: Pick<FmeaRow, 'b' | 'a' | 'e'>, y: Pick<FmeaRow, 'b' | 'a' | 'e'>) => AP_RANK[rowAp(y)] - AP_RANK[rowAp(x)] || y.b * y.a * y.e - x.b * x.a * x.e;
+export const byApDesc = (x: Scored, y: Scored) => AP_RANK[rowAp(y)] - AP_RANK[rowAp(x)] || y.b * y.a * y.e - x.b * x.a * x.e;
 /** Kurztext für Verweise und Druck: „AP hoch (B9 A5 E6)“ – die RPZ steht bewusst nicht mehr im Vordergrund. */
-export const apText = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => `AP ${AP_LABEL[rowAp(r)].toLowerCase()} (B${r.b} A${r.a} E${r.e})`;
-export const rowAp2 = (r: Pick<FmeaRow, 'b2' | 'a2' | 'e2' | 'b'>): AP | null => (r.b2 && r.a2 && r.e2 ? apOf(r.b2, r.a2, r.e2) : null);
-/** Maßnahmenpflicht: AP = H oder Bedeutung/Auftreten ≥ 9 (Schulung: „immer Maßnahmen planen“) */
-export const needsAction = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => rowAp(r) === 'H' || r.b >= 9 || r.a >= 9;
+export const apText = (r: Scored) => `AP ${AP_LABEL[rowAp(r)].toLowerCase()} (B${r.b} A${r.a} E${r.e})`;
+export const rowAp2 = (r: Pick<FmeaRow, 'b2' | 'a2' | 'e2' | 'b'> & { ruleVersion?: RuleVersion }): AP | null => (r.b2 && r.a2 && r.e2 ? apOf(r.b2, r.a2, r.e2, r.ruleVersion ?? 1) : null);
+/** Maßnahmenpflicht. Regel 1: AP = H oder B/A ≥ 9. Regel 2: nur AP = H (Sicherheit/Gesetz ziehen die AP früh nach oben). */
+export const needsAction = (r: Scored) => rowAp(r) === 'H' || (r.ruleVersion !== 2 && (r.b >= 9 || r.a >= 9));
 export const hasMeasure = (r: Pick<FmeaRow, 'measure' | 'owner' | 'due'>) => !!(r.measure.trim() && r.owner.trim() && r.due);
 
 export const BAD_WORDS = ['defekt', 'kaputt', 'nicht ok', 'nicht in ordnung', 'bedienerausfall', 'nichterfüllung', 'fehlerhaft', 'schlecht'];

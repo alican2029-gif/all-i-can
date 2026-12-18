@@ -13,7 +13,7 @@ import type { MassProtokoll, PruefAuftrag } from '../types';
 import { isOpen, isOverdue, protocolSummary } from '../lib/pruefLogic';
 import { cx, todayISO } from '../lib/util';
 import { Link } from '../lib/router';
-import { byApDesc, isApHigh, rowAp, AP_CLASS, AP_LABEL } from '../lib/fmeaLogic';
+import { byApDesc, isApHigh, rowAp, withRule, AP_CLASS, AP_LABEL } from '../lib/fmeaLogic';
 import { sfmDue } from '../lib/sfmLogic';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Hint, Notice, Stat } from '../components/ui';
@@ -87,7 +87,7 @@ function ParetoSvg({ data, total }: { data: Bar[]; total: number }) {
 export function DashboardPage() {
   const defects = useStore((s) => s.defects);
   const reports = useStore((s) => s.reports);
-  const fmea = useStore((s) => s.fmea);
+  const fmea = useStore((s) => withRule(s.fmea, s.fmeaDocs));
   const measures = useStore(allMeasures);
   const sfmOpen = useStore((s) => s.sfmPoints).filter((p) => !p.closedAt);
   const orders = useStore((s) => s.orders);

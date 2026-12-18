@@ -7,7 +7,7 @@ import { AP_LABEL, AP_RULE, CATALOG, CAUSE_ELEMENTS, apOf, badWord, hasMeasure, 
 import { cx, fmtDate } from '../../lib/util';
 import { toast } from '../../lib/toast';
 import { Btn, Card, Collapsible, Empty, Notice, SelectField, TextField } from '../../components/ui';
-import { APBadge, Rating, Seg, useDocCtx } from './shared';
+import { APBadge, Rating, RuleHelp, Seg, useDocCtx } from './shared';
 import { defectTypeLabel } from '../../lib/picklists';
 
 // ===== Schritt 4: Fehleranalyse =====
@@ -127,7 +127,7 @@ function CatalogCard({ id }: { id: string }) {
     <Card title="Bewertungskataloge (B / A / E)" icon={<LuBookOpen />}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Seg value={k} onChange={setK} items={[{ v: 'b', label: 'Bedeutung B' }, { v: 'a', label: 'Auftreten A' }, { v: 'e', label: 'Entdeckung E' }]} />
-        <span className="text-[11px] text-slate-500">Kataloge sind firmenspezifisch anzupassen („Firmensprache“ und eigene Beispiele). B = 10: Sicherheit/Gesundheit · B = 9: Gesetz · bei B oder A ≥ 9 immer Maßnahmen planen.</span>
+        <span className="text-[11px] text-slate-500">Die Skalen sind in Alltagssprache gehalten und firmenspezifisch zu ergänzen (eigene Beispiele). B = 10: Sicherheit/Gesundheit · B = 9: Gesetz.</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -140,7 +140,7 @@ function CatalogCard({ id }: { id: string }) {
 }
 
 export function Step5({ id }: { id: string }) {
-  const { doc, rows, locked } = useDocCtx(id);
+  const { doc, rows, locked, rule } = useDocCtx(id);
   const apRank: Record<AP, number> = { H: 0, M: 1, L: 2 };
   const sorted = rows.slice().sort((a, b) => apRank[rowAp(a)] - apRank[rowAp(b)] || b.b * b.a * b.e - a.b * a.a * a.e);
   const counts = { H: 0, M: 0, L: 0 } as Record<AP, number>;
@@ -152,7 +152,8 @@ export function Step5({ id }: { id: string }) {
         {(['H', 'M', 'L'] as AP[]).map((k) => <div key={k} className="rounded-3xl border border-black/[0.04] bg-white p-3 text-center shadow-card"><div className="text-2xl font-extrabold"><APBadge ap={k} big /> <span className="ml-1">{counts[k]}</span></div><div className="mt-1 text-[11px] font-semibold uppercase text-slate-500">Priorität {AP_LABEL[k]}</div></div>)}
         <div className={cx('rounded-3xl border p-3 text-center shadow-card', crit ? 'border-red-200 bg-red-50' : 'border-black/[0.04] bg-white')}><div className={cx('text-2xl font-extrabold', crit > 0 && 'text-red-600')}>{crit}</div><div className="mt-1 text-[11px] font-semibold uppercase text-slate-500">RPZ &gt; 100 (nur Zusatzinfo)</div></div>
       </div>
-      <Notice kind="info">Die <b>Aufgabenpriorität (AP)</b> nach AIAG-VDA ersetzt die RPZ als Entscheidungsgrundlage: Sie gewichtet die Bedeutung stärker. Die klassische RPZ (B × A × E) bleibt als Zusatzinformation sichtbar.</Notice>
+      <Notice kind="info">Die <b>Aufgabenpriorität (AP)</b> ersetzt die RPZ als Entscheidungsgrundlage: Sie gewichtet die Bedeutung stärker. Die klassische RPZ (B × A × E) bleibt als Zusatzinformation sichtbar.</Notice>
+      <RuleHelp doc={doc} locked={locked} />
       {rows.length === 0 ? <Empty>Noch keine Fehlerketten zu bewerten. Zuerst Schritt 4 ausfüllen.</Empty> : (
         <div className="space-y-3">
           {sorted.map((f) => {
@@ -177,7 +178,7 @@ export function Step5({ id }: { id: string }) {
                   <Rating type={doc.type} k="e" label="E – Entdeckung" value={f.e} disabled={locked} onChange={(n) => upd({ e: n ?? f.e })} />
                   <SelectField label="Besonderes Merkmal" value={f.special ?? ''} disabled={locked} placeholder="keines" options={[{ value: 'sicherheit', label: 'Sicherheit / Gesundheit' }, { value: 'gesetz', label: 'Gesetz / Behörde' }, { value: 'kunde', label: 'Kundenspezifisch' }]} onCommit={(v) => upd({ special: v as FmeaRow['special'] })} />
                 </div>
-                <p className={cx('mt-3 rounded-2xl px-3 py-2 text-xs', ap === 'H' ? 'bg-red-50 text-red-900' : ap === 'M' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900')}><b>AP {AP_LABEL[ap]}:</b> {AP_RULE[ap]}{(f.b >= 9 || f.a >= 9) && ap !== 'H' && <> <b>Bedeutung/Auftreten ≥ 9: Maßnahmen immer planen.</b></>}</p>
+                <p className={cx('mt-3 rounded-2xl px-3 py-2 text-xs', ap === 'H' ? 'bg-red-50 text-red-900' : ap === 'M' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900')}><b>AP {AP_LABEL[ap]}:</b> {AP_RULE[ap]}{rule === 1 && (f.b >= 9 || f.a >= 9) && ap !== 'H' && <> <b>Bedeutung/Auftreten ≥ 9: Maßnahmen immer planen.</b></>}</p>
                 {need && !hasMeasure(f) && (
                   <div className="mt-2"><TextField label="Begründung, warum keine weitere Maßnahme nötig ist (statt Maßnahme in Schritt 6)" multiline rows={2} value={f.justification ?? ''} disabled={locked} onCommit={(v) => upd({ justification: v })} error={!(f.justification ?? '').trim() && 'Maßnahme in Schritt 6 festlegen oder hier begründen'} /></div>
                 )}
@@ -263,7 +264,7 @@ export function Step6({ id }: { id: string }) {
                       <Rating type={doc.type} k="e" nullable label="E neu" value={f.e2} disabled={locked} onChange={(n) => upd({ e2: n })} />
                     </div>
                     <Compare f={f} />
-                    {f.b2 && f.a2 && f.e2 && apOf(f.b2, f.a2, f.e2) === 'H' && <p className="text-xs font-semibold text-red-700">Nach der Neubewertung bleibt die Priorität hoch – weitere Maßnahmen oder Begründung erforderlich.</p>}
+                    {f.b2 && f.a2 && f.e2 && apOf(f.b2, f.a2, f.e2, f.ruleVersion ?? 1) === 'H' && <p className="text-xs font-semibold text-red-700">Nach der Neubewertung bleibt die Priorität hoch – weitere Maßnahmen oder Begründung erforderlich.</p>}
                   </div>
                 )}
               </article>
