@@ -9,6 +9,7 @@
 // liefern – über die Fehlerart ihrer Zeilen – auch Fehlern und 8Ds eine Fehlerart.
 import type { Analysis, ArticleRef, Defect, FmeaDoc, FmeaRow, Measure, Report8D } from '../types.ts';
 import { apOf, needsAction, ruleOfDoc, type AP, type RuleVersion } from './fmeaLogic.ts';
+import type { FrozenLessons } from './lessonsLogic.ts';
 
 // ---- Normalisierung: Umlaute, Stoppwörter, einfache Wortstämme --------------------------------
 const fold = (s: string) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -57,6 +58,8 @@ export interface MemoryHistory {
   measures: Measure[];
   /** Paket 2.1 (Mehrfachquellen je FMEA-Zeile, nur aktive): weitere feste Verweise als Quellenchips; nur Fehler und 8D werden ausgewertet */
   rowSources?: Record<string, { type: string; id: string }[]>;
+  /** Paket 2.3: eingefrorene Lessons Learned freigegebener FMEA (letzte Revision je Dokument) */
+  lessons?: FrozenLessons[];
   /** Artikel einer Meldung (Verweis, bei Altdaten über den Text aufgelöst); ohne Angabe zählt nur der gespeicherte Verweis */
   articleOf?: (d: Defect) => ArticleRef | null | undefined;
 }
@@ -68,6 +71,8 @@ export interface MemoryQuery {
   cause?: string;
   /** Paket 2.1: gewählte Fehlerart (einer von vier festen Werten) – gleiche Fehlerart zählt als zusätzliche Übereinstimmung */
   failureKind?: string | null;
+  /** Paket 2.3: Familie der fragenden FMEA (Familien-Dokument oder dessen Varianten haben denselben Schlüssel) */
+  family?: string | null;
   /** aktuelle Bewertung (nur FMEA): zeigt, was der A-Vorschlag für die Aufgabenpriorität bedeutet */
   rating?: { b: number; a: number; e: number; rule?: RuleVersion };
   exclude?: { docId?: string; reportId?: string; analysisId?: string; defectId?: string };
@@ -95,7 +100,8 @@ export interface FrequencyResult {
 }
 export interface CauseHit { key: string; field: 'cause' | 'failureMode'; label: 'Ursache' | 'Fehlerart'; text: string; n: number; confirmed: boolean; sources: MemorySource[] }
 export interface MeasureHit { key: string; text: string; proof: string; sources: MemorySourceProof[] }
-export interface MemoryResult { frequency: FrequencyResult; causes: CauseHit[]; measures: MeasureHit[]; empty: boolean }
+export interface LessonHit { key: string; label: string; text: string; why: 'gleicher Artikel' | 'gleiche Familie' | 'gleicher Prozessschritt'; sources: MemorySource[] }
+export interface MemoryResult { frequency: FrequencyResult; causes: CauseHit[]; measures: MeasureHit[]; lessons: LessonHit[]; empty: boolean }
 
 /** Zahl gleichartiger Fälle in 12 Monaten → Auftreten A (eigene Zuordnung, ohne Stückzahlen: im Team bestätigen) */
 export function aFromCount(n: number): number | null {
@@ -132,7 +138,7 @@ const artOf = (h: MemoryHistory, d: Defect | undefined) => (d ? (h.articleOf ? h
 const srcDefect = (d: Defect): MemorySource => ({ type: 'defect', id: d.id, nr: d.nr, to: `/fehler/${d.id}` });
 const srcReport = (r: Report8D): MemorySource => ({ type: '8d', id: r.id, nr: r.nr, to: `/8d/${r.id}` });
 const srcAnalysis = (a: Analysis): MemorySource => ({ type: 'analyse', id: a.id, nr: a.nr, to: `/analyse/${a.id}` });
-const srcFmea = (doc: FmeaDoc, step: 's4' | 's6' = 's4'): MemorySource => ({ type: 'fmea', id: doc.id, nr: doc.nr, to: `/fmea/${doc.id}/${step}` });
+const srcFmea = (doc: FmeaDoc, step: 's4' | 's6' | 's7' = 's4'): MemorySource => ({ type: 'fmea', id: doc.id, nr: doc.nr, to: `/fmea/${doc.id}/${step}` });
 const addSource = <T extends MemorySource>(list: T[], s: T) => { if (!list.some((x) => x.type === s.type && x.id === s.id)) list.push(s); };
 
 /** gleicher Artikel: gleiches Produkt; sind beide Seiten auf eine Variante festgelegt, muss auch diese gleich sein */
@@ -302,18 +308,55 @@ export function provenMeasures(q: MemoryQuery, h: MemoryHistory): MeasureHit[] {
     .sort((a, b) => b._s - a._s || b._at.localeCompare(a._at) || a.text.localeCompare(b.text)).slice(0, 12).map(({ _s, _at, ...x }) => x);
 }
 
+// ---- d) Lessons Learned früherer, freigegebener FMEA (Paket 2.3) --------------------------------
+const LESSON_LABEL: Record<string, string> = { standard: 'Bewährte Maßnahme', senkung: 'Risikosenkung', fehlerart: 'Fehlerart / Ursache', quelle: 'Beleg aus dem Feld' };
+const LESSON_RANK: Record<string, number> = { praxis: 0, standard: 1, senkung: 2, fehlerart: 3, quelle: 4 };
+const WHY_RANK = { 'gleicher Artikel': 0, 'gleiche Familie': 1, 'gleicher Prozessschritt': 2 } as const;
+export const LESSON_LIMIT = 5;
+export const LESSON_PER_DOC = 3;
+/** Nur Fachaussagen früherer FMEA, nie Restrisiken (die gehören zur jeweiligen Freigabe) – Zuordnung über Artikel, Familie oder Prozessschritt */
+export function earlierLessons(q: MemoryQuery, h: MemoryHistory): LessonHit[] {
+  if (!h.lessons?.length) return [];
+  const qStep = tokens(q.step);
+  const docById = new Map(h.fmeaDocs.map((d) => [d.id, d]));
+  type Cand = LessonHit & { _ord: number; _ts: string; _step: boolean };
+  const out: Cand[] = [];
+  for (const fl of h.lessons) {
+    if (fl.docId === q.exclude?.docId) continue;
+    const doc = docById.get(fl.docId); if (!doc) continue;
+    const art = sameArticle(q.articleRef, doc.scope?.productRef);
+    const fam = !!q.family && (doc.parentId ?? doc.id) === q.family;
+    const cands: { cat: string; text: string; stepHit: boolean }[] = [
+      ...fl.notes.map((t) => ({ cat: 'praxis', text: t, stepHit: false })),
+      ...fl.items.filter((i) => i.group !== 'rest').map((i) => ({ cat: i.group as string, text: i.text, stepHit: qStep.size > 0 && i.steps.some((s) => similarity(qStep, tokens(s)) >= MATCH_MIN) })),
+    ];
+    let n = 0;
+    for (const c of cands.sort((a, b) => Number(b.stepHit) - Number(a.stepHit) || LESSON_RANK[a.cat] - LESSON_RANK[b.cat])) {
+      const why: LessonHit['why'] | null = art ? 'gleicher Artikel' : fam ? 'gleiche Familie' : c.stepHit ? 'gleicher Prozessschritt' : null;
+      if (!why || n >= LESSON_PER_DOC) continue;
+      n++;
+      out.push({ key: `${fl.docId}|${c.cat}|${textKey(c.text) || fold(c.text)}`, label: c.cat === 'praxis' ? 'Praxishinweis' : LESSON_LABEL[c.cat], text: c.text, why, sources: [{ ...srcFmea(doc, 's7') }], _ord: LESSON_RANK[c.cat], _ts: fl.ts, _step: c.stepHit });
+    }
+  }
+  const groups = new Map<string, Cand>();
+  for (const c of out) { const k = `${c.label}|${textKey(c.text) || fold(c.text)}`; const g = groups.get(k); if (g) { c.sources.forEach((s) => addSource(g.sources, s)); if (WHY_RANK[c.why] < WHY_RANK[g.why]) g.why = c.why; } else groups.set(k, { ...c, sources: [...c.sources] }); }
+  return [...groups.values()].sort((a, b) => WHY_RANK[a.why] - WHY_RANK[b.why] || Number(b._step) - Number(a._step) || b.sources.length - a.sources.length || a._ord - b._ord || b._ts.localeCompare(a._ts) || a.text.localeCompare(b.text))
+    .slice(0, LESSON_LIMIT).map(({ _ord, _ts, _step, ...x }) => x);
+}
+
 export function suggestForRow(q: MemoryQuery, h: MemoryHistory): MemoryResult {
   const frequency = fieldFrequency(q, h);
   const causes = earlierCauses(q, h);
   const measures = provenMeasures(q, h);
-  return { frequency, causes, measures, empty: frequency.suggestedA == null && !causes.length && !measures.length };
+  const lessons = earlierLessons(q, h);
+  return { frequency, causes, measures, lessons, empty: frequency.suggestedA == null && !causes.length && !measures.length && !lessons.length };
 }
 
 // ---- Anfragen aus FMEA-Zeile und 8D -----------------------------------------------------------
 export function queryOfFmeaRow(row: FmeaRow, doc: FmeaDoc, now?: number): MemoryQuery {
   const node = doc.nodes.find((n) => n.id === row.nodeId);
   return {
-    articleRef: doc.scope?.productRef ?? null, step: node?.name || row.step, failureMode: row.failureMode, cause: row.cause, failureKind: kindOf(row),
+    articleRef: doc.scope?.productRef ?? null, family: doc.parentId ?? doc.id, step: node?.name || row.step, failureMode: row.failureMode, cause: row.cause, failureKind: kindOf(row),
     rating: { b: row.b, a: row.a, e: row.e, rule: ruleOfDoc(doc) }, exclude: { docId: doc.id }, now,
   };
 }

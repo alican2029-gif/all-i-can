@@ -144,3 +144,60 @@ test('Ganzes Ergebnis: alle drei Töpfe getrennt, jeder Treffer mit Quelle', () 
   assert.equal(r.empty, false); assert.equal(r.frequency.suggestedA, 4);
   assert.ok(r.causes.every((c) => c.sources.length > 0 && c.sources.every((s) => s.to.startsWith('/')))); assert.ok(r.measures.every((m) => m.sources.every((s) => s.proof && s.to)));
 });
+
+// ---- Paket 2.3: Rückfluss eingefrorener Lessons Learned ------------------------------------------
+import { earlierLessons, LESSON_LIMIT, LESSON_PER_DOC } from './memoryLogic.ts';
+import type { FrozenLessons } from './lessonsLogic.ts';
+const lesson = (id: string, group: 'senkung' | 'fehlerart' | 'quelle' | 'standard' | 'rest', text: string, steps: string[] = []) => ({ id, group, text, steps, rows: [] });
+const frozen = (docId: string, o: Partial<FrozenLessons> = {}): FrozenLessons => ({ docId, docNr: `P-${docId}`, rev: 1, ts: '2026-11-01T10:00:00Z', items: [], notes: [], gaps: 0, ...o });
+
+test('Lessons-Rückfluss: gleicher Artikel liefert die wichtigsten Punkte, Praxishinweise zuerst, Restrisiken nie', () => {
+  const d1 = doc('a1');
+  const h = hist({ fmeaDocs: [d1], lessons: [frozen('a1', { notes: ['Lehre vor Serienstart abstimmen'], items: [lesson('s', 'standard', 'Anschlag mit Lehre absichern an K-1 – Wirksamkeit bestätigt.'), lesson('r', 'rest', '2 Zeilen bleiben mit AP hoch (K-1, K-2).')] })] });
+  const r = earlierLessons({ ...Q, exclude: { docId: 'neu' } }, h);
+  assert.equal(r.length, 2);
+  assert.equal(r[0].label, 'Praxishinweis');
+  assert.equal(r[1].label, 'Bewährte Maßnahme');
+  assert.ok(r.every((x) => x.why === 'gleicher Artikel'));
+  assert.ok(!r.some((x) => /AP hoch/.test(x.text)));
+  assert.deepEqual(r[0].sources.map((s) => [s.type, s.to]), [['fmea', '/fmea/a1/s7']]);
+});
+test('Lessons-Rückfluss: anderer Artikel ohne Familie und ohne Schritt-Treffer liefert nichts; die eigene FMEA wird ausgeschlossen', () => {
+  const h = hist({ fmeaDocs: [doc('x1', { scope: { productRef: { productId: 'p9' } } } as Partial<FmeaDoc>), doc('a1')], lessons: [frozen('x1', { notes: ['nur anderer Artikel'] }), frozen('a1', { notes: ['eigene FMEA'] })] });
+  assert.deepEqual(earlierLessons({ ...Q, exclude: { docId: 'a1' } }, h), []);
+  assert.deepEqual(earlierLessons({ ...Q, articleRef: undefined, step: 'Lackieren', exclude: { docId: 'neu' } }, h), []);
+});
+test('Lessons-Rückfluss: gleiche Familie (Familien-FMEA und ihre Varianten) trifft ohne Artikelgleichheit', () => {
+  const fam = doc('f1', { kind: 'familie', parentId: null, scope: { productRef: { productId: 'p9' } } } as Partial<FmeaDoc>);
+  const var1 = doc('v1', { kind: 'variante', parentId: 'f1', scope: { productRef: { productId: 'p8' } } } as Partial<FmeaDoc>);
+  const h = hist({ fmeaDocs: [fam, var1], lessons: [frozen('v1', { notes: ['Variante: Dichtung zuerst prüfen'] })] });
+  const q: MemoryQuery = { articleRef: { productId: 'p7' }, family: 'f1', step: 'Montage', exclude: { docId: 'neu' }, now: NOW };
+  const r = earlierLessons(q, h);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].why, 'gleiche Familie');
+  assert.deepEqual(earlierLessons({ ...q, family: 'andere' }, h), []);
+});
+test('Lessons-Rückfluss: gleicher Prozessschritt nimmt nur Punkte mit passendem Schritt, keine Praxishinweise', () => {
+  const d = doc('x1', { scope: { productRef: { productId: 'p9' } } } as Partial<FmeaDoc>);
+  const h = hist({ fmeaDocs: [d], lessons: [frozen('x1', { notes: ['allgemein'], items: [lesson('a', 'standard', 'Maßnahme am Schritt Montage', ['Montage']), lesson('b', 'standard', 'Maßnahme am Schritt Prüfung', ['Prüfung'])] })] });
+  const r = earlierLessons({ articleRef: { productId: 'p1' }, step: 'Montage', exclude: { docId: 'neu' }, now: NOW }, h);
+  assert.deepEqual(r.map((x) => x.text), ['Maßnahme am Schritt Montage']);
+  assert.equal(r[0].why, 'gleicher Prozessschritt');
+});
+test('Lessons-Rückfluss: Begrenzung je Dokument und gesamt, Doppelte werden zusammengeführt', () => {
+  const d1 = doc('a1'); const d2 = doc('a2');
+  const many = Array.from({ length: 6 }, (_, i) => `Hinweis Nummer ${i} zur Dichtung`);
+  const h = hist({ fmeaDocs: [d1, d2], lessons: [frozen('a1', { notes: many }), frozen('a2', { notes: ['Hinweis Nummer 0 zur Dichtung', ...many.slice(1)] })] });
+  const r = earlierLessons({ ...Q, exclude: { docId: 'neu' } }, h);
+  assert.ok(r.length <= LESSON_LIMIT);
+  assert.ok(LESSON_PER_DOC <= 3);
+  const dup = r.find((x) => x.text === 'Hinweis Nummer 0 zur Dichtung');
+  if (dup) assert.equal(dup.sources.length, 2);
+});
+test('Lessons-Rückfluss: ohne eingefrorene Lessons (Altbestand) bleibt das Gedächtnis unverändert; suggestForRow führt Treffer in „empty“', () => {
+  assert.deepEqual(earlierLessons(Q, hist({ fmeaDocs: [doc('a1')] })), []);
+  assert.equal(suggestForRow(Q, hist({ fmeaDocs: [doc('a1')] })).empty, true);
+  const r = suggestForRow({ ...Q, exclude: { docId: 'neu' } }, hist({ fmeaDocs: [doc('a1')], lessons: [frozen('a1', { notes: ['Lehre abstimmen'] })] }));
+  assert.equal(r.empty, false);
+  assert.equal(r.lessons.length, 1);
+});

@@ -10,6 +10,7 @@ import { Btn, Card, Notice, TextField } from '../../components/ui';
 import { Ring } from '../../components/Quality';
 import { Chip, useDocCtx } from './shared';
 import { GapList } from '../../components/Bridge';
+import { LessonsCard } from '../../components/Lessons';
 
 export function Step7({ id }: { id: string }) {
   const { perm, doc, rows, locked } = useDocCtx(id);
@@ -47,6 +48,8 @@ export function Step7({ id }: { id: string }) {
       </Card>
 
       <GapList docId={id} />
+
+      <LessonsCard id={id} doc={doc} canEdit={canEditText} />
 
       <Card title="Freigabe-Check" icon={<LuListChecks />} right={<span className={cx('rounded-full px-3 py-1 text-xs font-bold', blocks.length ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800')}>{blocks.length ? `${blocks.length} Pflichtpunkt(e) offen` : 'Bereit zur Freigabe'}</span>}>
         {cs.length === 0 ? <Notice kind="ok">Alle Prüfungen bestanden.</Notice> : (

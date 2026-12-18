@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { LuBrain, LuCheck, LuChevronDown, LuExternalLink } from 'react-icons/lu';
 import { AP_LABEL } from '../lib/fmeaLogic';
 import { rowSourcesForMemory } from '../lib/fmeaSourceLogic';
+import { frozenLessonsOfDocs } from '../lib/lessonsLogic';
 import { suggestForRow, type MemoryQuery, type MemorySource } from '../lib/memoryLogic';
 import { useStore } from '../lib/store';
 import type { Defect } from '../types';
@@ -12,7 +13,7 @@ import { resolveArticle } from '../lib/articleMatch';
 import { cx } from '../lib/util';
 import { Btn } from './ui';
 
-export type MemoryPot = 'haeufigkeit' | 'ursache' | 'massnahme';
+export type MemoryPot = 'haeufigkeit' | 'ursache' | 'massnahme' | 'lessons';
 export type MemoryApply = { kind: 'a'; value: number } | { kind: 'cause' | 'failureMode'; text: string } | { kind: 'measure'; text: string };
 
 const SHOW = 3;
@@ -62,17 +63,19 @@ export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedR
     [JSON.stringify(rawQuery), articleText, stock]);
   const articleOf = useMemo(() => (d: Defect) => resolveArticle(d.article, d.articleRef, stock)?.ref ?? d.articleRef, [stock]);
   const qKey = JSON.stringify([query.articleRef, query.step, query.failureMode, query.cause, query.failureKind, query.rating, query.exclude]);
-  const res = useMemo(() => suggestForRow(query, { defects, analyses, reports, fmea, fmeaDocs, measures, articleOf, rowSources: rowSourcesForMemory(fmeaSources) }),
+  const lessonsFrozen = useMemo(() => frozenLessonsOfDocs(fmeaDocs), [fmeaDocs]);
+  const res = useMemo(() => suggestForRow(query, { defects, analyses, reports, fmea, fmeaDocs, measures, articleOf, rowSources: rowSourcesForMemory(fmeaSources), lessons: lessonsFrozen }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [qKey, defects, analyses, reports, fmea, fmeaDocs, measures, articleOf, fmeaSources]);
+    [qKey, defects, analyses, reports, fmea, fmeaDocs, measures, articleOf, fmeaSources, lessonsFrozen]);
 
   const f = res.frequency;
   const showA = pots.includes('haeufigkeit');
   const causes = pots.includes('ursache') ? res.causes : [];
   const meas = pots.includes('massnahme') ? res.measures : [];
+  const lessons = pots.includes('lessons') ? res.lessons : [];
   const aHit = showA && f.suggestedA != null;
   const aInfo = showA && f.suggestedA == null && f.basis > 0;
-  const count = (aHit ? 1 : 0) + causes.length + meas.length;
+  const count = (aHit ? 1 : 0) + causes.length + meas.length + lessons.length;
   const apply = (a: MemoryApply) => { if (!locked) onApply(a); };
   const lockTitle = locked ? lockedReason : undefined;
 
@@ -130,7 +133,18 @@ export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedR
               )} />
             </Pot>
           )}
-          {locked && <p className="text-xs text-slate-600">{lockedReason}</p>}
+          {lessons.length > 0 && (
+            <Pot title="Erkenntnisse früherer FMEA">
+              <More items={lessons} render={(l) => (
+                <li key={l.key} data-testid="memory-lesson" className="space-y-1.5 rounded-xl bg-white p-2.5 ring-1 ring-slate-200">
+                  <p className="whitespace-pre-line"><span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">{l.label}</span>{l.text}</p>
+                  <p className="text-xs text-slate-500">Passt, weil: {l.why} · aus der freigegebenen FMEA</p>
+                  <Chips sources={l.sources} />
+                </li>
+              )} />
+            </Pot>
+          )}
+          {locked && pots.some((p) => p !== 'lessons') && <p className="text-xs text-slate-600">{lockedReason}</p>}
         </div>
       )}
     </div>

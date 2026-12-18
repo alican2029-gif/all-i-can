@@ -55,7 +55,7 @@ function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
         </div>
       </div>
       <div className="mt-3"><FailureKindPicker f={f} locked={locked} /></div>
-      <div className="mt-3"><RowMemory f={f} doc={doc} locked={locked} pots={['ursache']} /></div>
+      <div className="mt-3"><RowMemory f={f} doc={doc} locked={locked} pots={['ursache', 'lessons']} /></div>
       <div className="mt-3 rounded-2xl bg-slate-50 p-3">
         <div className="mb-2 text-xs font-bold text-slate-700">Fehlerfolgen <span className="font-normal text-slate-500">– aus Sicht von:</span></div>
         <div className="grid gap-3 md:grid-cols-3">

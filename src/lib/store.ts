@@ -1,6 +1,7 @@
 // Zentraler State. Ohne Supabase (lokaler Prototyp) mit LocalStorage-Persistenz; mit Supabase kommen die Fachdaten
 // über die Adapter-Schicht (src/lib/db) vom Server, im LocalStorage liegen je Firma nur Geräte-Einstellungen und Zähler.
 // Alle Zugriffe laufen über `act.*` – damit lässt sich die Persistenzschicht später 1:1 gegen Supabase tauschen.
+import { lessonsForSnapshot, lessonsOfState } from './lessonsLogic';
 import { useSyncExternalStore } from 'react';
 import { EVAL_LABEL, type FmeaRowSource, type FmeaSourceType, type FmeaBlock, type FmeaDoc, type FmeaFunction, type FmeaNode, type FmeaProject, type FmeaType, type Analysis, type AppState, type AuditEntry, type CauseSide, type Defect, type FmeaRow, type IshikawaCause, type M7Cat, type Measure, type Report8D, type Role, type Status } from '../types';
 import { appendAudit, type AuditInput } from './audit';
@@ -924,7 +925,10 @@ export const act = {
     const ts = new Date().toISOString();
     // Stand der verknüpften Quellen einfrieren (Paket 2.1): nur wenn es Quellen gibt, damit Freigaben ohne Quellen unverändert bleiben
     const quellen = quellenForSnapshot(state.fmeaSources, docId, (t, id) => sourceInfo(state, t, id), ts);
-    const snapshot = JSON.stringify({ projekt: proj, fmea: docCore, fehlerketten: rows, ...(quellen.length ? { quellen } : {}) });
+    // Lessons Learned (Paket 2.3): heutige Ableitung aus den Daten plus Praxishinweise des Teams mit einfrieren; ältere Freigaben bleiben unberührt
+    const live = lessonsOfState(state, docId);
+    const lessons = live ? lessonsForSnapshot(d, live, ts) : null;
+    const snapshot = JSON.stringify({ projekt: proj, fmea: docCore, fehlerketten: rows, ...(quellen.length ? { quellen } : {}), ...(lessons ? { lessons } : {}) });
     const ver = { id: uid(), label: versionLabel(d.rev), rev: d.rev, ts, role: state.role, by: 'QM-Leitung', note, snapshot, confirms: valid, hash: sha256(`${snapshot}|${valid.map((c) => c.hash).join(',')}|${ts}`) };
     commit((s) => ({
       ...s,

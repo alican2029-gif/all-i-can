@@ -9,6 +9,7 @@ import { AP_LABEL, RULE_NAME, reviewScore, rowAp, rowAp2, ruleOfDoc, versionLabe
 import { cx, fmtDate, fmtDateTime } from '../../lib/util';
 import { PrintDoc } from '../../components/PrintDoc';
 import { Btn, Empty } from '../../components/ui';
+import { PrintLessons } from '../../components/Lessons';
 
 const TH = 'border border-slate-400 bg-brand-700 px-1.5 py-1 text-left font-semibold text-white';
 const TD = 'border border-slate-300 px-1.5 py-1 align-top';
@@ -88,6 +89,7 @@ export function FmeaPrint({ id }: { id: string }) {
           <p className="whitespace-pre-wrap"><b>Kurzfassung:</b> {doc.summary || '–'}</p>
           <p className="whitespace-pre-wrap"><b>Schlussfolgerung / Restrisiko:</b> {doc.conclusion || '–'} {doc.residualAccepted && <b>· Restrisiko akzeptiert</b>}</p>
         </div>
+        <PrintLessons doc={doc} />
         <p className="mb-3"><b>Review (6-Schritte-Prozess):</b> {rv.answered ? `${rv.pct} % – ${rv.label} (${rv.answered}/${rv.total} Kriterien bewertet)` : 'nicht durchgeführt'}</p>
 
         <section className="avoid-break rounded border-2 border-slate-800 p-2">

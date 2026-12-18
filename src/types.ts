@@ -684,7 +684,16 @@ export interface FmeaScope {
   customer: string; product: string; productRef?: ArticleRef; start: string; end: string; sourceReportIds: string[];
   /** Bewertungsregel der Aufgabenpriorität: fehlt = 1 (Altbestand), 2 = aktuelle Regel (siehe fmeaLogic.ts) */
   ruleVersion?: 1 | 2;
+  /** Lessons Learned beim Abschluss (Paket 2.3): Arbeitsstand der Ableitung und Praxishinweise des Teams; beim Freigeben im Snapshot eingefroren */
+  lessonsLearned?: FmeaLessonsLearned;
 }
+/** Ein abgeleiteter Lessons-Learned-Punkt (rein aus den Daten, deterministisch) */
+export interface FmeaLessonItem {
+  id: string; group: 'senkung' | 'fehlerart' | 'quelle' | 'standard' | 'rest'; text: string;
+  /** Strukturelemente/Prozessschritte, auf die sich der Punkt bezieht (für die Zuordnung in späteren FMEAs) */
+  steps: string[]; rows: string[];
+}
+export interface FmeaLessonsLearned { derivedAt: string; items: FmeaLessonItem[]; notes: string[] }
 export interface FmeaConfirm { memberId: string; name: string; fn: string; ts: string; hash: string; ch: string }
 export interface FmeaVersion {
   id: string; label: string; rev: number; ts: string; role: Role; by: string; note: string;
