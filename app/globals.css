@@ -57,6 +57,31 @@ html[data-brand] .text-brand-100 { color: var(--brand-on-soft); }
 html[data-brand] .border-brand-600, html[data-brand] .border-brand-700 { border-color: var(--brand-edge); }
 html[data-brand] :is(.focus-ring, input, select, textarea, button, a, summary, [tabindex]):focus-visible { outline-color: var(--brand-edge); border-color: var(--brand-edge) !important; }
 
+/* Glas-Sidebar (Paket 0.3): Blur nur auf der Hintergrundebene der Leiste, nie auf Inhaltsflächen.
+   Deckkraft und Blur kommen als Variablen aus der persönlichen Einstellung (65–100 %). */
+.glass-bg {
+  background: rgb(255 255 255 / var(--glass-a, .82));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(1.5);
+  backdrop-filter: blur(var(--glass-blur, 16px)) saturate(1.5);
+  border: 1px solid rgb(255 255 255 / .7);
+  box-shadow: 0 0 0 1px rgb(15 23 42 / .08), 0 12px 40px rgb(0 40 50 / .18);
+}
+/* Ohne backdrop-filter-Unterstützung: solider Hintergrund, damit nichts durchscheint und der Kontrast stimmt */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass-bg { background: #fff; } }
+.glass-aside { transition: width .25s cubic-bezier(.2,.8,.2,1); }
+.glass-pad { transition: padding-left .25s cubic-bezier(.2,.8,.2,1); }
+.glass-fade { animation: glass-fade .22s ease-out both; }
+.glass-tip { animation: glass-fade .15s ease-out both; }
+@keyframes glass-fade { from { opacity: 0; } to { opacity: 1; } }
+.glass-scroll { scrollbar-width: thin; scrollbar-color: rgb(100 116 139 / .4) transparent; }
+.glass-acc { grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
+.glass-acc-open { grid-template-rows: 1fr; }
+/* Zugeklappte Gruppen: aus Tab-Reihenfolge und Vorlesetext nehmen (nach der Animation) */
+.glass-acc > ul { visibility: hidden; transition: visibility 0s .22s; }
+.glass-acc-open > ul { visibility: visible; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .glass-aside, .glass-acc, .glass-pad { transition: none; } .glass-fade, .glass-tip { animation: none; } }
+@media print { .glass-aside, .glass-tip { display: none !important; } .glass-pad { padding-left: 0 !important; } }
+
 .print-only { display: none; }
 
 @page {

@@ -12,40 +12,23 @@ import type { AppNotification } from '../types';
 
 const MAIL_HINT: Record<AppNotification['mailStatus'], string> = { aus: '', offen: 'Mail folgt', gesendet: 'auch per Mail', fehler: 'Mail fehlgeschlagen', entfallen: '' };
 
-export function Bell() {
-  const u = useCurrentUser();
-  const all = useStore((s) => s.notifications) ?? [];
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const tablet = u?.kind === 'device';
+/** Erinnerungen prüfen: beim Start und alle 60 s, solange die Seite sichtbar ist (nicht am Tablet) */
+export function useBellPoll(uid: string | undefined, tablet: boolean) {
   useEffect(() => {
-    if (!u || tablet) return;
+    if (!uid || tablet) return;
     void actN.check();
     const t = window.setInterval(() => { if (document.visibilityState === 'visible') void actN.check(); }, 60_000);
     return () => window.clearInterval(t);
-  }, [u?.id, tablet]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const f = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', f); return () => document.removeEventListener('mousedown', f); }, []);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { setOpen(false); ref.current?.querySelector('button')?.focus(); } }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open]);
-  if (!u || tablet) return null;
-  const list = bellList(all, u.id);
-  const n = unreadCount(all, u.id);
-  const pick = (x: AppNotification) => { setOpen(false); if (!x.readAt) void actN.read([x.id]); if (x.link) go(x.link); };
+  }, [uid, tablet]);
+}
+
+/** Liste der Benachrichtigungen (Glocken-Popover und Glas-Sidebar) */
+export function BellList({ list, onPick, maxH = 'max-h-[60vh]' }: { list: AppNotification[]; onPick: (x: AppNotification) => void; maxH?: string }) {
+  const pick = onPick;
   return (
-    <div className="relative" ref={ref}>
-      <button type="button" onClick={() => { setOpen(!open); if (!open) void actN.check(); }} aria-expanded={open} aria-controls="bell-panel" data-testid="bell"
-        aria-label={n ? `Benachrichtigungen, ${n} neu` : 'Benachrichtigungen'} title="Benachrichtigungen"
-        className={cx('relative flex h-10 w-10 items-center justify-center rounded-full border bg-white text-xl shadow-sm', n ? 'border-amber-300 text-amber-700' : 'border-slate-200 text-slate-600 hover:border-slate-300')}>
-        {n ? <LuBellRing aria-hidden /> : <LuBell aria-hidden />}
-        {n > 0 && <span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold text-white" data-testid="bell-count">{n > 99 ? '99+' : n}</span>}
-      </button>
-      {open && (
-        <div id="bell-panel" className="absolute right-0 top-full z-50 mt-2 w-[min(92vw,380px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
-          <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
-            <span className="text-sm font-bold text-slate-900">Benachrichtigungen</span>
-            {n > 0 && <button type="button" onClick={() => void actN.readAll()} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline" data-testid="bell-read-all"><LuCheckCheck /> Alle gelesen</button>}
-          </div>
+    <>
           {list.length === 0 ? <p className="px-2 py-6 text-center text-sm text-slate-500">Keine Benachrichtigungen.</p> : (
-            <ul className="max-h-[60vh] space-y-1 overflow-y-auto" data-testid="bell-list">
+            <ul className={`${maxH} space-y-1 overflow-y-auto`} data-testid="bell-list">
               {list.map((x) => (
                 <li key={x.id}>
                   <button type="button" onClick={() => pick(x)} className={cx('w-full rounded-xl px-3 py-2 text-left hover:bg-slate-50', !x.readAt && !x.resolvedAt ? 'bg-amber-50' : '', x.resolvedAt && 'opacity-60')}>
@@ -66,6 +49,38 @@ export function Bell() {
               ))}
             </ul>
           )}
+    </>
+  );
+}
+
+export function Bell() {
+  const u = useCurrentUser();
+  const all = useStore((s) => s.notifications) ?? [];
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const tablet = u?.kind === 'device';
+  useBellPoll(u?.id, tablet);
+  useEffect(() => { const f = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', f); return () => document.removeEventListener('mousedown', f); }, []);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && open) { setOpen(false); ref.current?.querySelector('button')?.focus(); } }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [open]);
+  if (!u || tablet) return null;
+  const list = bellList(all, u.id);
+  const n = unreadCount(all, u.id);
+  const pick = (x: AppNotification) => { setOpen(false); if (!x.readAt) void actN.read([x.id]); if (x.link) go(x.link); };
+  return (
+    <div className="relative" ref={ref}>
+      <button type="button" onClick={() => { setOpen(!open); if (!open) void actN.check(); }} aria-expanded={open} aria-controls="bell-panel" data-testid="bell"
+        aria-label={n ? `Benachrichtigungen, ${n} neu` : 'Benachrichtigungen'} title="Benachrichtigungen"
+        className={cx('relative flex h-10 w-10 items-center justify-center rounded-full border bg-white text-xl shadow-sm', n ? 'border-amber-300 text-amber-700' : 'border-slate-200 text-slate-600 hover:border-slate-300')}>
+        {n ? <LuBellRing aria-hidden /> : <LuBell aria-hidden />}
+        {n > 0 && <span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold text-white" data-testid="bell-count">{n > 99 ? '99+' : n}</span>}
+      </button>
+      {open && (
+        <div id="bell-panel" className="absolute right-0 top-full z-50 mt-2 w-[min(92vw,380px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+          <div className="flex items-center justify-between px-2 pb-1.5 pt-1">
+            <span className="text-sm font-bold text-slate-900">Benachrichtigungen</span>
+            {n > 0 && <button type="button" onClick={() => void actN.readAll()} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline" data-testid="bell-read-all"><LuCheckCheck /> Alle gelesen</button>}
+          </div>
+          <BellList list={list} onPick={pick} />
         </div>
       )}
     </div>

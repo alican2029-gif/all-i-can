@@ -1,5 +1,6 @@
 // Verwaltung & Profil mit Supabase (AP 1b): Benutzer per Einladung, Unternehmen, Sicherheit, eigenes Profil.
 // Gleiche Oberfläche wie im lokalen Prototyp; gespeichert wird über cloudAuth.ts in der Datenbank (Audit-Trail serverseitig).
+import { NavPrefsCard } from '../components/NavPrefsCard';
 import { useEffect, useState } from 'react';
 import { LuBuilding2, LuCheck, LuCloud, LuKeyRound, LuLock, LuMail, LuPencil, LuPlus, LuShieldCheck, LuUserCheck, LuUserRound, LuUserX, LuX } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL, LEVEL_ROLE, type AccessLevel, type Dept, type SecurityPolicy, type User } from '../types';
@@ -227,6 +228,7 @@ export function CloudProfilPage() {
   const preview = { ...u, firstName: p.firstName || u.firstName, lastName: p.lastName || u.lastName, short: p.short.trim().toUpperCase() || undefined, color: p.color };
   return (
     <ToolFrame title="Mein Profil" icon={<LuUserRound />} subtitle={`${fullName(u)}${u.personalNr ? ` · Personalnr. ${u.personalNr}` : ''}`} steps={['Deine Kontodaten und dein Passwort.', 'Vorname, Nachname, Kürzel, Farbe, E-Mail und Passwort pflegst du selbst; Stufe, Bereiche, Personalnummer und Abteilung ändert die Verwaltung.', 'Jede Änderung wird im Audit-Trail protokolliert. Bestehende Datensätze behalten den Namen von damals.']} audit={{ type: 'system', id: u.id }}>
+      <NavPrefsCard />
       <Card title="Konto" icon={<LuUserRound />}>
         <div className="flex flex-wrap items-center gap-4"><Avatar u={preview} size={56} /><div><div className="text-lg font-semibold">{fullName(preview)}</div><div className="text-sm text-slate-500">{u.position}{u.dept ? ` · ${deptLabel(u.dept)}` : ''} · in Formularen als „{displayName(preview)}“</div><div className="mt-1"><LevelBadge l={u.level} /></div></div></div>
         <p className="mt-3 text-sm text-slate-600">{LEVEL_HINT[u.level]}{u.areas ? ` Sichtbare Bereiche: ${u.areas.map((x) => AREA_LABEL[x as Area] ?? x).join(', ')}.` : ''}</p>

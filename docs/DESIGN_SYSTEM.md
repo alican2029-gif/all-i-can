@@ -23,6 +23,7 @@
 - Dokumentierte Information: „Dokumentensteuerung“ / „Steuerung dokumentierter Information“ (ÖNORM EN ISO 9001:2026, 7.5.3, rein terminologisch); „Lenkung“ nur in feststehenden Fachbegriffen (z. B. Produktionslenkungsplan). Spalten-, Funktions- und Dateinamen bleiben unverändert.
 - Aktionen: **Anlegen**, **Speichern**, **Übernehmen** (nur KI-Vorschlag), **Abbrechen**, **Schließen** (nur Ansicht), **Freigeben**, **Stilllegen/Archivieren** – kein „Löschen“ für Fachdaten (Regelwerk: nie löschen); „Entfernen“ nur für ungespeicherte Zeilen/Skizzenelemente.
 - Menütext, Seitentitel, Handy-Kurzname und `AREA_LABEL` stammen aus **einer** Tabelle.
+- Navigation: Klassisch und Glas-Sidebar lesen Menüpunkte, Rechte, Feature-Flags und Badges nur aus `useNavModel` (`navShared.tsx`); neue Menüpunkte nur dort ergänzen. Glas/Blur nur auf der Sidebar, Farben über `brand-*`, Sidebar immer `no-print`. Persönliche Wahl (Stil, Transparenz, Pin) liegt nur im Browser je Nutzer (`navPrefsLogic.ts`).
 
 ## Rollen
 - Neue Seite nennt vorab: wer sie sieht (Rechte-Stufe), was Tablet sieht, was ohne Klick sichtbar ist (Top-4).

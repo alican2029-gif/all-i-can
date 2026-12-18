@@ -8,7 +8,7 @@ import { searchItems } from '../lib/searchSources';
 
 /** Globale Suche (AP 5a) über alle Werkzeuge und Datensätze, die die Rolle sehen darf – Strg/⌘ + K.
  *  Treffer gruppiert nach Art, Werkzeuge zuerst; Umlaute, ß und Satzzeichen in Nummern sind egal, mehrere Wörter müssen alle vorkommen. */
-export function GlobalSearch({ tools = [], compact = false }: { tools?: ToolEntry[]; compact?: boolean }) {
+export function GlobalSearch({ tools = [], compact = false, side = false, focusSignal = 0, onPicked }: { tools?: ToolEntry[]; compact?: boolean; side?: boolean; focusSignal?: number; onPicked?: () => void }) {
   const s = useStore((x) => x);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -16,19 +16,21 @@ export function GlobalSearch({ tools = [], compact = false }: { tools?: ToolEntr
   const [expanded, setExpanded] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (compact) return;
+    if (compact || side) return;   // in der Glas-Sidebar übernimmt sie selbst Strg/⌘ + K (klappt erst auf)
     const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); ref.current?.focus(); ref.current?.select(); setOpen(true); } };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
-  }, [compact]);
+  }, [compact, side]);
+  useEffect(() => { if (focusSignal > 0) { ref.current?.focus(); ref.current?.select(); setOpen(true); } }, [focusSignal]);
   // Datenbestand nur neu aufbauen, wenn sich der Store ändert – nicht bei jedem Tastendruck
   const items = useMemo(() => [...toolItems(tools), ...searchItems(s)], [s, tools]);
   const groups = useMemo(() => search(items, q, { perGroup: 5, expanded }), [items, q, expanded]);
   const flat = flatHits(groups);
-  const pick = (h?: Hit) => { if (!h) return; go(h.to); setQ(''); setOpen(false); setExpanded(null); ref.current?.blur(); };
+  const pick = (h?: Hit) => { if (!h) return; go(h.to); setQ(''); setOpen(false); setExpanded(null); ref.current?.blur(); onPicked?.(); };
   const reset = () => { setQ(''); setSel(0); setExpanded(null); ref.current?.focus(); };
+  const kbdHint = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Strg K';
   let idx = -1;
   return (
-    <div className="relative min-w-0 flex-1 md:max-w-xl" data-testid="global-search">
+    <div className={cx('relative min-w-0 flex-1', !side && 'md:max-w-xl')} data-testid="global-search">
       <LuSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" aria-hidden />
       <input ref={ref} value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); setSel(0); setExpanded(null); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(e) => {
@@ -40,9 +42,9 @@ export function GlobalSearch({ tools = [], compact = false }: { tools?: ToolEntr
         role="combobox" aria-expanded={open && q.trim().length >= 2} aria-controls="global-search-list" aria-label="Suche über alle Werkzeuge"
         placeholder="Suchen: Nummer, Artikel, Lieferant, Werkzeug …" className="w-full rounded-full border border-slate-200 bg-white/90 py-1.5 pl-9 pr-14 text-sm shadow-sm placeholder:text-slate-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/60" data-testid="global-search-input" />
       {q ? <button type="button" onMouseDown={(e) => { e.preventDefault(); reset(); }} aria-label="Suche leeren" className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><LuX aria-hidden /></button>
-        : !compact && <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-slate-200 px-1.5 text-[10px] text-slate-500 lg:block">⌘K</kbd>}
+        : !compact && <kbd className={cx('pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-slate-200 px-1.5 text-[10px] text-slate-500', !side && 'hidden lg:block')}>{side ? kbdHint : '⌘K'}</kbd>}
       {open && q.trim().length >= 2 && (
-        <div id="global-search-list" className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[70vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" role="listbox" aria-label="Suchtreffer">
+        <div id="global-search-list" className={cx('z-50 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl', side ? 'fixed left-[19.5rem] top-3 max-h-[calc(100vh-1.5rem)] w-[min(34rem,calc(100vw-21rem))]' : 'absolute left-0 right-0 top-full mt-1.5 max-h-[70vh]')} role="listbox" aria-label="Suchtreffer">
           {groups.length === 0 ? (
             <div className="px-3 py-2 text-sm text-slate-500"><p>Keine Treffer für „{q.trim()}“.</p><p className="mt-1 text-xs">Tipp: Teile einer Nummer reichen („2026-004“), Umlaute dürfen fehlen („pruef“), mehrere Wörter grenzen ein.</p></div>
           ) : groups.map((g) => (

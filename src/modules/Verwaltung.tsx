@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { NavPrefsCard } from '../components/NavPrefsCard';
 import { LuPalette, LuBuilding2, LuCheck, LuCopy, LuDatabase, LuDownload, LuKeyRound, LuLock, LuLockOpen, LuPencil, LuPlug, LuPlus, LuShieldCheck, LuTrash2, LuUpload, LuUserCheck, LuUserRound, LuUserX, LuUsers, LuX, LuNetwork, LuHash, LuListChecks, LuToggleRight, LuTabletSmartphone, LuBell, LuUserRoundCheck, LuLayers } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL, LEVEL_ROLE, type AccessLevel, type Department, type Dept, type SecurityPolicy, type User } from '../types';
 import { actM, allDepartments, deptLabel, departments, erpName } from '../lib/masterData';
@@ -399,6 +400,7 @@ function LocalProfilPage() {
   const mine = audit.filter((e) => e.ref === 'Anmeldung' && e.entityId === u.id).slice(-8).reverse();
   return (
     <ToolFrame title="Mein Profil" icon={<LuUserRound />} subtitle={`${fullName(u)} · Personalnr. ${u.personalNr}`} steps={['Deine Kontodaten und dein Passwort.', 'E-Mail und Telefon kannst du selbst pflegen, Name, Personalnummer und Rechte ändert die Verwaltung.', 'Jede Änderung wird im Audit-Trail protokolliert.']} audit={{ type: 'system', id: u.id }}>
+      <NavPrefsCard />
       <Card title="Konto" icon={<LuUserRound />}>
         <div className="flex flex-wrap items-center gap-4"><Avatar u={u} size={56} /><div><div className="text-lg font-semibold">{fullName(u)}</div><div className="text-sm text-slate-500">{u.position}{u.dept ? ` · ${deptLabel(u.dept)}` : ''} · in Formularen als „{displayName(u)}“</div><div className="mt-1"><LevelBadge l={u.level} /></div></div></div>
         <p className="mt-3 text-sm text-slate-600">{LEVEL_HINT[u.level]}{u.areas ? ` Sichtbare Bereiche: ${u.areas.map((x) => AREA_LABEL[x as Area] ?? x).join(', ')}.` : ''}</p>
