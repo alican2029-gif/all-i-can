@@ -1,7 +1,7 @@
 // Projektlogik: Phasen-Gate-Modell (A/B), Gate-Prüfungen (Poka-Yoke), Projektgesundheit, Gantt-Berechnung,
 // Benchmark-Auswertung und regelbasierte KI-Vorschläge (Kriterien, Lastenheft, Nachweise, Plan, Patentrecherche).
 import type { AppState, ProjClass, ProjCriterion, ProjMilestone, ProjReq, ProjTask, ProjType, Project, SotaKind, Status } from '../types';
-import { rpz } from '../types';
+import { isApHigh } from './fmeaLogic';
 import { addDays, todayISO } from './util';
 
 export const PHASES: Record<ProjClass, { name: string; short: string; goal: string }[]> = {
@@ -29,7 +29,7 @@ export function gateChecks(p: Project, s: AppState): Check[] {
   const tasksOk = p.tasks.length > 0 && p.tasks.every((t) => t.owner.trim() && t.start && t.end);
   const muss = p.reqs.filter((r) => r.kind === 'muss');
   const rows = s.fmea.filter((r) => p.fmeaDocIds.includes(r.docId));
-  const highOpen = rows.filter((r) => rpz(r) > 100 && !r.measure.trim());
+  const highOpen = rows.filter((r) => isApHigh(r) && !r.measure.trim());
   if (p.cls === 'B') {
     return [
       [{ label: 'Ziel messbar beschrieben (mind. 20 Zeichen)', ok: p.goal.trim().length >= 20 }, { label: 'Projektleiter und Endtermin festgelegt', ok: !!p.lead.trim() && !!p.end }],
@@ -42,7 +42,7 @@ export function gateChecks(p: Project, s: AppState): Check[] {
     [{ label: 'Ausgangslage und Ziel beschrieben', ok: p.reason.trim().length >= 20 && p.goal.trim().length >= 20 }, { label: 'Umfang (enthalten / nicht enthalten)', ok: !!p.scope.trim() && !!p.outScope.trim() }, { label: 'Sponsor, Projektleiter, Team', ok: !!p.sponsor.trim() && !!p.lead.trim() && !!p.team.trim() }, { label: 'Start, Ende und Budget', ok: !!p.start && !!p.end && !!p.budget }],
     [{ label: 'Benchmark: mind. 3 Vergleichsprodukte (inkl. eigenes) und 4 Kriterien bewertet', ok: p.competitors.length >= 3 && p.criteria.length >= 4 && p.competitors.every((c) => p.criteria.every((k) => p.scores[`${k.id}:${c.id}`])) }, { label: 'Stand der Technik: mind. 3 Quellen, davon eine Norm/Richtlinie', ok: p.sota.length >= 3 && p.sota.some((x) => x.kind === 'Norm / Richtlinie') }, { label: 'Patentrecherche dokumentiert (Suchbegriffe, Datenbanken, Ergebnis)', ok: !!p.patentSearch.terms.trim() && p.patentSearch.databases.length > 0 && !!p.patentSearch.conclusion }, { label: 'Kein ungeklärter Patentkonflikt', ok: !p.patents.some((x) => x.risk === 'konflikt' && !x.note.trim()) && p.patentSearch.conclusion !== 'konflikt' }],
     [{ label: 'Mindestens 5 Anforderungen, davon Muss-Anforderungen', ok: p.reqs.length >= 5 && muss.length > 0 }, { label: 'Jede Muss-Anforderung mit Zielwert und Abnahmekriterium', ok: muss.every((r) => r.value.trim() && r.acceptance.trim()) }, { label: 'Lastenheft freigegeben', ok: !!p.lh }],
-    [{ label: 'Pflichtenheft: jede Muss-/Soll-Anforderung mit Lösung und Nachweis', ok: p.reqs.filter((r) => r.kind !== 'kann').every((r) => r.solution.trim() && r.verification.trim()) }, { label: 'Pflichtenheft freigegeben', ok: !!p.ph }, { label: 'FMEA verknüpft, technische Muss-Anforderungen als Funktion übernommen', ok: p.fmeaDocIds.length > 0 && muss.filter((r) => !['Kosten', 'Termine'].includes(r.cat)).every((r) => r.fmeaFunctionId) }, { label: 'Keine Fehlerkette mit RPZ > 100 ohne Maßnahme', ok: p.fmeaDocIds.length > 0 && highOpen.length === 0 }, { label: 'Projektplan: mind. 4 Meilensteine, Arbeitspakete mit Verantwortlichen', ok: ms(4) && tasksOk }],
+    [{ label: 'Pflichtenheft: jede Muss-/Soll-Anforderung mit Lösung und Nachweis', ok: p.reqs.filter((r) => r.kind !== 'kann').every((r) => r.solution.trim() && r.verification.trim()) }, { label: 'Pflichtenheft freigegeben', ok: !!p.ph }, { label: 'FMEA verknüpft, technische Muss-Anforderungen als Funktion übernommen', ok: p.fmeaDocIds.length > 0 && muss.filter((r) => !['Kosten', 'Termine'].includes(r.cat)).every((r) => r.fmeaFunctionId) }, { label: 'Keine Fehlerkette mit Aufgabenpriorität hoch ohne Maßnahme', ok: p.fmeaDocIds.length > 0 && highOpen.length === 0 }, { label: 'Projektplan: mind. 4 Meilensteine, Arbeitspakete mit Verantwortlichen', ok: ms(4) && tasksOk }],
     [{ label: 'Alle Arbeitspakete erledigt', ok: p.tasks.length > 0 && p.tasks.every((t) => t.doneAt) }, { label: 'Jede Muss-Anforderung nachweislich erfüllt', ok: muss.length > 0 && muss.every((r) => r.verifyStatus === 'erfuellt') }, { label: 'FMEA-Maßnahmen umgesetzt', ok: rows.filter((r) => r.measure.trim()).every((r) => r.actionStatus === 'abgeschlossen' || r.actionStatus === 'verworfen') }],
     [{ label: 'Lessons Learned dokumentiert', ok: p.lessons.trim().length >= 20 }, { label: 'Kosten Ist erfasst', ok: p.costActual !== null }],
   ][p.phase] ?? [];

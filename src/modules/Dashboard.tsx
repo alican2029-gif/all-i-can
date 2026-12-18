@@ -13,7 +13,7 @@ import type { MassProtokoll, PruefAuftrag } from '../types';
 import { isOpen, isOverdue, protocolSummary } from '../lib/pruefLogic';
 import { cx, todayISO } from '../lib/util';
 import { Link } from '../lib/router';
-import { rpz } from '../types';
+import { byApDesc, isApHigh, rowAp, AP_CLASS, AP_LABEL } from '../lib/fmeaLogic';
 import { sfmDue } from '../lib/sfmLogic';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Hint, Notice, Stat } from '../components/ui';
@@ -103,21 +103,21 @@ export function DashboardPage() {
   const det = useMemo(() => detection(fd), [fd, lists]);
   const tD = trend30(defects, (d) => d.createdAt);
   const t8 = trend30(reports, (r) => r.createdAt);
-  const tF = trend30(fmea.filter((f) => rpz(f) > 100), (f) => f.createdAt);
+  const tF = trend30(fmea.filter(isApHigh), (f) => f.createdAt);
   const d30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   const overdue30 = measures.filter((m) => m.due < d30 && (!m.done || (m.doneAt ?? '') > d30)).length;
   const rest = fd.filter((d) => isRestType(d));
   const restPct = fd.length ? (rest.length * 100) / fd.length : 0;
   const openD = defects.filter((d) => d.status !== 'freigegeben').length;
   const open8D = reports.filter((r) => r.status !== 'freigegeben').length;
-  const critical = fmea.filter((f) => rpz(f) > 100).length;
+  const critical = fmea.filter(isApHigh).length;
   const overdue = measures.filter((m) => measureState(m).overdue).length;
   const moreKey = `allican.dash.more.${useCurrentUser()?.id ?? ''}`;
   const [moreOpen, setMoreOpen] = useState(() => { try { return localStorage.getItem(moreKey) === '1'; } catch { return false; } });
   const toggleMore = () => { const v = !moreOpen; setMoreOpen(v); try { localStorage.setItem(moreKey, v ? '1' : '0'); } catch { /* privat-Modus */ } };
   const sfmLate = sfmOpen.filter((p) => sfmDue(p, measures).late).length;
   const preview: { label: string; alert?: boolean; warn?: boolean }[] = [
-    { label: `${critical} kritische Risiken (RPZ > 100)`, alert: critical > 0 },
+    { label: `${critical} kritische Risiken (Aufgabenpriorität hoch)`, alert: critical > 0 },
     { label: `${defects.filter((d) => d.status === 'offen').length} Meldungen ohne Analyse`, warn: defects.some((d) => d.status === 'offen') },
     ...(pruefOn ? [{ label: `${orders.filter(isOpen).length} offene Prüfaufträge` }] : []),
     { label: `${sfmLate} OPL überfällig`, alert: sfmLate > 0 },
@@ -129,13 +129,13 @@ export function DashboardPage() {
     <ToolFrame
       title="Kennzahlen"
       icon={<LuChartColumn />}
-      subtitle={<>Lagebild aller Fehler, 8D-Reports, Risiken und Maßnahmen · Risikozahl (RPZ <Hint term="rpz" className="ml-1 align-middle" />)</>}
+      subtitle={<>Lagebild aller Fehler, 8D-Reports, Risiken und Maßnahmen · Aufgabenpriorität (AP <Hint term="ap" className="ml-1 align-middle" />)</>}
       steps={STEPS}
     >
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat to="/fehler" label="Offene Meldungen" value={openD} tone={openD ? 'amber' : 'green'} trend={{ delta: tD.delta, text: `${tD.cur} neu in 30 Tagen (davor ${tD.prev})`, short: `${tD.cur} neu in 30 T. (davor ${tD.prev})` }} sub={`von ${defects.length} gesamt`} />
         <Stat to="/8d" label="8D in Bearbeitung" value={open8D} tone={open8D ? 'amber' : 'green'} trend={{ delta: t8.delta, text: `${t8.cur} neu in 30 Tagen (davor ${t8.prev})`, short: `${t8.cur} neu in 30 T. (davor ${t8.prev})`, neutral: true }} sub={`${reports.length} Reports`} />
-        <Stat to="/fmea" label="FMEA RPZ > 100" value={critical} tone={critical ? 'red' : 'green'} trend={{ delta: tF.delta, text: `${tF.cur} neu in 30 Tagen (davor ${tF.prev})`, short: `${tF.cur} neu in 30 T. (davor ${tF.prev})` }} sub={`${fmea.length} Zeilen`} />
+        <Stat to="/fmea" label="FMEA: AP hoch" value={critical} tone={critical ? 'red' : 'green'} trend={{ delta: tF.delta, text: `${tF.cur} neu in 30 Tagen (davor ${tF.prev})`, short: `${tF.cur} neu in 30 T. (davor ${tF.prev})` }} sub={`${fmea.length} Zeilen`} />
         <Stat to="/capa" label="Überfällige Maßnahmen" value={overdue} tone={overdue ? 'red' : 'green'} trend={{ delta: overdue - overdue30, text: `vor 30 Tagen: ${overdue30}`, short: `vor 30 T.: ${overdue30}` }} sub={`${measures.filter((m) => !m.done).length} offen`} />
       </div>
 
@@ -192,10 +192,10 @@ export function DashboardPage() {
           </Card>
           <Card title="Höchste Risiken (FMEA)" icon={<LuTriangleAlert />}>
             <ul className="space-y-1.5 text-sm">
-              {[...fmea].sort((a, b) => rpz(b) - rpz(a)).slice(0, 5).map((f) => (
+              {[...fmea].sort(byApDesc).slice(0, 5).map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-2">
                   <span className="truncate">{f.step || '(ohne Prozessschritt)'}</span>
-                  <span className={'rounded px-2 py-0.5 text-xs font-bold ' + (rpz(f) > 100 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-700')}>RPZ {rpz(f)}</span>
+                  <span className={'rounded px-2 py-0.5 text-xs font-bold ' + AP_CLASS[rowAp(f)]}>AP {AP_LABEL[rowAp(f)]}</span>
                 </li>
               ))}
             </ul>

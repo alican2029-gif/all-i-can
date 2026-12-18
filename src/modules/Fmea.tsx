@@ -82,7 +82,7 @@ export function FmeaPage({ param, sub }: { param?: string; sub?: string }) {
     <ToolFrame
       title="FMEA-Ordner"
       icon={<LuFolderOpen />}
-      subtitle={<>Projekte, Familien-FMEAs, Varianten und Bausteine – nach AIAG-VDA · RPZ <Hint term="rpz" className="ml-1 align-middle" /> · Aufgabenpriorität (AP <Hint term="ap" className="ml-1 align-middle" />)</>}
+      subtitle={<>Projekte, Familien-FMEAs, Varianten und Bausteine – nach AIAG-VDA · Aufgabenpriorität (AP <Hint term="ap" className="ml-1 align-middle" />)</>}
       steps={STEPS}
       banner={perm.seeOnlyReleased ? <LockBanner>Rolle <b>Auditor / Leser</b>: nur freigegebene FMEAs im Lese-Modus.</LockBanner> : undefined}
     >

@@ -1,5 +1,6 @@
 import { D7_ITEMS, EVAL_LABEL, ISNOT_ROWS, M7 } from '../types';
 import { useStore } from '../lib/store';
+import { apText } from '../lib/fmeaLogic';
 import { usePerm } from '../lib/perm';
 import { fmtDate } from '../lib/util';
 import { Empty } from '../components/ui';
@@ -95,7 +96,7 @@ export function Print8D({ id }: { id: string }) {
           <table className="mt-2 w-full border-collapse text-xs"><thead><tr><th className={TH}>Checkliste</th><th className={TH}>Status</th><th className={TH}>Notiz</th><th className={TH}>Verantwortlich</th></tr></thead>
             <tbody>{D7_ITEMS.map((i) => <tr key={i.key} className="avoid-break"><td className={TD}>{i.label}</td><td className={TD}>{CS[r.d7Checks[i.key].state]}</td><td className={TD}>{r.d7Checks[i.key].note}</td><td className={TD}>{r.d7Checks[i.key].owner}</td></tr>)}</tbody></table>
           <div className="mt-2">{measureTable('D7')}</div>
-          {fm.length > 0 && <p className="mt-1"><b>FMEA-Verweis:</b> {fm.map((f) => `${f.nr} (${f.step}, RPZ ${f.b * f.a * f.e})`).join('; ')}</p>}
+          {fm.length > 0 && <p className="mt-1"><b>FMEA-Verweis:</b> {fm.map((f) => `${f.nr} (${f.step}, ${apText(f)})`).join('; ')}</p>}
         </Sec>
         <Sec k="D8" t="Abschluss"><P>{r.d8Text}</P>
           <p className="mt-1"><b>Abschlussdatum:</b> {fmtDate(r.d8Date)} · <b>Review-Partner:</b> {r.reviewPartner || '–'}</p>

@@ -2,7 +2,8 @@ import { SupplierPicker } from '../components/SupplierPicker';
 import { useState } from 'react';
 import { PersonField } from '../components/PersonField';
 import { LuArrowRight, LuCheck, LuCircle, LuFileText, LuLink, LuPlus, LuSend, LuSparkles, LuStamp, LuTrash2, LuUndo2 } from 'react-icons/lu';
-import { D7_ITEMS, EVAL_LABEL, M7, rpz, type CheckState, type Report8D } from '../types';
+import { rowAp, AP_LABEL, AP_CLASS } from '../lib/fmeaLogic';
+import { D7_ITEMS, EVAL_LABEL, M7, type CheckState, type Report8D } from '../types';
 import { STAGE_LABEL } from '../types';
 import { proposeA, similarFmea } from '../lib/quality';
 import { act, measureState, statusLabel, useStore } from '../lib/store';
@@ -487,7 +488,7 @@ export function ReportEditor({ id }: { id: string }) {
               {!locked && <Btn small variant="soft" icon={<LuPlus />} onClick={createFmea}>FMEA-Zeile aus diesem Report anlegen</Btn>}
             </div>
             {fmeaRows.length === 0 ? <p className="text-xs text-slate-500">Noch keine FMEA-Zeile verknüpft.</p> : (
-              <ul className="space-y-1.5">{fmeaRows.map((f) => <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm"><Link to="/fmea" className="font-bold text-brand-700 underline">{f.nr}</Link><span className="min-w-0 flex-1 truncate">{f.step}</span><span className={cx('rounded px-1.5 py-0.5 text-xs font-extrabold', rpz(f) > 100 ? 'bg-red-600 text-white' : 'bg-slate-200 text-slate-700')}>RPZ {rpz(f)}</span></li>)}</ul>
+              <ul className="space-y-1.5">{fmeaRows.map((f) => <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm"><Link to="/fmea" className="font-bold text-brand-700 underline">{f.nr}</Link><span className="min-w-0 flex-1 truncate">{f.step}</span><span className={cx('rounded px-1.5 py-0.5 text-xs font-extrabold', AP_CLASS[rowAp(f)])} title={`Bedeutung ${f.b} · Auftreten ${f.a} · Entdeckung ${f.e}`}>AP {AP_LABEL[rowAp(f)]}</span></li>)}</ul>
             )}
           </div>
         </div>
@@ -566,7 +567,7 @@ function FmeaNudge({ r, errorType, article, hasLink, onCreate, onSkip }: { r: Re
   return (
     <div className="rounded-2xl border-2 border-brand-200 bg-brand-50/50 p-4" data-testid="fmea-nudge">
       <div className="mb-1 flex items-center gap-2 text-sm font-bold text-brand-900"><LuSparkles className="text-amber-500" /> Neue Erkenntnis aus D4 – in die FMEA übertragen?</div>
-      <p className="mb-3 text-xs text-slate-600">Die Ursache „{r.d4RootCause.slice(0, 90)}{r.d4RootCause.length > 90 ? '…' : ''}“ ist im Feld aufgetreten. Damit die FMEA lebt, gehört sie dort hinein – sonst bleibt die Risikobewertung (RPZ/AP) zu optimistisch.</p>
+      <p className="mb-3 text-xs text-slate-600">Die Ursache „{r.d4RootCause.slice(0, 90)}{r.d4RootCause.length > 90 ? '…' : ''}“ ist im Feld aufgetreten. Damit die FMEA lebt, gehört sie dort hinein – sonst bleibt die Risikobewertung (Aufgabenpriorität) zu optimistisch.</p>
       {matches.length > 0 && (
         <ul className="mb-3 space-y-1.5">
           {matches.map(({ row, score }) => {
@@ -578,7 +579,7 @@ function FmeaNudge({ r, errorType, article, hasLink, onCreate, onSkip }: { r: Re
                 <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
                 <span className="ml-2">Passt zu <b>{row.nr}</b> in {doc ? <Link to={`/fmea/${doc.id}`} className="font-semibold text-brand-700 underline">{doc.nr}</Link> : 'FMEA'} ({Math.round(score * 100)} %): „{row.cause || row.failureMode}“</span>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
-                  <span>Auftreten neu bewerten: <b>A {row.a} → {newA}</b> · RPZ {rpz(row)} → <b className={row.b * newA * row.e > 100 ? 'text-red-600' : ''}>{row.b * newA * row.e}</b></span>
+                  <span>Auftreten neu bewerten: <b>A {row.a} → {newA}</b> · Aufgabenpriorität {AP_LABEL[rowAp(row)]} → <b className={rowAp({ b: row.b, a: newA, e: row.e }) === 'H' ? 'text-red-600' : ''}>{AP_LABEL[rowAp({ b: row.b, a: newA, e: row.e })]}</b></span>
                   {sealed ? <span className="font-semibold text-amber-800">FMEA ist freigegeben – dort „Neue Revision“ starten.</span> : (
                     <Btn small variant="success" icon={<LuCheck />} data-testid="fmea-reassess" onClick={() => { act.updateFmea(row.id, { a: newA, sourceReportId: r.id }); toast(`${row.nr}: A ${row.a} → ${newA}, mit ${r.nr} verknüpft. Bitte im FMEA-Team bestätigen.`); }}>Prüfen & übernehmen</Btn>
                   )}

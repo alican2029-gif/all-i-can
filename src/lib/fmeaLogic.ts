@@ -116,6 +116,13 @@ export const AP_RULE: Record<AP, string> = {
 export const AP_CLASS: Record<AP, string> = { H: 'bg-red-600 text-white', M: 'bg-amber-400 text-slate-900', L: 'bg-emerald-100 text-emerald-900' };
 
 export const rowAp = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => apOf(r.b, r.a, r.e);
+/** Führende Größe für Listen und Kennzahlen: Aufgabenpriorität „hoch“ (statt RPZ-Schwelle). */
+export const isApHigh = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => rowAp(r) === 'H';
+const AP_RANK: Record<AP, number> = { H: 2, M: 1, L: 0 };
+/** Sortierung absteigend: erst AP, bei gleicher AP das Produkt B×A×E (nur Tiebreaker, nicht angezeigt als Maßstab). */
+export const byApDesc = (x: Pick<FmeaRow, 'b' | 'a' | 'e'>, y: Pick<FmeaRow, 'b' | 'a' | 'e'>) => AP_RANK[rowAp(y)] - AP_RANK[rowAp(x)] || y.b * y.a * y.e - x.b * x.a * x.e;
+/** Kurztext für Verweise und Druck: „AP hoch (B9 A5 E6)“ – die RPZ steht bewusst nicht mehr im Vordergrund. */
+export const apText = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => `AP ${AP_LABEL[rowAp(r)].toLowerCase()} (B${r.b} A${r.a} E${r.e})`;
 export const rowAp2 = (r: Pick<FmeaRow, 'b2' | 'a2' | 'e2' | 'b'>): AP | null => (r.b2 && r.a2 && r.e2 ? apOf(r.b2, r.a2, r.e2) : null);
 /** Maßnahmenpflicht: AP = H oder Bedeutung/Auftreten ≥ 9 (Schulung: „immer Maßnahmen planen“) */
 export const needsAction = (r: Pick<FmeaRow, 'b' | 'a' | 'e'>) => rowAp(r) === 'H' || r.b >= 9 || r.a >= 9;

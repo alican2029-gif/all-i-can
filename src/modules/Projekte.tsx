@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuCheck, LuCircleCheck, LuExternalLink, LuFileText, LuFlag, LuFolderKanban, LuChartGantt, LuLink, LuPlus, LuPrinter, LuScale, LuSearch, LuShieldAlert, LuSparkles, LuStar, LuTarget, LuTrash2, LuUndo2, LuX } from 'react-icons/lu';
-import { PATENT_RISK_LABEL, PROJ_STATUS_LABEL, PROJ_TYPE_LABEL, REQ_KIND_LABEL, VERIFY_LABEL, rpz, type PatentRisk, type ProjClass, type ProjReq, type ProjStatus, type ProjTask, type ProjType, type Project, type ReqKind, type SotaKind, type VerifyStatus } from '../types';
+import { PATENT_RISK_LABEL, PROJ_STATUS_LABEL, PROJ_TYPE_LABEL, REQ_KIND_LABEL, VERIFY_LABEL, type PatentRisk, type ProjClass, type ProjReq, type ProjStatus, type ProjTask, type ProjType, type Project, type ReqKind, type SotaKind, type VerifyStatus } from '../types';
 import { getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
+import { byApDesc, isApHigh } from '../lib/fmeaLogic';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays, todayISO } from '../lib/util';
 import { toast } from '../lib/toast';
@@ -583,7 +584,7 @@ function FmeaTab({ p, ed }: { p: Project; ed: boolean }) {
   const s = useStore((x) => x);
   const docs = s.fmeaDocs.filter((d) => p.fmeaDocIds.includes(d.id));
   const rows = s.fmea.filter((r) => p.fmeaDocIds.includes(r.docId));
-  const high = rows.filter((r) => rpz(r) > 100).sort((a, b) => rpz(b) - rpz(a));
+  const high = rows.filter(isApHigh).sort(byApDesc);
   const pending = p.reqs.filter((r) => !r.fmeaFunctionId && r.kind !== 'kann' && !['Kosten', 'Termine'].includes(r.cat));
   const [link, setLink] = useState('');
   return (
@@ -591,7 +592,7 @@ function FmeaTab({ p, ed }: { p: Project; ed: boolean }) {
       <Card title="Verknüpfte FMEA" icon={<LuLink />}>
         {docs.length === 0 ? <p className="text-sm text-slate-600">Noch keine FMEA verknüpft. {p.type === 'produkt' || p.type === 'kunde' ? 'Für Produktentwicklungen wird eine Design-FMEA angelegt' : 'Für Prozesse/Anlagen wird eine Prozess-FMEA angelegt'} – Ziel, Umfang, Kunde, Produkt und Termine werden aus dem Projektauftrag übernommen.</p> : (
           <ul className="space-y-2" data-testid="pj-fmea">{docs.map((d) => { const rr = rows.filter((r) => r.docId === d.id); return (
-            <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 p-3"><span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{d.type === 'dfmea' ? 'D-FMEA' : 'P-FMEA'}</span><Link to={`/fmea/${d.id}/s1`} className="font-semibold text-brand-700 hover:underline">{d.nr} · {d.title}</Link><span className="text-xs text-slate-500">{d.functions.length} Funktionen · {rr.length} Fehlerketten · {rr.filter((r) => rpz(r) > 100).length} mit RPZ &gt; 100</span><Ampel status={d.status} /></li>
+            <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 p-3"><span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{d.type === 'dfmea' ? 'D-FMEA' : 'P-FMEA'}</span><Link to={`/fmea/${d.id}/s1`} className="font-semibold text-brand-700 hover:underline">{d.nr} · {d.title}</Link><span className="text-xs text-slate-500">{d.functions.length} Funktionen · {rr.length} Fehlerketten · {rr.filter(isApHigh).length} mit AP hoch</span><Ampel status={d.status} /></li>
           ); })}</ul>
         )}
         {ed && <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -608,8 +609,8 @@ function FmeaTab({ p, ed }: { p: Project; ed: boolean }) {
           ); })}</ul>
         </Card>
       )}
-      <Card title={`Hohe Risiken (RPZ > 100): ${high.length}`} icon={<LuShieldAlert />}>
-        {high.length === 0 ? <p className="text-sm text-slate-500">Keine Fehlerkette über RPZ 100.</p> : <ul className="space-y-1.5 text-sm" data-testid="pj-risks">{high.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2"><span className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white">RPZ {rpz(r)}</span><span className="min-w-0 flex-1">{r.failureMode || r.effect} – {r.cause}</span><span className={cx('text-xs', r.measure ? 'text-slate-600' : 'font-bold text-red-700')}>{r.measure ? `${r.measure} · ${r.owner} · ${fmtDate(r.due)}` : 'Maßnahme fehlt'}</span></li>)}</ul>}
+      <Card title={`Hohe Risiken (Aufgabenpriorität hoch): ${high.length}`} icon={<LuShieldAlert />}>
+        {high.length === 0 ? <p className="text-sm text-slate-500">Keine Fehlerkette mit hoher Aufgabenpriorität.</p> : <ul className="space-y-1.5 text-sm" data-testid="pj-risks">{high.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2"><span className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white" title={`Bedeutung ${r.b} · Auftreten ${r.a} · Entdeckung ${r.e}`}>AP hoch</span><span className="min-w-0 flex-1">{r.failureMode || r.effect} – {r.cause}</span><span className={cx('text-xs', r.measure ? 'text-slate-600' : 'font-bold text-red-700')}>{r.measure ? `${r.measure} · ${r.owner} · ${fmtDate(r.due)}` : 'Maßnahme fehlt'}</span></li>)}</ul>}
       </Card>
     </>
   );

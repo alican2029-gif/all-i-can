@@ -77,7 +77,7 @@ const PROZ: [string, string, string, string][] = [
   ['P6', 'Sind Prüf- und Messmittel geeignet, kalibriert und am Arbeitsplatz verfügbar?', 'Kalibrierdatum, Handhabung durch Werker.', 'Prüfmittelliste'],
   ['P7', 'Liegen aktuelle Arbeits- und Prüfanweisungen am Arbeitsplatz vor und werden sie eingehalten?', 'Index der Anweisung vs. freigegebener Stand; Beobachten statt fragen.', 'Arbeitsanweisung, Prüfplan'],
   ['P8', 'Erfolgt eine Erstteil-/Anlauffreigabe nach Rüsten, Werkzeugwechsel oder Unterbrechung?', 'Nachweis der letzten Freigabe.', 'Erstteilprotokoll'],
-  ['P9', 'Werden Prozessrisiken in der Prozess-FMEA betrachtet und sind die Maßnahmen umgesetzt?', 'Hohe RPZ / Aufgabenpriorität: Maßnahme umgesetzt?', 'Prozess-FMEA'],
+  ['P9', 'Werden Prozessrisiken in der Prozess-FMEA betrachtet und sind die Maßnahmen umgesetzt?', 'Aufgabenpriorität hoch: Maßnahme umgesetzt?', 'Prozess-FMEA'],
   ['P10', 'Werden fehlerhafte Teile sofort gekennzeichnet, getrennt und gemeldet?', 'Roter Behälter, Fehlermeldung, Sperre.', 'Fehlermeldungen, Sperrlager'],
   ['P11', 'Sind Teile und Aufträge im Prozess rückverfolgbar (Charge, Auftrag, Werker/Schicht)?', 'Rückverfolgung eines Teils durchspielen.', 'Laufkarte, ERP-Buchung'],
   ['P12', 'Werden Prozessänderungen (Parameter, Material, Ablauf) freigegeben und dokumentiert?', 'Letzte Änderung zeigen lassen.', 'Änderungsprotokoll'],

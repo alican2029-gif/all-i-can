@@ -16,7 +16,7 @@ import { useDocCtx } from './shared';
 const STEPS_TXT: [string, string, string] = [
   'Die FMEA bewertet Risiken vorbeugend nach AIAG-VDA in 7 Schritten: Umfang → Struktur → Funktion → Fehler → Risiko → Optimierung → Dokumentation. Sie lebt vom Wissen des Teams und bleibt als „lebendes Dokument“ aktuell.',
   'Schritt für Schritt: Team und Umfang festlegen, Struktur und Funktionen beschreiben, Fehlerketten (Folge – Art – Ursache) erfassen, B/A/E bewerten, bei hoher Priorität Maßnahmen mit Verantwortlichem und Termin planen und das Ergebnis dokumentieren.',
-  'Die Aufgabenpriorität (AP) und die RPZ werden berechnet, Maßnahmen erscheinen im Maßnahmen-Cockpit. Die QM-Leitung gibt frei: Der Stand wird als Version mit SHA-256 versiegelt, jede Änderung steht im Audit-Trail. Änderungen danach erfordern eine neue Revision.',
+  'Die Aufgabenpriorität (AP, führend) und als Zusatz die RPZ werden berechnet, Maßnahmen erscheinen im Maßnahmen-Cockpit. Die QM-Leitung gibt frei: Der Stand wird als Version mit SHA-256 versiegelt, jede Änderung steht im Audit-Trail. Änderungen danach erfordern eine neue Revision.',
 ];
 
 export function FmeaEditor({ id, step }: { id: string; step: string }) {

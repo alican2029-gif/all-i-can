@@ -1,5 +1,6 @@
 // Audit-Logik: Bewertung, Auditprogramm (Abdeckung über die Jahre), Nachweise aus der App, Feststellungs-Entwürfe, Termine.
-import { RATING_LABEL, rpz, type AppState, type AuditAnswer, type AuditFinding, type AuditQuestion, type FindingKind, type MapProcess, type QAudit, type Status } from '../types';
+import { RATING_LABEL, type AppState, type AuditAnswer, type AuditFinding, type AuditQuestion, type FindingKind, type MapProcess, type QAudit, type Status } from '../types';
+import { isApHigh } from './fmeaLogic';
 import { allSystemRefs, CHAPTERS } from './auditCatalog';
 import { measureState } from './store';
 import { isOpen, isOverdue } from './pruefLogic';
@@ -100,8 +101,8 @@ export function evidenceFor(ref: string, s: AppState): string[] {
     out.push(`Shopfloor-OPL: ${op.length} offene Punkte, ${op.filter((p) => sfmDue(p, s.measures).late).length} überfällig, ${s.sfmMeetings.filter((m) => m.closedAt).length} Meeting-Protokolle`);
   }
   if (ref.startsWith('6.1') || ref === 'P9') {
-    const hi = s.fmea.filter((f) => rpz(f) > 100);
-    out.push(`FMEA: ${s.fmea.length} Fehlerketten, ${hi.length} mit RPZ > 100`);
+    const hi = s.fmea.filter(isApHigh);
+    out.push(`FMEA: ${s.fmea.length} Fehlerketten, ${hi.length} mit Aufgabenpriorität hoch, davon ${hi.filter((f) => !f.measure.trim()).length} ohne Maßnahme`);
     out.push(`${s.fmeaDocs.filter((d) => d.status === 'freigegeben').length} von ${s.fmeaDocs.length} FMEA freigegeben`);
   }
   if (ref.startsWith('8.4') || ref.startsWith('8.4.2')) {

@@ -150,7 +150,7 @@ export function Step5({ id }: { id: string }) {
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {(['H', 'M', 'L'] as AP[]).map((k) => <div key={k} className="rounded-3xl border border-black/[0.04] bg-white p-3 text-center shadow-card"><div className="text-2xl font-extrabold"><APBadge ap={k} big /> <span className="ml-1">{counts[k]}</span></div><div className="mt-1 text-[11px] font-semibold uppercase text-slate-500">Priorität {AP_LABEL[k]}</div></div>)}
-        <div className={cx('rounded-3xl border p-3 text-center shadow-card', crit ? 'border-red-200 bg-red-50' : 'border-black/[0.04] bg-white')}><div className={cx('text-2xl font-extrabold', crit > 0 && 'text-red-600')}>{crit}</div><div className="mt-1 text-[11px] font-semibold uppercase text-slate-500">RPZ &gt; 100 (klassisch)</div></div>
+        <div className={cx('rounded-3xl border p-3 text-center shadow-card', crit ? 'border-red-200 bg-red-50' : 'border-black/[0.04] bg-white')}><div className={cx('text-2xl font-extrabold', crit > 0 && 'text-red-600')}>{crit}</div><div className="mt-1 text-[11px] font-semibold uppercase text-slate-500">RPZ &gt; 100 (nur Zusatzinfo)</div></div>
       </div>
       <Notice kind="info">Die <b>Aufgabenpriorität (AP)</b> nach AIAG-VDA ersetzt die RPZ als Entscheidungsgrundlage: Sie gewichtet die Bedeutung stärker. Die klassische RPZ (B × A × E) bleibt als Zusatzinformation sichtbar.</Notice>
       {rows.length === 0 ? <Empty>Noch keine Fehlerketten zu bewerten. Zuerst Schritt 4 ausfüllen.</Empty> : (

@@ -36,7 +36,7 @@ export const TOOL_WORDS: Record<string, string> = {
   capa: 'Maßnahmen Cockpit CAPA',
   kosten: 'Fehlerkosten Einsparungen Kosten Weiterbelastung',
   uebergabe: 'Schichtübergabe Logbuch Rotes Buch Schicht Übergabe Übernahme Störung',
-  fmea: 'FMEA RPZ Risikoanalyse',
+  fmea: 'FMEA Aufgabenpriorität AP RPZ Risikoanalyse',
   projekte: 'Projekte Lastenheft Pflichtenheft Gantt',
   struktur: 'Prozesslandkarte Organigramm Prozesse Rollen',
   risiken: 'Risiken Chancen Risikomatrix',
