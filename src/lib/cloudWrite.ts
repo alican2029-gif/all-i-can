@@ -361,6 +361,11 @@ export interface AuditsWriter {
   setStatus(auditId: string, action: 'start' | 'submit' | 'back', reason?: string): Promise<void>;
   /** Freigabe: body = JSON.stringify({nr, kind, date, lead, questions, answers, findings, summary}) – Zeit, Name und Siegel vom Server */
   release(auditId: string, body: string, score: string): Promise<void>;
+  /** Jahresplan (Paket 2.4b): Verschieben/Stornieren mit Grund, frühe Unabhängigkeitsprüfung, Verknüpfung mit dem echten Audit */
+  planMove(id: string, start: string, end: string, reason: string): Promise<void>;
+  planCancel(id: string, reason: string): Promise<void>;
+  planLink(id: string, auditId: string): Promise<void>;
+  planStartCheck(id: string, leadReason: string, members: { person: string; reason: string }[]): Promise<void>;
 }
 let audits: AuditsWriter | null = null;
 export const registerAuditsWriter = (w: AuditsWriter) => { audits = w; };

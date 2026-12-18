@@ -19,8 +19,8 @@ const log = (a: Pick<QAudit, 'id' | 'nr'>, text: string) => ({ entityType: 'qaud
 const get = (id: string) => getState().audits.find((x) => x.id === id);
 /** Stammdaten für die Unabhängigkeitsprüfung (gleiche Quellen wie am Server: Konten, Mitarbeitende, Rollen, Einheiten, Abteilungen, Prozesse) */
 export const teamCtx = (s = getState()): TeamCtx => ({ users: s.users ?? [], employees: s.employees ?? [], orgRoles: s.orgRoles ?? [], orgUnits: s.orgUnits ?? [], departments: allDepartments(s), mapProcesses: s.mapProcesses ?? [] });
-const gateCtx = () => { const s = getState(); return { canApprove: s.role === 'leitung', me: me(), users: s.users ?? [] }; };
-const exceptionOf = (reason: string, person: string, scopeConflicts: ReturnType<typeof conflictsFor>, gate: { self: boolean }): AuditException => ({ reason: reason.trim(), by: me(), at: new Date().toISOString(), self: gate.self, conflicts: scopeConflicts });
+export const gateCtx = () => { const s = getState(); return { canApprove: s.role === 'leitung', me: me(), users: s.users ?? [] }; };
+export const exceptionOf = (reason: string, person: string, scopeConflicts: ReturnType<typeof conflictsFor>, gate: { self: boolean }): AuditException => ({ reason: reason.trim(), by: me(), at: new Date().toISOString(), self: gate.self, conflicts: scopeConflicts });
 const warn = (t: string) => { toast(t, 'warn'); };
 const fnr = (a: QAudit) => `${a.nr}-F${String(a.findings.length + 1).padStart(2, '0')}`;
 
@@ -30,7 +30,9 @@ export interface NewAudit { kind: AuditKind; title: string; date: string; lead: 
   /** Lieferantenaudit (AP 3e): Lieferant aus dem Stamm – Fragen aus der Audit-Checkliste der Firma */
   supplierId?: string;
   /** Paket 2.4a: Durchführungsart und Ausnahme der Leitung (nur mit Freigabe-Recht) */
-  exec?: { mode: AuditExecMode; location: string; link: string; confChecked: boolean }; leadExceptionReason?: string }
+  exec?: { mode: AuditExecMode; location: string; link: string; confChecked: boolean }; leadExceptionReason?: string;
+  /** Paket 2.4b: letzter Tag eines mehrtägigen Audits */
+  endDate?: string }
 
 export const actA = {
   setMe(name: string) { commit((s) => ({ ...s, me: name })); },
@@ -56,17 +58,23 @@ export const actA = {
       id: uuid(), nr: `AU-${year()}-${pad(n)}`, kind: p.kind, externType: p.externType, body: p.body, title: p.title.trim(), scope: p.process ?? p.productGroup ?? '',
       chapters: supplierAudit ? [] : p.chapters, ...(supplierAudit && p.supplierId ? { supplierId: p.supplierId } : {}), processId: p.processId ?? undefined, process: p.process, productGroup: p.productGroup, article: p.article, sample: p.sample ?? null, date: p.date, lead: p.lead.trim(), team: p.team.trim(), auditee: p.auditee.trim(),
       createdAt: new Date().toISOString(), status: 'geplant', questions, answers: {}, findings: [], summary: '', strengths: '', releasedBy: '', releasedAt: '', hash: '',
-      teamRules: true, teamMembers: [], ...(leadException ? { leadException } : {}),
+      teamRules: true, teamMembers: [], ...(leadException ? { leadException } : {}), ...(p.endDate && p.endDate > p.date ? { endDate: p.endDate } : {}),
       ...(p.exec ? { exec: { mode: p.exec.mode, location: p.exec.mode === 'remote' ? '' : p.exec.location.trim(), link: p.exec.mode === 'vor_ort' ? '' : p.exec.link.trim(), confChecked: p.exec.mode !== 'vor_ort' && p.exec.confChecked, confBy: p.exec.mode !== 'vor_ort' && p.exec.confChecked ? me() : '', confAt: p.exec.mode !== 'vor_ort' && p.exec.confChecked ? new Date().toISOString() : '' } } : {}),
     };
     commit((s) => ({ ...s, audits: [a, ...s.audits], counters: { ...s.counters, qaudit: n } }), log(a, `${supplierAudit ? 'Lieferantenaudit' : AUDIT_KIND_LABEL[a.kind]} geplant für ${a.date} – Auditor ${a.lead}, ${questions.length} Fragen aus ${supplierAudit ? 'der Lieferanten-Checkliste' : 'dem Katalog'}${a.chapters.length ? ` (Kapitel ${a.chapters.join(', ')})` : ''}`));
     return a;
   },
 
-  update(id: string, patch: Partial<Pick<QAudit, 'title' | 'date' | 'lead' | 'team' | 'auditee' | 'summary' | 'strengths' | 'sample' | 'article' | 'body'>>) {
+  update(id: string, patch: Partial<Pick<QAudit, 'title' | 'date' | 'lead' | 'team' | 'auditee' | 'summary' | 'strengths' | 'sample' | 'article' | 'body' | 'endDate'>>) {
     const a = get(id);
     if (!a || a.status === 'abgeschlossen') return;
-    const L: Record<string, string> = { title: 'Titel', date: 'Termin', lead: 'Leitender Auditor', team: 'Auditteam', auditee: 'Auditierte / Ansprechpartner', summary: 'Zusammenfassung', strengths: 'Stärken', sample: 'Stichprobe', article: 'Artikel', body: 'Zertifizierer / Kunde' };
+    // Paket 2.4b: Ende eines mehrtägigen Audits – nicht vor dem Beginn, ab „Bericht“ gesperrt (wie am Server)
+    if (patch.endDate !== undefined) {
+      if (patch.endDate && patch.endDate < (patch.date ?? a.date)) { warn('Das Ende liegt vor dem Beginn.'); return; }
+      if (a.status === 'bericht' && (patch.endDate || '') !== (a.endDate ?? '')) { warn('Der Bericht ist eingereicht – das Ende ist gesperrt (Bericht zuerst zurückgeben).'); return; }
+    }
+    if (patch.date !== undefined && patch.endDate === undefined && a.endDate && patch.date > a.endDate) { warn('Der Beginn liegt hinter dem Ende – zuerst das Ende ändern.'); return; }
+    const L: Record<string, string> = { title: 'Titel', date: 'Termin', lead: 'Leitender Auditor', team: 'Auditteam', auditee: 'Auditierte / Ansprechpartner', summary: 'Zusammenfassung', strengths: 'Stärken', sample: 'Stichprobe', article: 'Artikel', body: 'Zertifizierer / Kunde', endDate: 'Ende' };
     const lines = (Object.keys(patch) as (keyof typeof patch)[]).filter((k) => (a[k] ?? '') !== (patch[k] ?? '')).map((k) => `${L[k]}: ${show(a[k])} → ${show(patch[k])}`);
     if (!lines.length) return;
     const ctx = teamCtx();

@@ -151,8 +151,8 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
   if (pw && next.paretoSheets !== prev.paretoSheets) background(pw.syncSheets(prev.paretoSheets, next.paretoSheets));
   // Bereich „audits“ (AP 1h): Audits, Bewertungen, Feststellungen, Termine (Status und Freigabe über RPCs in auditStore)
   const aw = auditsCloud();
-  const auditsChanged = next.audits !== prev.audits || next.auditEvents !== prev.auditEvents;
-  if (aw && auditsChanged) background(aw.sync({ audits: prev.audits, auditEvents: prev.auditEvents }, { audits: next.audits, auditEvents: next.auditEvents }));
+  const auditsChanged = next.audits !== prev.audits || next.auditEvents !== prev.auditEvents || next.auditPlan !== prev.auditPlan;
+  if (aw && auditsChanged) background(aw.sync({ audits: prev.audits, auditEvents: prev.auditEvents, auditPlan: prev.auditPlan }, { audits: next.audits, auditEvents: next.auditEvents, auditPlan: next.auditPlan }));
   // Bereich „projekte“ (AP 1h): Projekte mit Anforderungen, Meilensteinen, Arbeitspaketen (Gates und Heft-Freigaben über RPCs in projectStore)
   const jw = projekteCloud();
   const projectsChanged = next.projects !== prev.projects;

@@ -80,6 +80,7 @@ $P -f tests/S1_dokument_revision_benachrichtigung_test.sql 2>&1 | grep -E "besta
 $P -f tests/T1_fmea_quellen_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests FMEA Fehlerart und Quellen: /"
 $P -f tests/U1_bruecke_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Brücke FMEA-Prüfkarte-Maßprotokoll: /"
 $P -f tests/V1_audit_team_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Auditteam, Unabhängigkeit, Durchführungsart: /"
+$P -f tests/W1_audit_jahresplan_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Audit-Jahresplan, Belastung, Verschieben und Stornieren, Übernahme: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

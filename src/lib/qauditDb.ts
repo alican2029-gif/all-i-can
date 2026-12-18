@@ -4,7 +4,7 @@
 // vergleicht store.commit vorher/nachher (diffAudits) und speichert die Unterschiede. Status (Start, Einreichen, Zurück) und Freigabe
 // ändern nur die RPCs qaudit_set_status / qaudit_release. Nummern (AU-, Feststellungen -Fnn), Namen und Zeitpunkte setzt der Server.
 // Entfernte Feststellungen werden am Server als entfernt markiert (nie gelöscht) und nicht mehr geladen.
-import { AUDIT_TEAM_ROLE_LABEL, EVENT_LABEL, FINDING_LABEL, RATING_LABEL, type AuditAnswer, type AuditConflict, type AuditEntry, type AuditEvent, type AuditException, type AuditFinding, type AuditTeamMember, type QAudit } from '../types';
+import { AUDIT_TEAM_ROLE_LABEL, EVENT_LABEL, FINDING_LABEL, RATING_LABEL, type AuditInterval, type AuditPlanEvent, type AuditPlanItem, type AuditPlanMember, type DensityBasis, type PlanStatus, type AuditAnswer, type AuditConflict, type AuditEntry, type AuditEvent, type AuditException, type AuditFinding, type AuditTeamMember, type QAudit } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
 import { supplierIdFromRow, withSupplierCol } from './supplierDb';
@@ -22,7 +22,16 @@ export interface AuditRow extends Actor {
   /** Paket 2.4a (fehlen vor der Migration) */
   exec_mode?: 'vor_ort' | 'remote' | 'hybrid' | null; exec_location?: string; exec_link?: string; exec_conf_checked?: boolean; exec_conf_by?: string; exec_conf_at?: string | null;
   lead_exception_reason?: string; lead_exception_by?: string; lead_exception_at?: string | null; lead_exception_self?: boolean; lead_exception_conflicts?: string[]; team_rules?: boolean;
+  /** Paket 2.4b (fehlt vor der Migration) */
+  end_date?: string | null;
 }
+export interface AuditPlanRow extends Actor {
+  id: string; org_id: string; plan_year: number; kind: AuditPlanItem['kind']; title: string; scope: string; process_id: string | null; product_group: string;
+  start_date: string; end_date: string; lead: string; auditee: string; planned_status: PlanStatus; moved_from_date: string | null; move_count: number; cancel_reason: string;
+  audit_id: string | null; recommended_interval: AuditInterval | null; override_interval: AuditInterval | null; override_reason: string; density_basis: DensityBasis | Record<string, never>;
+}
+export interface AuditPlanMemberRow extends Actor { id: string; org_id: string; plan_id: string; person_name: string; role: AuditPlanMember['role']; removed: boolean }
+export interface AuditPlanEventRow { id: string; org_id: string; plan_id: string; kind: AuditPlanEvent['kind']; old_start: string | null; old_end: string | null; new_start: string | null; new_end: string | null; reason: string; audit_id: string | null; by_name: string; at: string }
 export interface AuditTeamRow extends Actor {
   id: string; org_id: string; audit_id: string; person_name: string; person_key: string; role: AuditTeamMember['role'];
   exception_reason: string; exception_by: string; exception_at: string | null; exception_self: boolean; exception_conflicts: string[];
@@ -38,7 +47,7 @@ export interface AuditEventRow extends Actor {
   id: string; org_id: string; type: AuditEvent['type']; title: string; event_date: string; owner: string; note: string; report_id: string | null;
   audit_id: string | null; done: boolean; active: boolean;
 }
-export interface AuditSlices { audits: QAudit[]; auditEvents: AuditEvent[] }
+export interface AuditSlices { audits: QAudit[]; auditEvents: AuditEvent[]; auditPlan?: AuditPlanItem[] }
 
 // ---------- Zeile → App ----------
 export const findingFromRow = (r: AuditFindingRow): AuditFinding => ({
@@ -62,6 +71,20 @@ export const auditFromRow = (r: AuditRow, answers: AuditAnswerRow[], findings: A
   ...(exceptionOf(r.lead_exception_reason, r.lead_exception_by, r.lead_exception_at, r.lead_exception_self, r.lead_exception_conflicts) ? { leadException: exceptionOf(r.lead_exception_reason, r.lead_exception_by, r.lead_exception_at, r.lead_exception_self, r.lead_exception_conflicts) } : {}),
   teamMembers: team.slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).map(teamFromRow),
   ...(r.team_rules === undefined ? {} : { teamRules: r.team_rules }),
+  ...(r.end_date ? { endDate: r.end_date.slice(0, 10) } : {}),
+});
+export const planFromRow = (r: AuditPlanRow, members: AuditPlanMemberRow[], events: AuditPlanEventRow[]): AuditPlanItem => ({
+  id: r.id, kind: r.kind, title: r.title, scope: r.scope, processId: r.process_id, ...(r.product_group ? { productGroup: r.product_group } : {}),
+  start: r.start_date.slice(0, 10), end: r.end_date.slice(0, 10), lead: r.lead, auditee: r.auditee, status: r.planned_status, planYear: r.plan_year,
+  ...(r.moved_from_date ? { movedFrom: r.moved_from_date.slice(0, 10) } : {}), moveCount: r.move_count, cancelReason: r.cancel_reason, auditId: r.audit_id,
+  ...(r.recommended_interval ? { recommended: r.recommended_interval } : {}), ...(r.override_interval ? { override: r.override_interval } : {}), overrideReason: r.override_reason,
+  ...(r.density_basis && 'text' in r.density_basis ? { basis: r.density_basis as DensityBasis } : {}),
+  members: members.slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).map((m) => ({ id: m.id, person: m.person_name, role: m.role, ...(m.removed ? { removed: true } : {}) })),
+  events: events.slice().sort((a, b) => a.at.localeCompare(b.at)).map((e) => ({
+    id: e.id, kind: e.kind, reason: e.reason, by: e.by_name, at: e.at, ...(e.old_start ? { oldStart: e.old_start.slice(0, 10) } : {}), ...(e.old_end ? { oldEnd: e.old_end.slice(0, 10) } : {}),
+    ...(e.new_start ? { newStart: e.new_start.slice(0, 10) } : {}), ...(e.new_end ? { newEnd: e.new_end.slice(0, 10) } : {}), ...(e.audit_id ? { auditId: e.audit_id } : {}),
+  })),
+  createdAt: r.created_at,
 });
 export const eventFromRow = (r: AuditEventRow): AuditEvent => ({
   id: r.id, type: r.type, title: r.title, date: r.event_date, owner: r.owner, note: r.note, reportId: r.report_id, auditId: r.audit_id, done: r.done,
@@ -72,6 +95,9 @@ const d = (v: string | undefined | null) => (v ? v.slice(0, 10) : null);
 /** Paket 2.4a: true, sobald die Datenbank die Tabelle audit_team_members und die neuen Spalten kennt (setzt der Adapter beim Laden) */
 let team24 = false;
 export const setAuditTeam24 = (v: boolean) => { team24 = v; };
+/** Paket 2.4b: true, sobald die Datenbank die Plan-Tabellen und audits.end_date kennt */
+let plan24 = false;
+export const setAuditPlan24 = (v: boolean) => { plan24 = v; };
 // supplier_id nur, solange der Lieferantenstamm über Supabase läuft (withSupplierCol)
 const auditCols = (a: QAudit) => withSupplierCol({
   supplier_id: a.supplierId ?? null,
@@ -80,7 +106,14 @@ const auditCols = (a: QAudit) => withSupplierCol({
   summary: a.summary, strengths: a.strengths,
   // Paket 2.4a: Person und Zeit der Bestätigung/Ausnahme setzt der Server. Ohne die Migration (Spalten fehlen) werden die Felder nicht gesendet.
   ...(team24 ? { exec_mode: a.exec?.mode ?? null, exec_location: a.exec?.location ?? '', exec_link: a.exec?.link ?? '', exec_conf_checked: a.exec?.confChecked ?? false, lead_exception_reason: a.leadException?.reason ?? '' } : {}),
+  ...(plan24 ? { end_date: d(a.endDate) } : {}),
 });
+// Plan-Eintrag: Termin, Status, Verschiebung, Storno und Audit-Verweis ändern nur die Funktionen am Server (Spaltenrechte)
+const planCols = (p: AuditPlanItem) => ({
+  title: p.title, scope: p.scope ?? '', process_id: p.processId && UUID.test(p.processId) ? p.processId : null, product_group: p.productGroup ?? '', lead: p.lead, auditee: p.auditee,
+  recommended_interval: p.recommended ?? null, override_interval: p.override ?? null, override_reason: p.override ? p.overrideReason : '', density_basis: p.basis ?? {},
+});
+const planMemberCols = (m: AuditPlanMember) => ({ role: m.role, removed: !!m.removed });
 const teamCols = (m: AuditTeamMember) => ({ person_name: m.person, role: m.role, exception_reason: m.exception?.reason ?? '', removed: !!m.removed });
 const answerCols = (x: AuditAnswer) => ({ rating: x.rating, evidence: x.evidence, note: x.note });
 const findingCols = (f: AuditFinding) => ({
@@ -99,7 +132,7 @@ function patchOf<T extends Record<string, unknown>>(a: T, b: T): Partial<T> {
   return p;
 }
 
-type Table = 'audits' | 'audit_answers' | 'audit_findings' | 'audit_events' | 'audit_team_members';
+type Table = 'audits' | 'audit_answers' | 'audit_findings' | 'audit_events' | 'audit_team_members' | 'audit_plan_items' | 'audit_plan_members';
 export type AuditOp =
   | { kind: 'insert'; table: Table; rows: Record<string, unknown>[] }
   | { kind: 'update'; table: Table; match: Record<string, string>; patch: Record<string, unknown> };
@@ -174,6 +207,32 @@ export function diffAudits(prev: AuditSlices, next: AuditSlices, orgId: string, 
     }
     if (fresh.length) kids.push({ kind: 'insert', table: 'audit_events', rows: fresh });
   }
+  // Jahresplan (Paket 2.4b): neue Einträge und Personen einfügen, Stammfelder ändern; Termin/Status nur über RPCs
+  if (plan24 && next.auditPlan && prev.auditPlan !== next.auditPlan) {
+    const oldP = new Map((prev.auditPlan ?? []).map((p) => [p.id, p]));
+    const freshP: Record<string, unknown>[] = [];
+    const freshM: Record<string, unknown>[] = [];
+    for (const p of next.auditPlan) {
+      if (!UUID.test(p.id)) continue;
+      const o = oldP.get(p.id);
+      if (o === p) continue;
+      if (!o) freshP.push({ id: p.id, org_id: orgId, kind: p.kind, start_date: d(p.start), end_date: d(p.end), ...planCols(p) });
+      else if (p.status === 'geplant') {
+        const pt = patchOf(planCols(o), planCols(p));
+        if (Object.keys(pt).length) upd.push({ kind: 'update', table: 'audit_plan_items', match: { id: p.id }, patch: pt });
+      }
+      const om = new Map((o?.members ?? []).map((m) => [m.id, m]));
+      for (const m of p.members) {
+        if (!UUID.test(m.id)) continue;
+        const x = om.get(m.id);
+        if (!x) { freshM.push({ id: m.id, org_id: orgId, plan_id: p.id, person_name: m.person, ...planMemberCols(m), removed: false }); continue; }
+        const pt = patchOf(planMemberCols(x), planMemberCols(m));
+        if (Object.keys(pt).length) upd.push({ kind: 'update', table: 'audit_plan_members', match: { id: m.id }, patch: pt });
+      }
+    }
+    if (freshP.length) heads.push({ kind: 'insert', table: 'audit_plan_items', rows: freshP });
+    if (freshM.length) kids.push({ kind: 'insert', table: 'audit_plan_members', rows: freshM });
+  }
   return [...heads, ...kids, ...upd];
 }
 
@@ -185,7 +244,7 @@ const LABEL: Record<string, string> = {
   process: 'Prozess', process_id: 'Prozess', product_group: 'Produktgruppe', rating: 'Bewertung', evidence: 'Nachweis', note: 'Notiz', ref: 'Bezug', kind: 'Art',
   text: 'Feststellung', cause: 'Ursache', measure: 'Maßnahme', owner: 'Verantwortlich', due: 'Frist', measure_id: 'Maßnahme im Cockpit', defect_class: 'Fehlerklasse',
   exec_mode: 'Durchführungsart', exec_location: 'Ort', exec_link: 'Link', exec_conf_checked: 'Vertraulichkeit bestätigt', lead_exception_reason: 'Ausnahme Leitung', role: 'Rolle', exception_reason: 'Ausnahme', person_name: 'Person', removed: 'entfernt',
-  effective: 'Wirksamkeit', closed_at: 'geschlossen', supplier_id: 'Lieferant (Stamm)', event_date: 'Datum', done: 'erledigt', report_id: '8D-Report', audit_id: 'Audit', active: 'aktiv',
+  effective: 'Wirksamkeit', end_date: 'Ende', start_date: 'Beginn', planned_status: 'Plan-Status', cancel_reason: 'Stornogrund', override_interval: 'Eigene Häufigkeit', override_reason: 'Grund eigene Häufigkeit', recommended_interval: 'Empfohlene Häufigkeit', closed_at: 'geschlossen', supplier_id: 'Lieferant (Stamm)', event_date: 'Datum', done: 'erledigt', report_id: '8D-Report', audit_id: 'Audit', active: 'aktiv',
 };
 const q = (v: unknown) => (typeof v === 'boolean' ? (v ? 'ja' : 'nein') : v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
 const SCALAR = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);

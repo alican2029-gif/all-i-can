@@ -469,6 +469,8 @@ export interface AppState {
   // --- Audits (System / Prozess / Produkt / extern) & Termine ---
   audits: QAudit[];
   auditEvents: AuditEvent[];
+  /** Paket 2.4b: Audit-Jahresplan (fehlt im Altbestand → leer) */
+  auditPlan?: AuditPlanItem[];
   // --- Projekte (A: voller Entwicklungsprozess mit Phasen-Gates, B: Aktionsplan) ---
   projects: Project[];
   // --- Dokumentenlenkung (ISO 9001, 7.5): Register, Revisionen, Freigabe, Archiv ---
@@ -616,6 +618,26 @@ export interface QAudit {
   exec?: AuditExec; leadException?: AuditException; teamMembers?: AuditTeamMember[];
   /** true = neue Audits (ab 2.4a): Unabhängigkeit der Leitung wird beim Einreichen und bei Änderungen am Umfang hart geprüft */
   teamRules?: boolean;
+  /** Paket 2.4b: letzter Tag eines mehrtägigen Audits (fehlt = eintägig); ab „Bericht“ gesperrt, im Siegel nur wenn gesetzt */
+  endDate?: string;
+}
+/** Paket 2.4b: Auditdichte – wie oft ein Umfang auditiert werden soll */
+export type AuditInterval = 'halbjaehrlich' | 'jaehrlich' | '18_monate' | '3_jahre';
+export const AUDIT_INTERVAL_LABEL: Record<AuditInterval, string> = { halbjaehrlich: '2× pro Jahr', jaehrlich: '1× pro Jahr', '18_monate': 'alle 18 Monate', '3_jahre': 'alle 3 Jahre' };
+export const AUDIT_INTERVAL_MONTHS: Record<AuditInterval, number> = { halbjaehrlich: 6, jaehrlich: 12, '18_monate': 18, '3_jahre': 36 };
+/** „Verschoben“ ist kein Status: ein verschobener Eintrag bleibt „geplant“ (Hinweis über movedFrom/Historie) */
+export type PlanStatus = 'geplant' | 'storniert' | 'uebernommen';
+export const PLAN_STATUS_LABEL: Record<PlanStatus, string> = { geplant: 'Geplant', storniert: 'Storniert', uebernommen: 'Als Audit übernommen' };
+export interface AuditPlanMember { id: string; person: string; role: AuditTeamRole; removed?: boolean }
+export interface AuditPlanEvent { id: string; kind: 'angelegt' | 'verschoben' | 'storniert' | 'uebernommen'; oldStart?: string; oldEnd?: string; newStart?: string; newEnd?: string; reason: string; by: string; at: string; auditId?: string }
+/** Nachvollziehbare Begründung der empfohlenen Auditdichte (Snapshot beim Speichern) */
+export interface DensityBasis { score: number; thin: boolean; lines: string[]; text: string; blocked?: string }
+export interface AuditPlanItem {
+  id: string; kind: AuditKind; title: string; scope: string; processId?: string | null; productGroup?: string;
+  start: string; end: string; lead: string; auditee: string; status: PlanStatus; planYear: number;
+  movedFrom?: string; moveCount: number; cancelReason: string; auditId?: string | null;
+  recommended?: AuditInterval; override?: AuditInterval; overrideReason: string; basis?: DensityBasis;
+  members: AuditPlanMember[]; events: AuditPlanEvent[]; createdAt: string;
 }
 export type AuditEventType = 'rezertifizierung' | 'ueberwachung' | 'umstellung' | 'kundenaudit' | 'reklamation' | 'managementreview' | 'sonstiges';
 export const EVENT_LABEL: Record<AuditEventType, string> = { rezertifizierung: 'Rezertifizierung', ueberwachung: 'Überwachungsaudit', umstellung: 'Umstellung ISO 9001:2026', kundenaudit: 'Kundenaudit', reklamation: 'Reklamationsfrist Kunde', managementreview: 'Managementbewertung', sonstiges: 'Sonstiger Termin' };

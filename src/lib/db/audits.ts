@@ -8,8 +8,8 @@ import type { AppState } from '../../types';
 import { registerAuditsWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
 import {
-  auditFromRow, diffAudits, eventFromRow, qauditAuditEntry, setAuditTeam24,
-  type AuditAnswerRow, type AuditEventRow, type AuditFindingRow, type AuditRow, type AuditTeamRow,
+  auditFromRow, diffAudits, eventFromRow, planFromRow, qauditAuditEntry, setAuditPlan24, setAuditTeam24,
+  type AuditPlanEventRow, type AuditPlanMemberRow, type AuditPlanRow, type AuditAnswerRow, type AuditEventRow, type AuditFindingRow, type AuditRow, type AuditTeamRow,
 } from '../qauditDb';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, queueOf, registerAdapter, runQueued } from './adapter';
@@ -21,7 +21,7 @@ const COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, e
 
 async function loadAudits(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [audits, answers, findings, events, audit, team] = await Promise.all([
+  const [audits, answers, findings, events, audit, team, planItems, planMembers, planEvents] = await Promise.all([
     c.from('audits').select('*').eq('org_id', orgId).eq('active', true).order('audit_date', { ascending: false }),
     c.from('audit_answers').select('*').eq('org_id', orgId),
     c.from('audit_findings').select('*').eq('org_id', orgId).eq('removed', false),
@@ -29,6 +29,10 @@ async function loadAudits(orgId: string): Promise<Partial<AppState>> {
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'qaudit').order('at', { ascending: false }).limit(AUDIT_LIMIT),
     // Paket 2.4a: vor dem Einspielen der Migration fehlt die Tabelle – dann bleibt das Auditteam leer (Altbestand), das Laden bricht nicht ab
     c.from('audit_team_members').select('*').eq('org_id', orgId),
+    // Paket 2.4b: ebenso – ohne die Migration bleibt der Jahresplan leer und lokal-only ist ausgeschlossen (Hinweis in der Ansicht)
+    c.from('audit_plan_items').select('*').eq('org_id', orgId).order('start_date'),
+    c.from('audit_plan_members').select('*').eq('org_id', orgId),
+    c.from('audit_plan_events').select('*').eq('org_id', orgId).order('at'),
   ]);
   for (const r of [audits, answers, findings, events, audit]) if (r.error) throw r.error;
   const byAudit = <T extends { audit_id: string }>(rows: T[]) => {
@@ -40,6 +44,14 @@ async function loadAudits(orgId: string): Promise<Partial<AppState>> {
   const fnd = byAudit((findings.data ?? []) as AuditFindingRow[]);
   setAuditTeam24(!team.error);
   const tm = byAudit((team.error ? [] : team.data ?? []) as AuditTeamRow[]);
+  const planOk = !planItems.error && !planMembers.error && !planEvents.error;
+  setAuditPlan24(planOk);
+  const pm = new Map<string, AuditPlanMemberRow[]>();
+  const pe = new Map<string, AuditPlanEventRow[]>();
+  if (planOk) {
+    ((planMembers.data ?? []) as AuditPlanMemberRow[]).forEach((x) => pm.set(x.plan_id, [...(pm.get(x.plan_id) ?? []), x]));
+    ((planEvents.data ?? []) as AuditPlanEventRow[]).forEach((x) => pe.set(x.plan_id, [...(pe.get(x.plan_id) ?? []), x]));
+  }
   const rows = (audits.data ?? []) as AuditRow[];
   const qmap = new Map(rows.map((a) => [a.id, new Map((a.questions ?? []).map((x) => [x.id, x.ref]))]));
   const qref = (auditId: string, qid: string) => qmap.get(auditId)?.get(qid) ?? '';
@@ -47,11 +59,12 @@ async function loadAudits(orgId: string): Promise<Partial<AppState>> {
   return {
     audits: rows.map((a) => auditFromRow(a, ans.get(a.id) ?? [], fnd.get(a.id) ?? [], tm.get(a.id) ?? [])),
     auditEvents: ((events.data ?? []) as AuditEventRow[]).map(eventFromRow),
+    auditPlan: planOk ? ((planItems.data ?? []) as AuditPlanRow[]).map((r) => planFromRow(r, pm.get(r.id) ?? [], pe.get(r.id) ?? [])) : [],
     serverAudit: { [AREA]: entries },
   };
 }
 
-registerAdapter({ area: AREA, slices: ['audits', 'auditEvents', 'serverAudit'], load: loadAudits });
+registerAdapter({ area: AREA, slices: ['audits', 'auditEvents', 'auditPlan', 'serverAudit'], load: loadAudits });
 
 // ---------- Schreiben ----------
 const rpc = (fn: string, args: Record<string, unknown>) => runQueued(AREA, async () => {
@@ -87,4 +100,13 @@ registerAuditsWriter({
 
   setStatus: (auditId, action, reason) => rpc('qaudit_set_status', { p_audit: auditId, p_action: action, p_reason: reason ?? '' }),
   release: (auditId, body, score) => rpc('qaudit_release', { p_audit: auditId, p_body: body, p_score: score }),
+
+  // Jahresplan (Paket 2.4b)
+  planMove: (id, start, end, reason) => rpc('audit_plan_move', { p_item: id, p_start: start, p_end: end, p_reason: reason }),
+  planCancel: (id, reason) => rpc('audit_plan_cancel', { p_item: id, p_reason: reason }),
+  planLink: (id, auditId) => rpc('audit_plan_link', { p_item: id, p_audit: auditId }),
+  planStartCheck: (id, leadReason, members) => runQueued(AREA, async () => {
+    const { error } = await sb().rpc('audit_plan_start_check', { p_item: id, p_lead_reason: leadReason, p_members: members });
+    if (error) throw error;
+  }),
 });

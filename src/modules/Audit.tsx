@@ -22,6 +22,7 @@ import { Ampel, Btn, Card, Empty, LockBanner, Notice, SelectField, Stat, TextFie
 import { SupplierPicker } from '../components/SupplierPicker';
 import { isSupplierAudit } from '../lib/supplierAudit';
 import { checklistOf, resolveSupplier } from '../lib/suppliers';
+import { Jahresplan } from './AuditJahresplan';
 
 const STEPS: [string, string, string] = [
   'Interne Audits nach ISO 9001:2026 (Systemaudit), Prozess- und Produktaudits sowie externe Audits (Zertifizierung, Kunde) planen, durchführen und dokumentieren – mit Mehrjahres-Auditprogramm und allen Terminen (Rezertifizierung, Kundenaudits, Reklamationsfristen).',
@@ -49,6 +50,7 @@ export function planSupplierAudit(id: string, name: string) { draftSupplier = { 
 export function AuditPage({ param }: { param?: string }) {
   if (!param) return <Cockpit />;
   if (param === 'programm') return <Programm />;
+  if (param === 'jahresplan') return <Jahresplan tabs={<Tabs cur="jahresplan" />} />;
   if (param === 'termine') return <Redirect to="/termine" />;
   if (param === 'katalog') return <Katalog />;
   if (param === 'neu') return <NewAudit />;
@@ -56,7 +58,7 @@ export function AuditPage({ param }: { param?: string }) {
 }
 
 function Tabs({ cur }: { cur: string }) {
-  const t: [string, string, ReactNode][] = [['', 'Übersicht', <LuShieldCheck key="a" />], ['programm', 'Auditprogramm', <LuGrid3X3 key="b" />], ['katalog', 'Fragen & Leitfaden', <LuLightbulb key="d" />]];
+  const t: [string, string, ReactNode][] = [['', 'Übersicht', <LuShieldCheck key="a" />], ['programm', 'Auditprogramm', <LuGrid3X3 key="b" />], ['jahresplan', 'Jahresplan', <LuCalendarClock key="c" />], ['katalog', 'Fragen & Leitfaden', <LuLightbulb key="d" />]];
   return (
     <nav className="no-print -mt-1 flex flex-wrap gap-1.5" aria-label="Audit-Bereiche" data-testid="audit-tabs">
       {t.map(([k, l, i]) => <Link key={k} to={`/audit${k ? '/' + k : ''}`} className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold', cur === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-brand-400')}>{i}{l}</Link>)}
@@ -445,7 +447,7 @@ function NewAudit() {
   const s = useStore((x) => x);
   const Y = new Date().getFullYear();
   const [kind, setKind] = useState<AuditKind>(draftSupplier ? 'extern' : 'system');
-  const [f, setF] = useState(() => ({ title: draftChapters ? `Systemaudit Kapitel ${draftChapters.join(', ')}` : '', date: addDays(21), lead: '', team: '', auditee: '', execMode: 'vor_ort' as AuditExecMode, execLocation: '', execLink: '', execConf: false, leadReason: '', chapters: draftChapters ?? [] as string[], procId: '', productGroup: '', article: '', sample: '5', externType: (draftSupplier ? 'lieferant' : 'kunde') as ExternType, body: draftSupplier?.name ?? '', supplierId: draftSupplier?.id as string | undefined }));
+  const [f, setF] = useState(() => ({ title: draftChapters ? `Systemaudit Kapitel ${draftChapters.join(', ')}` : '', date: addDays(21), endDate: '', lead: '', team: '', auditee: '', execMode: 'vor_ort' as AuditExecMode, execLocation: '', execLink: '', execConf: false, leadReason: '', chapters: draftChapters ?? [] as string[], procId: '', productGroup: '', article: '', sample: '5', externType: (draftSupplier ? 'lieferant' : 'kunde') as ExternType, body: draftSupplier?.name ?? '', supplierId: draftSupplier?.id as string | undefined }));
   const supplierAudit = kind === 'extern' && f.externType === 'lieferant';
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const [tried, setTried] = useState(false);
@@ -461,7 +463,7 @@ function NewAudit() {
     setTried(true);
     if (!(f.title || autoTitle).trim() || !f.lead.trim() || ((kind === 'system' && !f.chapters.length && !proc) || (kind === 'prozess' && !proc) || (kind === 'produkt' && !f.productGroup) || (kind === 'extern' && !f.body.trim()))) { toast('Bitte die markierten Felder ausfüllen.', 'warn'); return; }
     if ((f.execMode !== 'vor_ort' && !f.execConf) || (f.execMode !== 'vor_ort' && f.execLink.trim() && !safeHttpLink(f.execLink)) || (leadConflicts.length && f.leadReason.trim().length < MIN_EXCEPTION)) { toast(leadConflicts.length && f.leadReason.trim().length < MIN_EXCEPTION ? 'Interessenkonflikt der Leitung: andere Person wählen oder Ausnahme begründen (Freigabe-Recht).' : 'Bitte die markierten Felder ausfüllen.', 'warn'); return; }
-    const a = actA.create({ kind, title: f.title || autoTitle, date: f.date, lead: f.lead, team: f.team, auditee: f.auditee, chapters: f.chapters, processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, areas, process: (kind === 'prozess' || kind === 'system') && proc ? proc.name : undefined, productGroup: f.productGroup || undefined, article: f.article, sample: kind === 'produkt' ? Number(f.sample) || null : null, externType: kind === 'extern' ? f.externType : undefined, body: kind === 'extern' ? f.body : undefined, exec: { mode: f.execMode, location: f.execLocation, link: f.execLink, confChecked: f.execConf }, leadExceptionReason: leadConflicts.length ? f.leadReason : '', supplierId: supplierAudit ? f.supplierId : undefined });
+    const a = actA.create({ kind, title: f.title || autoTitle, date: f.date, endDate: f.endDate || undefined, lead: f.lead, team: f.team, auditee: f.auditee, chapters: f.chapters, processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, areas, process: (kind === 'prozess' || kind === 'system') && proc ? proc.name : undefined, productGroup: f.productGroup || undefined, article: f.article, sample: kind === 'produkt' ? Number(f.sample) || null : null, externType: kind === 'extern' ? f.externType : undefined, body: kind === 'extern' ? f.body : undefined, exec: { mode: f.execMode, location: f.execLocation, link: f.execLink, confChecked: f.execConf }, leadExceptionReason: leadConflicts.length ? f.leadReason : '', supplierId: supplierAudit ? f.supplierId : undefined });
     if (!a) return;
     draftChapters = null; draftSupplier = null;
     trackNr('audits', a.id);
@@ -497,6 +499,7 @@ function NewAudit() {
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Titel" required value={f.title} onChange={(v) => set('title', v)} placeholder={autoTitle || 'z. B. Systemaudit Kapitel 8'} hint={!f.title && autoTitle ? `leer = „${autoTitle}“` : undefined} error={err.title} />
           <TextField label="Datum" type="date" required value={f.date} onChange={(v) => set('date', v)} min={`${Y - 3}-01-01`} />
+          <TextField label="Ende (nur bei mehrtägigem Audit)" type="date" value={f.endDate} onChange={(v) => set('endDate', v)} min={f.date} error={!!f.endDate && f.endDate < f.date && 'Ende vor Beginn'} />
           <PersonField label="Leitender Auditor" required value={f.lead} onChange={(v) => set('lead', v)} error={err.lead || (leadConflicts.length > 0 && !f.leadReason.trim() && `Interessenkonflikt: ${conflictText(leadConflicts)}`)} />
           <TextField label="Weitere Beteiligte (Freitext, optional)" value={f.team} onChange={(v) => set('team', v)} hint="Rollen je Person (Co-Auditor, Fachexperte, Beobachter, Betreuer) mit Unabhängigkeitsprüfung folgen nach dem Anlegen im Audit." />
           <TextField label="Auditierte / Ansprechpartner" value={f.auditee} onChange={(v) => set('auditee', v)} />
@@ -557,6 +560,7 @@ function AuditDetail({ id }: { id: string }) {
         <div className="grid gap-3 sm:grid-cols-3">
           <TextField label="Titel" value={a.title} disabled={!ed} onCommit={(v) => actA.update(a.id, { title: v })} />
           <TextField label="Datum" type="date" value={a.date} disabled={!ed} onCommit={(v) => actA.update(a.id, { date: v })} />
+          <TextField label="Ende (nur bei mehrtägigem Audit)" type="date" value={a.endDate ?? ''} disabled={!ed} min={a.date} onCommit={(v) => actA.update(a.id, { endDate: v })} />
           <PersonField label="Leitender Auditor" value={a.lead} disabled={!ed} onCommit={(v) => actA.update(a.id, { lead: v })} />
           <TextField label="Weitere Beteiligte (Freitext)" value={a.team} disabled={!ed} onCommit={(v) => actA.update(a.id, { team: v })} />
           <TextField label="Auditierte / Ansprechpartner" value={a.auditee} disabled={!ed} onCommit={(v) => actA.update(a.id, { auditee: v })} />
@@ -788,12 +792,12 @@ export function AuditReport({ id }: { id: string }) {
   const sc = score(a);
   const draft = a.status !== 'abgeschlossen';
   return (
-    <PrintDoc docType={a.kind === 'extern' ? 'Auditbericht (extern)' : 'Auditbericht'} docNo={a.nr} title={a.title} subtitle={<>{a.kind === 'extern' ? EXTERN_LABEL[a.externType ?? 'kunde'] : AUDIT_KIND_LABEL[a.kind]} · Auditdatum {fmtDate(a.date)}</>}
+    <PrintDoc docType={a.kind === 'extern' ? 'Auditbericht (extern)' : 'Auditbericht'} docNo={a.nr} title={a.title} subtitle={<>{a.kind === 'extern' ? EXTERN_LABEL[a.externType ?? 'kunde'] : AUDIT_KIND_LABEL[a.kind]} · Auditdatum {fmtDate(a.date)}{a.endDate && a.endDate > a.date ? ` – ${fmtDate(a.endDate)}` : ''}</>}
       status={a.status === 'abgeschlossen' ? 'freigegeben' : a.status === 'bericht' ? 'in_pruefung' : 'entwurf'}
       created={{ by: a.lead, at: a.createdAt }} released={a.releasedAt ? { by: a.releasedBy, at: a.releasedAt, hash: a.hash } : null}
       classification="Intern – Weitergabe an Zertifizierer/Kunden nach Freigabe" back={{ to: `/audit/${a.id}`, label: 'Zurück zum Audit' }}
       entity={{ type: 'qaudit', id: a.id }} auditAppendix
-      meta={[['Auditart', a.kind === 'extern' ? `${EXTERN_LABEL[a.externType ?? 'kunde']}${a.body ? ' – ' + a.body : ''}` : AUDIT_KIND_LABEL[a.kind]], ['Auditdatum', fmtDate(a.date)], ['Grundlage', isSupplierAudit(a) ? 'Audit-Checkliste Lieferanten der Firma' : a.kind === 'system' || a.kind === 'extern' ? 'ISO 9001:2026' + (a.chapters.length ? ` – Kapitel ${a.chapters.join(', ')}` : '') : a.kind === 'prozess' ? `Prozess ${a.process}${auditOrphan(a, s.mapProcesses) ? ' – nicht mehr in der Prozesslandkarte' : ''} (Turtle-Leitfragen)` : `Produktgruppe ${a.productGroup}${a.article ? ' – ' + a.article : ''}${a.sample ? `, Stichprobe ${a.sample} Stk.` : ''}`], ['Leitender Auditor', a.lead], ['Auditteam', a.team || '–'], ['Auditierte', a.auditee || '–'], ...(a.exec ? [['Durchführung', execLine(a.exec)] as [string, string]] : [])]}
+      meta={[['Auditart', a.kind === 'extern' ? `${EXTERN_LABEL[a.externType ?? 'kunde']}${a.body ? ' – ' + a.body : ''}` : AUDIT_KIND_LABEL[a.kind]], ['Auditdatum', a.endDate && a.endDate > a.date ? `${fmtDate(a.date)} – ${fmtDate(a.endDate)}` : fmtDate(a.date)], ['Grundlage', isSupplierAudit(a) ? 'Audit-Checkliste Lieferanten der Firma' : a.kind === 'system' || a.kind === 'extern' ? 'ISO 9001:2026' + (a.chapters.length ? ` – Kapitel ${a.chapters.join(', ')}` : '') : a.kind === 'prozess' ? `Prozess ${a.process}${auditOrphan(a, s.mapProcesses) ? ' – nicht mehr in der Prozesslandkarte' : ''} (Turtle-Leitfragen)` : `Produktgruppe ${a.productGroup}${a.article ? ' – ' + a.article : ''}${a.sample ? `, Stichprobe ${a.sample} Stk.` : ''}`], ['Leitender Auditor', a.lead], ['Auditteam', a.team || '–'], ['Auditierte', a.auditee || '–'], ...(a.exec ? [['Durchführung', execLine(a.exec)] as [string, string]] : [])]}
       signatures={[{ role: 'Leitender Auditor', name: a.lead, at: a.status === 'geplant' ? null : a.date }, { role: 'Auditierter Bereich (zur Kenntnis)', name: a.auditee || null, at: null }, { role: 'Freigegeben', name: a.releasedBy || null, at: a.releasedAt || null, electronic: !!a.releasedAt }]}>
         {(a.exec || (a.teamMembers ?? []).some((m) => !m.removed) || a.leadException) && (
           <div className="mb-3 avoid-break" data-testid="print-team">

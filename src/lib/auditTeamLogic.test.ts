@@ -118,6 +118,8 @@ test('Anzeige: hybrid zeigt Ort und Link, link nur als http/https', () => {
 
 test('Siegel-Zusatz nur wenn gesetzt (Altaudits bleiben unverändert gültig)', () => {
   assert.deepEqual(sealExtras(au()), {});
+  assert.deepEqual(sealExtras(au({ endDate: '2026-12-20' })), {}, 'Ende am selben Tag: kein Zusatz (Alt-Siegel bleiben gleich)');
+  assert.deepEqual(sealExtras(au({ endDate: '2026-12-22' })), { enddatum: '2026-12-22' }, 'Mehrtägig: Ende im Siegel');
   const a = au({ exec: { mode: 'remote', location: '', link: 'https://x.test/r', confChecked: true, confBy: 'B. Bearbeiter', confAt: '' }, teamMembers: [mem({ person: 'M. Muster', role: 'beobachter' }), mem({ person: 'X', removed: true })], leadException: ex('Anlagenkenntnis, Gegenlesen durch QM', { self: true }) });
   const x = sealExtras(a) as { durchfuehrung: string[]; team: string[][]; leitungAusnahme: string[] };
   assert.deepEqual(x.durchfuehrung, ['remote', '', 'https://x.test/r', 'B. Bearbeiter']);

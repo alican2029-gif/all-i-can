@@ -141,6 +141,7 @@ export const safeHttpLink = (v: string) => /^https?:\/\/[^\s<>"]+$/.test(v.trim(
 /** Eingefrorener Zusatz im Siegel – nur was gesetzt ist, damit bestehende Siegel gültig bleiben */
 export function sealExtras(a: QAudit): Record<string, unknown> {
   const x: Record<string, unknown> = {};
+  if (a.endDate && a.endDate > a.date) x.enddatum = a.endDate; // Paket 2.4b: nur wenn gesetzt, Alt-Siegel bleiben gültig
   if (a.exec) x.durchfuehrung = [a.exec.mode, a.exec.location, a.exec.link, a.exec.confChecked ? a.exec.confBy : ''];
   const team = activeMembers(a);
   if (team.length) x.team = team.map((m) => [m.person, m.role, m.exception ? `${m.exception.self ? 'Selbst-Ausnahme' : 'Ausnahme'}: ${m.exception.reason}` : '']);
