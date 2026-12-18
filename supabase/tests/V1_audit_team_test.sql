@@ -237,6 +237,22 @@ select public.t_ok((select status = 'abgeschlossen' from public.qaudit_release(:
 select public.t_ok((select ok from public.audits_projekte_verify(:ORG_A) where id = :'au_old'), 'Altbestand: Siegel gültig');
 select public.t_ok((select bool_and(ok) from public.audits_projekte_verify(:ORG_A) where kind = 'audit'), 'Alle Audit-Siegel der Firma gültig');
 
+-- ---------- 8b. Freigabe prüft Unabhängigkeit noch einmal hart (Stammdaten nach dem Einreichen geändert) ----------
+:OP
+insert into public.audits (org_id, kind, title, audit_date, lead, process_id, process, created_by) values (:ORG_A, 'prozess', 'Drift-Test', current_date + 9, 'Z. Zufall (QS)', :'proc_a', 'Montage 2.4a', 'x') returning id as au_dr \gset
+select public.t_ok((select team_rules from public.audits where id = :'au_dr'), 'Neues Audit: team_rules vom Server auf true');
+update public.audits set team_rules = false where id = :'au_dr';
+select public.t_ok((select team_rules from public.audits where id = :'au_dr'), 'team_rules bleibt true (Zurücksetzen wirkungslos)');
+insert into public.t_v4 values ('au_dr', :'au_dr');
+:AS_BEAR
+select public.t_ok((select status = 'bericht' from public.qaudit_set_status(:'au_dr', 'submit')), 'Drift-Audit eingereicht');
+:OP
+update public.org_roles set deputy = 'Z. Zufall' where id = :'role_a';
+:AS_FREI
+select public.t_err($$select public.qaudit_release(public.t_id('au_dr'), '{"nr":"$$ || (select nr from public.audits where id = public.t_id('au_dr')) || $$","answers":{},"findings":[]}', 'Test')$$, 'Interessenkonflikt der Leitung', 'Freigabe: Unabhängigkeit wird serverseitig erneut geprüft');
+:OP
+update public.org_roles set deputy = 'V. Vertreter' where id = :'role_a';
+
 -- ---------- 9. Siegel/Freigabe eines neuen Audits mit Team ----------
 :AS_FREI
 select public.t_ok((select status = 'abgeschlossen' from public.qaudit_release(:'au', '{"nr":"' || :'au_nr' || '","answers":{},"findings":[],"team":[["M. Mustermann","beobachter"]]}', 'Test')), 'Neues Audit: Freigabe mit Team im Siegel');

@@ -170,7 +170,15 @@ begin
     raise exception 'Eine Ausnahme von der Unabhängigkeit setzt nur, wer das Freigabe-Recht hat' using errcode = '42501';
   end if;
   v_self := public.audit_person_key(p_person) <> '' and public.audit_person_key(p_person) = public.audit_person_key(public.actor_name(p_org));
-  if v_self and exists (select 1 from public.memberships m where m.org_id = p_org and m.active and m.level in ('host', 'admin', 'freigabe') and m.user_id is distinct from auth.uid()) then
+  -- zweite Person: aktives Personen-Konto (kein Geräte-Konto) einer aktiven Firma, Freigabe-Recht und Zugriff auf den Bereich Audits
+  if v_self and exists (
+       select 1 from public.memberships m
+       join public.organizations o on o.id = m.org_id and o.active
+       join public.app_areas ar on ar.key = 'audit'
+       where m.org_id = p_org and m.active and m.kind = 'person' and m.level in ('host', 'admin', 'freigabe')
+         and m.level = any (ar.levels)
+         and (m.areas is null or ar.ignores_restriction or ar.key = any (m.areas) or (ar.implied_by is not null and ar.implied_by = any (m.areas)))
+         and m.user_id is distinct from auth.uid()) then
     raise exception 'Vier-Augen-Prinzip: Die Ausnahme für die eigene Person setzt eine zweite Person mit Freigabe-Recht' using errcode = '42501';
   end if;
   return v_self;
@@ -289,6 +297,47 @@ begin
 end $$;
 drop trigger if exists ab_guard on public.audits;
 create trigger ab_guard before insert or update on public.audits for each row execute function public.audits_guard();
+
+-- ---------- 4b. Freigabe: Unabhängigkeit und Haken serverseitig erneut prüfen ----------
+create or replace function public.qaudit_release(p_audit uuid, p_body text, p_score text default '')
+returns public.audits language plpgsql security definer set search_path = public as $$
+declare a public.audits; v_at text := public.js_iso(now()); v_by text; v_full text; v_hash text; v_prev text; v_quiet text; j jsonb; v_c text[];
+begin
+  select * into a from public.audits where id = p_audit for update;
+  if a.id is null or not public.can_approve(a.org_id) then raise exception 'Freigeben darf nur, wer das Freigabe-Recht hat' using errcode = '42501'; end if;
+  if a.status <> 'bericht' then raise exception 'Nur ein eingereichter Bericht kann freigegeben werden' using errcode = '23514'; end if;
+  -- 2.4a: Unabhängigkeit und Vertraulichkeits-Haken beim Freigeben noch einmal hart prüfen (auch wenn sich Stammdaten nach dem Einreichen geändert haben)
+  if a.team_rules then
+    if btrim(a.lead) <> '' and char_length(btrim(a.lead_exception_reason)) < 15 then
+      v_c := public.audit_conflicts(a.org_id, a.lead, a.process_id, a.auditee, a.id);
+      if cardinality(v_c) > 0 then
+        raise exception 'Interessenkonflikt der Leitung (%) – Bericht zurückgeben und Leitung ändern oder Ausnahme begründen', array_to_string(v_c, ', ') using errcode = '23514';
+      end if;
+    end if;
+    perform public.audit_team_verify(a.id, a.process_id, a.auditee);
+  end if;
+  if a.exec_mode in ('remote', 'hybrid') and not a.exec_conf_checked then
+    raise exception 'Remote/Hybrid: Vertraulichkeits-Hinweis ist nicht bestätigt' using errcode = '23514';
+  end if;
+  begin
+    j := p_body::jsonb;
+    if jsonb_typeof(j) <> 'object' or j->>'nr' <> a.nr or not (j ? 'answers') or not (j ? 'findings') or (j ? 'releasedAt') or right(btrim(p_body), 1) <> '}' then raise exception 'x'; end if;
+  exception when others then raise exception 'Ungültiger Freigabe-Stand' using errcode = '22023';
+  end;
+  v_by := public.actor_name(a.org_id);
+  v_full := left(btrim(p_body), -1) || ',"releasedAt":' || to_json(v_at)::text || ',"releasedBy":' || to_json(v_by)::text || '}';
+  v_hash := public.sha256_hex(v_full);
+  v_prev := public.qual_begin();
+  v_quiet := coalesce(current_setting('allican.audit_quiet', true), '');
+  perform set_config('allican.audit_quiet', 'on', true);
+  update public.audits set status = 'abgeschlossen', released_at = v_at, released_by = v_by, hash = v_hash, release_body = v_full where id = a.id returning * into a;
+  perform set_config('allican.audit_quiet', v_quiet, true);
+  perform public.qual_end(v_prev);
+  perform public.audit_append(a.org_id, null, 'qaudit', a.id::text, a.nr, 'status',
+    jsonb_build_object('status', jsonb_build_object('new', 'abgeschlossen'), 'hash', jsonb_build_object('new', v_hash)),
+    'FREIGEGEBEN durch ' || v_by || case when btrim(coalesce(p_score, '')) <> '' then ' – ' || left(btrim(p_score), 300) else '' end || ' · SHA-256 ' || left(v_hash, 16) || '…');
+  return a;
+end $$;
 
 -- ---------- 5. Regeln Auditteam ----------
 create or replace function public.audit_team_members_guard() returns trigger
