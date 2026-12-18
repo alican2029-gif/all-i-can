@@ -4,8 +4,9 @@
 //   a) Häufigkeit aus dem Feld (Vorschlag für Auftreten A, nur ab Mindestbasis, 12 Monate)
 //   b) frühere Ursachen und Fehlerarten (8D, Analysen, andere FMEA)
 //   c) nachweislich wirksame Maßnahmen (verify_result = 'wirksam') mit Beleg
-// Zukunft (Paket 2.1): Fehlerart-Auswahl (`failureKind`) und Mehrfachquellen je FMEA-Zeile (`rowSources`)
-// sind als optionale Eingaben schon vorgesehen – sie werden ergänzt, ohne dass diese Datei umgebaut werden muss.
+// Paket 2.1 (live): die gewählte Fehlerart (`failureKind`, einer von vier festen Werten) filtert FMEA-Treffer und Quellen mit anderer Fehlerart
+// weg und hebt gleiche Fehlerart an; die Mehrfachquellen je FMEA-Zeile (`rowSources`) erscheinen als zusätzliche Quellenchips und
+// liefern – über die Fehlerart ihrer Zeilen – auch Fehlern und 8Ds eine Fehlerart.
 import type { Analysis, ArticleRef, Defect, FmeaDoc, FmeaRow, Measure, Report8D } from '../types.ts';
 import { apOf, needsAction, ruleOfDoc, type AP, type RuleVersion } from './fmeaLogic.ts';
 
@@ -54,8 +55,8 @@ export interface MemoryHistory {
   fmea: FmeaRow[];
   fmeaDocs: FmeaDoc[];
   measures: Measure[];
-  /** Paket 2.1 (Mehrfachquellen je FMEA-Zeile): weitere feste Verweise, nur als zusätzliche Quellenchips */
-  rowSources?: Record<string, { type: 'defect' | '8d'; id: string }[]>;
+  /** Paket 2.1 (Mehrfachquellen je FMEA-Zeile, nur aktive): weitere feste Verweise als Quellenchips; nur Fehler und 8D werden ausgewertet */
+  rowSources?: Record<string, { type: string; id: string }[]>;
   /** Artikel einer Meldung (Verweis, bei Altdaten über den Text aufgelöst); ohne Angabe zählt nur der gespeicherte Verweis */
   articleOf?: (d: Defect) => ArticleRef | null | undefined;
 }
@@ -111,6 +112,21 @@ const deDate = (iso: string | null | undefined) => { const m = /^(\d{4})-(\d{2})
 const windowStart = (now: number) => { const d = new Date(now); d.setUTCMonth(d.getUTCMonth() - WINDOW_MONTHS); return d.getTime(); };
 const defectText = (d: Defect) => `${d.fehlerbild ?? ''} ${d.errorType} ${d.description}`;
 const kindOf = (x: unknown): string | null => { const k = (x as { failureKind?: string | null } | null | undefined)?.failureKind; return k ? String(k) : null; };
+/** Fehlerarten, die FMEA-Zeilen einem Fehler/8D über feste Verknüpfungen zuweisen (Schlüssel „defect:id“ / „8d:id“) */
+function kindsByRef(h: MemoryHistory): Map<string, Set<string>> {
+  const m = new Map<string, Set<string>>();
+  for (const row of h.fmea) {
+    const k = kindOf(row); if (!k) continue;
+    for (const x of h.rowSources?.[row.id] ?? []) if (x.type === 'defect' || x.type === '8d') { const key = `${x.type}:${x.id}`; (m.get(key) ?? m.set(key, new Set()).get(key)!).add(k); }
+  }
+  return m;
+}
+/** Widerspruch: gewählte Fehlerart gesetzt, die Quelle ist aber nur mit anderen Fehlerarten verknüpft */
+const kindConflict = (q: MemoryQuery, refs: Map<string, Set<string>>, type: 'defect' | '8d', id: string): boolean => {
+  const want = q.failureKind; if (!want) return false;
+  const have = refs.get(`${type}:${id}`);
+  return !!have && have.size > 0 && !have.has(want);
+};
 
 const artOf = (h: MemoryHistory, d: Defect | undefined) => (d ? (h.articleOf ? h.articleOf(d) : d.articleRef) : undefined);
 const srcDefect = (d: Defect): MemorySource => ({ type: 'defect', id: d.id, nr: d.nr, to: `/fehler/${d.id}` });
@@ -138,8 +154,9 @@ export function fieldFrequency(q: MemoryQuery, h: MemoryHistory): FrequencyResul
   if (!qTok.size) return none('Die Fehlerart ist noch nicht beschrieben.');
   if (scope === 'keine') return none('Weder Artikel noch Prozessschritt sind bekannt – ohne Eingrenzung zählt das Gedächtnis nicht.');
 
+  const refs = kindsByRef(h);
   const hits = h.defects.filter((d) => {
-    if (d.id === q.exclude?.defectId) return false;
+    if (d.id === q.exclude?.defectId || kindConflict(q, refs, 'defect', d.id)) return false;
     const t = Date.parse(d.createdAt); if (!Number.isFinite(t) || t < from || t > now) return false;
     const where = q.articleRef ? sameArticle(q.articleRef, artOf(h, d)) : similarity(stepTok, tokens(d.location)) >= MATCH_MIN;
     return where && similarity(qTok, tokens(defectText(d))) >= MATCH_MIN;
@@ -160,7 +177,7 @@ export function fieldFrequency(q: MemoryQuery, h: MemoryHistory): FrequencyResul
 }
 
 // ---- b) frühere Ursachen und Fehlerarten ------------------------------------------------------
-interface Cand { field: 'cause' | 'failureMode'; text: string; rel: number; same: boolean; confirmed: boolean; src: MemorySource; extra?: MemorySource[] }
+interface Cand { field: 'cause' | 'failureMode'; text: string; rel: number; same: boolean; confirmed: boolean; src: MemorySource; extra?: MemorySource[]; kindMatch?: boolean }
 
 export function earlierCauses(q: MemoryQuery, h: MemoryHistory): CauseHit[] {
   const qFm = tokens(q.failureMode);
@@ -171,6 +188,7 @@ export function earlierCauses(q: MemoryQuery, h: MemoryHistory): CauseHit[] {
   const haveCause = tokens(q.cause);
   const haveFm = qFm;
   const defById = new Map(h.defects.map((d) => [d.id, d]));
+  const refs = kindsByRef(h);
   const out: Cand[] = [];
   const relevance = (ctx: string, art: ArticleRef | null | undefined) => {
     const same = sameArticle(q.articleRef, art);
@@ -187,7 +205,7 @@ export function earlierCauses(q: MemoryQuery, h: MemoryHistory): CauseHit[] {
 
   // 8D-Berichte: technische Ursache (D4)
   for (const r of h.reports) {
-    if (r.id === q.exclude?.reportId || r.analysisId === q.exclude?.analysisId || r.d4RootCause.trim().length < 10) continue;
+    if (r.id === q.exclude?.reportId || r.analysisId === q.exclude?.analysisId || r.d4RootCause.trim().length < 10 || kindConflict(q, refs, '8d', r.id)) continue;
     const d = defById.get(r.defectId);
     const m = relevance(`${r.title} ${r.d2Problem} ${d ? defectText(d) : ''}`, artOf(h, d));
     if (m.ok) push({ field: 'cause', text: r.d4RootCause, rel: m.rel, same: m.same, confirmed: true, src: srcReport(r) });
@@ -209,15 +227,18 @@ export function earlierCauses(q: MemoryQuery, h: MemoryHistory): CauseHit[] {
   for (const row of h.fmea) {
     if (row.docId === q.exclude?.docId) continue;
     const doc = docById.get(row.docId); if (!doc) continue;
+    const rk = kindOf(row);
+    if (q.failureKind && rk && rk !== q.failureKind) continue;   // andere Fehlerart: passt nicht zu dieser Zeile
+    const kindMatch = !!q.failureKind && rk === q.failureKind;
     const same = sameArticle(q.articleRef, doc.scope?.productRef);
     const extra = (h.rowSources?.[row.id] ?? []).flatMap((x): MemorySource[] => {
       const d = x.type === 'defect' ? defById.get(x.id) : undefined; const r = x.type === '8d' ? reportById.get(x.id) : undefined;
       return d ? [srcDefect(d)] : r ? [srcReport(r)] : [];
     });
     const s = qRef.size ? similarity(qRef, tokens(row.failureMode || row.cause)) : 0;
-    if (row.cause.trim() && qFm.size && (s >= MATCH_MIN || (same && s >= 0.34 && s > 0))) push({ field: 'cause', text: row.cause, rel: s, same, confirmed: false, src: srcFmea(doc), extra });
+    if (row.cause.trim() && qFm.size && (s >= MATCH_MIN || (same && s >= 0.34 && s > 0))) push({ field: 'cause', text: row.cause, rel: s, same, confirmed: false, src: srcFmea(doc), extra, kindMatch });
     const sStep = qStep.size ? similarity(qStep, tokens(row.step)) : 0;
-    if ((row.failureMode ?? '').trim() && sStep >= MATCH_MIN && (same || !q.articleRef)) push({ field: 'failureMode', text: row.failureMode!, rel: sStep, same, confirmed: false, src: srcFmea(doc), extra });
+    if ((row.failureMode ?? '').trim() && sStep >= MATCH_MIN && (same || !q.articleRef)) push({ field: 'failureMode', text: row.failureMode!, rel: sStep, same, confirmed: false, src: srcFmea(doc), extra, kindMatch });
   }
   // Fehlerbilder früherer Meldungen am gleichen Artikel als mögliche Fehlerart
   if (q.articleRef) for (const d of h.defects) {
@@ -225,16 +246,16 @@ export function earlierCauses(q: MemoryQuery, h: MemoryHistory): CauseHit[] {
     push({ field: 'failureMode', text: d.fehlerbild, rel: 0.5, same: true, confirmed: false, src: srcDefect(d) });
   }
 
-  const groups = new Map<string, { c: Cand; sources: MemorySource[]; confirmed: boolean; rel: number; same: boolean }>();
+  const groups = new Map<string, { c: Cand; sources: MemorySource[]; confirmed: boolean; rel: number; same: boolean; kind: boolean }>();
   for (const c of out) {
     const k = `${c.field}|${textKey(c.text) || fold(c.text)}`;
     const g = groups.get(k);
-    if (g) { addSource(g.sources, c.src); c.extra?.forEach((e) => addSource(g.sources, e)); g.confirmed ||= c.confirmed; g.rel = Math.max(g.rel, c.rel); g.same ||= c.same; }
-    else groups.set(k, { c, sources: [c.src, ...(c.extra ?? [])], confirmed: c.confirmed, rel: c.rel, same: c.same });
+    if (g) { addSource(g.sources, c.src); c.extra?.forEach((e) => addSource(g.sources, e)); g.confirmed ||= c.confirmed; g.rel = Math.max(g.rel, c.rel); g.same ||= c.same; g.kind ||= !!c.kindMatch; }
+    else groups.set(k, { c, sources: [c.src, ...(c.extra ?? [])], confirmed: c.confirmed, rel: c.rel, same: c.same, kind: !!c.kindMatch });
   }
   return [...groups.entries()].map(([key, g]) => ({
     key, field: g.c.field, label: g.c.field === 'cause' ? 'Ursache' as const : 'Fehlerart' as const, text: g.c.text, n: g.sources.length, confirmed: g.confirmed, sources: g.sources,
-    _s: g.sources.length * 10 + (g.confirmed ? 3 : 0) + (g.same ? 2 : 0) + g.rel,
+    _s: g.sources.length * 10 + (g.confirmed ? 3 : 0) + (g.same ? 2 : 0) + (g.kind ? 1.5 : 0) + g.rel,
   })).sort((a, b) => b._s - a._s || a.text.localeCompare(b.text)).slice(0, 12).map(({ _s, ...x }) => x);
 }
 
@@ -247,17 +268,21 @@ export function provenMeasures(q: MemoryQuery, h: MemoryHistory): MeasureHit[] {
   const repById = new Map(h.reports.map((r) => [r.id, r]));
   const rowById = new Map(h.fmea.map((r) => [r.id, r]));
   const docById = new Map(h.fmeaDocs.map((d) => [d.id, d]));
-  const groups = new Map<string, { text: string; sources: MemorySourceProof[]; same: boolean; at: string }>();
+  const refs = kindsByRef(h);
+  const groups = new Map<string, { text: string; sources: MemorySourceProof[]; same: boolean; kind: boolean; at: string }>();
   for (const m of h.measures) {
     if (m.verifyResult !== 'wirksam' || m.title.trim().length < 5) continue;
-    let nr = ''; let failure = ''; let cause = ''; let art: ArticleRef | null | undefined; let src: MemorySource | null = null;
+    let nr = ''; let failure = ''; let cause = ''; let art: ArticleRef | null | undefined; let src: MemorySource | null = null; let kindMatch = false;
     if (m.refType === '8d') {
-      const r = repById.get(m.refId); if (!r || r.id === q.exclude?.reportId) continue;
+      const r = repById.get(m.refId); if (!r || r.id === q.exclude?.reportId || kindConflict(q, refs, '8d', r.id)) continue;
       const d = defById.get(r.defectId);
       nr = r.nr; failure = `${r.title} ${r.d2Problem} ${d ? defectText(d) : ''}`; cause = r.d4RootCause; art = artOf(h, d); src = srcReport(r);
     } else if (m.refType === 'fmea') {
       const row = rowById.get(m.refId); const doc = row ? docById.get(row.docId) : undefined;
       if (!row || !doc || doc.id === q.exclude?.docId) continue;
+      const rk = kindOf(row);
+      if (q.failureKind && rk && rk !== q.failureKind) continue;
+      kindMatch = !!q.failureKind && rk === q.failureKind;
       nr = doc.nr; failure = row.failureMode ?? ''; cause = row.cause; art = doc.scope?.productRef; src = srcFmea(doc, 's6');
     } else continue;
     const fmOk = qFm.size > 0 && similarity(qFm, tokens(failure)) >= MATCH_MIN;
@@ -266,13 +291,14 @@ export function provenMeasures(q: MemoryQuery, h: MemoryHistory): MeasureHit[] {
     const when = deDate(m.verifyAt) || deDate(m.verifyDue);
     const proof = `hat bei ${nr} gewirkt, Nachprüfung ${when ? `am ${when}` : 'ohne Datum'}`;
     const k = textKey(m.title) || fold(m.title);
-    const g = groups.get(k) ?? { text: m.title.trim(), sources: [], same: false, at: '' };
+    const g = groups.get(k) ?? { text: m.title.trim(), sources: [], same: false, kind: false, at: '' };
     addSource(g.sources, { ...src, proof });
     g.same ||= sameArticle(q.articleRef, art);
+    g.kind ||= kindMatch;
     g.at = (m.verifyAt ?? m.verifyDue ?? '') > g.at ? (m.verifyAt ?? m.verifyDue ?? '') : g.at;
     groups.set(k, g);
   }
-  return [...groups.entries()].map(([key, g]) => ({ key, text: g.text, proof: g.sources[0].proof, sources: g.sources, _s: g.sources.length * 10 + (g.same ? 3 : 0), _at: g.at }))
+  return [...groups.entries()].map(([key, g]) => ({ key, text: g.text, proof: g.sources[0].proof, sources: g.sources, _s: g.sources.length * 10 + (g.same ? 3 : 0) + (g.kind ? 1.5 : 0), _at: g.at }))
     .sort((a, b) => b._s - a._s || b._at.localeCompare(a._at) || a.text.localeCompare(b.text)).slice(0, 12).map(({ _s, _at, ...x }) => x);
 }
 

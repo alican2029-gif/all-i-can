@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { failureKindInfo } from '../../lib/fmeaSourceLogic';
 import { LuArrowLeft, LuPrinter, LuTable } from 'react-icons/lu';
 import { ACTION_LABEL, TEAM_ROLE_LABEL } from '../../types';
 import { useStore } from '../../lib/store';
@@ -71,7 +72,7 @@ export function FmeaPrint({ id }: { id: string }) {
               return (
                 <tr key={r.id} className="break-inside-avoid">
                   <td className={cx(TD, 'font-bold')}>{r.nr}</td><td className={TD}><b>{nodeName(r.nodeId) || r.step}</b><br />{fnText(r.functionId)}</td><td className={TD}>{r.effect}</td><td className={cx(TD, 'text-center font-bold')}>{r.b}</td>
-                  <td className={TD}>{r.failureMode}</td><td className={TD}>{r.cause}{r.causeElement ? ` (${r.causeElement})` : ''}</td><td className={TD}>{r.prevention}</td><td className={cx(TD, 'text-center font-bold')}>{r.a}</td>
+                  <td className={TD}>{r.failureMode}{failureKindInfo(r.failureKind) ? ` [${failureKindInfo(r.failureKind)!.short}]` : ''}</td><td className={TD}>{r.cause}{r.causeElement ? ` (${r.causeElement})` : ''}</td><td className={TD}>{r.prevention}</td><td className={cx(TD, 'text-center font-bold')}>{r.a}</td>
                   <td className={TD}>{r.controls}</td><td className={cx(TD, 'text-center font-bold')}>{r.e}</td><td className={cx(TD, 'text-center font-extrabold', apCls[ap])}>{ap}</td><td className={cx(TD, 'text-center')}>{r.b * r.a * r.e}</td>
                   <td className={TD}>{r.measure || (r.justification ? `Begründung: ${r.justification}` : '')}</td><td className={TD}>{r.owner}</td><td className={TD}>{r.due ? fmtDate(r.due) : ''}</td><td className={TD}>{r.measure ? ACTION_LABEL[r.actionStatus ?? 'offen'] : ''}</td>
                   <td className={cx(TD, 'text-center')}>{r.b2 ?? ''}</td><td className={cx(TD, 'text-center')}>{r.a2 ?? ''}</td><td className={cx(TD, 'text-center')}>{r.e2 ?? ''}</td><td className={cx(TD, 'text-center font-bold', ap2 && apCls[ap2])}>{ap2 ?? ''}</td>

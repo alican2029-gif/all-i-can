@@ -77,6 +77,7 @@ $P -f tests/P1_firma_deaktivieren_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|
 $P -f tests/Q1_qms_kern_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Startprofil QMS-Kern: /"
 $P -f tests/R1_wirksamkeit_aenderung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Wirksamkeit und Änderungsmanagement: /"
 $P -f tests/S1_dokument_revision_benachrichtigung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Benachrichtigung neue Dokument-Revision: /"
+$P -f tests/T1_fmea_quellen_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests FMEA Fehlerart und Quellen: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

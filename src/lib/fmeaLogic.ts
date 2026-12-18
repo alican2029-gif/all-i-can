@@ -49,8 +49,8 @@ export const CATALOG: Record<FmeaType, Catalog> = {
       { n: 1, label: 'Ohne Folgen', text: 'Weder im Werk noch beim Kunden ist eine Auswirkung zu bemerken.' },
     ],
     a: [
-      { n: 10, label: 'Fast sicher', text: 'Neuer, nie erprobter Ablauf ohne jeden Schutz; der Fehler wird mit hoher Wahrscheinlichkeit auftreten.' },
-      { n: 9, label: 'Sehr wahrscheinlich', text: 'Stark geänderte Bedingungen, kaum Schutzmaßnahmen, noch keine Erfahrung.' },
+      { n: 10, label: 'Fast sicher', text: 'Neuer, nie erprobter Ablauf ohne jeden Schutz – oder der Fehler tritt im laufenden Betrieb ständig auf (bei fast jedem Teil).' },
+      { n: 9, label: 'Sehr wahrscheinlich', text: 'Stark geänderte oder noch ungetestete Bedingungen ohne Erfahrung – oder ein chronisch häufiger Fehler im laufenden Betrieb (mehr als 50 Fälle im Jahr) trotz Schutzmaßnahmen.' },
       { n: 8, label: 'Regelmäßig', text: 'Der Fehler tritt regelmäßig auf; Arbeitsanweisungen fehlen oder werden nicht befolgt.' },
       { n: 7, label: 'Immer wieder', text: 'Beim Vorgängerprozess gab es immer wieder Probleme; der Schutz wirkt nur zum Teil.' },
       { n: 6, label: 'Ab und zu', text: 'Der Fehler tritt hin und wieder auf; Schutz ist vorhanden, wird aber nicht regelmäßig kontrolliert.' },
@@ -76,8 +76,8 @@ export const CATALOG: Record<FmeaType, Catalog> = {
       { n: 1, label: 'Ohne Folgen', text: 'Es ist keine Auswirkung zu bemerken.' },
     ],
     a: [
-      { n: 10, label: 'Fast sicher', text: 'Neue Technik ohne Erfahrung und ohne Regelwerk; wie oft der Fehler auftritt, lässt sich nicht abschätzen.' },
-      { n: 9, label: 'Sehr wahrscheinlich', text: 'Neue Konstruktion, keine Erfahrung; Absicherung durch Regeln oder Tests fehlt weitgehend.' },
+      { n: 10, label: 'Fast sicher', text: 'Neue Technik ohne Erfahrung und ohne Regelwerk (Häufigkeit nicht abschätzbar) – oder der Fehler tritt bei fast jedem Produkt im Feld auf.' },
+      { n: 9, label: 'Sehr wahrscheinlich', text: 'Neue oder ungetestete Konstruktion ohne Erfahrung, Absicherung durch Regeln oder Tests fehlt weitgehend – oder ein chronisch häufiger Fehler im laufenden Betrieb (mehr als 50 Fälle im Jahr).' },
       { n: 8, label: 'Wahrscheinlich', text: 'Neue Konstruktion oder neuer Einsatz; vorhandene Regeln passen nur zum Teil.' },
       { n: 7, label: 'Häufiger', text: 'Gegenüber dem Vorgänger verändert; wenig durch Tests abgesichert.' },
       { n: 6, label: 'Bekannte Schwäche', text: 'Ähnlicher Einsatz mit bekannten Schwächen; Gegenmaßnahmen wirken nur zum Teil.' },

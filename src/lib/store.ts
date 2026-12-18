@@ -2,7 +2,7 @@
 // über die Adapter-Schicht (src/lib/db) vom Server, im LocalStorage liegen je Firma nur Geräte-Einstellungen und Zähler.
 // Alle Zugriffe laufen über `act.*` – damit lässt sich die Persistenzschicht später 1:1 gegen Supabase tauschen.
 import { useSyncExternalStore } from 'react';
-import { EVAL_LABEL, type FmeaBlock, type FmeaDoc, type FmeaFunction, type FmeaNode, type FmeaProject, type FmeaType, type Analysis, type AppState, type AuditEntry, type CauseSide, type Defect, type FmeaRow, type IshikawaCause, type M7Cat, type Measure, type Report8D, type Role, type Status } from '../types';
+import { EVAL_LABEL, type FmeaRowSource, type FmeaSourceType, type FmeaBlock, type FmeaDoc, type FmeaFunction, type FmeaNode, type FmeaProject, type FmeaType, type Analysis, type AppState, type AuditEntry, type CauseSide, type Defect, type FmeaRow, type IshikawaCause, type M7Cat, type Measure, type Report8D, type Role, type Status } from '../types';
 import { appendAudit, type AuditInput } from './audit';
 import { seedState } from './seed';
 import { emptyIsNot, migrate, reportExtras } from './migrate';
@@ -10,6 +10,7 @@ import { demoExtras } from './demoExtras';
 import { clip, sha256, todayISO, uid, uuid } from './util';
 import { newDoc, rowDefaults } from './fmeaSeed';
 import { checks, versionLabel } from './fmeaLogic';
+import { failureKindInfo, linkProblem, quellenForSnapshot, sourceInfo, sourceTypeLabel } from './fmeaSourceLogic';
 import { toast } from './toast';
 import { cloudEnabled } from './db/env';
 import { QMS_KERN_FLAGS } from './featureLogic';
@@ -138,10 +139,10 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
   }
   // Bereich „fmea“ (AP 1g): Projekte, FMEA, Fehlerketten, Bausteine (Bestätigen, Einreichen, Freigabe, Revision über RPCs in act)
   const fw = fmeaCloud();
-  const fmeaChanged = next.fmeaProjects !== prev.fmeaProjects || next.fmeaDocs !== prev.fmeaDocs || next.fmea !== prev.fmea || next.fmeaBlocks !== prev.fmeaBlocks;
+  const fmeaChanged = next.fmeaProjects !== prev.fmeaProjects || next.fmeaDocs !== prev.fmeaDocs || next.fmea !== prev.fmea || next.fmeaBlocks !== prev.fmeaBlocks || next.fmeaSources !== prev.fmeaSources;
   if (fw && fmeaChanged) {
-    background(fw.sync({ fmeaProjects: prev.fmeaProjects, fmeaDocs: prev.fmeaDocs, fmea: prev.fmea, fmeaBlocks: prev.fmeaBlocks },
-      { fmeaProjects: next.fmeaProjects, fmeaDocs: next.fmeaDocs, fmea: next.fmea, fmeaBlocks: next.fmeaBlocks }));
+    background(fw.sync({ fmeaProjects: prev.fmeaProjects, fmeaDocs: prev.fmeaDocs, fmea: prev.fmea, fmeaBlocks: prev.fmeaBlocks, fmeaSources: prev.fmeaSources },
+      { fmeaProjects: next.fmeaProjects, fmeaDocs: next.fmeaDocs, fmea: next.fmea, fmeaBlocks: next.fmeaBlocks, fmeaSources: next.fmeaSources }));
   }
   // Bereich „pareto“ (AP 1g): Bewertungen je Jahr und Gruppe (Liefermengen und Abschlüsse über RPCs in paretoStore)
   const pw = paretoCloud();
@@ -653,7 +654,11 @@ export const act = {
   updateFmea(id: string, patch: Partial<FmeaRow>) {
     const old = state.fmea.find((x) => x.id === id);
     if (!old) return;
-    const lines = diff(old, patch, L.fmea);
+    const lines = diff(old, { ...patch, failureKind: undefined }, L.fmea);
+    if ('failureKind' in patch && (old.failureKind ?? null) !== (patch.failureKind ?? null)) {
+      const nm = (k: unknown) => failureKindInfo(k)?.label ?? '(leer)';
+      lines.push(`Fehlerart (Auswahl): ${nm(old.failureKind)} → ${nm(patch.failureKind)}`);
+    }
     if (!lines.length) return;
     const doc = state.fmeaDocs.find((d) => d.id === old.docId);
     const p2: Partial<FmeaRow> = { ...patch };
@@ -680,6 +685,41 @@ export const act = {
         fmeaDocs: setIn(s.fmeaDocs, old.docId, (d) => ({ ...d, status: d.status === 'in_pruefung' || d.status === 'freigegeben' ? 'in_arbeit' : d.status, updatedAt: new Date().toISOString() })),
       };
     }, audits);
+  },
+
+  // ---------- Mehrfachquellen je Fehlerkette (Paket 2.1; Tabelle fmea_row_sources) ----------
+  addFmeaSource(rowId: string, type: FmeaSourceType, sourceId: string, note = ''): FmeaRowSource | null {
+    const row = state.fmea.find((x) => x.id === rowId);
+    const doc = row ? state.fmeaDocs.find((d) => d.id === row.docId) : undefined;
+    if (!row || !doc) return null;
+    if (doc.status === 'freigegeben') { toast('Quellen einer freigegebenen FMEA sind gesperrt – dafür eine neue Revision starten.', 'warn'); return null; }
+    const problem = linkProblem(state.fmeaSources, rowId, type, sourceId, row);
+    if (problem) { toast(problem, 'warn'); return null; }
+    const info = sourceInfo(state, type, sourceId);
+    if (!info) { toast('Diese Quelle gibt es nicht (mehr).', 'warn'); return null; }
+    const rec: FmeaRowSource = { id: uuid(), docId: doc.id, rowId, type, sourceId, label: clip(info.label, 300), note: clip(note.trim(), 500), revFrom: doc.rev, removed: false, createdAt: new Date().toISOString() };
+    commit((s) => ({ ...s, fmeaSources: [...(s.fmeaSources ?? []), rec], fmeaDocs: setIn(s.fmeaDocs, doc.id, (d) => ({ ...d, status: d.status === 'in_pruefung' ? 'in_arbeit' : d.status })) }),
+      { entityType: 'fmea', entityId: rowId, ref: `${doc.nr} / ${row.nr}`, text: `Quelle verknüpft: ${sourceTypeLabel(type)} ${rec.label}` });
+    return rec;
+  },
+  /** Entfernen = Soft-Unlink: bleibt als Historie (in früheren Revisionen sichtbar) und kann neu verknüpft werden */
+  removeFmeaSource(id: string) {
+    const src = (state.fmeaSources ?? []).find((x) => x.id === id);
+    const row = src ? state.fmea.find((x) => x.id === src.rowId) : undefined;
+    const doc = src ? state.fmeaDocs.find((d) => d.id === src.docId) : undefined;
+    if (!src || !row || !doc || src.removed) return;
+    if (doc.status === 'freigegeben') { toast('Quellen einer freigegebenen FMEA sind gesperrt – dafür eine neue Revision starten.', 'warn'); return; }
+    const at = new Date().toISOString();
+    commit((s) => ({ ...s, fmeaSources: (s.fmeaSources ?? []).map((x) => (x.id === id ? { ...x, removed: true, removedAt: at, removedInRev: doc.rev } : x)), fmeaDocs: setIn(s.fmeaDocs, doc.id, (d) => ({ ...d, status: d.status === 'in_pruefung' ? 'in_arbeit' : d.status })) }),
+      { entityType: 'fmea', entityId: row.id, ref: `${doc.nr} / ${row.nr}`, text: `Quelle entfernt (bleibt in früheren Revisionen sichtbar): ${sourceTypeLabel(src.type)} ${src.label}` });
+  },
+  setFmeaSourceNote(id: string, note: string) {
+    const src = (state.fmeaSources ?? []).find((x) => x.id === id);
+    const row = src ? state.fmea.find((x) => x.id === src.rowId) : undefined;
+    const doc = src ? state.fmeaDocs.find((d) => d.id === src.docId) : undefined;
+    if (!src || !row || !doc || src.removed || doc.status === 'freigegeben' || src.frozenRev || clip(note.trim(), 500) === src.note) return;
+    commit((s) => ({ ...s, fmeaSources: (s.fmeaSources ?? []).map((x) => (x.id === id ? { ...x, note: clip(note.trim(), 500) } : x)) }),
+      { entityType: 'fmea', entityId: row.id, ref: `${doc.nr} / ${row.nr}`, text: `Notiz zur Quelle geändert: ${sourceTypeLabel(src.type)} ${src.label}` });
   },
 
   removeFmea(id: string) {
@@ -881,8 +921,10 @@ export const act = {
     const valid = d.pendingConfirms.filter((c) => c.ch === ch);
     const { versions: _v, pendingConfirms: _p, ...docCore } = d;
     const proj = state.fmeaProjects.find((p) => p.id === d.projectId);
-    const snapshot = JSON.stringify({ projekt: proj, fmea: docCore, fehlerketten: rows });
     const ts = new Date().toISOString();
+    // Stand der verknüpften Quellen einfrieren (Paket 2.1): nur wenn es Quellen gibt, damit Freigaben ohne Quellen unverändert bleiben
+    const quellen = quellenForSnapshot(state.fmeaSources, docId, (t, id) => sourceInfo(state, t, id), ts);
+    const snapshot = JSON.stringify({ projekt: proj, fmea: docCore, fehlerketten: rows, ...(quellen.length ? { quellen } : {}) });
     const ver = { id: uid(), label: versionLabel(d.rev), rev: d.rev, ts, role: state.role, by: 'QM-Leitung', note, snapshot, confirms: valid, hash: sha256(`${snapshot}|${valid.map((c) => c.hash).join(',')}|${ts}`) };
     commit((s) => ({
       ...s,

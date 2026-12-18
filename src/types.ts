@@ -285,6 +285,24 @@ export interface FmeaRow {
   baseRowId?: string | null; // Familien-Zeile, von der diese Variante-Zeile stammt
   baseRev?: number | null;
   blockId?: string | null; // Herkunft aus Baustein
+  /** Eine von vier festen Fehlerarten (Paket 2.1); leer bei Altbestand */
+  failureKind?: FmeaFailureKind | null;
+}
+
+/** Vier feste Fehlerarten einer Fehlerkette (Paket 2.1): fällt aus, zu schwach/zu stark, zeitweise, unbeabsichtigt */
+export type FmeaFailureKind = 'ausfall' | 'teilfunktion' | 'sporadisch' | 'unbeabsichtigt';
+/** Quelltyp einer Verknüpfung: 8D, Fehler, Audit, Maßprotokoll/Wareneingang, Dokument */
+export type FmeaSourceType = '8d' | 'defect' | 'audit' | 'protocol' | 'document';
+/** Feste Verknüpfung einer FMEA-Zeile mit einer Quelle (Tabelle fmea_row_sources); entfernt wird nur markiert, nie gelöscht */
+export interface FmeaRowSource {
+  id: string; docId: string; rowId: string; type: FmeaSourceType; sourceId: string;
+  /** Beschriftung beim Verknüpfen („8D-2026-001 · Kratzer“) – danach fest */
+  label: string; note: string;
+  /** FMEA-Revision, in der verknüpft wurde; removedInRev = Revision, in der entfernt wurde (die Verknüpfung galt bis davor) */
+  revFrom: number; removed: boolean; removedInRev?: number | null; removedAt?: string | null; removedBy?: string;
+  /** Bei der Freigabe eingefrorener Stand der Quelle (Revision und Zustand) */
+  frozenRev?: number | null; frozenState?: Record<string, unknown> | null;
+  createdAt: string; createdBy?: string;
 }
 
 export interface LiveSession {
@@ -401,6 +419,8 @@ export interface AppState {
   fmeaProjects: FmeaProject[];
   fmeaDocs: FmeaDoc[];
   fmeaBlocks: FmeaBlock[];
+  /** Mehrfachquellen je FMEA-Zeile (Paket 2.1); fehlt bei Altbestand */
+  fmeaSources?: FmeaRowSource[];
   // --- Modul 6/7: Prüf-Routing, Maßprotokoll, Toleranztabellen ---
   dept?: Dept;
   /** Auswahllisten je Firma (fehlt eine Liste, gelten die Startwerte) */

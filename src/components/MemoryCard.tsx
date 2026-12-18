@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { LuBrain, LuCheck, LuChevronDown, LuExternalLink } from 'react-icons/lu';
 import { AP_LABEL } from '../lib/fmeaLogic';
+import { rowSourcesForMemory } from '../lib/fmeaSourceLogic';
 import { suggestForRow, type MemoryQuery, type MemorySource } from '../lib/memoryLogic';
 import { useStore } from '../lib/store';
 import type { Defect } from '../types';
@@ -52,6 +53,7 @@ export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedR
 }) {
   const defects = useStore((s) => s.defects); const analyses = useStore((s) => s.analyses); const reports = useStore((s) => s.reports);
   const fmea = useStore((s) => s.fmea); const fmeaDocs = useStore((s) => s.fmeaDocs); const measures = useStore((s) => s.measures);
+  const fmeaSources = useStore((s) => s.fmeaSources);
   const groups = useStore((s) => s.productGroups); const products = useStore((s) => s.products); const variants = useStore((s) => s.productVariants);
   const [open, setOpen] = useState(defaultOpen);
   const stock = useMemo(() => ({ productGroups: groups, products, productVariants: variants }), [groups, products, variants]);
@@ -60,9 +62,9 @@ export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedR
     [JSON.stringify(rawQuery), articleText, stock]);
   const articleOf = useMemo(() => (d: Defect) => resolveArticle(d.article, d.articleRef, stock)?.ref ?? d.articleRef, [stock]);
   const qKey = JSON.stringify([query.articleRef, query.step, query.failureMode, query.cause, query.failureKind, query.rating, query.exclude]);
-  const res = useMemo(() => suggestForRow(query, { defects, analyses, reports, fmea, fmeaDocs, measures, articleOf }),
+  const res = useMemo(() => suggestForRow(query, { defects, analyses, reports, fmea, fmeaDocs, measures, articleOf, rowSources: rowSourcesForMemory(fmeaSources) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [qKey, defects, analyses, reports, fmea, fmeaDocs, measures, articleOf]);
+    [qKey, defects, analyses, reports, fmea, fmeaDocs, measures, articleOf, fmeaSources]);
 
   const f = res.frequency;
   const showA = pots.includes('haeufigkeit');

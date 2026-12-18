@@ -12,6 +12,7 @@ import {
   blockFromRow, blockToInsert, diffFmea, docFromRow, fmeaAuditEntry, projectFromRow, rowFromRow, versionFromRow,
   type FmeaBlockRow, type FmeaDocRow, type FmeaProjectRow, type FmeaRowRow, type FmeaVersionRow,
 } from '../fmeaDb';
+import { sourceFromRow, type FmeaSourceRow } from '../fmeaSourceLogic';
 import type { AuditTrailRow } from '../masterDataDb';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
@@ -23,15 +24,19 @@ const COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, e
 
 async function loadFmea(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [projects, docs, rows, blocks, versions, audit] = await Promise.all([
+  const [projects, docs, rows, blocks, versions, sources, audit] = await Promise.all([
     c.from('fmea_projects').select('*').eq('org_id', orgId).eq('active', true).order('created_at'),
     c.from('fmea_docs').select('*').eq('org_id', orgId).eq('active', true).order('created_at'),
     c.from('fmea_rows').select('*').eq('org_id', orgId).eq('removed', false).order('nr'),
     c.from('fmea_blocks').select('*').eq('org_id', orgId).eq('active', true).order('created_at'),
     c.from('fmea_versions').select('*').eq('org_id', orgId).order('rev').order('created_at'),
+    c.from('fmea_row_sources').select('*').eq('org_id', orgId).order('created_at'),
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['fmea', 'fmeadoc']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
+  // Quellen-Tabelle (Paket 2.1) noch nicht eingespielt: Bereich lädt trotzdem, nur ohne Mehrfachquellen
+  const noSources = !!sources.error && ['42P01', 'PGRST205'].includes(String((sources.error as { code?: string }).code));
   for (const r of [projects, docs, rows, blocks, versions, audit]) if (r.error) throw r.error;
+  if (sources.error && !noSources) throw sources.error;
   let blockRows = (blocks.data ?? []) as FmeaBlockRow[];
   // Startbausteine einmalig anlegen (Rechte prüft der Server: ohne Bearbeiten-Recht schlägt es fehl, die Bibliothek bleibt leer)
   if (!blockRows.length) {
@@ -47,11 +52,12 @@ async function loadFmea(orgId: string): Promise<Partial<AppState>> {
     fmeaDocs: ((docs.data ?? []) as FmeaDocRow[]).map((d) => docFromRow(d, vers.get(d.id) ?? [])),
     fmea: ((rows.data ?? []) as FmeaRowRow[]).map(rowFromRow),
     fmeaBlocks: blockRows.map(blockFromRow),
+    fmeaSources: noSources ? [] : ((sources.data ?? []) as FmeaSourceRow[]).map(sourceFromRow),
     serverAudit: { [AREA]: entries },
   };
 }
 
-registerAdapter({ area: AREA, slices: ['fmeaProjects', 'fmeaDocs', 'fmea', 'fmeaBlocks', 'serverAudit'], load: loadFmea });
+registerAdapter({ area: AREA, slices: ['fmeaProjects', 'fmeaDocs', 'fmea', 'fmeaBlocks', 'fmeaSources', 'serverAudit'], load: loadFmea });
 
 // ---------- Schreiben ----------
 const org = (): string => {

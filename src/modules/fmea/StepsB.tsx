@@ -11,6 +11,7 @@ import { APBadge, Rating, RuleHelp, Seg, useDocCtx } from './shared';
 import { defectTypeLabel } from '../../lib/picklists';
 import { MemoryCard, type MemoryApply, type MemoryPot } from '../../components/MemoryCard';
 import { queryOfFmeaRow } from '../../lib/memoryLogic';
+import { FailureKindChip, FailureKindPicker, RowSources } from './FailureKindAndSources';
 
 /** „Das wissen wir schon“ an einer Fehlerkette: Übernehmen schreibt nur per Klick in das passende Feld */
 const joinText = (cur: string | undefined, add: string) => (cur?.trim() ? `${cur.trim()}; ${add}` : add);
@@ -37,6 +38,7 @@ function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-sm font-extrabold text-brand-800">{f.nr}</span>
         {f.sourceReportId && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700">aus 8D</span>}
+        <FailureKindChip kind={f.failureKind} />
         {f.blockId && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700">aus Baustein</span>}
         {f.baseRowId && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">Variante</span>}
         {stale && <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">Familie aktualisiert (Rev {f.baseRev ?? 1} → {base!.rev ?? 1}){!locked && <button type="button" data-testid={`sync-${f.nr}`} className="underline" onClick={() => { act.syncRowFromFamily(f.id); toast('Von Familie übernommen.'); }}>übernehmen</button>}</span>}
@@ -51,6 +53,7 @@ function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
           <SelectField label="Ursachenelement" value={f.causeElement ?? ''} disabled={locked} options={CAUSE_ELEMENTS} onCommit={(v) => upd({ causeElement: v })} />
         </div>
       </div>
+      <div className="mt-3"><FailureKindPicker f={f} locked={locked} /></div>
       <div className="mt-3"><RowMemory f={f} doc={doc} locked={locked} pots={['ursache']} /></div>
       <div className="mt-3 rounded-2xl bg-slate-50 p-3">
         <div className="mb-2 text-xs font-bold text-slate-700">Fehlerfolgen <span className="font-normal text-slate-500">– aus Sicht von:</span></div>
@@ -60,6 +63,7 @@ function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
           <TextField label="Endnutzer" multiline rows={2} value={f.effectUser ?? ''} disabled={locked} onCommit={(v) => upd({ effectUser: v })} placeholder="Geräusch, Funktionsausfall, Sicherheit …" />
         </div>
       </div>
+      <RowSources f={f} locked={locked} />
     </article>
   );
 }

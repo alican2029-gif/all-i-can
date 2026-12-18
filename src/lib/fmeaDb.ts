@@ -4,7 +4,8 @@
 // store.commit vorher/nachher (diffFmea) und speichert die Unterschiede. Status, Revision, Team-Bestätigungen und Versionen ändern nur
 // die RPCs fmea_confirm / _submit / _release / _new_revision. Nummern (PRJ-, FMEA-, P-), Namen und Zeitpunkte setzt der Server.
 // Entfernte Fehlerketten werden am Server als entfernt markiert (nie gelöscht) und nicht mehr geladen.
-import type { AuditEntry, FmeaBlock, FmeaDoc, FmeaProject, FmeaRow, FmeaVersion, Role } from '../types';
+import type { AuditEntry, FmeaBlock, FmeaDoc, FmeaProject, FmeaRow, FmeaRowSource, FmeaVersion, Role } from '../types';
+import { diffSources, parseFailureKind } from './fmeaSourceLogic';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
 
@@ -31,6 +32,7 @@ export interface FmeaRowRow extends Actor {
   failure_mode: string; effect_own: string; effect_customer: string; effect_user: string; cause_element: string; prevention: string; special: NonNullable<FmeaRow['special']>;
   action_status: NonNullable<FmeaRow['actionStatus']>; done_date: string | null; evidence: string; b2: number | null; a2: number | null; e2: number | null;
   justification: string; rev: number; base_row_id: string | null; base_rev: number | null; block_id: string | null; removed: boolean;
+  failure_kind: string | null;
 }
 export interface FmeaBlockRow extends Actor {
   id: string; org_id: string; name: string; category: string; type: FmeaBlock['type']; description: string; node_kind: string;
@@ -40,7 +42,7 @@ export interface FmeaVersionRow {
   id: string; org_id: string; doc_id: string; label: string; rev: number; ts: string; role: string; by_name: string; note: string;
   snapshot: string; confirms: FmeaVersion['confirms']; hash: string; created_at: string;
 }
-export interface FmeaSlices { fmeaProjects: FmeaProject[]; fmeaDocs: FmeaDoc[]; fmea: FmeaRow[]; fmeaBlocks: FmeaBlock[] }
+export interface FmeaSlices { fmeaProjects: FmeaProject[]; fmeaDocs: FmeaDoc[]; fmea: FmeaRow[]; fmeaBlocks: FmeaBlock[]; fmeaSources?: FmeaRowSource[] }
 
 // ---------- Zeile → App ----------
 export const projectFromRow = (r: FmeaProjectRow): FmeaProject => ({
@@ -64,6 +66,7 @@ export const rowFromRow = (r: FmeaRowRow): FmeaRow => ({
   nodeId: r.node_id, functionId: r.function_id, failureMode: r.failure_mode, effectOwn: r.effect_own, effectCustomer: r.effect_customer, effectUser: r.effect_user,
   causeElement: r.cause_element, prevention: r.prevention, special: r.special, actionStatus: r.action_status, doneDate: r.done_date ?? '', evidence: r.evidence,
   b2: r.b2, a2: r.a2, e2: r.e2, justification: r.justification, rev: r.rev, baseRowId: r.base_row_id, baseRev: r.base_rev, blockId: r.block_id,
+  failureKind: parseFailureKind(r.failure_kind),
 });
 export const blockFromRow = (r: FmeaBlockRow): FmeaBlock => ({
   id: r.id, name: r.name, category: r.category, type: r.type, description: r.description, nodeKind: r.node_kind, functions: r.functions ?? [], chains: r.chains ?? [], uses: r.uses,
@@ -86,6 +89,7 @@ const rowCols = (r: FmeaRow) => ({
   prevention: r.prevention ?? '', special: r.special ?? '', action_status: r.actionStatus ?? 'offen', done_date: d(r.doneDate), evidence: r.evidence ?? '',
   b2: r.b2 ?? null, a2: r.a2 ?? null, e2: r.e2 ?? null, justification: r.justification ?? '', rev: r.rev ?? 1,
   base_row_id: r.baseRowId && UUID.test(r.baseRowId) ? r.baseRowId : null, base_rev: r.baseRev ?? null, block_id: r.blockId ?? null,
+  failure_kind: parseFailureKind(r.failureKind),
 });
 const blockCols = (b: FmeaBlock) => ({
   name: b.name, category: b.category, type: b.type, description: b.description, node_kind: b.nodeKind, functions: b.functions, chains: b.chains, uses: b.uses,
@@ -100,8 +104,8 @@ function patchOf<T extends Record<string, unknown>>(a: T, b: T): Partial<T> {
 }
 
 export type FmeaOp =
-  | { kind: 'insert'; table: 'fmea_projects' | 'fmea_docs' | 'fmea_rows' | 'fmea_blocks'; rows: Record<string, unknown>[] }
-  | { kind: 'update'; table: 'fmea_projects' | 'fmea_docs' | 'fmea_rows' | 'fmea_blocks'; id: string; patch: Record<string, unknown> };
+  | { kind: 'insert'; table: 'fmea_projects' | 'fmea_docs' | 'fmea_rows' | 'fmea_blocks' | 'fmea_row_sources'; rows: Record<string, unknown>[] }
+  | { kind: 'update'; table: 'fmea_projects' | 'fmea_docs' | 'fmea_rows' | 'fmea_blocks' | 'fmea_row_sources'; id: string; patch: Record<string, unknown> };
 
 /** Unterschiede zwischen zwei Ständen → Schreibschritte in sicherer Reihenfolge (Projekte → FMEA → Fehlerketten → Bausteine) */
 export function diffFmea(prev: FmeaSlices, next: FmeaSlices, orgId: string): FmeaOp[] {
@@ -132,6 +136,9 @@ export function diffFmea(prev: FmeaSlices, next: FmeaSlices, orgId: string): Fme
     prev.fmea.filter((r) => !still.has(r.id) && UUID.test(r.id)).forEach((r) => upd.push({ kind: 'update', table: 'fmea_rows', id: r.id, patch: { removed: true } }));
   }
   each(prev.fmeaBlocks, next.fmeaBlocks, 'fmea_blocks', blockCols, () => ({}));
+  // Quellen nach den Fehlerketten (Fremdschlüssel); nie gelöscht
+  const so = diffSources(prev.fmeaSources ?? [], next.fmeaSources ?? [], orgId);
+  ins.push(...so.filter((o) => o.kind === 'insert')); upd.push(...so.filter((o) => o.kind === 'update'));
   return [...ins, ...upd];
 }
 
@@ -144,7 +151,7 @@ const LABEL: Record<string, string> = {
   b: 'B', a: 'A', e: 'E', measure: 'Maßnahme', owner: 'Verantwortlich', due: 'Termin', node_id: 'Strukturelement', function_id: 'Funktion', failure_mode: 'Fehlerart',
   effect_own: 'Folge eigenes Werk', effect_customer: 'Folge Kunde', effect_user: 'Folge Endnutzer', cause_element: 'Ursachenelement', prevention: 'Vermeidung',
   special: 'Besonderes Merkmal', action_status: 'Maßnahmen-Status', done_date: 'Erledigt am', evidence: 'Wirksamkeitsnachweis', b2: 'B neu', a2: 'A neu', e2: 'E neu',
-  justification: 'Begründung', rev: 'Revision', base_rev: 'Familien-Revision', category: 'Kategorie', chains: 'Fehlerketten', uses: 'Verwendungen',
+  justification: 'Begründung', failure_kind: 'Fehlerart (Auswahl)', rev: 'Revision', base_rev: 'Familien-Revision', category: 'Kategorie', chains: 'Fehlerketten', uses: 'Verwendungen',
   pending_confirms: 'Team-Bestätigungen', removed: 'entfernt', active: 'aktiv', status: 'Status',
 };
 const SCALAR = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
