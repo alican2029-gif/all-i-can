@@ -1,3 +1,4 @@
+import { ProtocolCardRef } from '../components/Bridge';
 import { SupplierPicker } from '../components/SupplierPicker';
 import { AI_LABEL, aiMode } from '../lib/aiBackend';
 import { useEffect, useMemo, useState } from 'react';
@@ -157,6 +158,7 @@ function Editor({ id }: { id: string }) {
           <TextField label="Index" value={p.drawingRev} onCommit={head('drawingRev')} disabled={!vorgabe} />
           <SelectField label="Allgemeintoleranz (Schriftfeld)" required value={p.generalTol} options={p.generalTol && !generalOpts.includes(p.generalTol) ? [...generalOpts, p.generalTol] : generalOpts} onCommit={head('generalTol')} disabled={!vorgabe} placeholder="– aus Schriftfeld –" hint="Steuert den Toleranz-Fallback" />
           {crit2Label && <TextField label={crit2Label} value={fmtNum(p.crit2)} onCommit={(v) => actP.updateProtocol(p.id, { crit2: parseNum(v) })} disabled={!vorgabe} />}
+          <ProtocolCardRef p={p} editable={vorgabe} />
         </div>
       </Card>
 

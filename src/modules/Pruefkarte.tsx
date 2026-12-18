@@ -1,6 +1,7 @@
 // Werker-Prüfkarte: Inhaltsart „Prüfkarte“ einer Prüfanweisung (Dokumentenlenkung) + Werker-Ansicht für das Tablet an der Maschine.
 // Eine Datenstruktur (Pruefkarte), drei Ansichten: Editor im Dokument, Karte (Vorschau / Druck A4 quer) und Vollbild an der Maschine.
 // Revisionen, Freigabe (Vier-Augen, SHA-256), Archiv und Lesebestätigung kommen unverändert aus der Dokumentenlenkung.
+import { CardBridge } from '../components/Bridge';
 import { LuNfc } from 'react-icons/lu';
 import { NfcRead } from '../components/NfcTag';
 import { nfcSupported, writeTag } from '../lib/nfc';
@@ -377,6 +378,8 @@ export function PkEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bo
         {edit && <div className="mt-2"><Btn small variant="soft" icon={<LuPlus />} disabled={c.merkmale.length >= MAX_MERKMALE} onClick={() => { const id = actD.addMerkmal(d.id); if (id) setActive(id); }} data-testid="pk-m-add">Merkmal hinzufügen</Btn></div>}
         {am && <MerkmalForm key={am.id} d={d} m={am} nr={c.merkmale.indexOf(am) + 1} multi={c.merkmale.length > 1} edit={edit} />}
       </Card>
+
+      <CardBridge d={d} r={r} edit={edit} />
 
       <Card title="Prüfbild und Markierung" icon={<LuImagePlus />}>
         <PhotoMarker d={d} c={c} edit={edit} active={am?.id ?? null} />

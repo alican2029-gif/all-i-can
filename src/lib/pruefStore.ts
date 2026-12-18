@@ -200,11 +200,12 @@ export const actP = {
     const recalc = ('generalTol' in patch && patch.generalTol !== p.generalTol) || ('crit2' in patch && patch.crit2 !== p.crit2);
     const next = { ...p, ...patch };
     if (recalc) next.rows = next.rows.map((r) => applyFallback(r, s.norms, next.generalTol, next.crit2));
-    const LBL: Record<string, string> = { artBez: 'Art. Bezeichnung', artNr: 'Art.Nr.', abteilung: 'Abteilung', ersteller: 'Ersteller', pruefling: 'Prüfling', lieferant: 'Lieferant', datum: 'Datum', detail: 'Detail', drawingNo: 'Zeichnungsnr.', drawingRev: 'Zeichnungsindex', generalTol: 'Allgemeintoleranz', crit2: 'Zusatzkriterium' };
+    const LBL: Record<string, string> = { artBez: 'Art. Bezeichnung', artNr: 'Art.Nr.', abteilung: 'Abteilung', ersteller: 'Ersteller', pruefling: 'Prüfling', lieferant: 'Lieferant', datum: 'Datum', detail: 'Detail', drawingNo: 'Zeichnungsnr.', drawingRev: 'Zeichnungsindex', generalTol: 'Allgemeintoleranz', crit2: 'Zusatzkriterium', cardDocId: 'Prüfkarte', cardRev: 'Prüfkarten-Revision' };
     const parts = text ? [text] : Object.keys(patch).filter((k) => LBL[k] && (p as unknown as Record<string, unknown>)[k] !== (patch as Record<string, unknown>)[k]).map((k) => `${LBL[k]}: „${clip(String((patch as Record<string, unknown>)[k] ?? ''), 40)}“`);
     if ('supplierId' in patch && (patch.supplierId ?? '') !== (p.supplierId ?? '') && !text) parts.push(patch.supplierId ? `Lieferantenstamm verknüpft: ${supplierById(patch.supplierId)?.name ?? ''}` : 'Lieferant als Freitext (nicht im Lieferantenstamm)');
     if (!parts.length && !patch.file) return;
     if ('supplierId' in patch && !patch.supplierId) delete next.supplierId;
+    if ('cardDocId' in patch && !patch.cardDocId) { delete next.cardDocId; delete next.cardRev; }
     commit((x) => ({ ...x, protocols: setIn(x.protocols, id, () => next) }), { entityType: 'mass', entityId: id, ref: p.nr, text: tag() + (parts.join(', ') || 'Zeichnung hinterlegt') + (recalc ? ' – Toleranzen aus Toleranztabellen neu nachgeschlagen' : '') });
   },
 

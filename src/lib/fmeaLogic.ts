@@ -151,7 +151,7 @@ export const AP_CLASS: Record<AP, string> = { H: 'bg-red-600 text-white', M: 'bg
 export const rowAp = (r: Scored) => apOf(r.b, r.a, r.e, r.ruleVersion ?? 1);
 /** Führende Größe für Listen und Kennzahlen: Aufgabenpriorität „hoch“ (statt RPZ-Schwelle). */
 export const isApHigh = (r: Scored) => rowAp(r) === 'H';
-const AP_RANK: Record<AP, number> = { H: 2, M: 1, L: 0 };
+export const AP_RANK: Record<AP, number> = { H: 2, M: 1, L: 0 };
 /** Sortierung absteigend: erst AP, bei gleicher AP das Produkt B×A×E (nur Tiebreaker, nicht angezeigt als Maßstab). */
 export const byApDesc = (x: Scored, y: Scored) => AP_RANK[rowAp(y)] - AP_RANK[rowAp(x)] || y.b * y.a * y.e - x.b * x.a * x.e;
 /** Kurztext für Verweise und Druck: „AP hoch (B9 A5 E6)“ – die RPZ steht bewusst nicht mehr im Vordergrund. */

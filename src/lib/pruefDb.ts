@@ -28,7 +28,7 @@ export interface OrderRow extends Meta {
 }
 export interface ProtocolRow extends Meta {
   id: string; org_id: string; nr: string; order_id: string | null; status: MassProtokoll['status']; status_note: string; art_bez: string; art_nr: string;
-  abteilung: string; ersteller: string; pruefling: string; lieferant: string; supplier_id?: string | null; datum: string | null; detail: string; drawing_no: string; drawing_rev: string;
+  abteilung: string; ersteller: string; pruefling: string; lieferant: string; supplier_id?: string | null; card_doc_id?: string | null; card_rev?: number | null; datum: string | null; detail: string; drawing_no: string; drawing_rev: string;
   article_ref: MassProtokoll['articleRef'] | null; general_tol: string; crit2: number | null;
   file: { id: string; name: string; mime?: string; size?: number; path: string; sha256?: string; units?: DxfUnits } | null; signed_by: string | null; signed_at: string | null; hash: string | null;
   model?: { id: string; name: string; mime?: string; size?: number; path: string; sha256: string; format: MassModel['format'] } | null;
@@ -72,6 +72,9 @@ const pick = (cols: Record<string, string>, o: object): Record<string, unknown> 
   return withSupplierCol(out);
 };
 
+/** Kartenbezug (Paket 2.2) nur mitschicken, wenn gesetzt – so bleibt das Anlegen ohne Kartenbezug unverändert */
+const omitEmptyCard = (o: Record<string, unknown>) => { if (o.card_doc_id == null) { delete o.card_doc_id; delete o.card_rev; } return o; };
+
 // ---------- Prüfregeln ----------
 const RULE_COLS = { scenario: 'scenario', dept: 'dept', suffix: 'suffix', flow: 'flow', keepHook: 'keep_hook', dueDays: 'due_days', note: 'note' } as const;
 export const ruleFromRow = (r: RuleRow): RoutingRule => ({
@@ -112,7 +115,7 @@ export const orderToInsert = (o: PruefAuftrag, orgId: string) => {
 // ---------- Maßprotokolle und Maßzeilen ----------
 const PROTO_COLS = {
   artBez: 'art_bez', artNr: 'art_nr', abteilung: 'abteilung', pruefling: 'pruefling', lieferant: 'lieferant', supplierId: 'supplier_id', datum: 'datum', detail: 'detail',
-  drawingNo: 'drawing_no', drawingRev: 'drawing_rev', articleRef: 'article_ref', generalTol: 'general_tol', crit2: 'crit2',
+  drawingNo: 'drawing_no', drawingRev: 'drawing_rev', articleRef: 'article_ref', generalTol: 'general_tol', crit2: 'crit2', cardDocId: 'card_doc_id', cardRev: 'card_rev',
 } as const;
 const LINE_COLS = {
   nr: 'nr', feature: 'feature', kind: 'kind', nominal: 'nominal', plus: 'plus', minus: 'minus', tolSource: 'tol_source', normRef: 'norm_ref', fit: 'fit', leg: 'leg',
@@ -150,13 +153,14 @@ export const protocolFromRow = (r: ProtocolRow, rows: MassRow[], scans: MassScan
   id: r.id, nr: r.nr, createdAt: r.created_at, orderId: r.order_id, status: r.status, artBez: r.art_bez, artNr: r.art_nr, abteilung: r.abteilung, ersteller: r.ersteller,
   pruefling: r.pruefling, lieferant: r.lieferant, ...supplierIdFromRow(r), datum: s(r.datum), detail: r.detail, drawingNo: r.drawing_no, drawingRev: r.drawing_rev,
   ...(r.article_ref ? { articleRef: r.article_ref } : {}), generalTol: r.general_tol, crit2: num(r.crit2),
+  ...(r.card_doc_id ? { cardDocId: r.card_doc_id, ...(r.card_rev ? { cardRev: r.card_rev } : {}) } : {}),
   file: r.file ? { id: r.file.id, name: r.file.name, mime: r.file.mime ?? '', size: r.file.size ?? 0, ...(r.file.sha256 ? { sha256: r.file.sha256 } : {}), ...(r.file.units ? { units: r.file.units } : {}) } : null,
   rows: rows.slice().sort((a, b) => a.nr - b.nr), signedBy: s(r.signed_by), signedAt: s(r.signed_at), hash: s(r.hash),
   ...(scans.length ? { scans: scans.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt)) } : {}),
   ...(r.model ? { model: { id: r.model.id, name: r.model.name, mime: r.model.mime ?? '', size: r.model.size ?? 0, sha256: r.model.sha256, format: r.model.format } } : {}),
   ...(markups.length ? { markups: markups.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)) } : {}),
 });
-export const protocolToInsert = (p: MassProtokoll, orgId: string) => ({ id: p.id, org_id: orgId, nr: '', order_id: p.orderId, ...pick(PROTO_COLS, p), file: fileToRow(p.file), ...(p.model ? { model: modelToRow(p.model) } : {}) });
+export const protocolToInsert = (p: MassProtokoll, orgId: string) => ({ id: p.id, org_id: orgId, nr: '', order_id: p.orderId, ...omitEmptyCard(pick(PROTO_COLS, p)), file: fileToRow(p.file), ...(p.model ? { model: modelToRow(p.model) } : {}) });
 export const lineToInsert = (r: MassRow, protocolId: string, orgId: string) => ({ id: r.id, org_id: orgId, protocol_id: protocolId, ...pick(LINE_COLS, r) });
 
 // ---------- Unterschiede zwischen zwei Ständen ----------

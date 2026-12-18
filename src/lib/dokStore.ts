@@ -16,6 +16,7 @@ import { background, dokumenteCloud, pruefkartenCloud as pkCloud } from './cloud
 import { toast } from './toast';
 import { seedBlob } from './dokSeed';
 import { autoNumbered } from './dokDb';
+import { addLink, confirmLink, removeLink } from './bridgeLogic';
 
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
 const log = (d: Pick<Dokument, 'id' | 'nr'>, text: string) => ({ entityType: 'dok' as const, entityId: d.id, ref: d.nr, text });
@@ -250,6 +251,39 @@ export const actD = {
     if (i < 0) return;
     const n = c.marks.filter((k) => k.m === mid).length;
     actD.setCard(id, { merkmale: c.merkmale.filter((m) => m.id !== mid), marks: c.marks.filter((k) => k.m !== mid) }, `Merkmal ${i + 1} „${c.merkmale[i].merkmal || '–'}“ entfernt${n ? ` (samt ${n} Markierung${n > 1 ? 'en' : ''} im Bild)` : ''} – die folgenden Nummern rücken nach`);
+  },
+  /** Paket 2.2: Prüfmerkmal mit einer FMEA-Zeile verknüpfen (nur im Entwurf; hält die FMEA-Revision als Planstand fest) */
+  linkFmea(id: string, mid: string, rowId: string): boolean {
+    const d = find(id);
+    const c = d && openRev(d)?.card;
+    const st = getState();
+    const row = st.fmea.find((x) => x.id === rowId);
+    const fdoc = row ? st.fmeaDocs.find((x) => x.id === row.docId) : undefined;
+    const m = c?.merkmale.find((x) => x.id === mid);
+    if (!d || !c || !m || !row || !fdoc) return false;
+    const next = addLink(m, row, fdoc);
+    if (!next) { toast('Diese FMEA-Zeile ist schon verknüpft.', 'warn'); return false; }
+    actD.setCard(id, { merkmale: c.merkmale.map((x) => (x.id === mid ? next : x)) }, `Merkmal ${c.merkmale.indexOf(m) + 1} „${m.merkmal || '–'}“ · FMEA-Verweis gesetzt: ${fdoc.nr} / ${row.nr} (FMEA Rev. ${fdoc.rev})`);
+    return true;
+  },
+  /** Verweis lösen (Soft-Unlink): nur im Entwurf; die gültige Fassung behält ihn bis zur Freigabe der neuen */
+  unlinkFmea(id: string, mid: string, rowId: string) {
+    const d = find(id);
+    const c = d && openRev(d)?.card;
+    const m = c?.merkmale.find((x) => x.id === mid);
+    const l = m?.fmea?.find((x) => x.rowId === rowId);
+    if (!d || !c || !m || !l) return;
+    actD.setCard(id, { merkmale: c.merkmale.map((x) => (x.id === mid ? removeLink(x, rowId) : x)) }, `Merkmal ${c.merkmale.indexOf(m) + 1} „${m.merkmal || '–'}“ · FMEA-Verweis gelöst: ${l.label} (bleibt in früheren Revisionen)`);
+  },
+  /** „Karte gegen die neue FMEA-Revision geprüft“: Planstand des Verweises nachziehen (bewusst, mit Audit-Eintrag) */
+  confirmFmeaLink(id: string, mid: string, rowId: string) {
+    const d = find(id);
+    const c = d && openRev(d)?.card;
+    const m = c?.merkmale.find((x) => x.id === mid);
+    const l = m?.fmea?.find((x) => x.rowId === rowId);
+    const fdoc = l ? getState().fmeaDocs.find((x) => x.id === l.docId) : undefined;
+    if (!d || !c || !m || !l || !fdoc || fdoc.rev === l.rev) return;
+    actD.setCard(id, { merkmale: c.merkmale.map((x) => (x.id === mid ? confirmLink(x, rowId, fdoc.rev) : x)) }, `Merkmal ${c.merkmale.indexOf(m) + 1} „${m.merkmal || '–'}“ · Planstand ${l.label}: FMEA Rev. ${l.rev} → ${fdoc.rev} geprüft`);
   },
   moveMerkmal(id: string, mid: string, dir: -1 | 1) {
     const c = (() => { const d = find(id); return d && openRev(d)?.card; })();

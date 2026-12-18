@@ -12,6 +12,7 @@ import { defectTypeLabel } from '../../lib/picklists';
 import { MemoryCard, type MemoryApply, type MemoryPot } from '../../components/MemoryCard';
 import { queryOfFmeaRow } from '../../lib/memoryLogic';
 import { FailureKindChip, FailureKindPicker, RowSources } from './FailureKindAndSources';
+import { GapList, RowBridge } from '../../components/Bridge';
 
 /** „Das wissen wir schon“ an einer Fehlerkette: Übernehmen schreibt nur per Klick in das passende Feld */
 const joinText = (cur: string | undefined, add: string) => (cur?.trim() ? `${cur.trim()}; ${add}` : add);
@@ -173,6 +174,7 @@ export function Step5({ id }: { id: string }) {
       </div>
       <Notice kind="info">Die <b>Aufgabenpriorität (AP)</b> ersetzt die RPZ als Entscheidungsgrundlage: Sie gewichtet die Bedeutung stärker. Die klassische RPZ (B × A × E) bleibt als Zusatzinformation sichtbar.</Notice>
       <RuleHelp doc={doc} locked={locked} />
+      <GapList docId={id} />
       {rows.length === 0 ? <Empty>Noch keine Fehlerketten zu bewerten. Zuerst Schritt 4 ausfüllen.</Empty> : (
         <div className="space-y-3">
           {sorted.map((f) => {
@@ -198,6 +200,7 @@ export function Step5({ id }: { id: string }) {
                   <SelectField label="Besonderes Merkmal" value={f.special ?? ''} disabled={locked} placeholder="keines" options={[{ value: 'sicherheit', label: 'Sicherheit / Gesundheit' }, { value: 'gesetz', label: 'Gesetz / Behörde' }, { value: 'kunde', label: 'Kundenspezifisch' }]} onCommit={(v) => upd({ special: v as FmeaRow['special'] })} />
                 </div>
                 <div className="mt-3"><RowMemory f={f} doc={doc} locked={locked} pots={['haeufigkeit']} /></div>
+                <RowBridge f={f} doc={doc} locked={locked} />
                 <p className={cx('mt-3 rounded-2xl px-3 py-2 text-xs', ap === 'H' ? 'bg-red-50 text-red-900' : ap === 'M' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900')}><b>AP {AP_LABEL[ap]}:</b> {AP_RULE[ap]}{rule === 1 && (f.b >= 9 || f.a >= 9) && ap !== 'H' && <> <b>Bedeutung/Auftreten ≥ 9: Maßnahmen immer planen.</b></>}</p>
                 {need && !hasMeasure(f) && (
                   <div className="mt-2"><TextField label="Begründung, warum keine weitere Maßnahme nötig ist (statt Maßnahme in Schritt 6)" multiline rows={2} value={f.justification ?? ''} disabled={locked} onCommit={(v) => upd({ justification: v })} error={!(f.justification ?? '').trim() && 'Maßnahme in Schritt 6 festlegen oder hier begründen'} /></div>

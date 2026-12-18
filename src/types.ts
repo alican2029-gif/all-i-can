@@ -816,6 +816,8 @@ export interface MassProtokoll {
   drawingNo: string; drawingRev: string; articleRef?: ArticleRef; generalTol: string; crit2: number | null;
   file: MassFile | null;
   rows: MassRow[]; signedBy: string; signedAt: string; hash: string;
+  /** Paket 2.2: Prüfkarte (Dokument) und Revision, nach deren Plan gemessen wurde; fehlt ohne Kartenbezug (nie null – sonst ändert sich das lokale Siegel) */
+  cardDocId?: string; cardRev?: number;
   /** Ist-Scans (AP 2); fehlt, solange es keine gibt (nie leeres Array – sonst ändert sich das lokale Siegel) */
   scans?: MassScan[];
   /** Redlining (AP 2k); fehlt, solange es keine gibt (wie scans) */
@@ -1075,7 +1077,11 @@ export interface PkMerkmal {
   kriterium: string;
   mittel: PkMittelId;
   intervall: PkIntervall; n: number; intervallText: string;
+  /** Paket 2.2: abgesicherte FMEA-Zeilen. Der Verweis liegt in der Karten-Revision (mit der Freigabe unveränderlich) und trägt den FMEA-Stand (Revision), auf dem er beruht. Fehlt ohne Verweis. */
+  fmea?: PkFmeaLink[];
 }
+/** Verweis eines Prüfmerkmals auf eine FMEA-Zeile samt Planstand (FMEA-Revision beim Verknüpfen) */
+export interface PkFmeaLink { docId: string; rowId: string; /** FMEA-Revision, auf der die Verknüpfung beruht */ rev: number; /** Beschriftung beim Verknüpfen, z. B. „PF-2026-001 / F-003“ */ label: string }
 /** Arbeitsplatz-Stammdaten: Produktionsteam → Arbeitsplatz / Montageplatz / Maschine. Auswahl statt Freitext (keine Tippfehler-Dubletten). */
 export interface Workplace { id: string; team: string; name: string; active: boolean }
 /** Prüfergebnis an der Maschine (aufbewahrte Information / Nachweis) – wird nie geändert, nur ergänzt */

@@ -76,7 +76,7 @@ export function normCard(raw: LegacyCard, team = ''): Pruefkarte {
 /** Karte kopieren. Neue Revision: Merkmal-IDs bleiben gleich, damit der Verlauf der Prüfergebnisse weiterläuft. Neue Karte (Vorlage): neue IDs. */
 export const cloneCard = (c: Pruefkarte, newIds = false): Pruefkarte => {
   const ids = new Map(c.merkmale.map((m) => [m.id, newIds ? uid() : m.id]));
-  return { ...c, psa: [...c.psa], merkmale: c.merkmale.map((m) => ({ ...m, id: ids.get(m.id)! })), marks: c.marks.map((m) => ({ ...m, id: uid(), m: m.m ? ids.get(m.m) : undefined })) };
+  return { ...c, psa: [...c.psa], merkmale: c.merkmale.map(({ fmea: _f, ...m0 }) => ({ ...m0, id: ids.get(m0.id)!, ...(_f && !newIds ? { fmea: _f.map((x) => ({ ...x })) } : {}) })), marks: c.marks.map((m) => ({ ...m, id: uid(), m: m.m ? ids.get(m.m) : undefined })) };
 };
 /** Nummer des Merkmals (1 …) – null, wenn es nicht (mehr) existiert */
 export const mNr = (c: Pruefkarte, id?: string) => { const i = id ? c.merkmale.findIndex((m) => m.id === id) : -1; return i >= 0 ? i + 1 : null; };
