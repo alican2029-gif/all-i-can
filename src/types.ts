@@ -150,7 +150,21 @@ export interface Measure {
   refId: string; // lpaRunId | reportId | fmeaId | paretoSheetId | sfmPointId | riskId | reviewId | supplierId
   phase: 'D5' | 'D7' | 'FMEA' | 'Pareto' | 'Shopfloor' | 'Audit' | 'Analyse' | 'Risiko' | 'Review' | 'Lieferant' | 'LPA' | 'Workshop';
   createdAt: string;
+  /** Maßnahmentyp (fehlt = Korrektur); nur Maßnahmen der Tabelle measures, nicht Risiko-Maßnahmen/Beschlüsse */
+  kind?: MeasureKind;
+  /** Änderungs-Block (ISO 9001 6.3 / 8.5.6), nur beim Typ „Änderung“ */
+  change?: ChangeMeta;
+  /** Zeitversetzte Wirksamkeitsprüfung: Termin, Ergebnis (Person und Zeitpunkt setzt der Server) */
+  verifyDue?: string;
+  verifyResult?: VerifyResult | null;
+  verifyAt?: string | null;
+  verifyBy?: string;
+  verifyNote?: string;
 }
+export type MeasureKind = 'korrektur' | 'vorbeugung' | 'aenderung';
+export type VerifyResult = 'offen' | 'wirksam' | 'nicht_wirksam';
+/** Kompakter Prüf- und Freigabeblock einer Änderung (6.3 Planung von Änderungen, 8.5.6 Überwachung von Änderungen) */
+export interface ChangeMeta { purpose: string; consequences: string; resources: string; approved: boolean; approvedBy: string; approvedAt: string }
 
 export interface IsNotRow { is: string; not: string; diff: string; change: string }
 export type IsNotKey = 'was' | 'wo' | 'wann' | 'wieviel';

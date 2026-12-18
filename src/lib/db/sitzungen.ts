@@ -5,6 +5,7 @@
 //   Lesen: live_sessions / live_participants (RLS: Moderation ab „Bearbeiten“, nie Tablet; Hashes sind nicht lesbar).
 //   Workshop-Board (4c-1): nur über live_board_view – die Kartentabellen sind für den Browser gesperrt.
 //   Schreiben: nur live_session_* / live_participant_remove / live_board_* / live_card_* (ausblenden, gruppieren, Matrix, Übernahme). Gäste laufen getrennt über /api/live/*.
+import { flagsFromRpc, skipLiveLoad } from '../featureLogic';
 import { listOrEmptyWithoutRight, viewOrNullWithoutRight, type RpcResult } from '../noRightLogic';
 import type { AppState, AuditEntry, BoardPhase, BoardView, LiveParticipant, LiveSession, PulseQuestionDraft, PulseRound, PulseView, QaAction, QaHidden, QaPending, QaView, Quadrant, QuizQuestionDraft, QuizSource, QuizView } from '../../types';
 import { auditRoleOf, type AuditTrailRow } from '../masterDataDb';
@@ -26,8 +27,13 @@ const notNull = <T>(x: T | null): x is T => x !== null;
 /** Ansicht einer Sitzung; ist das Modul „Live“ abgeschaltet (42501), fehlt sie – der Start darf daran nicht scheitern */
 const view = <T>(sessionId: string, r: RpcResult<T>): (T & { sessionId: string }) | null => { const v = viewOrNullWithoutRight(r); return v ? { ...v, sessionId } : null; };
 
+const EMPTY: Partial<AppState> = { livePulses: [], pulseRounds: [], liveQa: [], liveQuizzes: [], liveSessions: [], liveParticipants: [], liveBoards: [], serverAudit: { [AREA]: [] } };
+
 async function load(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
+  // Modul „Live“ aus (Feature-Flag): nichts abfragen – die Ansichten wären für die Moderation gesperrt (403). Ein Fehler beim Lesen der Schalter lädt normal.
+  const flags = await c.rpc('feature_flags_get', { p_org: orgId }).then((r) => (r.error ? undefined : flagsFromRpc(r.data)), () => undefined);
+  if (skipLiveLoad(flags)) return EMPTY;
   // 4f: abgelaufene, nicht beendete Sitzungen der eigenen Firma werden hier geschlossen (ohne Berechtigung: 0, kein Fehler).
   // Der Server wertet sie aus: Puls unter 3 Abgaben „zu wenig Beteiligung“, nicht ausgewertetes Quiz „abgebrochen“.
   await c.rpc('live_sessions_close_expired', { p_org: orgId }).then(() => undefined, () => undefined);

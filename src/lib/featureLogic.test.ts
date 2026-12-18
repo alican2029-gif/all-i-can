@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { AI_ACTIONS } from './aiProxyLogic.ts';
 import {
   AI_ACTIONS_EXEMPT, AI_ACTION_FEATURES, AI_FEATURES, FEATURE_CATALOG, NEVER_OFF_REASON, QMS_KERN_FLAGS, QMS_KERN_OFF, SWITCHABLE, aiActionFeatures, dependentsOf,
-  featureDef, featureOffMessage, featureOn, isQmsKern, setFeatureError,
+  featureDef, featureOffMessage, featureOn, flagsFromRpc, isQmsKern, setFeatureError, skipLiveLoad,
 } from './featureLogic.ts';
 
 // Der Katalog wird in der letzten Migration neu definiert, die feature_catalog() anlegt
@@ -112,4 +112,23 @@ test('pruef_lager: braucht das Prüf-Routing; ohne Wareneingangsprüfung nicht e
   assert.equal(setFeatureError({ pruef_lager: false }, 'pruef', false, (k) => k), null);
   assert.equal(featureOn(QMS_KERN_FLAGS, 'pruef'), true);
   assert.equal(featureOn(QMS_KERN_FLAGS, 'pruef_lager'), false);
+});
+
+test('403 beim Start: Live-Sitzungen werden bei ausgeschaltetem Modul „live“ nicht abgefragt', () => {
+  assert.equal(skipLiveLoad({ live: false }), true);
+  assert.equal(skipLiveLoad(QMS_KERN_FLAGS), true, 'Startprofil QMS-Kern parkt Live');
+  assert.equal(skipLiveLoad({ live: true }), false);
+  assert.equal(skipLiveLoad({ team: false }), false, 'Standard: Live an');
+  assert.equal(skipLiveLoad({}), false);
+  assert.equal(skipLiveLoad(undefined), false, 'Schalter nicht lesbar: normal laden, nicht stillschweigend leeren');
+});
+test('feature_flags_get: nur echte Schalter, alles andere fällt auf den Standard', () => {
+  assert.deepEqual(flagsFromRpc({ live: false, team: true, x: 'ja', y: 1, z: null }), { live: false, team: true });
+  assert.equal(flagsFromRpc(null), undefined);
+  assert.equal(flagsFromRpc([true]), undefined);
+  assert.equal(flagsFromRpc('x'), undefined);
+});
+test('Geparkte Module des Profils QMS-Kern: nur Live hat Moderations-Ansichten, die beim Start gesperrt antworten', () => {
+  // lehrlinge, team, anlagen, uebergabe, pruef_lager: Tabellen bleiben lesbar (200, leer) – im Netzwerk-Tab des Starts tauchten nur live_* mit 403 auf
+  assert.deepEqual([...QMS_KERN_OFF].sort(), ['anlagen', 'lehrlinge', 'live', 'pruef_lager', 'team', 'uebergabe']);
 });

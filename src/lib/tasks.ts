@@ -11,6 +11,7 @@ import { personKey, personOptions } from './people';
 import { mustRead, openRev, readDue, readStats, reviewDays, validRev } from './dokLogic';
 import { assetAmpel, assetBase } from './assetLogic';
 import { allMeasures } from './measureSource';
+import { dueVerifications } from './measureVerifyLogic';
 
 /** Angemeldete Person (Fallback für Altdaten: aus Rolle/Abteilung) */
 export const defaultMe = (s: AppState) => currentName() ?? (s.role === 'leitung' ? 'QM-Leitung' : PERSON[s.dept ?? 'QS'] ?? 'QS');
@@ -18,7 +19,7 @@ export const defaultMe = (s: AppState) => currentName() ?? (s.role === 'leitung'
 /** Personen werden über den Namen vor der Klammer erkannt („A. Beispiel (QS)“ = „A. Beispiel (QM)“) – eine Definition in dokLogic/people. */
 export { personKey };
 
-export type TaskSource = 'Maßnahme' | 'Shopfloor' | 'Audit' | 'Termin' | '8D' | 'Prüfauftrag' | 'Feststellung' | 'Projekt' | 'Dokument' | 'Anlage' | 'Prüfmittel' | 'Schulung';
+export type TaskSource = 'Maßnahme' | 'Shopfloor' | 'Audit' | 'Termin' | '8D' | 'Prüfauftrag' | 'Feststellung' | 'Projekt' | 'Dokument' | 'Anlage' | 'Prüfmittel' | 'Schulung' | 'Wirksamkeit';
 export interface Task {
   id: string; source: TaskSource; origin: string; title: string; sub: string; due: string; to: string; done: boolean; doneAt?: string | null;
   /** direkte Erledigung aus der Liste */
@@ -69,6 +70,11 @@ export function tasksFor(s: AppState, person: string, withDone = false): Task[] 
   allMeasures(s).filter((m) => mine(m.owner) && (withDone || !m.done)).forEach((m) => {
     const o = originOf(m.refType, m.refId);
     out.push({ id: 'm' + m.id, source: m.refType === 'audit' ? 'Feststellung' : 'Maßnahme', origin: `${m.phase} · ${o.o}`, title: m.title, sub: m.done ? 'erledigt' : '', due: m.due, to: o.to, done: m.done, doneAt: m.doneAt, action: { kind: 'measure', id: m.id } });
+  });
+  // 1b) Zeitversetzte Wirksamkeitsprüfung: Maßnahme erledigt, Termin erreicht, noch kein Ergebnis (wie notify_due_verifications)
+  dueVerifications(allMeasures(s), todayISO()).filter((m) => mine(m.owner)).forEach((m) => {
+    const o = originOf(m.refType, m.refId);
+    out.push({ id: 'v' + m.id, source: 'Wirksamkeit', origin: `${m.phase} · ${o.o}`, title: `Wirksamkeit prüfen: ${m.title}`, sub: 'Maßnahme umgesetzt – wirksam oder nicht wirksam?', due: m.verifyDue ?? '', to: '/capa', done: false });
   });
   // 2) Shopfloor-Sofortmaßnahmen
   s.sfmPoints.filter((p) => !p.closedAt && mine(p.sofortOwner) && p.sofort.trim() && (withDone || !p.sofortDone)).forEach((p) => {

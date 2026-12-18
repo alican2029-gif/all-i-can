@@ -16,6 +16,8 @@ import { QMS_KERN_FLAGS } from './featureLogic';
 import { withDefectIds } from './picklists';
 import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter, kiCloud } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
+import type { MeasureKind } from '../types';
+import { KIND_LABEL, VERIFY_LABEL, approveError, changeLocked, changeOf, kindOf, mayComplete, supportsExtras, verifyClosed, verifyCloseError, verifyDueError } from './measureVerifyLogic';
 
 const BASE_KEY = 'allican.qm.v1';
 // Mit Supabase (AP 1b) bekommt jede Firma einen eigenen Speicherplatz für die noch lokalen Bereiche: allican.qm.v1.<orgId>
@@ -505,7 +507,7 @@ export const act = {
   },
 
   // ---------- Maßnahmen (8D D5/D7, FMEA) ----------
-  addMeasure(m: Pick<Measure, 'refType' | 'refId' | 'phase' | 'title' | 'owner' | 'due'>) {
+  addMeasure(m: Pick<Measure, 'refType' | 'refId' | 'phase' | 'title' | 'owner' | 'due'> & Partial<Pick<Measure, 'kind' | 'verifyDue'>>) {
     const rec: Measure = { ...m, id: uuid(), done: false, doneAt: null, createdAt: new Date().toISOString() };
     const doc = docOf(m);
     commit((s) => ({ ...s, measures: [...s.measures, rec] }), massnahmenCloud() ? [] : {
@@ -536,6 +538,9 @@ export const act = {
     }
     const old = state.measures.find((x) => x.id === id);
     if (!old) return;
+    // Änderung erst nach Freigabe umsetzen; geprüfte Maßnahme bleibt erledigt (wie measures_extra_guard)
+    if (!old.done && !mayComplete(old)) { toast('Eine Änderung gilt erst nach der Freigabe als erledigt.'); return; }
+    if (old.done && verifyClosed(old)) { toast('Die Wirksamkeit ist geprüft – die Maßnahme bleibt erledigt.'); return; }
     const doc = docOf(old);
     commit((s) => ({
       ...s, measures: setIn(s.measures, id, (x) => ({ ...x, done: !x.done, doneAt: !x.done ? todayISO() : null })),
@@ -545,6 +550,63 @@ export const act = {
       entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? (old.refType === 'pareto' ? `Pareto ${old.refId}` : ''), text: `${old.phase}-Maßnahme ${show(old.title)} als ${old.done ? 'wieder offen' : 'erledigt'} gesetzt`,
     });
     if (old.refType === 'analysis') syncShortPath(old.refId);
+  },
+
+  /** Typ, Änderungs-Block und Nachprüfung (Migration 20261218100000). Rückgabe: Fehlermeldung oder null. Lokal gelten dieselben Regeln wie in der Datenbank. */
+  setMeasureKind(id: string, kind: MeasureKind): string | null {
+    const old = state.measures.find((x) => x.id === id);
+    if (!old || !supportsExtras(old)) return 'Typ und Nachprüfung gibt es nur für Maßnahmen aus 8D, FMEA, Pareto, Shopfloor, Audit, Lieferant, LPA und Workshop.';
+    if (kindOf(old) === kind) return null;
+    if (changeLocked(old) || verifyClosed(old)) return 'Typ ist nach Freigabe bzw. abgeschlossener Wirksamkeitsprüfung fest.';
+    const doc = docOf(old);
+    commit((s) => ({ ...s, measures: setIn(s.measures, id, (x) => ({ ...x, kind, change: kind === 'aenderung' ? changeOf(x) : undefined })) }),
+      massnahmenCloud() ? [] : { entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme – Typ: ${KIND_LABEL[kindOf(old)]} → ${KIND_LABEL[kind]}` });
+    return null;
+  },
+
+  saveMeasureChange(id: string, c: { purpose: string; consequences: string; resources: string }): string | null {
+    const old = state.measures.find((x) => x.id === id);
+    if (!old || kindOf(old) !== 'aenderung') return 'Der Block gehört zum Typ „Änderung“.';
+    if (changeLocked(old)) return 'Eine freigegebene Änderung ist unveränderlich.';
+    const doc = docOf(old);
+    commit((s) => ({ ...s, measures: setIn(s.measures, id, (x) => ({ ...x, change: { ...changeOf(x), ...c } })) }),
+      massnahmenCloud() ? [] : { entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme ${show(old.title)}: Änderungs-Block (6.3 / 8.5.6) bearbeitet` });
+    return null;
+  },
+
+  /** Freigabe der Änderung: Person und Zeitpunkt setzt mit Supabase die Datenbank (Recht „Freigeben“) */
+  approveMeasureChange(id: string): string | null {
+    const old = state.measures.find((x) => x.id === id);
+    if (!old) return 'Maßnahme nicht gefunden.';
+    const err = approveError(old);
+    if (err) return err;
+    const who = userName() ?? 'QM-Leitung'; const doc = docOf(old);
+    commit((s) => ({ ...s, measures: setIn(s.measures, id, (x) => ({ ...x, change: { ...changeOf(x), approved: true, approvedBy: who, approvedAt: new Date().toISOString() } })) }),
+      massnahmenCloud() ? [] : { entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme ${show(old.title)}: Änderung freigegeben (${who})` });
+    return null;
+  },
+
+  setMeasureVerifyDue(id: string, due: string | null): string | null {
+    const old = state.measures.find((x) => x.id === id);
+    if (!old || !supportsExtras(old)) return 'Nachprüfung gibt es nur für Maßnahmen aus 8D, FMEA, Pareto, Shopfloor, Audit, Lieferant, LPA und Workshop.';
+    if (verifyClosed(old)) return 'Die Wirksamkeitsprüfung ist abgeschlossen und unveränderlich.';
+    if (due) { const e = verifyDueError(due, old.createdAt); if (e) return e; }
+    if ((old.verifyDue || null) === (due || null)) return null;
+    const doc = docOf(old);
+    commit((s) => ({ ...s, measures: setIn(s.measures, id, (x) => ({ ...x, verifyDue: due ?? '', verifyResult: due ? 'offen' : null })) }),
+      massnahmenCloud() ? [] : { entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme ${show(old.title)}: ${due ? `Nachprüfung am ${due} (${VERIFY_LABEL.geplant})` : 'Nachprüfungstermin entfernt'}` });
+    return null;
+  },
+
+  closeMeasureVerify(id: string, result: 'wirksam' | 'nicht_wirksam', note: string): string | null {
+    const old = state.measures.find((x) => x.id === id);
+    if (!old || !supportsExtras(old)) return 'Maßnahme nicht gefunden.';
+    const err = verifyCloseError(old, result, note);
+    if (err) return err;
+    const who = userName() ?? ''; const doc = docOf(old); const n = note.trim();
+    commit((s) => ({ ...s, measures: setIn(s.measures, id, (x) => ({ ...x, verifyResult: result, verifyNote: n, verifyAt: new Date().toISOString(), verifyBy: who })) }),
+      massnahmenCloud() ? [] : { entityType: et(old.refType), entityId: old.refId, ref: doc?.nr ?? '', text: `${old.phase}-Maßnahme ${show(old.title)}: Wirksamkeit geprüft – ${result === 'wirksam' ? 'wirksam' : 'NICHT wirksam'}${n ? ` (${clip(n, 80)})` : ''}` });
+    return null;
   },
 
   removeMeasure(id: string) {

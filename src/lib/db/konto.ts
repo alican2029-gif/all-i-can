@@ -90,6 +90,8 @@ export const setFeatureCloud = (key: string, value: boolean) => runQueued('konto
   const r = await sb().rpc('feature_flag_set', { p_org: orgId, p_key: key, p_value: value });
   if (r.error) throw r.error;
   await reloadArea('konto').catch(() => undefined);
+  // Live-Sitzungen werden bei ausgeschaltetem Modul gar nicht geladen – beim Ein- und Ausschalten neu laden
+  if (key === 'live') await reloadArea('sitzungen').catch(() => undefined);
 });
 
 /** KI-Anbieter und Ollama-Modell der Firma (D5b) – ändern dürfen nur Host und Administratoren (RLS), Protokoll per Trigger */

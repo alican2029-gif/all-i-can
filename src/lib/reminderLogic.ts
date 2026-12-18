@@ -1,6 +1,7 @@
 // Termin- und Unterweisungs-Erinnerungen (B5) – reine Logik ohne Store, auch unter `node --test`.
 // Gleiche Regeln wie notify_due_trainings in der Datenbank; verschickt wird über die Glocke und /api/notify (n8n).
-import type { AppState, Employee, Skill, TrainingRecord } from '../types.ts';
+import type { AppState, Employee, Measure, Skill, TrainingRecord } from '../types.ts';
+import { dueVerifications } from './measureVerifyLogic.ts';
 
 /** Vorlauf vor Ablauf in Tagen (wie WARN_DAYS der Ampel) und vor Schulungsbeginn in Stunden */
 const EXPIRY_DAYS = 30;
@@ -65,3 +66,27 @@ export function reminderOpen(s: Data, refType: string, refId: string, nowMs = Da
   const today = isoDay(nowMs);
   return required(e, k) && !!r.validUntil && r.validUntil <= isoDay(nowMs + EXPIRY_DAYS * 864e5) && !planned(s, e.id, k.id, today);
 }
+
+// ---------- Wirksamkeits-Nachprüfung (Maßnahmen-Cockpit) ----------
+// Gleiche Regeln wie notify_due_verifications in der Datenbank: Maßnahme erledigt, Nachprüfungstermin erreicht, noch kein Ergebnis.
+export interface VerifyReminder {
+  kind: 'info';
+  refType: 'wirksamkeit';
+  /** Maßnahmen-ID */
+  refId: string;
+  /** enthält den Termin: wird der Termin verschoben, ist eine neue Erinnerung möglich */
+  dedupeKey: string;
+  title: string; body: string;
+  /** verantwortliche Person (Text) – Empfänger sind ihr Konto, sonst Host/Administrator/Freigeben */
+  owner: string;
+}
+export const verifyDedupe = (id: string, due: string) => `wirksamkeit:${id}:${due}`;
+export function dueVerifyReminders(measures: Measure[], today: string): VerifyReminder[] {
+  return dueVerifications(measures, today).map((m) => ({
+    kind: 'info' as const, refType: 'wirksamkeit' as const, refId: m.id, dedupeKey: verifyDedupe(m.id, m.verifyDue ?? ''), owner: m.owner,
+    title: `Wirksamkeit prüfen: ${m.title}`.slice(0, 120),
+    body: `Nachprüfung seit ${dmy(m.verifyDue ?? '')} fällig${m.owner.trim() ? ` · Verantwortlich: ${m.owner.trim().slice(0, 80)}` : ''} · Ergebnis im Maßnahmen-Cockpit eintragen.`.slice(0, 500),
+  }));
+}
+/** Besteht der Anlass einer früheren Nachprüfungs-Erinnerung noch? (sonst erledigt, offene Mail entfällt) */
+export const verifyReminderOpen = (measures: Measure[], dedupeKey: string, today: string): boolean => dueVerifyReminders(measures, today).some((r) => r.dedupeKey === dedupeKey);

@@ -111,3 +111,14 @@ export const aiActionFeatures = (action: string): readonly string[] => AI_ACTION
 /** Anzeigename: Prüf-Routing heißt ohne Lagerteil (pruef_lager aus) „Wareneingangsprüfung“, die Regelseite „Prüfregeln“; sonst der Ausgangsname */
 export const lagerAreaLabel = (area: string, lager: boolean, fallback: string): string =>
   !lager && area === 'pruef' ? 'Wareneingangsprüfung' : !lager && area === 'pruefregeln' ? 'Prüfregeln' : fallback;
+
+/** Antwort von feature_flags_get → nur echte Schalter (boolean); alles andere fällt auf den Standard zurück */
+export function flagsFromRpc(d: unknown): FeatureFlags | undefined {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return undefined;
+  const out: FeatureFlags = {};
+  for (const [k, v] of Object.entries(d)) if (typeof v === 'boolean') out[k] = v;
+  return out;
+}
+/** Ist das Modul „Live“ für die Firma aus, werden Live-Sitzungen und ihre Ansichten beim Start gar nicht erst abgefragt (sonst 403 je Ansicht im Netzwerk-Tab).
+ *  Unbekannter Stand (Fehler, keine Antwort) = normal laden. */
+export const skipLiveLoad = (flags: FeatureFlags | undefined): boolean => !!flags && !featureOn(flags, 'live');

@@ -126,3 +126,9 @@ Reine Analyse: kein App-Code, keine Migration, keine `.env.local`, nichts commit
 - Eigene Module für Jour-Fixe, Kultur, Änderungsmanagement, Lieferantenportal mit Konten.
 - Audio-Speicherung oder -Auswertung, weiterer Ausbau der KI-Zeichnungsanalyse ohne Praxismessung, Kopie von VDA-/Norm-Fragenkatalogen.
 - Wiedereinschalten geparkter Module im Rahmen dieser Punkte.
+
+## Nachtrag 18.12.2026: Wirksamkeit und Änderungsmanagement (Migration 20261218100000)
+- **Typ** je Maßnahme (`measure_kind`: Korrektur, Vorbeugung, Änderung; Standard Korrektur) an der bestehenden Tabelle `measures`, **kein neues Modul, keine neue Tabelle**. Risiko-Maßnahmen und Beschlüsse der Managementbewertung tragen keinen Typ.
+- **Änderungs-Block** (`change_meta`, nur Typ Änderung; ISO 9001 6.3 / 8.5.6): Zweck, Folgen für das QMS, Ressourcen/Betroffene, Freigabe (Person und Zeitpunkt setzt die Datenbank, ab Stufe „Freigeben“, danach unveränderlich). Eine Änderung gilt erst nach der Freigabe als erledigt.
+- **Zeitversetzte Wirksamkeitsprüfung** (`verify_due`, `verify_result` offen/wirksam/nicht_wirksam, `verify_at`, `verify_by`, `verify_note`): Ergebnis erst bei erledigter Maßnahme, „nicht wirksam“ nur mit Begründung, abgeschlossen = unveränderlich. Fällige Prüfungen stehen in „Meine Aufgaben“ und gehen über `notify_due_verifications` in Glocke und n8n-Mail (Art `info`, Bezug `wirksamkeit`, Link `/capa`).
+- Im 8D: D5/D7-Maßnahmen bekommen beim Anlegen optional einen Nachprüfungstermin (4/8 Wochen nach Frist); D6 zeigt, wie viele Nachprüfungen noch offen sind. D5 = Korrektur, D7 = Vorbeugung.

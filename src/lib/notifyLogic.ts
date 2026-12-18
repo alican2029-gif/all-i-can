@@ -83,3 +83,14 @@ export function bellList(list: AppNotification[], userId: string | undefined, ma
 }
 /** Zähler an der Glocke: ungelesen und noch nicht erledigt */
 export const unreadCount = (list: AppNotification[], userId: string | undefined) => list.filter((n) => n.userId === userId && !n.readAt && !n.resolvedAt).length;
+
+/** Empfänger einer Nachprüfungs-Erinnerung (wie notify_due_verifications): das Konto der verantwortlichen Person (Name vor der Klammer),
+ *  ohne passendes Konto alle aktiven Personen mit Stufe Host, Administrator oder Freigeben */
+export interface NamedRecipient extends Recipient { name: string }
+const nameKey = (n: string) => n.split('(')[0].trim().toLowerCase();
+export function verifyRecipients(users: NamedRecipient[], owner: string): string[] {
+  const persons = users.filter((u) => u.active && (u.kind ?? 'person') === 'person');
+  const k = nameKey(owner);
+  const own = k ? persons.filter((u) => nameKey(u.name) === k) : [];
+  return (own.length ? own : persons.filter((u) => HIGH.includes(u.level))).map((u) => u.id);
+}

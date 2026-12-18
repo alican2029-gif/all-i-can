@@ -2,13 +2,14 @@
 // speichert sie im Store. Mit Supabase (Bereich „benachrichtigungen“): der Server legt sie an (notify_due_handovers, auch über n8n),
 // die Glocke liest nur die eigenen; „gelesen“ per RPC. Nichts wird gelöscht.
 import type { AppNotification, NotifySettings, ShiftHandover } from '../types';
-import { handoverRecipients, newHandoverNotes, notifyError, notifyOf, overdueHandovers, resolveNotes, fmtRemind, trainingRecipients } from './notifyLogic';
-import { dueReminders, reminderOpen } from './reminderLogic';
+import { handoverRecipients, newHandoverNotes, notifyError, notifyOf, overdueHandovers, resolveNotes, fmtRemind, trainingRecipients, verifyRecipients } from './notifyLogic';
+import { dueReminders, dueVerifyReminders, reminderOpen, verifyReminderOpen } from './reminderLogic';
 import { localToUtc } from './ics';
-import { currentUser } from './auth';
+import { currentUser, displayName } from './auth';
 import { orgTimeZone } from './orgTime';
 import { commit, getState, setSlices } from './store';
-import { uuid } from './util';
+import { todayISO, uuid } from './util';
+import { allMeasures } from './measureSource';
 
 export type Res = { ok: boolean; msg: string };
 export interface NotifyCloud {
@@ -48,6 +49,24 @@ function checkTrainingsLocal(): number {
   return fresh.length;
 }
 
+/** Lokal: fällige Wirksamkeits-Nachprüfungen an die verantwortliche Person (mit Supabase macht das notify_due_verifications) */
+function checkVerifyLocal(): number {
+  const s = getState(); const now = new Date().toISOString(); const cfg = notifySettings(); const today = todayISO();
+  const ms = allMeasures(s);
+  const list = (s.notifications ?? []).map((n) => (n.refType === 'wirksamkeit' && !n.resolvedAt && !verifyReminderOpen(ms, n.dedupeKey, today)
+    ? { ...n, resolvedAt: now, mailStatus: n.mailStatus === 'offen' ? 'entfallen' as const : n.mailStatus } : n));
+  const users = (s.users ?? []).map((u) => ({ id: u.id, level: u.level, active: u.active, kind: u.kind, areas: u.areas, name: displayName(u) }));
+  const due = dueVerifyReminders(ms, today);
+  const fresh: AppNotification[] = due.flatMap((d) => verifyRecipients(users, d.owner).flatMap((userId) => (list.some((n) => n.userId === userId && n.dedupeKey === d.dedupeKey) ? []
+    : [{ id: uuid(), userId, kind: d.kind, title: d.title, body: d.body, link: '/capa', refType: d.refType, refId: d.refId, dedupeKey: d.dedupeKey, createdAt: now, mailStatus: (cfg.mail ? 'offen' : 'aus') as AppNotification['mailStatus'] }])));
+  if (!fresh.length && !list.some((n, i) => n !== (s.notifications ?? [])[i])) return 0;
+  const next = [...fresh, ...list];
+  const audits = due.filter((d) => fresh.some((n) => n.dedupeKey === d.dedupeKey)).map((d) => ({ entityType: 'measure' as const, entityId: d.refId, ref: d.title, text: `Erinnerung: ${d.title} – ${fresh.filter((n) => n.dedupeKey === d.dedupeKey).length} benachrichtigt` }));
+  if (audits.length) commit((x) => ({ ...x, notifications: next }), audits);
+  else setSlices({ notifications: next });
+  return fresh.length;
+}
+
 const handedLabel = (h: ShiftHandover) => (h.handedAt ? new Date(h.handedAt).toLocaleString('de-AT', { timeZone: orgTimeZone() ?? undefined, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 
 /** Lokal: fällige Erinnerungen für alle Empfänger anlegen, übernommene erledigen. Liefert die Zahl neuer Benachrichtigungen. */
@@ -77,6 +96,7 @@ export const actN = {
     if (w) { try { await w.check(); } catch { /* still: die Glocke zeigt den letzten Stand */ } return; }
     checkLocal();
     checkTrainingsLocal();
+    checkVerifyLocal();
   },
   async read(ids: string[]): Promise<void> {
     const me = currentUser()?.id; if (!me || !ids.length) return;

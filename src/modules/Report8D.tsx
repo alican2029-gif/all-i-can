@@ -24,6 +24,8 @@ import { Celebrate } from '../components/Celebrate';
 import { plural } from '../lib/plural';
 import { Ampel, Btn, Card, Collapsible, Empty, Hint, LockBanner, Notice, PhotoGrid, SelectField, TextField } from '../components/ui';
 import { ClosureCard } from '../components/ClosureCard';
+import { MeasureBadges } from '../components/MeasureExtras';
+import { addWeeks, openVerifications, verifyClosed } from '../lib/measureVerifyLogic';
 
 const STEPS: [string, string, string] = [
   'Der 8D-Report dokumentiert Problem, Sofortmaßnahmen, Ursache, Abstellmaßnahmen, Wirksamkeit und Vorbeugung – kundentauglich und revisionssicher.',
@@ -81,12 +83,14 @@ function MeasureBlock({ report, phase, locked, draftTitle, setDraftTitle }: { re
   const list = all.filter((m) => m.refType === '8d' && m.refId === report.id && m.phase === phase);
   const [owner, setOwner] = useState('');
   const [due, setDue] = useState('');
+  const [verify, setVerify] = useState<'' | '4' | '8'>('');
   const [err, setErr] = useState(false);
 
   const add = () => {
     if (draftTitle.trim().length < 5 || !owner.trim() || !due) { setErr(true); toast('Maßnahme, Verantwortlicher und Frist sind Pflicht.', 'warn'); return; }
-    act.addMeasure({ refType: '8d', refId: report.id, phase, title: draftTitle.trim(), owner: owner.trim(), due });
-    setDraftTitle(''); setOwner(''); setDue(''); setErr(false);
+    // D5 = Korrektur, D7 = Vorbeugung; optional gleich ein Nachprüfungstermin (Wochen nach der Frist)
+    act.addMeasure({ refType: '8d', refId: report.id, phase, title: draftTitle.trim(), owner: owner.trim(), due, kind: phase === 'D7' ? 'vorbeugung' : 'korrektur', ...(verify ? { verifyDue: addWeeks(due, Number(verify)) } : {}) });
+    setDraftTitle(''); setOwner(''); setDue(''); setVerify(''); setErr(false);
     toast('Maßnahme angelegt – sie erscheint jetzt im Maßnahmen-Cockpit.');
   };
 
@@ -108,6 +112,17 @@ function MeasureBlock({ report, phase, locked, draftTitle, setDraftTitle }: { re
                   </div>
                 </div>
                 {ms.overdue && <p className="mt-1.5 text-[11px] font-bold text-red-700">Überfällig seit {ms.days} Tag{ms.days === 1 ? '' : 'en'} – im Cockpit eskaliert.</p>}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="measure-verify">
+                  <MeasureBadges m={m} />
+                  {!m.verifyDue && !locked && !verifyClosed(m) && (
+                    <>
+                      <span className="text-slate-600">Nachprüfung:</span>
+                      <button type="button" onClick={() => act.setMeasureVerifyDue(m.id, addWeeks(m.done && m.doneAt ? m.doneAt : m.due || todayISO(), 4))} className="rounded-full border border-slate-300 bg-white px-2 py-1 font-bold text-slate-700">+4 Wochen</button>
+                      <button type="button" onClick={() => act.setMeasureVerifyDue(m.id, addWeeks(m.done && m.doneAt ? m.doneAt : m.due || todayISO(), 8))} className="rounded-full border border-slate-300 bg-white px-2 py-1 font-bold text-slate-700">+8 Wochen</button>
+                    </>
+                  )}
+                  {m.verifyDue && !verifyClosed(m) && <Link to="/capa" className="font-bold text-brand-700 underline">Ergebnis im Maßnahmen-Cockpit eintragen</Link>}
+                </div>
               </li>
             );
           })}
@@ -120,6 +135,7 @@ function MeasureBlock({ report, phase, locked, draftTitle, setDraftTitle }: { re
             <div className="min-w-0 sm:col-span-2 2xl:col-span-1"><TextField label="Maßnahme" required value={draftTitle} onChange={setDraftTitle} error={err && draftTitle.trim().length < 5 && 'Pflicht'} placeholder="Was wird getan?" data-testid={`m-title-${phase}`} /></div>
             <div className="min-w-0"><PersonField label="Verantwortlich" required value={owner} onChange={setOwner} error={err && !owner.trim() && 'Pflicht'} /></div>
             <div className="min-w-0"><TextField label="Frist" required type="date" min={todayISO()} value={due} onChange={setDue} error={err && !due && 'Pflicht'} /></div>
+            <div className="min-w-0"><SelectField label="Nachprüfung (optional)" value={verify} options={[{ value: '', label: 'Keine' }, { value: '4', label: '4 Wochen nach Frist' }, { value: '8', label: '8 Wochen nach Frist' }]} onChange={(v) => setVerify(v as '' | '4' | '8')} data-testid={`m-verify-${phase}`} /></div>
             <div className="flex items-end sm:col-span-2 2xl:col-span-1"><Btn small icon={<LuPlus />} onClick={add} data-testid={`m-add-${phase}`}>Hinzufügen</Btn></div>
           </div>
         </div>
@@ -448,6 +464,16 @@ export function ReportEditor({ id }: { id: string }) {
         </div>
         <div className="mt-4"><Toggle label="Sofortmaßnahme (D3) wurde nach Validierung aufgehoben" on={r.d6Lifted} disabled={locked} onChange={(v) => set({ d6Lifted: v })} /></div>
         {r.d6Result === 'nicht_wirksam' && <div className="mt-3"><Notice kind="warn">Maßnahme nicht wirksam – zurück zu D4/D5: Ursache neu bewerten und Maßnahmen anpassen.</Notice></div>}
+        {(() => {
+          const pending = openVerifications(measures, '8d', r.id);
+          if (!pending.length) return null;
+          return (
+            <div className="mt-3" data-testid="d6-open-verify"><Notice kind={r.d6Result === 'wirksam' ? 'warn' : 'info'}>
+              {pending.length} zeitversetzte Wirksamkeits-Nachprüfung{pending.length === 1 ? ' ist' : 'en sind'} noch offen: {pending.map((m) => `${m.title} (${fmtDate(m.verifyDue)})`).join('; ')}.
+              {r.d6Result === 'wirksam' ? ' Das Ergebnis „wirksam“ gilt vorläufig, bis diese Prüfungen abgeschlossen sind.' : ''} Ergebnis im <Link to="/capa" className="font-bold underline">Maßnahmen-Cockpit</Link> eintragen.
+            </Notice></div>
+          );
+        })()}
         <SonderPruefungen reportId={r.id} />
       </Card>
 
