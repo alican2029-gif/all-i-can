@@ -9,6 +9,20 @@ import { toast } from '../../lib/toast';
 import { Btn, Card, Collapsible, Empty, Notice, SelectField, TextField } from '../../components/ui';
 import { APBadge, Rating, RuleHelp, Seg, useDocCtx } from './shared';
 import { defectTypeLabel } from '../../lib/picklists';
+import { MemoryCard, type MemoryApply, type MemoryPot } from '../../components/MemoryCard';
+import { queryOfFmeaRow } from '../../lib/memoryLogic';
+
+/** „Das wissen wir schon“ an einer Fehlerkette: Übernehmen schreibt nur per Klick in das passende Feld */
+const joinText = (cur: string | undefined, add: string) => (cur?.trim() ? `${cur.trim()}; ${add}` : add);
+function RowMemory({ f, doc, locked, pots }: { f: FmeaRow; doc: ReturnType<typeof useDocCtx>['doc']; locked: boolean; pots: MemoryPot[] }) {
+  const apply = (a: MemoryApply) => {
+    if (a.kind === 'a') { act.updateFmea(f.id, { a: a.value }); toast(`${f.nr}: Auftreten A ${f.a} → ${a.value} übernommen – bitte im Team bestätigen.`); }
+    else if (a.kind === 'cause') { act.updateFmea(f.id, { cause: joinText(f.cause, a.text) }); toast(`${f.nr}: Ursache übernommen.`); }
+    else if (a.kind === 'failureMode') { act.updateFmea(f.id, { failureMode: joinText(f.failureMode, a.text) }); toast(`${f.nr}: Fehlerart übernommen${f.failureMode?.trim() ? ' (an den bestehenden Text angehängt)' : ''}.`); }
+    else { act.updateFmea(f.id, { measure: joinText(f.measure, a.text) }); toast(`${f.nr}: Maßnahme übernommen – bitte Verantwortlichen und Termin ergänzen.`); }
+  };
+  return <MemoryCard query={queryOfFmeaRow(f, doc)} articleText={doc.scope?.product} pots={pots} locked={locked} lockedReason="Die FMEA ist gesperrt oder freigegeben – Änderungen nur über eine neue Revision." onApply={apply} tid={`memory-${f.nr}`} />;
+}
 
 // ===== Schritt 4: Fehleranalyse =====
 function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
@@ -37,6 +51,7 @@ function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
           <SelectField label="Ursachenelement" value={f.causeElement ?? ''} disabled={locked} options={CAUSE_ELEMENTS} onCommit={(v) => upd({ causeElement: v })} />
         </div>
       </div>
+      <div className="mt-3"><RowMemory f={f} doc={doc} locked={locked} pots={['ursache']} /></div>
       <div className="mt-3 rounded-2xl bg-slate-50 p-3">
         <div className="mb-2 text-xs font-bold text-slate-700">Fehlerfolgen <span className="font-normal text-slate-500">– aus Sicht von:</span></div>
         <div className="grid gap-3 md:grid-cols-3">
@@ -178,6 +193,7 @@ export function Step5({ id }: { id: string }) {
                   <Rating type={doc.type} k="e" label="E – Entdeckung" value={f.e} disabled={locked} onChange={(n) => upd({ e: n ?? f.e })} />
                   <SelectField label="Besonderes Merkmal" value={f.special ?? ''} disabled={locked} placeholder="keines" options={[{ value: 'sicherheit', label: 'Sicherheit / Gesundheit' }, { value: 'gesetz', label: 'Gesetz / Behörde' }, { value: 'kunde', label: 'Kundenspezifisch' }]} onCommit={(v) => upd({ special: v as FmeaRow['special'] })} />
                 </div>
+                <div className="mt-3"><RowMemory f={f} doc={doc} locked={locked} pots={['haeufigkeit']} /></div>
                 <p className={cx('mt-3 rounded-2xl px-3 py-2 text-xs', ap === 'H' ? 'bg-red-50 text-red-900' : ap === 'M' ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-900')}><b>AP {AP_LABEL[ap]}:</b> {AP_RULE[ap]}{rule === 1 && (f.b >= 9 || f.a >= 9) && ap !== 'H' && <> <b>Bedeutung/Auftreten ≥ 9: Maßnahmen immer planen.</b></>}</p>
                 {need && !hasMeasure(f) && (
                   <div className="mt-2"><TextField label="Begründung, warum keine weitere Maßnahme nötig ist (statt Maßnahme in Schritt 6)" multiline rows={2} value={f.justification ?? ''} disabled={locked} onCommit={(v) => upd({ justification: v })} error={!(f.justification ?? '').trim() && 'Maßnahme in Schritt 6 festlegen oder hier begründen'} /></div>
@@ -246,6 +262,7 @@ export function Step6({ id }: { id: string }) {
                   <span className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-bold', st === 'abgeschlossen' ? 'bg-emerald-100 text-emerald-800' : st === 'verworfen' ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-900')}>{ACTION_LABEL[st]}</span>
                 </div>
                 <p className="mb-2 text-xs text-slate-500">Ursache: {f.cause}</p>
+                <div className="mb-2"><RowMemory f={f} doc={doc} locked={locked} pots={['massnahme']} /></div>
                 {need && <p className="mb-2 flex items-center gap-1 text-xs font-bold text-red-700"><LuTriangleAlert /> Maßnahmenpflicht: Maßnahme mit Verantwortlichem und Termin festlegen (oder in Schritt 5 begründen).</p>}
                 <div className="grid gap-3 rounded-2xl bg-slate-50 p-3 md:grid-cols-[1fr_170px_150px]">
                   <TextField label="Maßnahme (verbessert Auftreten und/oder Entdeckung)" value={f.measure} disabled={locked} onCommit={(v) => upd({ measure: v })} />

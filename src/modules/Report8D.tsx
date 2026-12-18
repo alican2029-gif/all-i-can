@@ -26,6 +26,8 @@ import { plural } from '../lib/plural';
 import { Ampel, Btn, Card, Collapsible, Empty, Hint, LockBanner, Notice, PhotoGrid, SelectField, TextField } from '../components/ui';
 import { ClosureCard } from '../components/ClosureCard';
 import { MeasureBadges } from '../components/MeasureExtras';
+import { MemoryCard, type MemoryApply } from '../components/MemoryCard';
+import { queryOfReport } from '../lib/memoryLogic';
 import { addWeeks, openVerifications, verifyClosed } from '../lib/measureVerifyLogic';
 
 const STEPS: [string, string, string] = [
@@ -307,6 +309,13 @@ export function ReportEditor({ id }: { id: string }) {
     toast(unrelease ? 'Freigabe aufgehoben.' : 'Zur Überarbeitung zurückgegeben.');
   });
 
+  const memQuery = queryOfReport(r, d);
+  const applyMemory = (m: MemoryApply) => {
+    if (locked) return;
+    if (m.kind === 'cause' || m.kind === 'failureMode') { set({ d4RootCause: r.d4RootCause.trim() ? `${r.d4RootCause.trim()}\n${m.text}` : m.text }); toast('Als technische Ursache (TUA) übernommen – bitte prüfen und anpassen.'); }
+    else if (m.kind === 'measure') { setDraftTitle((x) => ({ ...x, D5: x.D5.trim() ? `${x.D5.trim()}; ${m.text}` : m.text })); toast('Als D5-Maßnahme vorbelegt – bitte Verantwortlichen und Frist ergänzen und „Hinzufügen“ klicken.'); }
+  };
+
   const apply = (s: Suggestion): boolean => {
     if (locked) return false;
     if (s.target === 'd3Containment') set({ d3Containment: r.d3Containment.trim() ? r.d3Containment.trim() + '\n' + s.text : s.text });
@@ -444,11 +453,13 @@ export function ReportEditor({ id }: { id: string }) {
               <ul className="mt-1 flex flex-wrap gap-1.5">{M7.flatMap((c) => a.ishikawa[c].filter((x) => x.eval === 'bestaetigt' || x.likely).map((x) => <li key={x.id} className={cx('rounded-full border px-2.5 py-1 text-xs', x.eval === 'bestaetigt' ? 'border-emerald-300 bg-emerald-50' : 'border-amber-300 bg-amber-50')}><b>{c}{x.side === 'nicht_entdeckt' ? ' (N-E)' : ''}:</b> {x.text} <span className="opacity-60">· {EVAL_LABEL[x.eval ?? 'wahrscheinlich']}</span></li>))}</ul>
             </div>
           )}
+          <MemoryCard query={memQuery} articleText={d.article} pots={['ursache']} locked={locked} lockedReason="Der 8D-Report ist gesperrt oder freigegeben." onApply={applyMemory} tid="memory-d4" />
           {!locked && <FmeaNudge r={r} errorType={d.errorType} article={d.article} hasLink={fmeaRows.length > 0} onCreate={createFmea} onSkip={(why) => set({ fmeaSkip: why })} />}
         </div>
       </Card>
 
       <Card id="D5" title="D5 · Abstellmaßnahmen">
+        <div className="mb-3"><MemoryCard query={memQuery} articleText={d.article} pots={['massnahme']} locked={locked} lockedReason="Der 8D-Report ist gesperrt oder freigegeben." onApply={applyMemory} tid="memory-d5" /></div>
         <MeasureBlock report={r} phase="D5" locked={locked} draftTitle={draftTitle.D5} setDraftTitle={(s) => setDraftTitle((x) => ({ ...x, D5: s }))} />
         {showMissing && !checks[4].ok && <p className="mt-2 text-xs font-semibold text-red-600">Mindestens eine Abstellmaßnahme ist Pflicht.</p>}
         <div className="mt-4"><Collapsible title="Entscheidungsmatrix – Maßnahmen nachvollziehbar auswählen" defaultOpen={!!matrixUsed}>
