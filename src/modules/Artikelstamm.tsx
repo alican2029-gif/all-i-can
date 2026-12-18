@@ -2,6 +2,9 @@
 // Lesen: Bearbeiter, QM-Leitung, Leser. Pflegen: Host, Administrator, QM-Leitung (Rolle „leitung“). Nichts wird gelöscht.
 import { useMemo, useState } from 'react';
 import { LuBoxes, LuCheck, LuFileSpreadsheet, LuPencil, LuPlus, LuSearch, LuSparkles, LuUpload, LuX } from 'react-icons/lu';
+import { AkteView } from './Akte';
+import { akteOfArticle } from '../lib/akteLogic';
+import { todayISO } from '../lib/util';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
 import {
@@ -41,13 +44,14 @@ function usage(s: AppState) {
   return { m, free };
 }
 
-export function ArtikelstammPage({ param }: { param?: string }) {
+export function ArtikelstammPage({ param, sub }: { param?: string; sub?: string }) {
   const s = useStore((x) => x);
   const edit = canEditArticles();
   const groups = s.productGroups;
   const products = s.products ?? []; const variants = s.productVariants ?? [];
+  const aktes = sub === 'akte' && !!param;
   const tab = param === 'import' ? 'import' : 'stamm';
-  const group = tab === 'stamm' && groups.some((g) => g.code === param) ? param! : groups.find((g) => g.active !== false)?.code ?? groups[0]?.code ?? '';
+  const group = tab === 'stamm' && !aktes && groups.some((g) => g.code === param) ? param! : groups.find((g) => g.active !== false)?.code ?? groups[0]?.code ?? '';
   const [q, setQ] = useState('');
   const used = useMemo(() => usage(s), [s]);
   const all = articleHits(s);
@@ -67,7 +71,7 @@ export function ArtikelstammPage({ param }: { param?: string }) {
         </label>
       </div>
 
-      {q.trim() ? <SearchResults q={q} s={s} used={used.m} /> : tab === 'import' ? <ImportCard /> : (
+      {aktes ? <ArtikelAkte id={param!} s={s} /> : q.trim() ? <SearchResults q={q} s={s} used={used.m} /> : tab === 'import' ? <ImportCard /> : (
         <div className="grid gap-4 md:grid-cols-[230px_minmax(0,1fr)]">
           <nav aria-label="Produktgruppen" className="space-y-1">
             <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Produktgruppen</div>
@@ -194,6 +198,7 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
             </div>
           </div>
           <span className="text-[11px] text-slate-500" title="Verwendung in Datensätzen (inkl. Varianten)">{n ? `${n}× verwendet` : 'unbenutzt'}</span>
+          <Link to={`/artikel/${p.id}/akte`} className="text-xs font-semibold text-brand-700 hover:underline" data-testid={`art-akte-${p.id}`}>Akte</Link>
           {edit && (
             <span className="flex flex-wrap gap-1">
               <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEd({ groupCode: p.groupCode, name: p.name, articleNo: p.articleNo, drawingNo: p.drawingNo, drawingRev: p.drawingRev })}>Bearbeiten</Btn>
@@ -234,12 +239,23 @@ function VariantRow({ v, p, used, edit }: { v: ProductVariant; p: Product; used:
       <span className="min-w-[200px] flex-1"><span className={cx(!v.active && 'line-through')}>{v.name}</span>{!v.active && <span className="ml-2 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-600">deaktiviert</span>}</span>
       <span className="whitespace-nowrap text-[11px] text-slate-500">{own ? `Zeichnung ${v.drawingNo}${v.drawingRev ? ` Index ${v.drawingRev}` : ''}` : p.drawingNo ? `Zeichnung vom Produkt (${p.drawingNo})` : ''}</span>
       <span className="w-20 text-right text-[11px] text-slate-500">{used ? `${used}× verwendet` : 'unbenutzt'}</span>
+      <Link to={`/artikel/${v.id}/akte`} className="text-xs font-semibold text-brand-700 hover:underline" data-testid={`art-akte-${v.id}`}>Akte</Link>
       {edit && <span className="flex gap-1">
         <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEd({ name: v.name, articleNo: v.articleNo, drawingNo: v.drawingNo, drawingRev: v.drawingRev })}>Bearbeiten</Btn>
         <Btn small variant="ghost" onClick={() => res(actArticles.setVariantActive(v.id, !v.active))}>{v.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
       </span>}
     </li>
   );
+}
+
+/** Artikel-Akte (Paket 1.2): Verweis aus dem Artikelstamm – Produkt oder Variante */
+function ArtikelAkte({ id, s }: { id: string; s: AppState }) {
+  const a = useMemo(() => {
+    const v = (s.productVariants ?? []).find((x) => x.id === id);
+    return akteOfArticle(s, v ? { productId: v.productId, variantId: v.id } : { productId: id }, todayISO());
+  }, [s, id]);
+  if (!a) return <Empty>Artikel nicht gefunden.</Empty>;
+  return <AkteView a={a} printTo={`/artikel/${id}/akte/druck`} backTo="/artikel" backLabel="Zurück zum Artikelstamm" />;
 }
 
 function SearchResults({ q, s, used }: { q: string; s: AppState; used: Map<string, number> }) {
@@ -253,6 +269,7 @@ function SearchResults({ q, s, used }: { q: string; s: AppState; used: Map<strin
               <b className="w-24 font-mono text-xs">{h.articleNo || '–'}</b><span className="min-w-0 flex-1">{h.name}</span>
               <span className="text-[11px] text-slate-500">{h.drawingNo && `Zeichnung ${h.drawingNo}${h.drawingRev ? ` Index ${h.drawingRev}` : ''}`}</span>
               <span className="w-20 text-right text-[11px] text-slate-500">{used.get(h.key) ?? 0}× verwendet</span>
+              <Link to={`/artikel/${h.key}/akte`} className="text-xs font-semibold text-brand-700 hover:underline">Akte</Link>
               <Link to={`/artikel/${h.groupCode}`} className="rounded bg-slate-100 px-1.5 text-[11px] font-bold text-slate-700 hover:bg-brand-50">{h.groupCode}</Link>
             </li>
           ))}

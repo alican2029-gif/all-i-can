@@ -27,6 +27,7 @@ import { ProjektePage, ProjectPrint } from './modules/Projekte';
 import { VerwaltungPage, ProfilPage } from './modules/Verwaltung';
 import { AuswahllistenPage } from './modules/Auswahllisten';
 import { ArtikelstammPage } from './modules/Artikelstamm';
+import { AktePrintPage } from './modules/Akte';
 import { LieferantenPage, ScorecardPrint } from './modules/Lieferanten';
 import { KostenPage } from './modules/Kosten';
 import { UebergabePage } from './modules/Uebergabe';
@@ -127,6 +128,7 @@ function Routed() {
 
   if (area === 'fmea' && parts[2] === 'bericht' && param) return <FmeaPrint id={param} />;
   if (area === 'audit' && parts[2] === 'bericht' && param) return <AuditReport id={param} />;
+  if ((area === 'artikel' || area === 'lieferanten') && parts[2] === 'akte' && parts[3] === 'druck' && param) return <AktePrintPage kind={area === 'artikel' ? 'artikel' : 'lieferant'} id={param} />;
   if (area === 'lieferanten' && parts[2] === 'scorecard' && param) return <ScorecardPrint id={param} />;
   if (area === 'projekte' && param && parts[2] === 'druck' && ['lastenheft', 'pflichtenheft', 'steckbrief'].includes(parts[3] ?? '')) return <ProjectPrint id={param} doc={parts[3] as 'lastenheft' | 'pflichtenheft' | 'steckbrief'} />;
 
@@ -178,8 +180,8 @@ function Routed() {
       {area === 'dokumente' && <DokumentePage param={param} sub={parts[2]} />}
       {area === 'anlagen' && <AnlagenPage key={'a' + (param ?? '')} kind="maschine" param={param} sub={parts[2]} />}
       {area === 'pruefmittel' && <AnlagenPage key={'p' + (param ?? '')} kind="pruefmittel" param={param} sub={parts[2]} />}
-      {area === 'artikel' && <ArtikelstammPage param={param} />}
-      {area === 'lieferanten' && <LieferantenPage param={param} />}
+      {area === 'artikel' && <ArtikelstammPage param={param} sub={parts[2]} />}
+      {area === 'lieferanten' && <LieferantenPage param={param} sub={parts[2]} />}
       {area === 'kosten' && <KostenPage param={param} />}
       {area === 'checklisten' && <ChecklistenPage key={param ?? ''} param={param} />}
       {area === 'lpa' && <LpaPage key={param ?? ''} param={param} />}

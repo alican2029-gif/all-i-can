@@ -1,7 +1,7 @@
 // Werkzeug „Lieferanten“ (AP 3a): Lieferantenstamm je Firma mit Aliasen/früheren Namen, CSV-Import aus dem ERP,
 // Zuordnungshilfe für bestehende Freitexte und Zusammenführen doppelter Lieferanten. Nichts wird gelöscht.
 'use client';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { LuArrowDown, LuArrowUp, LuAward, LuChartColumn, LuCheck, LuClipboardList, LuFileDown, LuShieldCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSettings, LuSiren, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
 import { kpiTotals, LEVEL_TEXT, supplierKpis, type RepeatRule, type SupplierKpi } from '../lib/supplierKpi';
 import { DEFAULT_RATING, rate, type RatingResult, type RatingRule } from '../lib/supplierRating';
@@ -9,7 +9,7 @@ import { PrintDoc, DocSection } from '../components/PrintDoc';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Hint, Notice, SelectField, TextField } from '../components/ui';
 import {
-  actSuppliers, auditResultOf, canEditSuppliers, checklistOf, resolveSupplier, rulesOf, scorecardSealOk, scorecardSnapFor, scorecardsOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
+  actSuppliers, auditResultOf, canEditSuppliers, checklistOf, rulesOf, scorecardSealOk, scorecardSnapFor, scorecardsOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
   supplierLabel, supplierNorm, usageOf, type Res, type SupplierImportPlan, type SupplierInput, type SupplierModule,
 } from '../lib/suppliers';
 import { erpName } from '../lib/masterData';
@@ -21,10 +21,11 @@ import { usePerm } from '../lib/perm';
 import { currentName } from '../lib/auth';
 import { toast } from '../lib/toast';
 import { addDays, cx, fmtDate, todayISO } from '../lib/util';
-import { AUDIT_STATUS_LABEL, type AppState, type Supplier, type SupplierAuditItem, type SupplierScorecard } from '../types';
-import { AUDIT_VALID_YEARS, answersPct, auditOfSupplier, isSupplierAudit } from '../lib/supplierAudit';
+import { type AppState, type Supplier, type SupplierAuditItem, type SupplierScorecard } from '../types';
+import { AUDIT_VALID_YEARS, isSupplierAudit } from '../lib/supplierAudit';
 import { planSupplierAudit } from './Audit';
-import { ClaimBadge } from './Kosten';
+import { AkteTeaser, AkteView } from './Akte';
+import { akteOfSupplier } from '../lib/akteLogic';
 import { costsOf } from '../lib/costs';
 import { eur } from '../lib/qualityCost';
 import { canAccess } from '../lib/perm';
@@ -38,7 +39,7 @@ const res = (r: Res) => { if (r.msg) toast(r.msg, r.ok ? 'ok' : 'warn'); return 
 const pill = (on: boolean) => cx('inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold', on ? 'bg-brand-700 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200');
 const usageText = (u: Partial<Record<SupplierModule, number>>) => (Object.keys(u) as SupplierModule[]).map((k) => `${u[k]} ${MODULE_LABEL[k]}`).join(' · ');
 
-export function LieferantenPage({ param }: { param?: string }) {
+export function LieferantenPage({ param, sub }: { param?: string; sub?: string }) {
   const s = useStore((x) => x);
   const edit = canEditSuppliers();
   const list = s.suppliers ?? [];
@@ -61,7 +62,8 @@ export function LieferantenPage({ param }: { param?: string }) {
         <Link to="/lieferanten/import" className={pill(tab === 'import')} data-testid="sup-tab-import"><LuUpload /> CSV-Import aus {erpName()}</Link>
         {edit && <Btn small icon={<LuPlus />} onClick={() => go('/lieferanten/neu')} data-testid="sup-new">Neuer Lieferant</Btn>}
       </div>
-      {sel ? <Detail key={sel.id} x={sel} s={s} edit={edit} />
+      {sel && sub === 'akte' ? <SupplierAkte key={sel.id} x={sel} s={s} />
+        : sel ? <Detail key={sel.id} x={sel} s={s} edit={edit} />
         : tab === 'neu' ? <SupplierForm key="neu" edit={edit} />
         : tab === 'controlling' ? <Controlling s={s} edit={edit} />
         : tab === 'checkliste' ? <ChecklistCard edit={edit} s={s} />
@@ -99,7 +101,7 @@ function ListCard({ s }: { s: AppState }) {
                       {!x.active && <span className="ml-1 rounded bg-slate-100 px-1.5 text-[10px] font-bold text-slate-600">deaktiviert</span>}</td>
                     <td className="pr-2 text-xs">{[x.zip, x.city].filter(Boolean).join(' ') || '–'}</td>
                     <td className="pr-2 text-xs text-slate-600">{usageText(u) || '–'}</td>
-                    <td className="text-right"><Link to={`/lieferanten/${x.id}`} className="text-xs font-semibold text-brand-700">Öffnen</Link></td>
+                    <td className="whitespace-nowrap text-right"><Link to={`/lieferanten/${x.id}/akte`} className="mr-3 text-xs font-semibold text-brand-700" data-testid="sup-akte-link">Akte</Link><Link to={`/lieferanten/${x.id}`} className="text-xs font-semibold text-brand-700">Öffnen</Link></td>
                   </tr>
                 );
               })}
@@ -129,7 +131,7 @@ function Detail({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean }) {
         {row('Verwendet in', usageText(u))}
         <SupplierYear x={x} s={s} />
         <ScorecardBox x={x} s={s} edit={edit} />
-        <Akte x={x} s={s} />{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
+        <SupplierAkteTeaser x={x} s={s} />{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
         {x.note && <div className="mt-2 whitespace-pre-line rounded-xl bg-slate-50 p-2 text-xs text-slate-700">{x.note}</div>}
       </div>
       <div className="mt-3"><Link to="/lieferanten" className="text-xs font-semibold text-brand-700">← Zur Liste</Link></div>
@@ -544,54 +546,40 @@ function EscalateBtn({ x, text, s }: { x: Supplier; text: string; s: AppState })
       onClick={() => { act.addMeasure({ refType: 'lieferant', refId: x.id, phase: 'Lieferant', title: text, owner: currentName() ?? 'QM-Leitung', due: addDays(14) }); toast('Maßnahme angelegt – im Maßnahmen-Cockpit und in der Lieferanten-Akte.'); }}>Maßnahme anlegen</button>;
 }
 
-function Akte({ x, s }: { x: Supplier; s: AppState }) {
+/** Lieferanten-Akte (Paket 1.2): Auswahl und Darstellung kommen aus der gemeinsamen 360-Grad-Akte (akteLogic.ts / Akte.tsx);
+ *  hier nur die Aktionen des Lieferanten: Maßnahme anlegen und Lieferantenaudit planen. */
+function SupplierAkte({ x, s }: { x: Supplier; s: AppState }) {
+  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO()), [s, x.id]);
+  if (!a) return <Empty>Lieferant nicht gefunden.</Empty>;
+  return <AkteView a={a} printTo={`/lieferanten/${x.id}/akte/druck`} backTo={`/lieferanten/${x.id}`} backLabel="Zurück zum Lieferanten" actions={<SupplierActions x={x} />} />;
+}
+
+function SupplierActions({ x }: { x: Supplier }) {
   const perm = usePerm();
-  const mine = (text?: string, id?: string) => resolveSupplier(text, id)?.id === x.id;
-  const defects = s.defects.filter((d) => mine(d.supplier, d.supplierId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const defIds = new Set(defects.map((d) => d.id));
-  const reports = s.reports.filter((r) => mine(r.supplier, r.supplierId) || defIds.has(r.defectId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const repIds = new Set(reports.map((r) => r.id));
-  const audits = s.audits.filter((a) => isSupplierAudit(a) && auditOfSupplier(a, x, s.suppliers ?? [])).sort((a, b) => b.date.localeCompare(a.date));
-  const audIds = new Set(audits.map((a) => a.id));
-  const ms0 = allMeasures(s).filter((m) => (m.refType === 'lieferant' && m.refId === x.id) || (m.refType === '8d' && repIds.has(m.refId)));
-  const ms = [...ms0, ...allMeasures(s).filter((m) => m.refType === 'audit' && audIds.has(m.refId))];
-  const audNr = new Map(audits.map((a) => [a.id, a.nr]));
-  const orders = s.orders.filter((o) => mine(o.supplier, o.supplierId)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const protocols = s.protocols.filter((p) => mine(p.lieferant, p.supplierId));
-  const risks = (s.risks ?? []).filter((r) => mine(r.supplier, r.supplierId));
   const [m, setM] = useState({ title: '', owner: currentName() ?? '', due: addDays(14) });
-  const repNr = new Map(s.reports.map((r) => [r.id, r.nr]));
-  const sec = (title: string, n: number, body: ReactNode, id: string) => (
-    <details className="rounded-xl border border-slate-200 p-2.5" open={n > 0 && n <= 8} data-testid={`akte-${id}`}>
-      <summary className="cursor-pointer text-sm font-semibold text-slate-800">{title} <span className="text-xs font-normal text-slate-500">({n})</span></summary>
-      <div className="mt-2 text-sm">{n ? body : <span className="text-xs text-slate-500">Keine.</span>}</div>
-    </details>
-  );
-  const li = 'flex flex-wrap items-center gap-x-2 py-0.5';
+  if (!x.active || (!perm.editAudit && !perm.editCapa)) return null;
   return (
-    <div className="mt-3 space-y-2" data-testid="sup-akte">
-      <div className="text-[11px] font-bold uppercase text-slate-500">Lieferanten-Akte</div>
-      {sec('Reklamationen / Fehlermeldungen', defects.length, <ul>{defects.slice(0, 50).map((d) => <li key={d.id} className={li}><Link to={`/fehler/${d.id}`} className="font-semibold text-brand-700">{d.nr}</Link><span className="text-xs text-slate-500">{fmtDate(d.createdAt)}</span><span>{d.errorType}</span>{d.qty !== null && <span className="text-xs">{d.qty} Stk.</span>}<span className={cx('text-xs font-semibold', d.status === 'freigegeben' ? 'text-emerald-700' : 'text-amber-700')}>{d.status === 'freigegeben' ? 'abgeschlossen' : 'offen'}</span>{!d.supplierId && <span className="text-[10px] text-slate-400">über Namen zugeordnet</span>}</li>)}</ul>, 'defects')}
-      {sec('8D-Reports', reports.length, <ul>{reports.map((r) => { const open = ms.filter((y) => y.refType === '8d' && y.refId === r.id && !y.done).length; return <li key={r.id} className={li}><Link to={`/8d/${r.id}`} className="font-semibold text-brand-700">{r.nr}</Link><span>{r.title || '–'}</span><span className={cx('text-xs font-semibold', r.status === 'freigegeben' ? 'text-emerald-700' : 'text-amber-700')}>{r.status === 'freigegeben' ? 'freigegeben' : 'in Arbeit'}</span>{open > 0 && <span className="text-xs text-red-700">{open} Maßnahmen offen</span>}</li>; })}</ul>, '8d')}
-      {sec('Maßnahmen (CAPA)', ms.length, <ul>{ms.map((y) => <li key={y.id} className={li}><span className="rounded bg-slate-800 px-1.5 text-[10px] font-bold text-white">{y.phase}</span>{y.refType === '8d' && <Link to={`/8d/${y.refId}`} className="text-xs font-semibold text-brand-700">{repNr.get(y.refId)}</Link>}{y.refType === 'audit' && <Link to={`/audit/${y.refId}`} className="text-xs font-semibold text-brand-700">{audNr.get(y.refId)}</Link>}<span className={y.done ? 'text-slate-500 line-through' : ''}>{y.title}</span><span className="text-xs text-slate-500">{y.owner} · {fmtDate(y.due)}</span>{!y.done && y.due < todayISO() && <span className="text-[10px] font-bold text-red-700">ÜBERFÄLLIG</span>}</li>)}<li className="pt-1"><Link to="/capa" className="text-xs font-semibold text-brand-700">Zum Maßnahmen-Cockpit</Link></li></ul>, 'capa')}
-      {canAccess(perm.role, 'kosten') && (() => { const cs = costsOf(s).filter((c) => !c.removed && c.kind === 'fehler' && (c.supplierId === x.id || defIds.has(c.refId))); const ch = cs.filter((c) => c.chargeable);
-        return sec(`Fehlerkosten (${eur(cs.reduce((a, c) => a + c.amount, 0))}, davon weiterbelastbar ${eur(ch.reduce((a, c) => a + c.amount, 0))})`, cs.length, <ul>{cs.slice(0, 50).map((c) => <li key={c.id} className={li}><span className="text-xs text-slate-500">{fmtDate(c.date)}</span><Link to={`/fehler/${c.refId}`} className="font-semibold text-brand-700">{s.defects.find((d) => d.id === c.refId)?.nr ?? '–'}</Link><span>{c.typeLabel}</span><b>{eur(c.amount)}</b>{c.chargeable ? <ClaimBadge c={c.claim} /> : <span className="text-[10px] text-slate-400">intern</span>}</li>)}<li className="pt-1"><Link to="/kosten/buchungen" className="text-xs font-semibold text-brand-700">Zu den Forderungen</Link></li></ul>, 'kosten'); })()}
-      {sec('Lieferantenaudits', audits.length, <ul>{audits.map((a) => { const pct = answersPct(a.questions, a.answers); const dev = a.findings.filter((f) => f.kind === 'haupt' || f.kind === 'neben'); return <li key={a.id} className={li}><Link to={`/audit/${a.id}`} className="font-semibold text-brand-700">{a.nr}</Link><span className="text-xs text-slate-500">{fmtDate(a.date)}</span><span className={cx('text-xs font-semibold', a.status === 'abgeschlossen' ? 'text-emerald-700' : 'text-amber-700')}>{AUDIT_STATUS_LABEL[a.status]}</span>{pct !== null && <span className="text-xs">Erfüllungsgrad <b>{pct} %</b></span>}{dev.length > 0 && <span className="text-xs text-red-700">{dev.length} Abweichungen ({dev.filter((f) => !f.closedAt).length} offen)</span>}</li>; })}</ul>, 'audits')}
-      {perm.editAudit && x.active && <div><Btn small variant="ghost" icon={<LuShieldCheck />} onClick={() => planSupplierAudit(x.id, x.name)} data-testid="sup-plan-audit">Lieferantenaudit planen</Btn></div>}
-      {perm.editCapa && x.active && (
-        <div className="grid items-end gap-2 rounded-xl bg-slate-50 p-2.5 sm:grid-cols-[1fr_180px_150px_auto]" data-testid="sup-measure-new">
-          <TextField label="Neue Maßnahme am Lieferanten" value={m.title} onChange={(v) => setM({ ...m, title: v })} placeholder="z. B. 8D-Report anfordern, Eskalationsgespräch" />
-          <TextField label="Verantwortlich" value={m.owner} onChange={(v) => setM({ ...m, owner: v })} />
-          <TextField label="Frist" type="date" value={m.due} onChange={(v) => setM({ ...m, due: v })} />
-          <Btn small icon={<LuPlus />} disabled={m.title.trim().length < 2 || !m.owner.trim() || !m.due} data-testid="sup-measure-add"
-            onClick={() => { act.addMeasure({ refType: 'lieferant', refId: x.id, phase: 'Lieferant', title: m.title.trim(), owner: m.owner.trim(), due: m.due }); setM({ ...m, title: '' }); toast('Maßnahme angelegt.'); }}>Anlegen</Btn>
-        </div>
-      )}
-      {sec('Prüfaufträge (Wareneingang)', orders.length, <ul>{orders.slice(0, 30).map((o) => <li key={o.id} className={li}><Link to={`/pruef/${o.id}`} className="font-semibold text-brand-700">{o.nr}</Link><span>{o.article}</span><span className="text-xs text-slate-500">{o.qty ?? '–'} {o.unit}</span>{o.result && <span className={cx('text-xs font-semibold', o.result === 'nio' ? 'text-red-700' : 'text-emerald-700')}>{o.result === 'nio' ? 'n.i.O.' : o.result === 'io' ? 'i.O.' : 'Sonderfreigabe'}</span>}{o.onTime !== undefined && <span className="text-xs">{o.onTime ? 'termingerecht' : 'verspätet'}</span>}</li>)}</ul>, 'orders')}
-      {sec('Maßprotokolle', protocols.length, <ul>{protocols.map((p) => <li key={p.id} className={li}><Link to={`/mass/${p.id}`} className="font-semibold text-brand-700">{p.nr}</Link><span>{p.artBez}</span><span className="text-xs">{p.status === 'freigegeben' ? 'unterschrieben' : 'offen'}</span></li>)}</ul>, 'mass')}
-      {sec('Risiken', risks.length, <ul>{risks.map((r) => <li key={r.id} className={li}><Link to={`/risiken/matrix/${r.id}`} className="font-semibold text-brand-700">{r.nr}</Link><span>{r.title}</span>{!r.active && <span className="text-xs text-slate-500">geschlossen</span>}</li>)}</ul>, 'risks')}
-    </div>
+    <Card title="Aktionen am Lieferanten" icon={<LuSiren />}>
+      <div className="space-y-3">
+        {perm.editAudit && <div><Btn small variant="ghost" icon={<LuShieldCheck />} onClick={() => planSupplierAudit(x.id, x.name)} data-testid="sup-plan-audit">Lieferantenaudit planen</Btn></div>}
+        {perm.editCapa && (
+          <div className="grid items-end gap-2 rounded-xl bg-slate-50 p-2.5 sm:grid-cols-[1fr_180px_150px_auto]" data-testid="sup-measure-new">
+            <TextField label="Neue Maßnahme am Lieferanten" value={m.title} onChange={(v) => setM({ ...m, title: v })} placeholder="z. B. 8D-Report anfordern, Eskalationsgespräch" />
+            <TextField label="Verantwortlich" value={m.owner} onChange={(v) => setM({ ...m, owner: v })} />
+            <TextField label="Frist" type="date" value={m.due} onChange={(v) => setM({ ...m, due: v })} />
+            <Btn small icon={<LuPlus />} disabled={m.title.trim().length < 2 || !m.owner.trim() || !m.due} data-testid="sup-measure-add"
+              onClick={() => { act.addMeasure({ refType: 'lieferant', refId: x.id, phase: 'Lieferant', title: m.title.trim(), owner: m.owner.trim(), due: m.due }); setM({ ...m, title: '' }); toast('Maßnahme angelegt.'); }}>Anlegen</Btn>
+          </div>
+        )}
+      </div>
+    </Card>
   );
+}
+
+/** Kurzfassung in der Lieferanten-Detailseite mit Absprung in die volle Akte */
+function SupplierAkteTeaser({ x, s }: { x: Supplier; s: AppState }) {
+  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO()), [s, x.id]);
+  return a ? <AkteTeaser a={a} to={`/lieferanten/${x.id}/akte`} /> : null;
 }
 
 // ---------- Audit-Checkliste je Firma (AP 3e) ----------
