@@ -114,9 +114,9 @@ Reine Analyse: kein App-Code, keine Migration, keine `.env.local`, nichts commit
 **B) Größere Ausbauten für Phase G (nach erstem Praxistest mit echten Menschen)**
 1. Auditteam mit Rollen je Person und Unabhängigkeitsprüfung; Jahres-/3-Jahresplan mit Belastungsansicht und Auditpartnern.
 2. Risikobasierte Auditdichte im Programm (aus Risiko, 8D-Lage, OPL-Eskalationen).
-3. Wirksamkeits-Nachprüfung mit Termin und Aufgabe im 8D.
+3. ✅ Wirksamkeits-Nachprüfung mit Termin und Aufgabe im 8D (erledigt 18.12.2026, Migration 20261218100000, siehe Nachtrag unten).
 4. OPL-Besprechungsansicht (Jour-Fixe).
-5. Änderungsregister (6.3/8.5.6) als Typ im Maßnahmen-Cockpit.
+5. ✅ Änderungsregister (6.3/8.5.6) als Typ im Maßnahmen-Cockpit (erledigt 18.12.2026, ohne neue Tabelle, siehe Nachtrag unten).
 6. Lieferanten-8D-Zugang (nur mit Inhaberfreigabe und Sicherheitsprüfung).
 7. App-eigener Audit-Diktierknopf (nur bei Bedarf und Freigabe).
 8. Durchführungsart des Audits (vor Ort/remote/hybrid) als Feld im Datenmodell (ISO-19011-Bezug **[N]** bis zur Normprüfung).
@@ -132,3 +132,4 @@ Reine Analyse: kein App-Code, keine Migration, keine `.env.local`, nichts commit
 - **Änderungs-Block** (`change_meta`, nur Typ Änderung; ISO 9001 6.3 / 8.5.6): Zweck, Folgen für das QMS, Ressourcen/Betroffene, Freigabe (Person und Zeitpunkt setzt die Datenbank, ab Stufe „Freigeben“, danach unveränderlich). Eine Änderung gilt erst nach der Freigabe als erledigt.
 - **Zeitversetzte Wirksamkeitsprüfung** (`verify_due`, `verify_result` offen/wirksam/nicht_wirksam, `verify_at`, `verify_by`, `verify_note`): Ergebnis erst bei erledigter Maßnahme, „nicht wirksam“ nur mit Begründung, abgeschlossen = unveränderlich. Fällige Prüfungen stehen in „Meine Aufgaben“ und gehen über `notify_due_verifications` in Glocke und n8n-Mail (Art `info`, Bezug `wirksamkeit`, Link `/capa`).
 - Im 8D: D5/D7-Maßnahmen bekommen beim Anlegen optional einen Nachprüfungstermin (4/8 Wochen nach Frist); D6 zeigt, wie viele Nachprüfungen noch offen sind. D5 = Korrektur, D7 = Vorbeugung.
+- Praxistest 18.12.2026 in der Test-Firma: Typ Änderung, Block speichern, Freigabe (Person/Zeit vom Server), Erledigen erst nach Freigabe, Ergebnis „wirksam“ inkl. Hinweis bei „nicht wirksam“ ohne Begründung; nach Reload unverändert, keine Netzwerkfehler. Test-Maßnahme: „[Test] Änderung & Wirksamkeit“ (8D-2026-001, D5, abgeschlossen).
