@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { LuArrowLeft, LuCalendarClock, LuCheck, LuCircleCheck, LuClipboardCheck, LuClipboardList, LuFileText, LuGrid3X3, LuLightbulb, LuPlay, LuPlus, LuPrinter, LuSend, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUndo2, LuX } from 'react-icons/lu';
-import { AUDIT_KIND_LABEL, AUDIT_STATUS_LABEL, EVENT_LABEL, EXTERN_LABEL, FINDING_LABEL, RATING_LABEL, type AuditEventType, type AuditFinding, type AuditKind, type AuditQuestion, type AuditRating, type ExternType, type FindingKind, type QAudit } from '../types';
+import { LuArrowLeft, LuCalendarClock, LuCheck, LuCircleCheck, LuClipboardCheck, LuClipboardList, LuFileText, LuGrid3X3, LuLightbulb, LuPlay, LuPlus, LuPrinter, LuSend, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUndo2, LuUsers, LuX } from 'react-icons/lu';
+import { AUDIT_EXEC_LABEL, AUDIT_KIND_LABEL, AUDIT_STATUS_LABEL, AUDIT_TEAM_ROLE_LABEL, EVENT_LABEL, EXTERN_LABEL, FINDING_LABEL, RATING_LABEL, type AuditEventType, type AuditExecMode, type AuditFinding, type AuditTeamRole, type AuditKind, type AuditQuestion, type AuditRating, type ExternType, type FindingKind, type QAudit } from '../types';
 import { getState, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
@@ -9,7 +9,8 @@ import { plural } from '../lib/plural';
 import { toast } from '../lib/toast';
 import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { useActionLock } from '../components/useActionLock';
-import { actA } from '../lib/auditStore';
+import { actA, teamCtx } from '../lib/auditStore';
+import { EXEC_CONF_TEXT, INDEPENDENCE_LABEL, MIN_EXCEPTION, ROLE_HINT, TEAM_ROLES, conflictText, conflictsFor, execLine, execNeedsConfirm, safeHttpLink, teamRows, type Independence, type TeamRow } from '../lib/auditTeamLogic';
 import { AREAS, CHAPTERS, GUIDE, PREP_TIPS, SYSTEM_COUNT, areaCounts, departmentSheet, processQuestions, productQuestions, systemQuestions } from '../lib/auditCatalog';
 import { AUDIT_AMPEL, GRADE_TEXT, auditOrphan, auditableProcs, chapterTitle, coverage, procOfAudit, daysUntil, evidenceFor, findingDraft, measureDraft, previousFindings, reportBlockers, score, timeline, yearOf } from '../lib/auditLogic';
 import { personKey } from '../lib/tasks';
@@ -348,6 +349,95 @@ function Katalog() {
 }
 
 // =====================================================================================================
+// Auditteam & Durchführung (Paket 2.4a): Rollen je Person, Unabhängigkeit, Ausnahme, Durchführungsart
+// =====================================================================================================
+const INDEP_CLS: Record<Independence, string> = {
+  ok: 'bg-emerald-100 text-emerald-900', hinweis: 'bg-sky-100 text-sky-900', ausnahme: 'bg-amber-100 text-amber-900', selbst: 'bg-amber-200 text-amber-950', konflikt: 'bg-red-100 text-red-800',
+};
+function IndepChip({ r }: { r: TeamRow }) {
+  return <span data-testid={`indep-${r.status}`} className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold', INDEP_CLS[r.status])}>{INDEPENDENCE_LABEL[r.status]}</span>;
+}
+
+function TeamCard({ a }: { a: QAudit }) {
+  const s = useStore((x) => x);
+  const perm = usePerm();
+  const rows = teamRows(a, teamCtx(s));
+  const frozen = a.status === 'bericht' || a.status === 'abgeschlossen';
+  const ed = perm.editAudit && !frozen;
+  const [person, setPerson] = useState('');
+  const [role, setRole] = useState<AuditTeamRole>('co_auditor');
+  const [reason, setReason] = useState('');
+  const [exFor, setExFor] = useState<string | null>(null);
+  const [exText, setExText] = useState('');
+  const typedConflicts = person.trim() && role !== 'betreuer' ? conflictsFor(person, { processId: a.processId, auditee: a.auditee, findings: a.findings }, teamCtx(s)) : [];
+  const add = () => { if (actA.addMember(a.id, person, role, typedConflicts.length ? reason : '')) { setPerson(''); setReason(''); } };
+  const exec = a.exec;
+  const setE = (patch: Parameters<typeof actA.setExec>[1]) => actA.setExec(a.id, patch);
+  const legacy = a.teamRules === false;
+  return (
+    <Card title="Auditteam & Durchführung" icon={<LuUsers />} id="auditteam">
+      <div className="space-y-3">
+        {frozen && <Notice kind="info">{a.status === 'abgeschlossen' ? 'Freigegeben – Team und Durchführung sind festgehalten.' : 'Der Bericht ist eingereicht – Team, Leitung und Durchführung sind gesperrt. Zum Ändern den Bericht zuerst zurückgeben.'}</Notice>}
+        {legacy && <p className="text-xs text-slate-600">Dieses Audit ist vor den Teamrollen entstanden: Rollen sind freiwillig, alte Angaben bleiben unverändert.</p>}
+        <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200" data-testid="team-list">
+          {rows.length === 0 && <li className="p-3 text-sm text-slate-500">Noch keine Leitung eingetragen.</li>}
+          {rows.map((r) => {
+            const id = r.role === 'lead' ? 'lead' : (r.id as string);
+            const m = r.id ? a.teamMembers?.find((x) => x.id === r.id) : undefined;
+            return (
+              <li key={id} className="space-y-1 p-3" data-testid={`team-row-${r.role}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-bold text-slate-900">{r.person}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{r.label}</span>
+                  <IndepChip r={r} />
+                  {ed && m && <SelectField label="" value={m.role} options={TEAM_ROLES.map((x) => ({ value: x, label: AUDIT_TEAM_ROLE_LABEL[x] }))} onChange={(v) => actA.setMemberRole(a.id, m.id, v as AuditTeamRole)} />}
+                  {ed && m && <button type="button" aria-label={`${r.person} aus dem Team entfernen`} className="ml-auto rounded-xl border border-slate-300 p-2 text-slate-700 hover:bg-slate-50" onClick={() => actA.removeMember(a.id, m.id)} data-testid="team-remove"><LuX /></button>}
+                </div>
+                {r.conflicts.length > 0 && <p className="text-xs text-slate-700">{r.role === 'betreuer' ? 'Hinweis' : 'Konflikt'}: {conflictText(r.conflicts)}.</p>}
+                {r.exception && (r.exception.reason.trim().length >= MIN_EXCEPTION) && (
+                  <p className="text-xs text-slate-700" data-testid="team-exception">{r.exception.self ? 'Selbst-Ausnahme' : 'Ausnahme'} durch {r.exception.by || '–'}{r.exception.at ? ` am ${fmtDateTime(r.exception.at)}` : ''}: „{r.exception.reason}“{r.exception.self ? ' – einzige Person mit Freigabe-Recht, kein Vier-Augen-Prinzip möglich.' : ''}</p>
+                )}
+                {ed && perm.approve && r.role !== 'betreuer' && (exFor === id ? (
+                  <div className="space-y-2 pt-1">
+                    <TextField label={`Begründung der Ausnahme (mindestens ${MIN_EXCEPTION} Zeichen; leer = Ausnahme aufheben)`} value={exText} onChange={setExText} multiline rows={2} />
+                    <div className="flex gap-2"><Btn onClick={() => { if (actA.setException(a.id, id, exText)) { setExFor(null); setExText(''); } }} data-testid="exception-save">Ausnahme speichern</Btn><Btn variant="ghost" onClick={() => setExFor(null)}>Abbrechen</Btn></div>
+                  </div>
+                ) : (r.conflicts.length > 0 || r.exception) && <button type="button" className="text-xs font-semibold text-brand-700 underline" onClick={() => { setExFor(id); setExText(r.exception?.reason ?? ''); }} data-testid="exception-open">{r.exception ? 'Ausnahme ändern oder aufheben' : 'Ausnahme eintragen'}</button>)}
+              </li>
+            );
+          })}
+        </ul>
+        {a.team.trim() && <p className="text-xs text-slate-600">Weitere Beteiligte (Freitext): {a.team}</p>}
+        {ed && (
+          <div className="grid gap-3 sm:grid-cols-3" data-testid="team-add">
+            <PersonField label="Person aufnehmen" value={person} onChange={setPerson} testId="team-person" />
+            <SelectField label="Rolle" value={role} options={TEAM_ROLES.map((x) => ({ value: x, label: AUDIT_TEAM_ROLE_LABEL[x] }))} onChange={(v) => setRole(v as AuditTeamRole)} hint={ROLE_HINT[role]} />
+            <div className="flex items-end"><Btn icon={<LuPlus />} onClick={add} disabled={!person.trim()} data-testid="team-add-btn">Aufnehmen</Btn></div>
+            {typedConflicts.length > 0 && (
+              <div className="sm:col-span-3">
+                <Notice kind="warn">{person.trim()} ist in dieser Rolle nicht unabhängig: {conflictText(typedConflicts)}. {perm.approve ? 'Mit begründeter Ausnahme ist die Aufnahme möglich; sonst die Rolle „Betreuer“ wählen oder eine andere Person.' : 'Bitte eine andere Person oder die Rolle „Betreuer“ wählen, oder eine Person mit Freigabe-Recht um eine begründete Ausnahme bitten.'}</Notice>
+                {perm.approve && <div className="mt-2"><TextField label={`Begründung der Ausnahme (mindestens ${MIN_EXCEPTION} Zeichen)`} value={reason} onChange={setReason} multiline rows={2} /></div>}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-2" data-testid="exec-block">
+          <SelectField label="Durchführung" value={exec?.mode ?? ''} placeholder="– nicht festgelegt –" disabled={!ed} options={(Object.keys(AUDIT_EXEC_LABEL) as AuditExecMode[]).map((m) => ({ value: m, label: AUDIT_EXEC_LABEL[m] }))} onChange={(v) => v && setE({ mode: v as AuditExecMode })} />
+          {exec && exec.mode !== 'remote' && <TextField label="Ort" value={exec.location} disabled={!ed} onCommit={(v) => setE({ location: v })} maxLength={200} />}
+          {exec && exec.mode !== 'vor_ort' && <TextField label="Link zur Besprechung (https://…)" value={exec.link} disabled={!ed} onCommit={(v) => setE({ link: v })} maxLength={300} error={!!exec.link && !safeHttpLink(exec.link) && 'Link mit https:// oder http://'} hint="Nur als Text gespeichert." />}
+          {exec && execNeedsConfirm(exec) && (
+            <label className="flex items-start gap-2 rounded-2xl border border-slate-200 p-3 text-sm sm:col-span-2">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-brand-600" checked={exec.confChecked} disabled={!ed} onChange={(e) => setE({ confChecked: e.target.checked })} data-testid="exec-conf-detail" />
+              <span>{EXEC_CONF_TEXT}{exec.confChecked && exec.confBy && <span className="mt-1 block text-xs text-slate-600">Bestätigt von {exec.confBy}{exec.confAt ? ` am ${fmtDateTime(exec.confAt)}` : ''}.</span>}{!exec.confChecked && a.status !== 'abgeschlossen' && <span className="mt-1 block text-xs font-semibold text-amber-800">Ohne Bestätigung lässt sich das Audit nicht starten.</span>}</span>
+            </label>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// =====================================================================================================
 // Neues Audit
 // =====================================================================================================
 function NewAudit() {
@@ -355,7 +445,7 @@ function NewAudit() {
   const s = useStore((x) => x);
   const Y = new Date().getFullYear();
   const [kind, setKind] = useState<AuditKind>(draftSupplier ? 'extern' : 'system');
-  const [f, setF] = useState(() => ({ title: draftChapters ? `Systemaudit Kapitel ${draftChapters.join(', ')}` : '', date: addDays(21), lead: '', team: '', auditee: '', chapters: draftChapters ?? [] as string[], procId: '', productGroup: '', article: '', sample: '5', externType: (draftSupplier ? 'lieferant' : 'kunde') as ExternType, body: draftSupplier?.name ?? '', supplierId: draftSupplier?.id as string | undefined }));
+  const [f, setF] = useState(() => ({ title: draftChapters ? `Systemaudit Kapitel ${draftChapters.join(', ')}` : '', date: addDays(21), lead: '', team: '', auditee: '', execMode: 'vor_ort' as AuditExecMode, execLocation: '', execLink: '', execConf: false, leadReason: '', chapters: draftChapters ?? [] as string[], procId: '', productGroup: '', article: '', sample: '5', externType: (draftSupplier ? 'lieferant' : 'kunde') as ExternType, body: draftSupplier?.name ?? '', supplierId: draftSupplier?.id as string | undefined }));
   const supplierAudit = kind === 'extern' && f.externType === 'lieferant';
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const [tried, setTried] = useState(false);
@@ -364,14 +454,15 @@ function NewAudit() {
   const proc = procs.find((p) => p.id === f.procId && (kind === 'prozess' || p.auditAreas.length));
   const areas = kind === 'system' && proc ? proc.auditAreas : undefined;
   const count = kind === 'system' ? systemQuestions(f.chapters, areas).length : kind === 'prozess' ? processQuestions().length : kind === 'produkt' ? productQuestions().length : supplierAudit ? checklistOf().filter((x) => x.active).length : f.chapters.length ? systemQuestions(f.chapters).length : 0;
-  const scopeName = (kind === 'prozess' || kind === 'system') && proc ? proc.name : '';
-  const ownArea = !!f.lead && !!scopeName && f.lead.toLowerCase().includes(`(${scopeName.split(/[ /]/)[0].toLowerCase()}`);
+    const leadConflicts = f.lead.trim() ? conflictsFor(f.lead, { processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, auditee: f.auditee }, teamCtx(s)) : [];
   const autoTitle = kind === 'prozess' && proc ? `Prozessaudit ${proc.name}` : kind === 'produkt' && f.productGroup ? `Produktaudit ${s.productGroups.find((g) => g.code === f.productGroup)?.name ?? f.productGroup}` : supplierAudit ? `Lieferantenaudit${f.body ? ' ' + f.body : ''}` : kind === 'extern' ? `${EXTERN_LABEL[f.externType]}${f.body ? ' – ' + f.body : ''}` : f.chapters.length ? `Systemaudit Kapitel ${f.chapters.join(', ')}` : proc ? `Systemaudit ${proc.name}` : '';
-  const err = { title: tried && !(f.title || autoTitle).trim() && 'Titel angeben', lead: tried && !f.lead.trim() && 'Auditor angeben', scope: tried && ((kind === 'system' && !f.chapters.length && !proc) || (kind === 'prozess' && !proc) || (kind === 'produkt' && !f.productGroup) || (kind === 'extern' && !f.body.trim())) && 'Umfang festlegen' };
+  const err = { title: tried && !(f.title || autoTitle).trim() && 'Titel angeben', lead: tried && !f.lead.trim() && 'Auditor angeben', exec: tried && execNeedsConfirm({ mode: f.execMode, location: '', link: '', confChecked: f.execConf, confBy: '', confAt: '' }) && !f.execConf && 'Hinweis zur Vertraulichkeit bestätigen', execLink: !!f.execLink.trim() && !safeHttpLink(f.execLink) && 'Link mit https:// oder http://', scope: tried && ((kind === 'system' && !f.chapters.length && !proc) || (kind === 'prozess' && !proc) || (kind === 'produkt' && !f.productGroup) || (kind === 'extern' && !f.body.trim())) && 'Umfang festlegen' };
   const save = () => {
     setTried(true);
     if (!(f.title || autoTitle).trim() || !f.lead.trim() || ((kind === 'system' && !f.chapters.length && !proc) || (kind === 'prozess' && !proc) || (kind === 'produkt' && !f.productGroup) || (kind === 'extern' && !f.body.trim()))) { toast('Bitte die markierten Felder ausfüllen.', 'warn'); return; }
-    const a = actA.create({ kind, title: f.title || autoTitle, date: f.date, lead: f.lead, team: f.team, auditee: f.auditee, chapters: f.chapters, processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, areas, process: (kind === 'prozess' || kind === 'system') && proc ? proc.name : undefined, productGroup: f.productGroup || undefined, article: f.article, sample: kind === 'produkt' ? Number(f.sample) || null : null, externType: kind === 'extern' ? f.externType : undefined, body: kind === 'extern' ? f.body : undefined, supplierId: supplierAudit ? f.supplierId : undefined });
+    if ((f.execMode !== 'vor_ort' && !f.execConf) || (f.execMode !== 'vor_ort' && f.execLink.trim() && !safeHttpLink(f.execLink)) || (leadConflicts.length && f.leadReason.trim().length < MIN_EXCEPTION)) { toast(leadConflicts.length && f.leadReason.trim().length < MIN_EXCEPTION ? 'Interessenkonflikt der Leitung: andere Person wählen oder Ausnahme begründen (Freigabe-Recht).' : 'Bitte die markierten Felder ausfüllen.', 'warn'); return; }
+    const a = actA.create({ kind, title: f.title || autoTitle, date: f.date, lead: f.lead, team: f.team, auditee: f.auditee, chapters: f.chapters, processId: (kind === 'prozess' || kind === 'system') && proc ? proc.id : undefined, areas, process: (kind === 'prozess' || kind === 'system') && proc ? proc.name : undefined, productGroup: f.productGroup || undefined, article: f.article, sample: kind === 'produkt' ? Number(f.sample) || null : null, externType: kind === 'extern' ? f.externType : undefined, body: kind === 'extern' ? f.body : undefined, exec: { mode: f.execMode, location: f.execLocation, link: f.execLink, confChecked: f.execConf }, leadExceptionReason: leadConflicts.length ? f.leadReason : '', supplierId: supplierAudit ? f.supplierId : undefined });
+    if (!a) return;
     draftChapters = null; draftSupplier = null;
     trackNr('audits', a.id);
     void savedNr('audits', () => getState().audits.find((x) => x.id === a.id)?.nr, a.nr).then((nr) => toast(`${nr} geplant – erscheint im Auditprogramm und in „Meine Aufgaben“ von ${a.lead}.`)).catch(() => undefined);
@@ -406,9 +497,24 @@ function NewAudit() {
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Titel" required value={f.title} onChange={(v) => set('title', v)} placeholder={autoTitle || 'z. B. Systemaudit Kapitel 8'} hint={!f.title && autoTitle ? `leer = „${autoTitle}“` : undefined} error={err.title} />
           <TextField label="Datum" type="date" required value={f.date} onChange={(v) => set('date', v)} min={`${Y - 3}-01-01`} />
-          <PersonField label="Leitender Auditor" required value={f.lead} onChange={(v) => set('lead', v)} error={err.lead || (ownArea && 'Achtung: Auditor scheint aus dem auditierten Bereich zu kommen – Unabhängigkeit (9.2) prüfen')} />
-          <TextField label="Auditteam" value={f.team} onChange={(v) => set('team', v)} />
+          <PersonField label="Leitender Auditor" required value={f.lead} onChange={(v) => set('lead', v)} error={err.lead || (leadConflicts.length > 0 && !f.leadReason.trim() && `Interessenkonflikt: ${conflictText(leadConflicts)}`)} />
+          <TextField label="Weitere Beteiligte (Freitext, optional)" value={f.team} onChange={(v) => set('team', v)} hint="Rollen je Person (Co-Auditor, Fachexperte, Beobachter, Betreuer) mit Unabhängigkeitsprüfung folgen nach dem Anlegen im Audit." />
           <TextField label="Auditierte / Ansprechpartner" value={f.auditee} onChange={(v) => set('auditee', v)} />
+          {leadConflicts.length > 0 && (
+            <div className="sm:col-span-2" data-testid="lead-conflict">
+              <Notice kind="warn">Die Leitung scheint nicht unabhängig zu sein: {conflictText(leadConflicts)}. {perm.approve ? 'Als Person mit Freigabe-Recht können Sie eine Ausnahme begründen – sie wird im Audit-Trail, im Bericht und im Siegel festgehalten.' : 'Bitte eine andere Person wählen oder eine Person mit Freigabe-Recht um eine begründete Ausnahme bitten.'}</Notice>
+              {perm.approve && <div className="mt-2"><TextField label={`Begründung der Ausnahme (mindestens ${MIN_EXCEPTION} Zeichen)`} value={f.leadReason} onChange={(v) => set('leadReason', v)} multiline rows={2} error={tried && f.leadReason.trim().length < MIN_EXCEPTION && 'Begründung nötig'} /></div>}
+            </div>
+          )}
+          <SelectField label="Durchführung" value={f.execMode} options={(Object.keys(AUDIT_EXEC_LABEL) as AuditExecMode[]).map((m) => ({ value: m, label: AUDIT_EXEC_LABEL[m] }))} onChange={(v) => v && setF((x) => ({ ...x, execMode: v as AuditExecMode, execConf: false }))} />
+          {f.execMode !== 'remote' && <TextField label="Ort (z. B. Halle, Raum, Standort)" value={f.execLocation} onChange={(v) => set('execLocation', v)} maxLength={200} />}
+          {f.execMode !== 'vor_ort' && <TextField label="Link zur Besprechung (https://…)" value={f.execLink} onChange={(v) => set('execLink', v)} maxLength={300} error={err.execLink || undefined} hint="Wird nur als Text gespeichert und gedruckt." />}
+          {execNeedsConfirm({ mode: f.execMode, location: '', link: '', confChecked: false, confBy: '', confAt: '' }) && (
+            <label className="flex items-start gap-2 rounded-2xl border border-slate-200 p-3 text-sm sm:col-span-2" data-testid="exec-conf">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-brand-600" checked={f.execConf} onChange={(e) => set('execConf', e.target.checked)} />
+              <span>{EXEC_CONF_TEXT}{err.exec && <span className="mt-1 block text-xs font-semibold text-red-700">{err.exec}</span>}</span>
+            </label>
+          )}
         </div>
       </Card>
       <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="audit-save">Audit planen</Btn><Btn variant="ghost" onClick={() => go('/audit')}>Abbrechen</Btn></div>
@@ -452,7 +558,7 @@ function AuditDetail({ id }: { id: string }) {
           <TextField label="Titel" value={a.title} disabled={!ed} onCommit={(v) => actA.update(a.id, { title: v })} />
           <TextField label="Datum" type="date" value={a.date} disabled={!ed} onCommit={(v) => actA.update(a.id, { date: v })} />
           <PersonField label="Leitender Auditor" value={a.lead} disabled={!ed} onCommit={(v) => actA.update(a.id, { lead: v })} />
-          <TextField label="Auditteam" value={a.team} disabled={!ed} onCommit={(v) => actA.update(a.id, { team: v })} />
+          <TextField label="Weitere Beteiligte (Freitext)" value={a.team} disabled={!ed} onCommit={(v) => actA.update(a.id, { team: v })} />
           <TextField label="Auditierte / Ansprechpartner" value={a.auditee} disabled={!ed} onCommit={(v) => actA.update(a.id, { auditee: v })} />
           {a.kind === 'produkt' && <TextField label="Stichprobe (Stk.)" type="number" value={String(a.sample ?? '')} disabled={!ed} onCommit={(v) => actA.update(a.id, { sample: Number(v) || null })} />}
           {a.kind === 'extern' && !isSupplierAudit(a) && <TextField label="Zertifizierer / Kunde" value={a.body ?? ''} disabled={!ed} onCommit={(v) => actA.update(a.id, { body: v })} />}
@@ -460,6 +566,8 @@ function AuditDetail({ id }: { id: string }) {
             {resolveSupplier(a.body, a.supplierId) && <Link to={`/lieferanten/${resolveSupplier(a.body, a.supplierId)!.id}`} className="mt-1 inline-block text-xs font-semibold text-brand-700">Lieferanten-Akte öffnen</Link>}</div>}
         </div>
       </Card>
+
+      <TeamCard a={a} />
 
       {a.questions.length > 0 && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -685,8 +793,16 @@ export function AuditReport({ id }: { id: string }) {
       created={{ by: a.lead, at: a.createdAt }} released={a.releasedAt ? { by: a.releasedBy, at: a.releasedAt, hash: a.hash } : null}
       classification="Intern – Weitergabe an Zertifizierer/Kunden nach Freigabe" back={{ to: `/audit/${a.id}`, label: 'Zurück zum Audit' }}
       entity={{ type: 'qaudit', id: a.id }} auditAppendix
-      meta={[['Auditart', a.kind === 'extern' ? `${EXTERN_LABEL[a.externType ?? 'kunde']}${a.body ? ' – ' + a.body : ''}` : AUDIT_KIND_LABEL[a.kind]], ['Auditdatum', fmtDate(a.date)], ['Grundlage', isSupplierAudit(a) ? 'Audit-Checkliste Lieferanten der Firma' : a.kind === 'system' || a.kind === 'extern' ? 'ISO 9001:2026' + (a.chapters.length ? ` – Kapitel ${a.chapters.join(', ')}` : '') : a.kind === 'prozess' ? `Prozess ${a.process}${auditOrphan(a, s.mapProcesses) ? ' – nicht mehr in der Prozesslandkarte' : ''} (Turtle-Leitfragen)` : `Produktgruppe ${a.productGroup}${a.article ? ' – ' + a.article : ''}${a.sample ? `, Stichprobe ${a.sample} Stk.` : ''}`], ['Leitender Auditor', a.lead], ['Auditteam', a.team || '–'], ['Auditierte', a.auditee || '–']]}
+      meta={[['Auditart', a.kind === 'extern' ? `${EXTERN_LABEL[a.externType ?? 'kunde']}${a.body ? ' – ' + a.body : ''}` : AUDIT_KIND_LABEL[a.kind]], ['Auditdatum', fmtDate(a.date)], ['Grundlage', isSupplierAudit(a) ? 'Audit-Checkliste Lieferanten der Firma' : a.kind === 'system' || a.kind === 'extern' ? 'ISO 9001:2026' + (a.chapters.length ? ` – Kapitel ${a.chapters.join(', ')}` : '') : a.kind === 'prozess' ? `Prozess ${a.process}${auditOrphan(a, s.mapProcesses) ? ' – nicht mehr in der Prozesslandkarte' : ''} (Turtle-Leitfragen)` : `Produktgruppe ${a.productGroup}${a.article ? ' – ' + a.article : ''}${a.sample ? `, Stichprobe ${a.sample} Stk.` : ''}`], ['Leitender Auditor', a.lead], ['Auditteam', a.team || '–'], ['Auditierte', a.auditee || '–'], ...(a.exec ? [['Durchführung', execLine(a.exec)] as [string, string]] : [])]}
       signatures={[{ role: 'Leitender Auditor', name: a.lead, at: a.status === 'geplant' ? null : a.date }, { role: 'Auditierter Bereich (zur Kenntnis)', name: a.auditee || null, at: null }, { role: 'Freigegeben', name: a.releasedBy || null, at: a.releasedAt || null, electronic: !!a.releasedAt }]}>
+        {(a.exec || (a.teamMembers ?? []).some((m) => !m.removed) || a.leadException) && (
+          <div className="mb-3 avoid-break" data-testid="print-team">
+            <h2 className="mb-1 text-sm font-bold text-brand-900">Auditteam und Durchführung</h2>
+            {a.exec && execNeedsConfirm(a.exec) && <p className="mb-1">Vertraulichkeit ({AUDIT_EXEC_LABEL[a.exec.mode]}): {a.exec.confChecked ? `bestätigt${a.exec.confBy ? ` von ${a.exec.confBy}` : ''}` : 'nicht bestätigt'}.</p>}
+            <table className="w-full border-collapse"><thead><tr><th className={TH}>Person</th><th className={TH}>Rolle</th><th className={TH}>Unabhängigkeit</th></tr></thead>
+              <tbody>{teamRows(a, teamCtx(s)).map((r) => <tr key={r.person + r.role} className="avoid-break"><td className={TD}>{r.person}</td><td className={TD}>{r.label}</td><td className={TD}>{r.exception && r.exception.reason.trim().length >= MIN_EXCEPTION ? `${r.exception.self ? 'Selbst-Ausnahme' : 'Ausnahme'}: ${r.exception.reason} (${r.exception.by || '–'})` : r.role === 'betreuer' ? 'Person der auditierten Seite' : r.conflicts.length ? `Hinweis: ${conflictText(r.conflicts)}` : 'unabhängig'}</td></tr>)}</tbody></table>
+          </div>
+        )}
         <h2 className="mb-1 text-sm font-bold text-brand-900">1 · Ergebnis</h2>
         <p className="mb-1">{sc.pct !== null && <>Erfüllungsgrad <b>{sc.pct} %</b>{a.kind !== 'extern' ? ` – ${GRADE_TEXT[sc.grade]}` : ''} · </>}{sc.haupt} Hauptabweichung(en) · {sc.neben} Nebenabweichung(en) · {sc.vp} Verbesserungspotenzial(e) · {sc.positiv} positive Feststellung(en){a.kind === 'produkt' && sc.defectPointsPerPart !== null ? ` · ${sc.defectPointsPerPart} Fehlerpunkte je Teil` : ''}</p>
         {a.summary && <p className="mb-2 whitespace-pre-wrap"><b>Zusammenfassung:</b> {a.summary}</p>}

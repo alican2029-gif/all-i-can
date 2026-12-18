@@ -8,8 +8,8 @@ import type { AppState } from '../../types';
 import { registerAuditsWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
 import {
-  auditFromRow, diffAudits, eventFromRow, qauditAuditEntry,
-  type AuditAnswerRow, type AuditEventRow, type AuditFindingRow, type AuditRow,
+  auditFromRow, diffAudits, eventFromRow, qauditAuditEntry, setAuditTeam24,
+  type AuditAnswerRow, type AuditEventRow, type AuditFindingRow, type AuditRow, type AuditTeamRow,
 } from '../qauditDb';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, queueOf, registerAdapter, runQueued } from './adapter';
@@ -21,12 +21,14 @@ const COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, e
 
 async function loadAudits(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
-  const [audits, answers, findings, events, audit] = await Promise.all([
+  const [audits, answers, findings, events, audit, team] = await Promise.all([
     c.from('audits').select('*').eq('org_id', orgId).eq('active', true).order('audit_date', { ascending: false }),
     c.from('audit_answers').select('*').eq('org_id', orgId),
     c.from('audit_findings').select('*').eq('org_id', orgId).eq('removed', false),
     c.from('audit_events').select('*').eq('org_id', orgId).eq('active', true).order('event_date'),
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'qaudit').order('at', { ascending: false }).limit(AUDIT_LIMIT),
+    // Paket 2.4a: vor dem Einspielen der Migration fehlt die Tabelle – dann bleibt das Auditteam leer (Altbestand), das Laden bricht nicht ab
+    c.from('audit_team_members').select('*').eq('org_id', orgId),
   ]);
   for (const r of [audits, answers, findings, events, audit]) if (r.error) throw r.error;
   const byAudit = <T extends { audit_id: string }>(rows: T[]) => {
@@ -36,12 +38,14 @@ async function loadAudits(orgId: string): Promise<Partial<AppState>> {
   };
   const ans = byAudit((answers.data ?? []) as AuditAnswerRow[]);
   const fnd = byAudit((findings.data ?? []) as AuditFindingRow[]);
+  setAuditTeam24(!team.error);
+  const tm = byAudit((team.error ? [] : team.data ?? []) as AuditTeamRow[]);
   const rows = (audits.data ?? []) as AuditRow[];
   const qmap = new Map(rows.map((a) => [a.id, new Map((a.questions ?? []).map((x) => [x.id, x.ref]))]));
   const qref = (auditId: string, qid: string) => qmap.get(auditId)?.get(qid) ?? '';
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map((r) => qauditAuditEntry(r, qref)).filter((e): e is NonNullable<typeof e> => !!e).reverse();
   return {
-    audits: rows.map((a) => auditFromRow(a, ans.get(a.id) ?? [], fnd.get(a.id) ?? [])),
+    audits: rows.map((a) => auditFromRow(a, ans.get(a.id) ?? [], fnd.get(a.id) ?? [], tm.get(a.id) ?? [])),
     auditEvents: ((events.data ?? []) as AuditEventRow[]).map(eventFromRow),
     serverAudit: { [AREA]: entries },
   };

@@ -4,7 +4,7 @@
 // vergleicht store.commit vorher/nachher (diffAudits) und speichert die Unterschiede. Status (Start, Einreichen, Zurück) und Freigabe
 // ändern nur die RPCs qaudit_set_status / qaudit_release. Nummern (AU-, Feststellungen -Fnn), Namen und Zeitpunkte setzt der Server.
 // Entfernte Feststellungen werden am Server als entfernt markiert (nie gelöscht) und nicht mehr geladen.
-import { EVENT_LABEL, FINDING_LABEL, RATING_LABEL, type AuditAnswer, type AuditEntry, type AuditEvent, type AuditFinding, type QAudit } from '../types';
+import { AUDIT_TEAM_ROLE_LABEL, EVENT_LABEL, FINDING_LABEL, RATING_LABEL, type AuditAnswer, type AuditConflict, type AuditEntry, type AuditEvent, type AuditException, type AuditFinding, type AuditTeamMember, type QAudit } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
 import { supplierIdFromRow, withSupplierCol } from './supplierDb';
@@ -19,6 +19,14 @@ export interface AuditRow extends Actor {
   released_by: string; released_at: string; hash: string; active: boolean;
   /** Lieferantenaudit (AP 3e) */
   supplier_id?: string | null;
+  /** Paket 2.4a (fehlen vor der Migration) */
+  exec_mode?: 'vor_ort' | 'remote' | 'hybrid' | null; exec_location?: string; exec_link?: string; exec_conf_checked?: boolean; exec_conf_by?: string; exec_conf_at?: string | null;
+  lead_exception_reason?: string; lead_exception_by?: string; lead_exception_at?: string | null; lead_exception_self?: boolean; lead_exception_conflicts?: string[]; team_rules?: boolean;
+}
+export interface AuditTeamRow extends Actor {
+  id: string; org_id: string; audit_id: string; person_name: string; person_key: string; role: AuditTeamMember['role'];
+  exception_reason: string; exception_by: string; exception_at: string | null; exception_self: boolean; exception_conflicts: string[];
+  removed: boolean; removed_at: string | null; removed_by: string;
 }
 export interface AuditAnswerRow extends Actor { id: string; org_id: string; audit_id: string; qid: string; rating: AuditAnswer['rating']; evidence: string; note: string }
 export interface AuditFindingRow extends Actor {
@@ -37,13 +45,23 @@ export const findingFromRow = (r: AuditFindingRow): AuditFinding => ({
   id: r.id, nr: r.nr, qid: r.qid, ref: r.ref, kind: r.kind, text: r.text, cause: r.cause, measure: r.measure, owner: r.owner, due: r.due ?? '',
   measureId: r.measure_id, defectClass: r.defect_class, effective: r.effective, closedAt: r.closed_at,
 });
-export const auditFromRow = (r: AuditRow, answers: AuditAnswerRow[], findings: AuditFindingRow[]): QAudit => ({
+const exceptionOf = (reason: string | undefined, by: string | undefined, at: string | null | undefined, self: boolean | undefined, conflicts: string[] | undefined): AuditException | undefined =>
+  reason && reason.trim() ? { reason, by: by ?? '', at: at ?? '', self: !!self, conflicts: (conflicts ?? []) as AuditConflict[] } : undefined;
+export const teamFromRow = (t: AuditTeamRow): AuditTeamMember => ({
+  id: t.id, person: t.person_name, role: t.role, ...(exceptionOf(t.exception_reason, t.exception_by, t.exception_at, t.exception_self, t.exception_conflicts) ? { exception: exceptionOf(t.exception_reason, t.exception_by, t.exception_at, t.exception_self, t.exception_conflicts) } : {}),
+  ...(t.removed ? { removed: true, removedAt: t.removed_at ?? '', removedBy: t.removed_by } : {}),
+});
+export const auditFromRow = (r: AuditRow, answers: AuditAnswerRow[], findings: AuditFindingRow[], team: AuditTeamRow[] = []): QAudit => ({
   id: r.id, nr: r.nr, kind: r.kind, ...(r.extern_type ? { externType: r.extern_type } : {}), ...(r.body ? { body: r.body } : {}), title: r.title, scope: r.scope,
   chapters: r.chapters ?? [], processId: r.process_id, ...(r.process ? { process: r.process } : {}), ...(r.product_group ? { productGroup: r.product_group } : {}),
   ...(r.article ? { article: r.article } : {}), ...supplierIdFromRow(r), sample: r.sample, date: r.audit_date, lead: r.lead, team: r.team, auditee: r.auditee, createdAt: r.created_at,
   status: r.status, questions: r.questions ?? [], summary: r.summary, strengths: r.strengths, releasedBy: r.released_by, releasedAt: r.released_at, hash: r.hash,
   answers: Object.fromEntries(answers.map((a) => [a.qid, { rating: a.rating, evidence: a.evidence, note: a.note }])),
   findings: findings.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(findingFromRow),
+  ...(r.exec_mode ? { exec: { mode: r.exec_mode, location: r.exec_location ?? '', link: r.exec_link ?? '', confChecked: !!r.exec_conf_checked, confBy: r.exec_conf_by ?? '', confAt: r.exec_conf_at ?? '' } } : {}),
+  ...(exceptionOf(r.lead_exception_reason, r.lead_exception_by, r.lead_exception_at, r.lead_exception_self, r.lead_exception_conflicts) ? { leadException: exceptionOf(r.lead_exception_reason, r.lead_exception_by, r.lead_exception_at, r.lead_exception_self, r.lead_exception_conflicts) } : {}),
+  teamMembers: team.slice().sort((a, b) => a.created_at.localeCompare(b.created_at)).map(teamFromRow),
+  ...(r.team_rules === undefined ? {} : { teamRules: r.team_rules }),
 });
 export const eventFromRow = (r: AuditEventRow): AuditEvent => ({
   id: r.id, type: r.type, title: r.title, date: r.event_date, owner: r.owner, note: r.note, reportId: r.report_id, auditId: r.audit_id, done: r.done,
@@ -51,13 +69,19 @@ export const eventFromRow = (r: AuditEventRow): AuditEvent => ({
 
 // ---------- App → Zeile ----------
 const d = (v: string | undefined | null) => (v ? v.slice(0, 10) : null);
+/** Paket 2.4a: true, sobald die Datenbank die Tabelle audit_team_members und die neuen Spalten kennt (setzt der Adapter beim Laden) */
+let team24 = false;
+export const setAuditTeam24 = (v: boolean) => { team24 = v; };
 // supplier_id nur, solange der Lieferantenstamm über Supabase läuft (withSupplierCol)
 const auditCols = (a: QAudit) => withSupplierCol({
   supplier_id: a.supplierId ?? null,
   title: a.title, scope: a.scope ?? '', chapters: a.chapters ?? [], process: a.process ?? '', product_group: a.productGroup ?? '', article: a.article ?? '',
   sample: a.sample ?? null, audit_date: d(a.date), lead: a.lead, team: a.team, auditee: a.auditee, body: a.body ?? '', questions: a.questions,
   summary: a.summary, strengths: a.strengths,
+  // Paket 2.4a: Person und Zeit der Bestätigung/Ausnahme setzt der Server. Ohne die Migration (Spalten fehlen) werden die Felder nicht gesendet.
+  ...(team24 ? { exec_mode: a.exec?.mode ?? null, exec_location: a.exec?.location ?? '', exec_link: a.exec?.link ?? '', exec_conf_checked: a.exec?.confChecked ?? false, lead_exception_reason: a.leadException?.reason ?? '' } : {}),
 });
+const teamCols = (m: AuditTeamMember) => ({ person_name: m.person, role: m.role, exception_reason: m.exception?.reason ?? '', removed: !!m.removed });
 const answerCols = (x: AuditAnswer) => ({ rating: x.rating, evidence: x.evidence, note: x.note });
 const findingCols = (f: AuditFinding) => ({
   qid: f.qid, ref: f.ref, kind: f.kind, text: f.text, cause: f.cause, measure: f.measure, owner: f.owner, due: d(f.due),
@@ -75,7 +99,7 @@ function patchOf<T extends Record<string, unknown>>(a: T, b: T): Partial<T> {
   return p;
 }
 
-type Table = 'audits' | 'audit_answers' | 'audit_findings' | 'audit_events';
+type Table = 'audits' | 'audit_answers' | 'audit_findings' | 'audit_events' | 'audit_team_members';
 export type AuditOp =
   | { kind: 'insert'; table: Table; rows: Record<string, unknown>[] }
   | { kind: 'update'; table: Table; match: Record<string, string>; patch: Record<string, unknown> };
@@ -90,6 +114,7 @@ export function diffAudits(prev: AuditSlices, next: AuditSlices, orgId: string, 
     const freshAudits: Record<string, unknown>[] = [];
     const freshAnswers: Record<string, unknown>[] = [];
     const freshFindings: Record<string, unknown>[] = [];
+    const freshTeam: Record<string, unknown>[] = [];
     for (const a of next.audits) {
       if (!UUID.test(a.id)) continue;
       const o = old.get(a.id);
@@ -118,12 +143,24 @@ export function diffAudits(prev: AuditSlices, next: AuditSlices, orgId: string, 
         const p = patchOf(findingCols(ofx), findingCols(f));
         if (Object.keys(p).length) upd.push({ kind: 'update', table: 'audit_findings', match: { id: f.id }, patch: p });
       }
+      // Auditteam (Paket 2.4a): neue Rollen einfügen, Rolle/Ausnahme ändern, Entfernen = Soft-Unlink
+      const ot = new Map((o?.teamMembers ?? []).map((m) => [m.id, m]));
+      for (const m of a.teamMembers ?? []) {
+        if (!UUID.test(m.id)) continue;
+        const om = ot.get(m.id);
+        if (!team24) continue;
+        if (!om) { freshTeam.push({ id: m.id, org_id: orgId, audit_id: a.id, ...teamCols(m), removed: false }); continue; }
+        const p = patchOf(teamCols(om), teamCols(m));
+        delete (p as Record<string, unknown>).person_name;
+        if (Object.keys(p).length) upd.push({ kind: 'update', table: 'audit_team_members', match: { id: m.id }, patch: p });
+      }
       const still = new Set(a.findings.map((f) => f.id));
       (o?.findings ?? []).filter((f) => !still.has(f.id) && UUID.test(f.id)).forEach((f) => upd.push({ kind: 'update', table: 'audit_findings', match: { id: f.id }, patch: { removed: true } }));
     }
     if (freshAudits.length) heads.push({ kind: 'insert', table: 'audits', rows: freshAudits });
     if (freshAnswers.length) kids.push({ kind: 'insert', table: 'audit_answers', rows: freshAnswers });
     if (freshFindings.length) kids.push({ kind: 'insert', table: 'audit_findings', rows: freshFindings });
+    if (freshTeam.length) kids.push({ kind: 'insert', table: 'audit_team_members', rows: freshTeam });
   }
   if (prev.auditEvents !== next.auditEvents) {
     const old = new Map(prev.auditEvents.map((e) => [e.id, e]));
@@ -147,6 +184,7 @@ const LABEL: Record<string, string> = {
   strengths: 'Stärken', sample: 'Stichprobe', article: 'Artikel', body: 'Zertifizierer / Kunde', questions: 'Fragen', chapters: 'Kapitel', scope: 'Umfang',
   process: 'Prozess', process_id: 'Prozess', product_group: 'Produktgruppe', rating: 'Bewertung', evidence: 'Nachweis', note: 'Notiz', ref: 'Bezug', kind: 'Art',
   text: 'Feststellung', cause: 'Ursache', measure: 'Maßnahme', owner: 'Verantwortlich', due: 'Frist', measure_id: 'Maßnahme im Cockpit', defect_class: 'Fehlerklasse',
+  exec_mode: 'Durchführungsart', exec_location: 'Ort', exec_link: 'Link', exec_conf_checked: 'Vertraulichkeit bestätigt', lead_exception_reason: 'Ausnahme Leitung', role: 'Rolle', exception_reason: 'Ausnahme', person_name: 'Person', removed: 'entfernt',
   effective: 'Wirksamkeit', closed_at: 'geschlossen', supplier_id: 'Lieferant (Stamm)', event_date: 'Datum', done: 'erledigt', report_id: '8D-Report', audit_id: 'Audit', active: 'aktiv',
 };
 const q = (v: unknown) => (typeof v === 'boolean' ? (v ? 'ja' : 'nein') : v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
@@ -173,6 +211,12 @@ export function qauditAuditEntry(r: AuditTrailRow, qref: (auditId: string, qid: 
     if (fields.length === 1 && fields[0] === 'removed') return { ...base, text: `Feststellung ${label} entfernt` };
     if ('closed_at' in ch && ch.closed_at.new) return { ...base, text: `${label} geschlossen – Wirksamkeit: ${q(ch.effective?.new)}` };
     return { ...base, text: `${label} ${list()}` };
+  }
+  if (t === 'audit_team_members') {
+    if (r.action === 'insert') return { ...base, text: `Auditteam: ${label} als ${AUDIT_TEAM_ROLE_LABEL[ch.role?.new as keyof typeof AUDIT_TEAM_ROLE_LABEL] ?? 'Mitglied'} aufgenommen${ch.exception_reason?.new ? ` – Ausnahme: ${q(ch.exception_reason.new)}` : ''}` };
+    if (fields.length && fields.every((k) => k === 'removed' || k === 'removed_at' || k === 'removed_by')) return { ...base, text: `Auditteam: ${label} entfernt` };
+    if ('exception_reason' in ch) return { ...base, text: `Auditteam: ${label} – Ausnahme ${ch.exception_reason.new ? `eingetragen: ${q(ch.exception_reason.new)}${ch.exception_self?.new ? ' (Selbst-Ausnahme)' : ''}` : 'aufgehoben'}` };
+    return { ...base, text: `Auditteam: ${label} – ${list(['exception_by', 'exception_at', 'exception_self', 'exception_conflicts', 'removed_at', 'removed_by'])}` };
   }
   if (t === 'audit_events') {
     if (r.action === 'insert') return { ...base, text: `Termin angelegt: ${EVENT_LABEL[ch.type?.new as keyof typeof EVENT_LABEL] ?? 'Termin'} – ${q(label)} am ${String(ch.event_date?.new ?? '')}` };

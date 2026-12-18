@@ -591,6 +591,17 @@ export interface AuditFinding {
   defectClass?: 'A' | 'B' | 'C' | '';
   effective: string; closedAt: string | null;
 }
+/** Paket 2.4a: Rolle einer Person im Auditteam (die Leitung bleibt `lead`) */
+export type AuditTeamRole = 'co_auditor' | 'fachexperte' | 'beobachter' | 'betreuer';
+export const AUDIT_TEAM_ROLE_LABEL: Record<AuditTeamRole, string> = { co_auditor: 'Co-Auditor', fachexperte: 'Fachexperte', beobachter: 'Beobachter', betreuer: 'Betreuer (aus dem auditierten Bereich)' };
+export type AuditExecMode = 'vor_ort' | 'remote' | 'hybrid';
+export const AUDIT_EXEC_LABEL: Record<AuditExecMode, string> = { vor_ort: 'Vor Ort', remote: 'Remote', hybrid: 'Hybrid' };
+/** Konfliktquelle der Unabhängigkeitsprüfung (gleiche Schlüssel wie audit_conflicts in der Datenbank) */
+export type AuditConflict = 'abteilung' | 'prozessverantwortung' | 'auditiert' | 'massnahme';
+/** Ausnahme von der Unabhängigkeit: Begründung ≥ 15 Zeichen, Person und Zeit setzt der Server; `self` = Selbst-Ausnahme (einzige Person mit Freigabe-Recht) */
+export interface AuditException { reason: string; by: string; at: string; self: boolean; conflicts: AuditConflict[] }
+export interface AuditTeamMember { id: string; person: string; role: AuditTeamRole; exception?: AuditException; removed?: boolean; removedAt?: string; removedBy?: string }
+export interface AuditExec { mode: AuditExecMode; location: string; link: string; confChecked: boolean; confBy: string; confAt: string }
 export interface QAudit {
   id: string; nr: string; kind: AuditKind; externType?: ExternType; body?: string;
   title: string; scope: string; chapters: string[];
@@ -601,6 +612,10 @@ export interface QAudit {
   date: string; lead: string; team: string; auditee: string; createdAt: string; status: AuditStatus;
   questions: AuditQuestion[]; answers: Record<string, AuditAnswer>; findings: AuditFinding[];
   summary: string; strengths: string; releasedBy: string; releasedAt: string; hash: string;
+  /** Paket 2.4a – fehlt im Altbestand (dann gelten die alten Regeln: Freitext-Team, nur Hinweis) */
+  exec?: AuditExec; leadException?: AuditException; teamMembers?: AuditTeamMember[];
+  /** true = neue Audits (ab 2.4a): Unabhängigkeit der Leitung wird beim Einreichen und bei Änderungen am Umfang hart geprüft */
+  teamRules?: boolean;
 }
 export type AuditEventType = 'rezertifizierung' | 'ueberwachung' | 'umstellung' | 'kundenaudit' | 'reklamation' | 'managementreview' | 'sonstiges';
 export const EVENT_LABEL: Record<AuditEventType, string> = { rezertifizierung: 'Rezertifizierung', ueberwachung: 'Überwachungsaudit', umstellung: 'Umstellung ISO 9001:2026', kundenaudit: 'Kundenaudit', reklamation: 'Reklamationsfrist Kunde', managementreview: 'Managementbewertung', sonstiges: 'Sonstiger Termin' };
