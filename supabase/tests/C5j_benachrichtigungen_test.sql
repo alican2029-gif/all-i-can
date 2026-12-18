@@ -118,7 +118,15 @@ select (public.handover_submit(:'h4', 'rot', 'Test 5j Not-Aus defekt')).status a
 update public.shift_handovers set handed_at = now() - interval '90 minutes' where id = :'h4';
 select set_config('allican.qual', '', false);
 :AS_SRV
-select public.t_ok((public.notify_run()->>'neu')::int = 6, 'Server-Lauf: je 3 Empfänger für Platz 4 und den noch offenen Platz 2');
+-- Der Server-Lauf legt seit Paket 1.1 auch Glocken zu neuen Dokument-Fassungen an (eigener Test S1): hier nur die Übergaben zählen
+:OP
+select count(*) as dok0 from public.notifications where ref_type = 'dokument' \gset
+:AS_SRV
+select (public.notify_run()->>'neu')::int as neu_run \gset
+:OP
+select count(*) as dok1 from public.notifications where ref_type = 'dokument' \gset
+select public.t_ok(:neu_run - (:dok1 - :dok0) = 6, 'Server-Lauf: je 3 Empfänger für Platz 4 und den noch offenen Platz 2');
+:AS_SRV
 select public.t_ok((select count(*) = 3 and bool_and(subject like '[ALL I CAN] Übergabe nicht übernommen: Test 5j Platz 4') and bool_and(to_email like '%@muster-fertigung.test')
                       and bool_and(text like '%Not-Aus defekt%') from public.notify_mail_due(100) where link = '/uebergabe/a/' || :'wp4'), 'offene Mails mit Adresse und Text');
 select id as m1 from public.notifications where ref_id = :'h4' and user_id = '00000000-0000-0000-0000-0000000000a1' \gset

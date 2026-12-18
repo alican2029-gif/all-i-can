@@ -10,6 +10,8 @@ import { orgTimeZone } from './orgTime';
 import { commit, getState, setSlices } from './store';
 import { todayISO, uuid } from './util';
 import { allMeasures } from './measureSource';
+import { docRevisionReminders, docRevMailStatus, docRevNoteOpen, type DocRevFact } from './docRevisionNotifyLogic';
+import { readerRows, validRev } from './dokLogic';
 
 export type Res = { ok: boolean; msg: string };
 export interface NotifyCloud {
@@ -67,6 +69,33 @@ function checkVerifyLocal(): number {
   return fresh.length;
 }
 
+/** Lokal: neue Dokument-Fassungen (Glocke für Lesepflichtige, nie Mail) und überfällige Lesebestätigungen (mit Server: notify_due_doc_revisions, Paket 1.1) */
+function checkDocRevisionsLocal(): number {
+  const s = getState(); const now = new Date().toISOString(); const cfg = notifySettings();
+  const facts: DocRevFact[] = (s.dokumente ?? []).flatMap((d) => {
+    const v = validRev(d);
+    if (!v) return [];
+    const pendingUserIds = readerRows(s, d).filter((r) => r.kind === 'konto' && !r.read).map((r) => r.key.slice(1));
+    return [{ docId: d.id, nr: d.nr, title: d.title, rev: v.rev, validFrom: v.validFrom, pendingUserIds }];
+  });
+  const due = docRevisionReminders(facts, todayISO());
+  const lateKeys = new Set(due.filter((d) => d.phase === 'frist').flatMap((d) => d.userIds.map((u) => `${u}|${d.refId}`)));
+  const closed = (n: AppNotification) => ({ ...n, resolvedAt: now, mailStatus: n.mailStatus === 'offen' ? 'entfallen' as const : n.mailStatus });
+  const list = (s.notifications ?? []).map((n) => (n.refType === 'dokument' && !n.resolvedAt
+    && (!docRevNoteOpen(facts, n.dedupeKey, n.userId) || (n.dedupeKey.startsWith('dokrev:') && lateKeys.has(`${n.userId}|${n.refId}`))) ? closed(n) : n));
+  const have = (userId: string, key: string) => list.some((n) => n.userId === userId && n.dedupeKey === key);
+  const fresh: AppNotification[] = due.flatMap((d) => d.userIds.filter((userId) => !have(userId, d.dedupeKey)).map((userId) => ({
+    id: uuid(), userId, kind: d.kind, title: d.title, body: d.body, link: d.link, refType: d.refType, refId: d.refId, dedupeKey: d.dedupeKey, createdAt: now,
+    mailStatus: docRevMailStatus(d.phase, cfg.mail) })));
+  if (!fresh.length && !list.some((n, i) => n !== (s.notifications ?? [])[i])) return 0;
+  const next = [...fresh, ...list];
+  const audits = due.filter((d) => fresh.some((n) => n.dedupeKey === d.dedupeKey)).map((d) => ({ entityType: 'dok' as const, entityId: d.refId, ref: d.title,
+    text: `Erinnerung: ${d.phase === 'neu' ? 'neue Fassung' : 'Lesebestätigung überfällig'} – ${fresh.filter((n) => n.dedupeKey === d.dedupeKey).length} benachrichtigt` }));
+  if (audits.length) commit((x) => ({ ...x, notifications: next }), audits);
+  else setSlices({ notifications: next });
+  return fresh.length;
+}
+
 const handedLabel = (h: ShiftHandover) => (h.handedAt ? new Date(h.handedAt).toLocaleString('de-AT', { timeZone: orgTimeZone() ?? undefined, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 
 /** Lokal: fällige Erinnerungen für alle Empfänger anlegen, übernommene erledigen. Liefert die Zahl neuer Benachrichtigungen. */
@@ -97,6 +126,7 @@ export const actN = {
     checkLocal();
     checkTrainingsLocal();
     checkVerifyLocal();
+    checkDocRevisionsLocal();
   },
   async read(ids: string[]): Promise<void> {
     const me = currentUser()?.id; if (!me || !ids.length) return;

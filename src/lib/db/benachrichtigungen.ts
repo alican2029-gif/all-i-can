@@ -39,6 +39,8 @@ registerNotifyCloud({
     if (backendOf('lehrlinge') === 'supabase') ok(await sb().rpc('notify_due_apprentices', { p_org: org() }));
     // Wirksamkeits-Nachprüfung (Maßnahmen-Cockpit): ein Fehler hier (z. B. Migration noch nicht eingespielt) hält die übrigen Erinnerungen nicht auf
     if (backendOf('massnahmen') === 'supabase') await sb().rpc('notify_due_verifications', { p_org: org() }).then(() => undefined, () => undefined);
+    // Neue Dokument-Fassung (Glocke) und überfällige Lesebestätigung (Mail): gleiche Absicherung
+    if (backendOf('dokumente') === 'supabase') await sb().rpc('notify_due_doc_revisions', { p_org: org() }).then(() => undefined, () => undefined);
     await reloadArea(AREA);
   },
   read: (ids) => runQueued(AREA, async () => { ok(await sb().rpc('notification_read', { p_ids: ids })); }),
