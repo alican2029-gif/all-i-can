@@ -116,19 +116,19 @@ const T: AP[][][] = [
 /** Regel 1 (Altbestand, eingefroren – nicht ändern) */
 export const apOfV1 = (b: number, a: number, e: number): AP => T[sBand(b)][oBand(a)][dBand(e)];
 
-/** Regel 2: Ab dieser Summe A + E (2–20) wird die Priorität je Bedeutung B = 1…10 „hoch“ bzw. „mittel“ (99 = nie). Mit steigendem B sinken die Schwellen. */
-export const H_FROM: readonly number[] = [99, 99, 99, 99, 17, 15, 13, 11, 7, 6];
-export const M_FROM: readonly number[] = [99, 17, 15, 13, 11, 10, 9, 7, 5, 4];
+/** Regel 2: Kennzahl 2·A + E (3–30; Fehlervermeidung zählt doppelt so stark wie Entdeckung). Ab dieser Kennzahl wird die Priorität je Bedeutung B = 1…10 „hoch“ bzw. „mittel“ (99 = nie). Mit steigendem B sinken die Schwellen. */
+export const H_FROM: readonly number[] = [99, 99, 99, 99, 24, 21, 18, 15, 11, 9];
+export const M_FROM: readonly number[] = [99, 25, 22, 20, 17, 15, 13, 11, 8, 6];
 export const RULE_V2_TEXT = [
-  'Die Priorität hängt an der Bedeutung B (wie schlimm ist die Folge) und an der Summe A + E (wie wahrscheinlich entsteht der Fehler und rutscht ungefunden durch).',
-  'Je schlimmer die Folge, desto kleiner darf die Summe sein: Sicherheit und Gesetz (B 9–10) werden schon ab A + E = 7 bzw. 6 „hoch“, bei B 1–4 gibt es nie „hoch“, bei B 1 immer „niedrig“.',
-  'Ist die Ursache ausgeschlossen (A = 1), ist die Priorität immer „niedrig“; ein schlechterer B-, A- oder E-Wert macht die Priorität nie besser.',
+  'Die Priorität hängt an der Bedeutung B (wie schlimm ist die Folge) und an der Kennzahl 2·A + E: Fehlervermeidung zählt doppelt so stark wie Entdeckung, weil Aussortieren den Fehler nicht verhindert.',
+  'Je schlimmer die Folge, desto kleiner darf die Kennzahl sein: Sicherheit und Gesetz (B 9–10) werden schon ab 2·A + E = 11 bzw. 9 „hoch“, bei B 1–4 gibt es nie „hoch“, bei B 1 immer „niedrig“.',
+  'Ist die Ursache ausgeschlossen (A = 1), ist die Priorität immer „niedrig“; ein schlechterer B-, A- oder E-Wert macht sie nie besser. Chronische Fehler (A ≥ 9) verlangen ab B 2 immer eine Maßnahme.',
 ];
 /** Regel 2 (Standard): Tabelle H_FROM / M_FROM, monoton in B, A und E */
 export const apOfV2 = (b: number, a: number, e: number): AP => {
   if (a <= 1) return 'L';
   const i = Math.min(10, Math.max(1, Math.round(b))) - 1;
-  const sum = a + e;
+  const sum = 2 * a + e;
   return sum >= H_FROM[i] ? 'H' : sum >= M_FROM[i] ? 'M' : 'L';
 };
 /** Regelversion eines Dokuments: ohne Vermerk = Regel 1 (Altbestand) */
@@ -157,8 +157,8 @@ export const byApDesc = (x: Scored, y: Scored) => AP_RANK[rowAp(y)] - AP_RANK[ro
 /** Kurztext für Verweise und Druck: „AP hoch (B9 A5 E6)“ – die RPZ steht bewusst nicht mehr im Vordergrund. */
 export const apText = (r: Scored) => `AP ${AP_LABEL[rowAp(r)].toLowerCase()} (B${r.b} A${r.a} E${r.e})`;
 export const rowAp2 = (r: Pick<FmeaRow, 'b2' | 'a2' | 'e2' | 'b'> & { ruleVersion?: RuleVersion }): AP | null => (r.b2 && r.a2 && r.e2 ? apOf(r.b2, r.a2, r.e2, r.ruleVersion ?? 1) : null);
-/** Maßnahmenpflicht. Regel 1: AP = H oder B/A ≥ 9. Regel 2: nur AP = H (Sicherheit/Gesetz ziehen die AP früh nach oben). */
-export const needsAction = (r: Scored) => rowAp(r) === 'H' || (r.ruleVersion !== 2 && (r.b >= 9 || r.a >= 9));
+/** Maßnahmenpflicht. Regel 1: AP = H oder B/A ≥ 9. Regel 2: AP = H oder chronischer Fehler (A ≥ 9) bei B ≥ 2. */
+export const needsAction = (r: Scored) => rowAp(r) === 'H' || (r.ruleVersion === 2 ? r.a >= 9 && r.b >= 2 : r.b >= 9 || r.a >= 9);
 export const hasMeasure = (r: Pick<FmeaRow, 'measure' | 'owner' | 'due'>) => !!(r.measure.trim() && r.owner.trim() && r.due);
 
 export const BAD_WORDS = ['defekt', 'kaputt', 'nicht ok', 'nicht in ordnung', 'bedienerausfall', 'nichterfüllung', 'fehlerhaft', 'schlecht'];

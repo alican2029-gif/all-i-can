@@ -68,14 +68,28 @@ test('Regel 1 (Altbestand) ist ebenfalls monoton und unverändert eingefroren', 
 
 test('Regel 2: Sicherheit/Gesetz zieht früh auf hoch, geringe Bedeutung nie künstlich hoch', () => {
   assert.equal(apOfV2(10, 3, 3), 'H');
-  assert.equal(apOfV2(9, 3, 4), 'H');
-  assert.equal(apOfV2(9, 2, 4), 'M'); // Summe 6 < 7
+  assert.equal(apOfV2(9, 4, 3), 'H');
+  assert.equal(apOfV2(9, 3, 4), 'M'); // 2·3+4 = 10 < 11
   assert.equal(apOfV2(10, 10, 10), 'H');
   for (const b of [1, 2, 3, 4]) for (const a of N) for (const e of N) assert.notEqual(apOfV2(b, a, e), 'H', `B${b} A${a} E${e}`);
   for (const a of N) for (const e of N) assert.equal(apOfV2(1, a, e), 'L');
   assert.equal(apOfV2(5, 10, 10), 'H');
   assert.equal(apOfV2(5, 9, 9), 'H');
-  assert.equal(apOfV2(5, 8, 8), 'M');
+  assert.equal(apOfV2(5, 7, 7), 'M');
+});
+
+test('Regel 2: drei Praxisfälle', () => {
+  assert.equal(apOfV2(8, 9, 1), 'H'); // hohe Häufigkeit wird trotz sicherer Entdeckung nicht durchgewunken
+  assert.equal(apOfV2(5, 8, 8), 'H'); // Mittelfeld
+  assert.equal(apOfV2(1, 10, 10), 'L');
+  assert.equal(apOfV2(10, 1, 10), 'L');
+  // chronische Fehler bei niedrigem B: Maßnahmenpflicht
+  for (const b of [2, 3, 4]) for (const e of N) {
+    assert.equal(needsAction({ b, a: 9, e, ruleVersion: 2 }), true);
+    assert.equal(needsAction({ b, a: 10, e, ruleVersion: 2 }), true);
+  }
+  assert.equal(needsAction({ b: 1, a: 10, e: 10, ruleVersion: 2 }), false);
+  assert.equal(needsAction({ b: 4, a: 8, e: 10, ruleVersion: 2 }), false);
 });
 
 test('Regel 2: A = 1 (ausgeschlossen) ist immer niedrig, Schwellen sind konsistent', () => {
@@ -94,17 +108,17 @@ test('Bestandsschutz: ohne Vermerk gilt Regel 1, nur ein ausdrücklicher Vermerk
   assert.equal(ruleOfDoc({ scope: { ruleVersion: 1 } }), 1);
   assert.equal(ruleOfDoc({ scope: { ruleVersion: 2 } }), 2);
   assert.equal(ruleOfDoc({ scope: { ruleVersion: 7 } }), 1);
-  // Gleiche Zahlen, unterschiedliche Regel: B9 A3 E4 → alt niedrig, neu hoch; Altbestand ändert sich nicht
-  const base = { b: 9, a: 3, e: 4 };
-  assert.equal(rowAp({ ...base, ruleVersion: 1 }), apOfV1(9, 3, 4));
-  assert.equal(rowAp(base), apOfV1(9, 3, 4)); // ohne Angabe = Regel 1
+  // Gleiche Zahlen, unterschiedliche Regel: B9 A4 E3 → alt nicht hoch, neu hoch; Altbestand ändert sich nicht
+  const base = { b: 9, a: 4, e: 3 };
+  assert.equal(rowAp({ ...base, ruleVersion: 1 }), apOfV1(9, 4, 3));
+  assert.equal(rowAp(base), apOfV1(9, 4, 3)); // ohne Angabe = Regel 1
   assert.equal(rowAp({ ...base, ruleVersion: 2 }), 'H');
-  assert.notEqual(apOfV1(9, 3, 4), 'H');
+  assert.notEqual(apOfV1(9, 4, 3), 'H');
 });
 
 test('withRule vergibt die Regel je Dokument; rowAp2 und needsAction folgen ihr', () => {
   const docs = [{ id: 'alt', scope: {} }, { id: 'neu', scope: { ruleVersion: 2 as const } }];
-  const rows = [{ docId: 'alt', b: 9, a: 3, e: 4 }, { docId: 'neu', b: 9, a: 3, e: 4 }, { docId: 'fremd', b: 9, a: 3, e: 4 }];
+  const rows = [{ docId: 'alt', b: 9, a: 4, e: 3 }, { docId: 'neu', b: 9, a: 4, e: 3 }, { docId: 'fremd', b: 9, a: 4, e: 3 }];
   const [alt, neu, fremd] = withRule(rows, docs);
   assert.deepEqual([alt.ruleVersion, neu.ruleVersion, fremd.ruleVersion], [1, 2, 1]);
   assert.equal(isApHigh(alt), false);
@@ -118,10 +132,10 @@ test('withRule vergibt die Regel je Dokument; rowAp2 und needsAction folgen ihr'
 });
 
 test('byApDesc und apText arbeiten mit der Regel der Zeile', () => {
-  const list = [{ b: 9, a: 3, e: 4, ruleVersion: 1 as const }, { b: 9, a: 3, e: 4, ruleVersion: 2 as const }];
+  const list = [{ b: 9, a: 4, e: 3, ruleVersion: 1 as const }, { b: 9, a: 4, e: 3, ruleVersion: 2 as const }];
   const sorted = [...list].sort(byApDesc);
   assert.equal(sorted[0].ruleVersion, 2); // nur nach Regel 2 hoch
-  assert.equal(apText(list[1]), 'AP hoch (B9 A3 E4)');
+  assert.equal(apText(list[1]), 'AP hoch (B9 A4 E3)');
   assert.doesNotMatch(apText(list[0]), /hoch/);
 });
 

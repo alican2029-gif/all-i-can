@@ -86,7 +86,7 @@ export function RuleHelp({ doc, locked }: { doc: FmeaDoc; locked?: boolean }) {
           <ol className="list-decimal space-y-1 pl-5">{RULE_V2_TEXT.map((t) => <li key={t}>{t}</li>)}</ol>
           <div className="overflow-x-auto">
             <table className="text-center text-[11px]">
-              <caption className="pb-1 text-left font-semibold text-slate-600">Ab welcher Summe A + E wird die Priorität mittel / hoch?</caption>
+              <caption className="pb-1 text-left font-semibold text-slate-600">Ab welcher Kennzahl 2·A + E wird die Priorität mittel / hoch?</caption>
               <thead><tr className="text-slate-500"><th className="px-2 text-left">Bedeutung B</th>{Array.from({ length: 10 }, (_, i) => 10 - i).map((b) => <th key={b} className="px-2">{b}</th>)}</tr></thead>
               <tbody>
                 <tr><th className="px-2 text-left font-semibold">mittel ab</th>{Array.from({ length: 10 }, (_, i) => 9 - i).map((i) => <td key={i} className="px-2">{M_FROM[i] >= 99 ? '–' : M_FROM[i]}</td>)}</tr>
