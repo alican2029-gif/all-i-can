@@ -111,17 +111,17 @@ export function StartPage() {
   return (
     <div className="space-y-6" data-testid="start">
       {/* ---------- Begrüßung ---------- */}
-      <section className="relative overflow-hidden rounded-[28px] p-6 text-white shadow-pop sm:p-8" style={{ background: `radial-gradient(120% 140% at 0% 0%, ${BRAND.tealLight} 0%, ${BRAND.teal} 55%, #00343b 100%)` }} aria-labelledby="start-title">
-        <svg className="pointer-events-none absolute -right-16 -top-10 h-80 w-80 opacity-[0.08]" viewBox="0 0 64 64" aria-hidden><path d="M16 34 L27.5 45.5 L45 22.5" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="52" cy="13.2" r="5.2" fill="#fff" /></svg>
+      <section className="brand-hero relative overflow-hidden rounded-[28px] p-6 shadow-pop sm:p-8" data-testid="start-hero" aria-labelledby="start-title">
+        <svg className="pointer-events-none absolute -right-16 -top-10 h-80 w-80 opacity-[0.08]" viewBox="0 0 64 64" aria-hidden><path d="M16 34 L27.5 45.5 L45 22.5" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="52" cy="13.2" r="5.2" fill="currentColor" /></svg>
         <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
-            <p className="text-sm font-semibold text-teal-50">{dateLine}</p>
-            <h1 id="start-title" className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{greeting()}{user ? `, ${user.firstName}` : ''}<span style={{ color: BRAND.orange }}>.</span></h1>
-            <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-teal-50">Ich kann. Alles im Blick. Alles geprüft. Alles verbessert. – Hier siehst du, was heute ansteht und wie die Werkzeuge zusammenspielen.</p>
+            <p className="text-sm font-semibold">{dateLine}</p>
+            <h1 id="start-title" className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{greeting()}{user ? `, ${user.firstName}` : ''}<span className="hero-dot">.</span></h1>
+            <p className="mt-2 max-w-xl text-[15px] leading-relaxed">Ich kann. Alles im Blick. Alles geprüft. Alles verbessert. – Hier siehst du, was heute ansteht und wie die Werkzeuge zusammenspielen.</p>
             <div className="mt-5 flex flex-wrap gap-2">
               {can('fehler') && <button type="button" onClick={() => go('/fehler/neu')} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg hover:bg-orange-50" data-testid="quick-defect"><span className="flex h-6 w-6 items-center justify-center rounded-full text-white" style={{ background: BRAND.orange }}><LuPlus aria-hidden /></span>Fehler melden</button>}
-              {can('sfm') && <Link to="/sfm" className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20"><LuUsers aria-hidden /> {perm.raiseSfm ? 'Shopfloor-Punkt' : 'Shopfloor-Liste'}</Link>}
-              {can('pruef') && <Link to="/pruef" className="inline-flex items-center gap-2 rounded-full border border-white/40 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20"><LuPackageCheck aria-hidden /> Wareneingang</Link>}
+              {can('sfm') && <Link to="/sfm" className="inline-flex items-center gap-2 rounded-full border border-current/40 bg-current/10 px-4 py-2.5 text-sm font-semibold hover:bg-current/20"><LuUsers aria-hidden /> {perm.raiseSfm ? 'Shopfloor-Punkt' : 'Shopfloor-Liste'}</Link>}
+              {can('pruef') && <Link to="/pruef" className="inline-flex items-center gap-2 rounded-full border border-current/40 bg-current/10 px-4 py-2.5 text-sm font-semibold hover:bg-current/20"><LuPackageCheck aria-hidden /> Wareneingang</Link>}
             </div>
           </div>
           {can('aufgaben') && (
@@ -171,7 +171,7 @@ export function StartPage() {
       <section className="p-2 sm:p-3" aria-labelledby="loop-title">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: BRAND.teal }}>So arbeitet ALL I CAN</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-700">So arbeitet ALL I CAN</p>
             <h2 id="loop-title" className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Ein Kreislauf – fünf Schritte</h2>
             <p className="mt-1 max-w-2xl text-sm text-slate-600">Jedes Problem läuft durch dieselben fünf Schritte. Was du einmal einträgst, wandert automatisch weiter – niemand muss etwas doppelt schreiben. Tippe auf einen Schritt.</p>
           </div>
@@ -191,7 +191,7 @@ export function StartPage() {
         </div>
         {(can('audit') || can('projekte')) && (
           <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-700">
-            <LuShieldCheck className="shrink-0 text-xl" style={{ color: BRAND.teal }} aria-hidden />
+            <LuShieldCheck className="shrink-0 text-xl text-brand-700" aria-hidden />
             <p className="min-w-0 flex-1"><b>Rund um den Kreislauf:</b> {can('audit') && <><Link to="/audit" className="font-semibold text-brand-700 underline-offset-2 hover:underline">Audits</Link> prüfen, ob das System wirkt</>}{can('audit') && can('projekte') && ' – '}{can('projekte') && <><Link to="/projekte" className="font-semibold text-brand-700 underline-offset-2 hover:underline">Projekte</Link> bringen Neues sauber an den Start</>}.</p>
           </div>
         )}
@@ -199,7 +199,7 @@ export function StartPage() {
 
       {/* ---------- Einmal erfasst ---------- */}
       <section className="p-2 sm:p-3" aria-labelledby="flow-title">
-        <p className="text-xs font-bold uppercase tracking-wider" style={{ color: BRAND.teal }}>Keine Doppelarbeit</p>
+        <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Keine Doppelarbeit</p>
         <h2 id="flow-title" className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">Einmal erfasst – überall da</h2>
         <p className="mt-1 max-w-2xl text-sm text-slate-600">Ein Beispiel: Ein Kratzer an einem Getriebegehäuse wird in der Halle gemeldet. So reisen die Daten durch die App.</p>
         <ol className="mt-5 grid gap-3 md:grid-cols-6" data-testid="flow">
@@ -226,7 +226,7 @@ export function StartPage() {
       <section className="grid gap-3 md:grid-cols-3" aria-label="So liest du die App">
         <Legend icon={<span className="flex gap-1" aria-hidden><i className="h-3 w-3 rounded-full bg-red-500" /><i className="h-3 w-3 rounded-full bg-amber-400" /><i className="h-3 w-3 rounded-full bg-emerald-500" /></span>} title="Die Ampel" text="Rot = offen, Gelb = in Arbeit oder Prüfung, Grün = freigegeben. Steht oben in jedem Werkzeug." />
         <Legend icon={<LuSparkles className="text-amber-600" aria-hidden />} title="KI-Vorschläge" text="Sind immer nur ein Entwurf. Erst wenn du „Prüfen & übernehmen“ klickst, landet etwas im Formular." />
-        <Legend icon={<LuHistory style={{ color: BRAND.teal }} aria-hidden />} title="Audit-Trail" text="Jede Änderung wird mit Zeit und Person protokolliert und kann nicht verändert werden – wie ISO 9001 es verlangt." />
+        <Legend icon={<LuHistory className="text-brand-700" aria-hidden />} title="Audit-Trail" text="Jede Änderung wird mit Zeit und Person protokolliert und kann nicht verändert werden – wie ISO 9001 es verlangt." />
       </section>
         </div>}
       </section>

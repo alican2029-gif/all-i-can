@@ -205,7 +205,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
         <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Was soll entstehen?">
           {allowed.map((t) => (
             <label key={t} className={`flex cursor-pointer items-start gap-2 rounded-xl border p-3 ${target === t ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white'}`}>
-              <input type="radio" name="import-target" checked={target === t} onChange={() => pickTarget(t)} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid={`import-target-${t}`} />
+              <input type="radio" name="import-target" checked={target === t} onChange={() => pickTarget(t)} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid={`import-target-${t}`} />
               <span><span className="block text-sm font-semibold text-slate-900">{TARGET[t].label}</span><span className="block text-xs text-slate-600">{TARGET[t].hint}</span></span>
             </label>
           ))}
@@ -232,7 +232,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           <ul className="grid gap-2 sm:grid-cols-3">
             {shots.pages.map((p) => (
               <li key={p.id} className="rounded-xl border border-slate-300 bg-white p-2">
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800"><input type="checkbox" checked={!shotsOff.includes(p.id)} onChange={() => setShotsOff((l) => (l.includes(p.id) ? l.filter((x) => x !== p.id) : [...l, p.id]))} className="h-4 w-4 accent-[#006b78]" data-testid="shot-pick" />{p.label}</label>
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800"><input type="checkbox" checked={!shotsOff.includes(p.id)} onChange={() => setShotsOff((l) => (l.includes(p.id) ? l.filter((x) => x !== p.id) : [...l, p.id]))} className="h-4 w-4 accent-brand-700" data-testid="shot-pick" />{p.label}</label>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.url} alt={`Vorschau ${p.label}`} className="mt-1 max-h-56 w-full rounded border border-slate-200 object-contain" />
               </li>
@@ -292,7 +292,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           <h2 className="text-lg font-semibold">Bilder an die KI senden?</h2>
           <p className="mt-1 text-sm text-slate-700">Ziel: {mode === 'ollama' ? 'lokale KI auf dem App-Rechner (nur mit Vision-Modell)' : 'n8n-Workflow und der dort eingestellte KI-Anbieter (außerhalb der App)'}. Gesendet werden {chosen.length} Bild(er) in der gezeigten Fassung, nicht die Datei und ihr Name.</p>
           <div className="mt-2"><Notice kind="warn">Auf Bildern lassen sich Namen, Unterschriften, Kennzeichen oder Personen <b>nicht automatisch</b> herausfiltern. Die KI soll sie weglassen, das ist keine Garantie. Nur Bilder senden, die so weitergegeben werden dürfen.</Notice></div>
-          <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm text-slate-900"><input type="checkbox" checked={shotOk} onChange={(e) => setShotOk(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid="shot-confirm-check" />Ich habe die Bilder geprüft: Sie zeigen keine Personen und keine Namen oder Unterschriften, die nicht weitergegeben werden dürfen.</label>
+          <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm text-slate-900"><input type="checkbox" checked={shotOk} onChange={(e) => setShotOk(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid="shot-confirm-check" />Ich habe die Bilder geprüft: Sie zeigen keine Personen und keine Namen oder Unterschriften, die nicht weitergegeben werden dürfen.</label>
           <div className="mt-4 flex justify-end gap-2">
             <Btn variant="ghost" onClick={() => { setShotAsk(false); setShotOk(false); }}>Abbrechen</Btn>
             <Btn disabled={!shotOk} onClick={() => void readShots()} data-testid="shot-confirm">Senden</Btn>

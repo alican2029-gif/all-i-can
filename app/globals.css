@@ -57,6 +57,16 @@ html[data-brand] .text-brand-100 { color: var(--brand-on-soft); }
 html[data-brand] .border-brand-600, html[data-brand] .border-brand-700 { border-color: var(--brand-edge); }
 html[data-brand] :is(.focus-ring, input, select, textarea, button, a, summary, [tabindex]):focus-visible { outline-color: var(--brand-edge); border-color: var(--brand-edge) !important; }
 
+/* Startbanner und andere flächige Hero-Elemente: Verlauf und Schriftfarbe aus der Firmenfarbe (Variablen aus deriveTheme, Kontrast ≥ 4,5:1 auf dem ganzen Verlauf).
+   Ohne Firmenfarbe gelten die Standardwerte (Türkis, Weiß). Ampel-/Statusfarben sind davon nie betroffen. */
+.brand-hero {
+  background: radial-gradient(120% 140% at 0% 0%, var(--brand-hero-from, #14a3b0) 0%, var(--brand-hero-mid, #00616d) 55%, var(--brand-hero-to, #00343b) 100%);
+  color: var(--brand-hero-on, #fff);
+}
+
+.brand-hero .hero-dot { color: #ff7a1a; }
+html[data-brand] .brand-hero .hero-dot { color: inherit; }
+
 /* Glas-Sidebar (Paket 0.3): Blur nur auf der Hintergrundebene der Leiste, nie auf Inhaltsflächen.
    Deckkraft und Blur kommen als Variablen aus der persönlichen Einstellung (65–100 %). */
 .glass-bg {

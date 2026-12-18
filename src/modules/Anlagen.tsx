@@ -142,7 +142,7 @@ export function AssetListe({ kind }: { kind: AssetKind }) {
               <i className={cx('h-2.5 w-2.5 rounded-full', TONE[k].dot)} aria-hidden />{k === 'rot' ? 'Gesperrt' : k === 'gelb' ? 'Fällig' : 'Frei'} <b>{count(k)}</b>
             </button>
           ))}
-          <label className="ml-auto inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={f.old} onChange={(e) => setF({ ...f, old: e.target.checked })} className="h-4 w-4 accent-[#006b78]" /> Ausgeschiedene</label>
+          <label className="ml-auto inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={f.old} onChange={(e) => setF({ ...f, old: e.target.checked })} className="h-4 w-4 accent-brand-700" /> Ausgeschiedene</label>
         </div>
       </Card>
       {list.length === 0 ? <Empty>{all.some((a) => a.kind === kind) ? 'Nichts gefunden.' : kind === 'pruefmittel' ? 'Noch keine Prüfmittel angelegt.' : 'Noch keine Anlagen angelegt.'}</Empty> : (
@@ -398,7 +398,7 @@ function TabHistorie({ a }: { a: Asset }) {
   const [only, setOnly] = useState<'' | 'stoerung'>('');
   const list = only ? events.filter((e) => e.kind === 'defekt' || e.kind === 'reparatur') : events;
   return (
-    <Card title="Historie" icon={<LuHistory />} right={<label className="inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={!!only} onChange={(e) => setOnly(e.target.checked ? 'stoerung' : '')} className="h-4 w-4 accent-[#006b78]" /> nur Defekte & Reparaturen</label>}>
+    <Card title="Historie" icon={<LuHistory />} right={<label className="inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={!!only} onChange={(e) => setOnly(e.target.checked ? 'stoerung' : '')} className="h-4 w-4 accent-brand-700" /> nur Defekte & Reparaturen</label>}>
       <ol className="relative space-y-4 border-l-2 border-slate-200 pl-6" data-testid="asset-history">
         {list.map((e) => (
           <li key={e.id} className="relative">
@@ -632,7 +632,7 @@ function AssetFormPage({ kind, asset }: { kind: AssetKind; asset?: Asset }) {
                 <label><span className={lbl}>Letzte Prüfung am (falls bekannt)</span><input type="date" value={d.lastCheck ?? ''} max={todayISO()} onChange={(e) => set({ lastCheck: e.target.value || null })} className={inp} data-testid="asset-lastcheck" /></label>
                 <label><span className={lbl}>{d.lastCheck ? 'Nächste Fälligkeit (berechnet)' : 'Erste Prüfung fällig am'}</span><input type="date" value={d.lastCheck ? computed ?? '' : d.nextDue ?? ''} disabled={!!d.lastCheck} onChange={(e) => set({ nextDue: e.target.value || null })} className={inp} data-testid="asset-nextdue-input" /></label>
               </>}
-              <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-800"><input type="checkbox" checked={d.blockOnExpiry} onChange={(e) => set({ blockOnExpiry: e.target.checked })} className="h-5 w-5 accent-[#006b78]" data-testid="asset-block" />Bei Ablauf sperren (Rot)</label>
+              <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-800"><input type="checkbox" checked={d.blockOnExpiry} onChange={(e) => set({ blockOnExpiry: e.target.checked })} className="h-5 w-5 accent-brand-700" data-testid="asset-block" />Bei Ablauf sperren (Rot)</label>
             </div>
           </fieldset>
           <label className="block"><span className={lbl}>Ansprechpartner intern <span className="text-red-600">*</span></span><input value={d.owner} onChange={(e) => set({ owner: e.target.value })} list="asset-people" className={inp} data-testid="asset-owner" /><PersonList id="asset-people" /><PersonNote name={d.owner} /><span className="mt-1 block text-[11px] text-slate-600">Bekommt fällige Prüfungen und Defekte in „Meine Aufgaben“.</span></label>

@@ -101,7 +101,7 @@ function Matrix({ s, onOpen }: { s: AppState; onOpen: (id: string) => void }) {
         <label><span className={lbl}>Team</span><select value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })} className={inp} data-testid="sk-f-team"><option value="">Alle Teams</option>{teams.map((t) => <option key={t}>{t}</option>)}</select></label>
         <label><span className={lbl}>Bereich</span><select value={f.cat} onChange={(e) => setF({ ...f, cat: e.target.value as SkillCategory | '' })} className={inp}><option value="">Alle</option>{catFilter('qualiKategorien', activeSkills(s).map((k) => k.category), s).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
         <label className="relative min-w-[10rem] flex-1"><span className={lbl}>Person</span><LuSearch className="pointer-events-none absolute bottom-2.5 left-3 text-slate-500" aria-hidden /><input value={q} onChange={(e) => setQ(e.target.value)} className={cx(inp, 'pl-9')} placeholder="Name …" /></label>
-        <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-800"><input type="checkbox" checked={f.need} onChange={(e) => setF({ ...f, need: e.target.checked })} className="h-4 w-4 accent-[#006b78]" data-testid="sk-f-need" /> nur mit Handlungsbedarf</label>
+        <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-800"><input type="checkbox" checked={f.need} onChange={(e) => setF({ ...f, need: e.target.checked })} className="h-4 w-4 accent-brand-700" data-testid="sk-f-need" /> nur mit Handlungsbedarf</label>
       </div>
       <Legend />
       {!shown.length || !skills.length ? <Empty>Keine Einträge für diese Auswahl.</Empty> : (
@@ -204,7 +204,7 @@ function EmployeeList({ s, onOpen }: { s: AppState; onOpen: (id: string) => void
           );
         })}
       </ul>
-      <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={old} onChange={(e) => setOld(e.target.checked)} className="h-4 w-4 accent-[#006b78]" /> Ausgetretene anzeigen</label>
+      <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={old} onChange={(e) => setOld(e.target.checked)} className="h-4 w-4 accent-brand-700" /> Ausgetretene anzeigen</label>
       {neu && <EmployeeDialog s={s} onClose={() => setNeu(false)} onSaved={(id) => { setNeu(false); onOpen(id); }} />}
     </Card>
   );
@@ -442,7 +442,7 @@ function Planer({ s, draft, clearDraft }: { s: AppState; draft: { skillId: strin
                     <div key={t} className="mb-2"><div className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{t}</div>
                       {emps.filter((e) => e.team === t).map((e) => { const c = cellOf(s, e, sk); const A = AMP[c.ampel]; return (
                         <label key={e.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-sm hover:bg-slate-50">
-                          <input type="checkbox" checked={sel.has(e.id)} onChange={() => pick(e.id)} className="h-4 w-4 accent-[#006b78]" data-testid="sk-p-pick" data-emp={e.id} />
+                          <input type="checkbox" checked={sel.has(e.id)} onChange={() => pick(e.id)} className="h-4 w-4 accent-brand-700" data-testid="sk-p-pick" data-emp={e.id} />
                           <A.I className={cx('shrink-0', A.cls)} aria-label={AMPEL_TXT[c.ampel]} /><span className="min-w-0 flex-1 truncate">{empName(e)}</span>
                           {c.planned && <span className="text-[10px] text-sky-800">geplant {fmtD(c.planned.date)}</span>}
                         </label>); })}
@@ -522,7 +522,7 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
       {done && (
         <div className="mt-3 space-y-2 rounded-xl bg-white p-3 ring-1 ring-slate-200" data-testid="sk-s-done-form">
           <div className="text-xs font-bold text-slate-700">Wer war da?</div>
-          <div className="flex flex-wrap gap-2">{people.map((e) => <label key={e.id} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-sm"><input type="checkbox" checked={att.has(e.id)} onChange={() => setAtt((a) => { const n = new Set(a); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })} className="h-4 w-4 accent-[#006b78]" data-testid="sk-s-att" />{empName(e)}</label>)}</div>
+          <div className="flex flex-wrap gap-2">{people.map((e) => <label key={e.id} className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-sm"><input type="checkbox" checked={att.has(e.id)} onChange={() => setAtt((a) => { const n = new Set(a); if (n.has(e.id)) n.delete(e.id); else n.add(e.id); return n; })} className="h-4 w-4 accent-brand-700" data-testid="sk-s-att" />{empName(e)}</label>)}</div>
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={eff} onChange={(ev) => setEff(ev.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600" data-testid="sk-s-eff" /><span><b>Wirksamkeit bestätigt</b> – Verständnis geprüft (Vorführen, Fragen, Test).</span></label>
           {quiz.error && <p role="alert" className="text-xs font-semibold text-red-800">Quiz-Ergebnisse konnten nicht geladen werden.</p>}
           {att.size > 0 && <QuizEvidence overview={quiz.data} attended={att.size} chosen={evidence?.sessionId ?? ''} onChoose={setQuizPick} reason={reason} onReason={setReason} />}

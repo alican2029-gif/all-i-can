@@ -7,7 +7,7 @@ import { LuArrowDown, LuArrowUp, LuCheck, LuEuro, LuHandCoins, LuListChecks, LuP
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, SelectField, Stat, TextField } from '../components/ui';
 import { actCosts, canBookCosts, canEditCostTypes, costsOf, costTypes, type Res } from '../lib/costs';
-import { BASIS_LABEL, BASIS_UNIT, CLAIM_LABEL, CLAIM_NEXT, codeFor, costTotals, eur, savings } from '../lib/qualityCost';
+import { BASIS_LABEL, BASIS_UNIT, CLAIM_LABEL, CLAIM_NEXT, codeFor, costTotals, eur, eurKpi, savings } from '../lib/qualityCost';
 import { resolveSupplier, supplierLabel } from '../lib/suppliers';
 import { allMeasures } from '../lib/measureSource';
 import { Link } from '../lib/router';
@@ -91,13 +91,13 @@ function Overview({ s, r }: { s: AppState; r: Range }) {
   const maxT = Math.max(0, ...t.byType.map((x) => x.amount)); const maxM = Math.max(0, ...t.byMonth.map((x) => x.amount)); const maxS = Math.max(0, ...bySup.map((x) => x.total));
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="cost-tiles">
-        <Stat label="Fehlerkosten" value={eur(t.total)} sub={`${t.count} Buchungen · ${r.label}`} tone={t.total ? 'red' : 'plain'} />
-        <Stat label="davon weiterbelastbar" value={eur(t.chargeable)} sub="an Lieferanten" />
-        <Stat label="Forderungen offen" value={eur(t.open + t.charged)} sub={`offen ${eur(t.open)} · belastet ${eur(t.charged)}`} tone={t.open + t.charged ? 'amber' : 'plain'} to="/kosten/buchungen" />
-        <Stat label="erstattet" value={eur(t.recovered)} sub={t.rejected ? `abgelehnt ${eur(t.rejected)}` : undefined} tone={t.recovered ? 'green' : 'plain'} />
-        <Stat label="Einsparungen realisiert" value={`${eur(sav.realized)} /Jahr`} sub="Maßnahme erledigt" tone={sav.realized ? 'green' : 'plain'} to="/kosten/einsparungen" />
-        <Stat label="Einsparungen geplant" value={`${eur(sav.planned)} /Jahr`} sub="Maßnahme offen" to="/kosten/einsparungen" />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3" data-testid="cost-tiles">
+        <Stat label="Fehlerkosten" value={eurKpi(t.total)} title={eur(t.total)} sub={`${t.count} Buchungen · ${r.label}`} tone={t.total ? 'red' : 'plain'} />
+        <Stat label="davon weiterbelastbar" value={eurKpi(t.chargeable)} title={eur(t.chargeable)} sub="an Lieferanten" />
+        <Stat label="Forderungen offen" value={eurKpi(t.open + t.charged)} title={eur(t.open + t.charged)} sub={`offen ${eur(t.open)} · belastet ${eur(t.charged)}`} tone={t.open + t.charged ? 'amber' : 'plain'} to="/kosten/buchungen" />
+        <Stat label="erstattet" value={eurKpi(t.recovered)} title={eur(t.recovered)} sub={t.rejected ? `abgelehnt ${eur(t.rejected)}` : undefined} tone={t.recovered ? 'green' : 'plain'} />
+        <Stat label="Einsparungen realisiert" value={eurKpi(sav.realized)} unit="/Jahr" title={`${eur(sav.realized)} pro Jahr`} sub="Maßnahme erledigt" tone={sav.realized ? 'green' : 'plain'} to="/kosten/einsparungen" />
+        <Stat label="Einsparungen geplant" value={eurKpi(sav.planned)} unit="/Jahr" title={`${eur(sav.planned)} pro Jahr`} sub="Maßnahme offen" to="/kosten/einsparungen" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Fehlerkosten je Kostenart" icon={<LuEuro />}>{t.byType.length ? <div data-testid="cost-by-type">{t.byType.map((x) => <Bar key={x.code} label={`${x.label} (${x.n})`} value={x.amount} max={maxT} right={eur(x.amount)} />)}</div> : <Empty>Keine Fehlerkosten im Zeitraum.</Empty>}</Card>
@@ -158,19 +158,19 @@ function Savings({ s }: { s: AppState }) {
   const add = async () => { setBusy(true); const ok = res(await actCosts.addSaving(f.m, num(f.perYear || '0'), num(f.invest || '0'), f.note)); setBusy(false); if (ok) setF({ m: '', perYear: '', invest: '', note: '' }); };
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="saving-tiles">
-        <Stat label="Realisiert" value={`${eur(sav.realized)} /Jahr`} sub="Maßnahme erledigt" tone={sav.realized ? 'green' : 'plain'} />
-        <Stat label="Geplant" value={`${eur(sav.planned)} /Jahr`} sub="Maßnahme noch offen" />
-        <Stat label="Einmaliger Aufwand" value={eur(sav.invest)} />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3" data-testid="saving-tiles">
+        <Stat label="Realisiert" value={eurKpi(sav.realized)} unit="/Jahr" title={`${eur(sav.realized)} pro Jahr`} sub="Maßnahme erledigt" tone={sav.realized ? 'green' : 'plain'} />
+        <Stat label="Geplant" value={eurKpi(sav.planned)} unit="/Jahr" title={`${eur(sav.planned)} pro Jahr`} sub="Maßnahme noch offen" />
+        <Stat label="Einmaliger Aufwand" value={eurKpi(sav.invest)} title={eur(sav.invest)} />
         <Stat label="Maßnahmen mit Einsparung" value={sav.rows.length} />
       </div>
       {edit && (
         <Card title="Einsparung erfassen" icon={<LuPlus />}>
-          <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]" data-testid="saving-form">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-3" data-testid="saving-form">
             <SelectField label="Maßnahme (aus dem Maßnahmen-Cockpit)" required value={f.m} options={opts} onChange={(v) => setF({ ...f, m: v })} />
             <TextField label="Einsparung pro Jahr (€)" required type="number" min="0" value={f.perYear} onChange={(v) => setF({ ...f, perYear: v })} />
             <TextField label="Einmaliger Aufwand (€)" type="number" min="0" value={f.invest} onChange={(v) => setF({ ...f, invest: v })} />
-            <div className="sm:col-span-3"><TextField label="Herleitung (z. B. 8 h Sortieren je Woche entfallen)" value={f.note} onChange={(v) => setF({ ...f, note: v })} /></div>
+            <div className="col-span-full"><TextField label="Herleitung (z. B. 8 h Sortieren je Woche entfallen)" value={f.note} onChange={(v) => setF({ ...f, note: v })} /></div>
           </div>
           <div className="mt-3"><Btn icon={<LuCheck />} disabled={busy || !f.m || !f.perYear} onClick={add} data-testid="saving-add">Einsparung erfassen</Btn><span className="ml-2 text-xs text-slate-500">Zählt als realisiert, sobald die Maßnahme erledigt ist.</span></div>
         </Card>

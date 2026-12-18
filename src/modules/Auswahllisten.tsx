@@ -270,7 +270,7 @@ function ShiftEditor({ s, edit }: { s: AppState; edit: boolean }) {
                 <td className="py-1.5 pr-2"><select value={x.start} disabled={!edit} onChange={(e) => set(i, { start: Number(e.target.value) })} aria-label={`Beginn ${x.name}`} className={sel}>{TIME_OPTIONS.map((m) => <option key={m} value={m}>{hhmm(m)}</option>)}</select></td>
                 <td className="py-1.5 pr-2"><select value={x.end} disabled={!edit} onChange={(e) => set(i, { end: Number(e.target.value) })} aria-label={`Ende ${x.name}`} className={sel}>{TIME_OPTIONS.map((m) => <option key={m} value={m}>{hhmm(m)}</option>)}</select></td>
                 <td className="py-1.5 pr-2 text-xs">{x.start === x.end ? '–' : `${Math.floor(shiftLength(x) / 60)}:${String(shiftLength(x) % 60).padStart(2, '0')} h`}{crossesMidnight(x) && <span className="block text-[10px] text-slate-500">über Mitternacht</span>}</td>
-                <td className="py-1.5"><input type="checkbox" checked={x.active} disabled={!edit} onChange={(e) => set(i, { active: e.target.checked })} aria-label={`${x.name} aktiv`} className="h-4 w-4 accent-[#006b78]" /></td>
+                <td className="py-1.5"><input type="checkbox" checked={x.active} disabled={!edit} onChange={(e) => set(i, { active: e.target.checked })} aria-label={`${x.name} aktiv`} className="h-4 w-4 accent-brand-700" /></td>
               </tr>
             ))}
           </tbody>
@@ -400,7 +400,7 @@ function TemplateEditor({ s, edit, ind, setInd }: { s: AppState; edit: boolean; 
           <tbody>
             {all.lists.map((l) => { const on = !off.includes(l.key); return [
               <tr key={l.key} className={cx('border-t border-slate-100', !on && 'text-slate-400')} data-list={l.key}>
-                <td className="py-1.5"><input type="checkbox" checked={on} disabled={!edit} onChange={() => setOff((x) => (on ? [...x, l.key] : x.filter((k) => k !== l.key)))} aria-label={`${l.title} übernehmen`} className="h-4 w-4 accent-[#006b78]" /></td>
+                <td className="py-1.5"><input type="checkbox" checked={on} disabled={!edit} onChange={() => setOff((x) => (on ? [...x, l.key] : x.filter((k) => k !== l.key)))} aria-label={`${l.title} übernehmen`} className="h-4 w-4 accent-brand-700" /></td>
                 <td className="py-1.5 pr-2 font-medium">{l.title}</td>
                 <td className="py-1.5">{listSummary(l)}{l.changed && <button type="button" className="ml-2 text-xs text-brand-700 underline" onClick={() => setOpen(open === l.key ? null : l.key)}>{open === l.key ? 'weniger' : 'Details'}</button>}</td>
               </tr>,
@@ -413,7 +413,7 @@ function TemplateEditor({ s, edit, ind, setInd }: { s: AppState; edit: boolean; 
               </td></tr>,
             ]; })}
             <tr className={cx('border-t border-slate-200', !withShifts && 'text-slate-400')} data-list="schichten">
-              <td className="py-1.5"><input type="checkbox" checked={withShifts} disabled={!edit} onChange={() => setShiftsOn(!withShifts)} aria-label="Schichtmodell übernehmen" className="h-4 w-4 accent-[#006b78]" /></td>
+              <td className="py-1.5"><input type="checkbox" checked={withShifts} disabled={!edit} onChange={() => setShiftsOn(!withShifts)} aria-label="Schichtmodell übernehmen" className="h-4 w-4 accent-brand-700" /></td>
               <td className="py-1.5 pr-2 font-medium">Schichten</td>
               <td className="py-1.5">{!sh.changed ? 'keine Änderung' : sh.problems.length ? <span className="text-red-700">{sh.problems.join(' · ')}</span> : sh.lines.join(' · ')}{mode === 'ergaenzen' && shiftsOn === null && sh.changed && <span className="block text-[11px] text-slate-500">Beim Ergänzen nicht vorausgewählt – das Schichtmodell wird immer als Ganzes übernommen.</span>}</td>
             </tr>
@@ -466,7 +466,7 @@ function TemplateAi({ s, edit, ind, setInd }: { s: AppState; edit: boolean; ind:
               {groups.map((g) => (
                 <div key={g.k}><div className="font-bold text-slate-800">{plDef(g.k).title}</div>
                   <ul className="mt-0.5 space-y-0.5">{g.items.map(({ x, i }) => (
-                    <li key={i}><label className="flex items-start gap-1.5"><input type="checkbox" checked={pick.has(i)} disabled={!edit} onChange={() => toggle(i)} className="mt-0.5 h-3.5 w-3.5 accent-[#006b78]" data-testid="tpl-ai-pick" />
+                    <li key={i}><label className="flex items-start gap-1.5"><input type="checkbox" checked={pick.has(i)} disabled={!edit} onChange={() => toggle(i)} className="mt-0.5 h-3.5 w-3.5 accent-brand-700" data-testid="tpl-ai-pick" />
                       <span><b className="text-slate-900">{x.label}</b>{x.flags.length > 0 && <span className="ml-1 text-[10px] text-brand-800">({x.flags.map((f) => flagLabel(g.k, f)).join(', ')})</span>}{x.reason && <span className="block text-[10.5px] text-slate-500">{x.reason}</span>}</span></label></li>
                   ))}</ul>
                 </div>
@@ -524,7 +524,7 @@ function PackEditor({ s, edit }: { s: AppState; edit: boolean }) {
                 const sel = itemSel(l.key, i.id); const on = take(l.key, i.id);
                 return <li key={i.id}>
                   <label className={cx('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs', i.status === 'neu' ? (on ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-white text-slate-400 line-through') : 'border-slate-200 bg-slate-100 text-slate-500')} data-status={i.status}>
-                    {i.status === 'neu' && <input type="checkbox" checked={on} disabled={!edit || busy} onChange={() => flip(sel)} aria-label={`${i.label} übernehmen`} className="h-3.5 w-3.5 accent-[#006b78]" />}
+                    {i.status === 'neu' && <input type="checkbox" checked={on} disabled={!edit || busy} onChange={() => flip(sel)} aria-label={`${i.label} übernehmen`} className="h-3.5 w-3.5 accent-brand-700" />}
                     <span>{i.label}</span>
                     <span className="text-[10px] uppercase tracking-wide">{STATUS_TXT[i.status]}{i.status === 'vorhanden' && i.existing && i.existing.trim() !== i.label ? ` als „${i.existing.trim()}“` : ''}</span>
                   </label>

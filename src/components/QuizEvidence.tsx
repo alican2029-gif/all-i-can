@@ -52,12 +52,12 @@ export function QuizEvidence({ overview, attended, chosen, onChoose, reason, onR
       {running && <p role="alert" className="text-sm font-semibold text-red-800">Das Quiz {running.nr} läuft noch – erst auswerten oder beenden.</p>}
       {done.map((a) => (
         <label key={a.sessionId} className="flex items-start gap-2 text-sm">
-          <input type="radio" name={`evidence-${overview.attempts[0].sessionId}`} checked={chosen === a.sessionId} onChange={() => onChoose(a.sessionId)} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid="evidence-pick" />
+          <input type="radio" name={`evidence-${overview.attempts[0].sessionId}`} checked={chosen === a.sessionId} onChange={() => onChoose(a.sessionId)} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid="evidence-pick" />
           <span><b>{a.nr} · Versuch {a.attempt}</b>: {resultLine(a.result)}</span>
         </label>
       ))}
       {!required && done.length > 0 && (
-        <label className="flex items-start gap-2 text-sm"><input type="radio" name={`evidence-${overview.attempts[0].sessionId}`} checked={!chosen} onChange={() => onChoose('')} className="mt-0.5 h-4 w-4 accent-[#006b78]" /><span>Ohne Quiz (praktische Prüfung)</span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="radio" name={`evidence-${overview.attempts[0].sessionId}`} checked={!chosen} onChange={() => onChoose('')} className="mt-0.5 h-4 w-4 accent-brand-700" /><span>Ohne Quiz (praktische Prüfung)</span></label>
       )}
       {aborted.map((a) => <p key={a.sessionId} className="text-xs text-slate-600">{a.nr} · Versuch {a.attempt}: abgebrochen – kein Nachweis.</p>)}
       {pick && <HintList hints={evidenceHints(pick.result, attended, done[done.length - 1].attempt > pick.attempt)} />}

@@ -72,8 +72,8 @@ function ParetoSvg({ data, total }: { data: Bar[]; total: number }) {
       {data.map((d, i) => (
         <g key={d.label}>
           <title>{`${d.label}: ${d.n} (kumuliert ${Math.round(d.pct)} %)`}</title>
-          <rect x={L + bw * i + bw * 0.15} y={y(d.n)} width={bw * 0.7} height={T + ih - y(d.n)} rx="3" fill={cut >= 0 && i <= cut ? '#008291' : '#99cdd3'} />
-          <text x={L + bw * i + bw * 0.5} y={y(d.n) + 16} textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff">{d.n}</text>
+          <rect x={L + bw * i + bw * 0.15} y={y(d.n)} width={bw * 0.7} height={T + ih - y(d.n)} rx="3" style={{ fill: cut >= 0 && i <= cut ? 'var(--color-brand-600)' : 'var(--color-brand-200)' }} />
+          <text x={L + bw * i + bw * 0.5} y={y(d.n) + 16} textAnchor="middle" fontSize="12" fontWeight="700" style={{ fill: cut >= 0 && i <= cut ? 'var(--brand-on-600, #fff)' : '#0f172a' }}>{d.n}</text>
           <text transform={`translate(${L + bw * i + bw / 2 + 4},${T + ih + 12}) rotate(-40)`} textAnchor="end" fontSize="10" fill="#334155">{d.label.length > 22 ? d.label.slice(0, 21) + '…' : d.label}</text>
         </g>
       ))}

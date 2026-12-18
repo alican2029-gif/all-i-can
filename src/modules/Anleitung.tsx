@@ -246,7 +246,7 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
                           ); })}
                         </div>
                       </div>
-                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={st.confirm} disabled={!edit} onChange={(e) => actD.setGuideStep(d.id, st.id, { confirm: e.target.checked })} className="h-4 w-4 accent-[#006b78]" /> Am Tablet antippen, bevor es weitergeht (wichtiger Schritt)</label>
+                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={st.confirm} disabled={!edit} onChange={(e) => actD.setGuideStep(d.id, st.id, { confirm: e.target.checked })} className="h-4 w-4 accent-brand-700" /> Am Tablet antippen, bevor es weitergeht (wichtiger Schritt)</label>
                     </div>
                   </div>
                 </li>

@@ -106,3 +106,5 @@ export function savings(costs: QualityCost[], measures: Measure[]): { rows: Savi
   return { rows, realized: cents(rows.filter((r) => r.realized).reduce((s, r) => s + r.perYear, 0)), planned: cents(rows.filter((r) => !r.realized).reduce((s, r) => s + r.perYear, 0)), invest: cents(rows.reduce((s, r) => s + r.invest, 0)) };
 }
 export const eur = (n: number) => n.toLocaleString('de-AT', { style: 'currency', currency: 'EUR' });
+/** Kennzahl-Kachel: ab 1.000 € oder bei ganzen Beträgen ohne Cent („1.250.000 €“), sonst mit Cent; den exakten Wert zeigt der Tooltip (eur) */
+export const eurKpi = (n: number) => n.toLocaleString('de-AT', { style: 'currency', currency: 'EUR', maximumFractionDigits: Math.abs(n) >= 1000 || Number.isInteger(n) ? 0 : 2, minimumFractionDigits: 0 });

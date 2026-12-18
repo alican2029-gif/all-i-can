@@ -212,7 +212,7 @@ function Register({ tab }: { tab: Tab }) {
               <option value="">Alle Arten</option>{KINDS.map((k) => <option key={k} value={k}>{kindOption(k)}</option>)}
             </select>
           </label>}
-          {t === 'gueltig' && <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-4 w-4 accent-[#006b78]" /> Nur ungelesene</label>}
+          {t === 'gueltig' && <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-4 w-4 accent-brand-700" /> Nur ungelesene</label>}
         </div>
 
         {t === 'karten' && <PkRegister q={q} />}
@@ -370,7 +370,7 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-label="Wie entsteht der Inhalt?">
               {([['pruefkarte', 'Prüfkarte für die Maschine', 'Foto mit Pfeil, Soll und Toleranz, Prüfmittel, Intervall, Schutzausrüstung, Reaktion – sprachneutral für den Werker am Tablet oder als A4-Aushang.'], ['prozess', 'Prozess modellieren', 'Flussdiagramm zeichnen, Verantwortliche (RACI) zuweisen – das Dokument entsteht automatisch daraus.'], ['anleitung', 'Bildanleitung (Schritt für Schritt)', 'Fotos mit Pfeilen und Piktogrammen statt Textwüste – für Arbeitsanweisungen am Arbeitsplatz, am Tablet Schritt für Schritt.'], ['text', 'Als Text schreiben', 'Zweck, Geltungsbereich und Schritte als einfache Liste. Für kurze Anweisungen und Grundsatz-Dokumente.'], ['datei', 'Datei hochladen', 'Bestehende Word-, Excel- oder PDF-Datei. Zum Ändern auschecken, bearbeiten, als neue Revision hochladen.']] as const).map(([k, t, h]) => (
                 <label key={k} className={cx('flex cursor-pointer items-start gap-2.5 rounded-xl border p-3', f.mode === k ? 'border-brand-600 bg-brand-50' : 'border-slate-300 bg-white')}>
-                  <input type="radio" name="dok-mode" checked={f.mode === k} onChange={() => setF((x) => ({ ...x, mode: k, kind: k === 'pruefkarte' && !x.kind ? 'PA' : x.kind }))} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid={`mode-${k}`} />
+                  <input type="radio" name="dok-mode" checked={f.mode === k} onChange={() => setF((x) => ({ ...x, mode: k, kind: k === 'pruefkarte' && !x.kind ? 'PA' : x.kind }))} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid={`mode-${k}`} />
                   <span><span className="block text-sm font-semibold text-slate-900">{t}</span><span className="block text-xs text-slate-600">{h}</span></span>
                 </label>
               ))}
@@ -926,10 +926,10 @@ function ReadCard({ d, r, me }: { d: Dokument; r: DokRevision; me: string }) {
               {teams.map((t) => { const ids = pending.filter((p) => p.team === t).map((p) => p.employeeId as string); const all = ids.every((i) => sel.includes(i)); return (
                 <fieldset key={t} className="rounded-lg border border-slate-200 bg-white p-2.5">
                   <legend className="px-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">{t || 'ohne Team'}</legend>
-                  <label className="mb-1 flex items-center gap-2 text-xs font-semibold text-brand-800"><input type="checkbox" checked={all} onChange={() => setSel((l) => (all ? l.filter((x) => !ids.includes(x)) : Array.from(new Set([...l, ...ids]))))} className="h-4 w-4 accent-[#006b78]" /> alle aus {t || 'dieser Gruppe'}</label>
+                  <label className="mb-1 flex items-center gap-2 text-xs font-semibold text-brand-800"><input type="checkbox" checked={all} onChange={() => setSel((l) => (all ? l.filter((x) => !ids.includes(x)) : Array.from(new Set([...l, ...ids]))))} className="h-4 w-4 accent-brand-700" /> alle aus {t || 'dieser Gruppe'}</label>
                   <div className="grid gap-1 sm:grid-cols-2">
                     {pending.filter((p) => p.team === t).map((p) => (
-                      <label key={p.key} className="flex min-h-[40px] items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50"><input type="checkbox" checked={sel.includes(p.employeeId as string)} onChange={() => toggle(p.employeeId as string)} className="h-5 w-5 accent-[#006b78]" data-testid="instruct-person" />{p.name.split(' (')[0]}{p.kind === 'konto' && <span className="text-[10px] text-slate-500">(hat ein Konto)</span>}</label>
+                      <label key={p.key} className="flex min-h-[40px] items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50"><input type="checkbox" checked={sel.includes(p.employeeId as string)} onChange={() => toggle(p.employeeId as string)} className="h-5 w-5 accent-brand-700" data-testid="instruct-person" />{p.name.split(' (')[0]}{p.kind === 'konto' && <span className="text-[10px] text-slate-500">(hat ein Konto)</span>}</label>
                     ))}
                   </div>
                 </fieldset>
@@ -970,7 +970,7 @@ function ReadStatus({ q, kind }: { q: string; kind: string }) {
     <div data-testid="read-status">
       <div className="no-print mb-3 flex flex-wrap items-center gap-2">
         <label className="text-sm"><span className="sr-only">Team filtern</span><select value={team} onChange={(e) => setTeam(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" data-testid="read-team"><option value="">Alle Teams / Abteilungen</option>{teams.map((t) => <option key={t} value={t}>{t}</option>)}</select></label>
-        <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} className="h-4 w-4 accent-[#006b78]" /> Nur mit offenen Bestätigungen</label>
+        <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} className="h-4 w-4 accent-brand-700" /> Nur mit offenen Bestätigungen</label>
         <span className="flex-1" />
         <Btn variant="soft" icon={<LuDownload />} onClick={csv} data-testid="read-csv">CSV für Audit</Btn>
       </div>

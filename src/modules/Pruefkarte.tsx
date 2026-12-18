@@ -1142,7 +1142,7 @@ function WorkplaceDialog({ onClose }: { onClose: () => void }) {
             </li>
           ); })}
         </ul>
-        <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} className="h-4 w-4 accent-[#006b78]" /> Deaktivierte anzeigen</label>
+        <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} className="h-4 w-4 accent-brand-700" /> Deaktivierte anzeigen</label>
       </div>
     </Dialog>
   );
@@ -1240,7 +1240,7 @@ export function PruefmittelDialog({ onClose, onCreated, startNew }: { onClose: (
             </li>
           ); })}
         </ul>}
-        {(s.pruefmittel ?? []).some((p) => !p.active) && <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} className="h-4 w-4 accent-[#006b78]" /> Deaktivierte anzeigen</label>}
+        {(s.pruefmittel ?? []).some((p) => !p.active) && <label className="mt-2 inline-flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} className="h-4 w-4 accent-brand-700" /> Deaktivierte anzeigen</label>}
       </div>
     </Dialog>
   );

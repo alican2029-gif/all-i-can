@@ -238,7 +238,7 @@ function RaciPopover({ flow, node, row, x, y, hints, onToggle, onCreate, onClose
         {list.map((r) => { const on = inRow(row, node.raci[r.id]); const other = node.raci[r.id] && !on ? node.raci[r.id] : ''; return (
           <li key={r.id}>
             <label className={cx('flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-100', on && 'bg-brand-50')}>
-              <input type={single ? 'radio' : 'checkbox'} name="raci-pop" checked={on} onChange={() => onToggle(r.id)} onClick={() => { if (single && on) onToggle(r.id); }} className="h-4 w-4 accent-[#006b78]" data-testid="raci-pop-opt" />
+              <input type={single ? 'radio' : 'checkbox'} name="raci-pop" checked={on} onChange={() => onToggle(r.id)} onClick={() => { if (single && on) onToggle(r.id); }} className="h-4 w-4 accent-brand-700" data-testid="raci-pop-opt" />
               <span className="inline-block h-3 w-3 shrink-0 rounded-sm border border-slate-400" style={{ background: roleTint(flow, r.id) }} aria-hidden />
               <span className="min-w-0 flex-1 truncate text-slate-900">{r.name}</span>
               <span className="font-mono text-[11px] font-bold text-slate-600">{r.short}</span>

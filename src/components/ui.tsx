@@ -302,21 +302,24 @@ export function Toaster() {
 /** `neutral`: Richtung wird nicht bewertet (kein Rot/Grün). `short`: kürzerer Text für schmale Kacheln (Handy). */
 export interface Trend { delta: number; text: string; short?: string; goodWhenDown?: boolean; neutral?: boolean }
 /** Kennzahl-Kachel. Mit `to` klickbar (Hover-Effekt + Pfeil), mit `trend` Vergleich zum Vorzeitraum. */
-export const Stat = ({ label, value, tone = 'plain', sub, to, trend }: { label: string; value: ReactNode; tone?: 'plain' | 'red' | 'amber' | 'green'; sub?: string; to?: string; trend?: Trend }) => {
+export const Stat = ({ label, value, tone = 'plain', sub, to, trend, unit, title }: { label: string; value: ReactNode; tone?: 'plain' | 'red' | 'amber' | 'green'; sub?: string; to?: string; trend?: Trend; unit?: string; title?: string }) => {
+  // Text-Werte (v. a. Euro-Beträge) schrumpfen mit der Zeichenzahl auf die Kartenbreite (Container-Einheit cqw), nie Umbruch oder Abschneiden – egal ob Sidebar angepinnt ist.
+  const fit = typeof value === 'string' || typeof value === 'number' ? String(value).length + (unit ? unit.length * 0.55 + 0.5 : 0) : 0;
+  const valueStyle = fit > 8 ? { fontSize: `clamp(1rem, calc(100cqw / ${(fit * 0.64).toFixed(2)}), 1.875rem)` } : undefined;
   const good = trend ? (trend.goodWhenDown ?? true ? trend.delta < 0 : trend.delta > 0) : false;
   const body = (
-    <div className={cx('group relative h-full rounded-3xl border bg-white p-5 shadow-card transition', to && 'cursor-pointer hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-lg focus-within:ring-2 focus-within:ring-brand-300', tone === 'red' && 'border-red-200', tone === 'amber' && 'border-amber-200', tone === 'green' && 'border-emerald-200', tone === 'plain' && 'border-slate-200')}>
+    <div title={title} className={cx('group relative h-full min-w-0 rounded-3xl border bg-white p-5 shadow-card transition [container-type:inline-size]', to && 'cursor-pointer hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-lg focus-within:ring-2 focus-within:ring-brand-300', tone === 'red' && 'border-red-200', tone === 'amber' && 'border-amber-200', tone === 'green' && 'border-emerald-200', tone === 'plain' && 'border-slate-200')}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 text-xs font-semibold uppercase tracking-wide text-slate-500 [hyphens:auto] [overflow-wrap:anywhere]" lang="de">{label}</div>
         {to && <span aria-hidden className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600">→</span>}
       </div>
-      <div className={cx('mt-1 text-3xl font-extrabold', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-600' : tone === 'green' ? 'text-emerald-600' : 'text-slate-900')}>{value}</div>
+      <div className={cx('mt-1 whitespace-nowrap text-3xl font-extrabold tabular-nums', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-600' : tone === 'green' ? 'text-emerald-600' : 'text-slate-900')} style={valueStyle}>{value}{unit && <span className="ml-1 text-[11px] font-semibold text-slate-500">{unit}</span>}</div>
       {trend && (
         <div className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold', trend.delta === 0 || trend.neutral ? 'bg-slate-100 text-slate-700' : good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')} data-trend={trend.delta}>
           {trend.delta === 0 ? '→' : trend.delta > 0 ? '▲' : '▼'} {trend.short ? <><span className="sm:hidden">{trend.short}</span><span className="hidden sm:inline">{trend.text}</span></> : trend.text}
         </div>
       )}
-      {sub && <div className="mt-0.5 text-xs text-slate-500">{sub}</div>}
+      {sub && <div className="mt-0.5 text-xs text-slate-500 [overflow-wrap:anywhere]">{sub}</div>}
       {to && <div className="mt-1 text-[11px] font-semibold text-brand-700 opacity-0 transition group-hover:opacity-100">Details anzeigen</div>}
     </div>
   );

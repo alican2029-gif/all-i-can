@@ -243,7 +243,7 @@ function ReviewWork({ s, d, r, ai, setAi, busy, onStart, prefill }: { prefill: {
           {gf && meName && !gf.holder.toLowerCase().includes(meName.toLowerCase()) && <p className="mb-2 text-xs text-slate-700"><LuInfo className="mr-1 inline" aria-hidden />Im Organigramm ist <b>{gf.holder}</b> als Geschäftsführung eingetragen – die Freigabe erfolgt unter deinem Namen.</p>}
           {perm.approve ? (
             <>
-              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid="mr-confirm" /><span>Ich habe die Managementbewertung gelesen und gebe sie als oberste Leitung frei. Danach sind Kennzahlen, Bewertung und Beschlüsse unveränderlich.</span></label>
+              <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid="mr-confirm" /><span>Ich habe die Managementbewertung gelesen und gebe sie als oberste Leitung frei. Danach sind Kennzahlen, Bewertung und Beschlüsse unveränderlich.</span></label>
               <Btn className="mt-3" variant="success" icon={<LuSignature />} disabled={!confirm || bl.length > 0} onClick={() => { if (actR.sign(r.id)) toast('Managementbewertung freigegeben.'); }} data-testid="mr-sign">Gelesen & freigegeben durch Geschäftsführung</Btn>
             </>
           ) : <p className="text-sm text-slate-700">Freigeben darf die Geschäftsführung bzw. QM-Leitung (Stufe „Bearbeiten & Freigeben“).</p>}

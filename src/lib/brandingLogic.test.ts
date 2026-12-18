@@ -84,6 +84,8 @@ test('Farbfamilie: Textfarbe auf jeder Fläche, Schrift auf Weiß lesbar, Rahmen
     assert.ok(contrast(v['--brand-edge'], WHITE) >= WCAG_UI, `${a}: Rahmen auf Weiß`);
     assert.ok(contrast(v['--pd-on'], v['--pd-accent']) >= WCAG_TEXT, `${a}: PDF-Kopf lesbar`);
     assert.equal(v['--color-brand-600'], a);
+    for (const k of ['from', 'mid', 'to']) assert.ok(contrast(v['--brand-hero-on'], v[`--brand-hero-${k}`]) >= WCAG_TEXT, `${a}: Startbanner-Verlauf ${k} lesbar`);
+    assert.equal(v['--brand-hero-mid'], a);
     assert.deepEqual(Object.keys(v), THEME_VAR_NAMES);
   }
 });

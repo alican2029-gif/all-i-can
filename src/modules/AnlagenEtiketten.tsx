@@ -123,7 +123,7 @@ export function AssetLabels({ kind = 'maschine', preset }: { kind?: AssetKind; p
                   <select value={pref.fmt} onChange={(e) => setPref({ ...pref, fmt: e.target.value })} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" data-testid="label-format">{Object.entries(LABEL_FORMATS).map(([k, v]) => <option key={k} value={k}>{v.t}</option>)}</select></label>
                 {f.cols && <label><span className="mb-1 block text-xs font-semibold text-slate-700">Freie Felder überspringen</span>
                   <input type="number" min={0} max={perPage - 1} value={skip} onChange={(e) => setPref({ ...pref, skip: Math.max(0, Math.min(perPage - 1, Math.round(Number(e.target.value) || 0))) })} className="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" data-testid="label-skip" /></label>}
-                <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-800"><input type="checkbox" checked={pref.due} onChange={(e) => setPref({ ...pref, due: e.target.checked })} className="h-4 w-4 accent-[#006b78]" data-testid="label-due" /> Fälligkeit aufdrucken</label>
+                <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-800"><input type="checkbox" checked={pref.due} onChange={(e) => setPref({ ...pref, due: e.target.checked })} className="h-4 w-4 accent-brand-700" data-testid="label-due" /> Fälligkeit aufdrucken</label>
               </div>
               {pref.due && <p className="text-[11px] text-slate-600">Mit Fälligkeit muss das Etikett nach jeder Prüfung neu gedruckt werden. Ohne Fälligkeit zeigt der QR-Code immer den aktuellen Stand.</p>}
               {f.cols && <p className="text-[11px] text-slate-600">Beim Drucken „Tatsächliche Größe / 100 %“ wählen, nicht „An Seite anpassen“. Vor dem ersten Bogen einmal auf Normalpapier testen und gegen das Etikettenblatt halten.</p>}
@@ -136,7 +136,7 @@ export function AssetLabels({ kind = 'maschine', preset }: { kind?: AssetKind; p
               </div>
               <ul className="max-h-48 space-y-0.5 overflow-auto" aria-label="Geräte">
                 {list.map((a) => (
-                  <li key={a.id}><label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-white"><input type="checkbox" checked={sel.has(a.id)} onChange={() => toggle(a.id)} className="h-4 w-4 accent-[#006b78]" data-testid="label-pick" /><span className="font-mono text-xs text-slate-600">{a.nr}</span><span className="truncate">{a.name}</span></label></li>
+                  <li key={a.id}><label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-white"><input type="checkbox" checked={sel.has(a.id)} onChange={() => toggle(a.id)} className="h-4 w-4 accent-brand-700" data-testid="label-pick" /><span className="font-mono text-xs text-slate-600">{a.nr}</span><span className="truncate">{a.name}</span></label></li>
                 ))}
               </ul>
             </div>

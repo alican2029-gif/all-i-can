@@ -109,6 +109,17 @@ export function ensureOn(fg: string, bgs: string[], min: number): string {
   return c;
 }
 
+/**
+ * Verlauf für flächige Hero-Elemente (Startbanner): Mitte = Akzentfarbe, Enden heller/dunkler, solange die gewählte Schrift (onColor der Mitte)
+ * auf JEDEM Punkt den Kontrast ≥ 4,5:1 behält. Sehr helle oder sehr dunkle Firmenfarben bleiben so lesbar. Mitte selbst wird nötigenfalls angepasst.
+ */
+export function heroGradient(accent: string): { from: string; mid: string; to: string; on: string } {
+  const on = onColor(accent);
+  const ok = (c: string) => contrast(on, c) >= WCAG_TEXT + 0.1;
+  const step = (c: string, target: string) => { let r = c; for (let i = 1; i <= 12; i++) { const n = mix(c, target, i * 0.04); if (!ok(n)) break; r = n; } return r; };
+  return { from: step(accent, WHITE), mid: accent, to: step(accent, BLACK), on };
+}
+
 export interface BrandTheme {
   /** CSS-Variablen für :root (Tailwind-Farbfamilie brand-50 … 900 und Hilfswerte) */
   vars: Record<string, string>;
@@ -132,12 +143,14 @@ export function deriveTheme(accent: string): BrandTheme {
   const on600 = onColor(s[600]), on700 = onColor(s[700]), on800 = onColor(s[800]), on900 = onColor(s[900]);
   const soft = mix(on600, s[600], 0.2); // Nebentext auf der Akzentfläche (Zähler in aktiver Auswahl)
   const onSoft = contrast(soft, s[600]) >= WCAG_TEXT ? soft : on600;
+  const hero = heroGradient(a);
   const vars: Record<string, string> = {};
   for (const [k, v] of Object.entries(s)) vars[`--color-brand-${k}`] = v;
   Object.assign(vars, {
     '--brand-on-600': on600, '--brand-on-700': on700, '--brand-on-800': on800, '--brand-on-900': on900, '--brand-on-soft': onSoft,
     '--brand-ink': ink, '--brand-ink-strong': inkStrong, '--brand-edge': edge,
     '--pd-accent': a, '--pd-on': on600, '--pd-ink': inkStrong,
+    '--brand-hero-from': hero.from, '--brand-hero-mid': hero.mid, '--brand-hero-to': hero.to, '--brand-hero-on': hero.on,
   });
   return { vars, report: { button: contrast(on600, s[600]), buttonText: on600, ink: contrast(ink, WHITE), edge: contrast(edge, WHITE), print: contrast(on600, a), printText: on600 } };
 }

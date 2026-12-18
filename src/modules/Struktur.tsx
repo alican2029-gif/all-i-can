@@ -98,7 +98,7 @@ function MapTab({ s, onNew }: { s: AppState; onNew: (t: MapProcType) => void }) 
       <Card>
         <div className="no-print mb-3 flex flex-wrap items-center gap-3">
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-800">
-            <input type="checkbox" checked={kpi} onChange={toggleKpi} className="h-4 w-4 accent-[#006b78]" data-testid="map-kpi" />
+            <input type="checkbox" checked={kpi} onChange={toggleKpi} className="h-4 w-4 accent-brand-700" data-testid="map-kpi" />
             <LuGauge aria-hidden /> Kennzahlen einblenden <span className="font-normal text-slate-600">(Fehler 30 Tage, Dokumente, überfällige Maßnahmen)</span>
           </label>
           {perm.editDok && <Btn small variant="soft" icon={<LuPlus />} className="ml-auto" onClick={() => onNew('kern')} data-testid="map-new">Neuer Prozess</Btn>}
@@ -325,7 +325,7 @@ function ProcDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
           <div>
             <span className={lbl}>Gelenkte Dokumente (zusätzlich zu denen, deren Prozess-Feld passt)</span>
             <input value={docQ} onChange={(e) => setDocQ(e.target.value)} placeholder="Dokument suchen …" className={inp + ' mb-1.5'} aria-label="Dokument suchen" />
-            <div className="max-h-40 space-y-1 overflow-y-auto">{shownDocs.map((x) => <label key={x.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.docIds.includes(x.id)} onChange={() => set('docIds', d.docIds.includes(x.id) ? d.docIds.filter((y) => y !== x.id) : [...d.docIds, x.id])} className="h-4 w-4 accent-[#006b78]" /><b>{x.nr}</b> {x.title}</label>)}</div>
+            <div className="max-h-40 space-y-1 overflow-y-auto">{shownDocs.map((x) => <label key={x.id} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={d.docIds.includes(x.id)} onChange={() => set('docIds', d.docIds.includes(x.id) ? d.docIds.filter((y) => y !== x.id) : [...d.docIds, x.id])} className="h-4 w-4 accent-brand-700" /><b>{x.nr}</b> {x.title}</label>)}</div>
           </div>
         </fieldset>
         {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
@@ -468,7 +468,7 @@ function RoleDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
           <label className="block"><span className={lbl}>Stelleninhaber (leer = unbesetzt)</span><input value={d.holder} onChange={(e) => set('holder', e.target.value)} list="st-people" className={inp} placeholder="Name wie in der App, z. B. A. Beispiel (QS)" data-testid="st-r-holder" /><PersonNote name={d.holder} /></label>
           <label className="block"><span className={lbl}>Vertretung</span><input value={d.deputy} onChange={(e) => set('deputy', e.target.value)} list="st-people" className={inp} data-testid="st-r-deputy" /><PersonNote name={d.deputy} /></label>
           <PersonList id="st-people" />
-          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={d.staff} onChange={(e) => set('staff', e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#006b78]" data-testid="st-r-staff" /><span><b>Stabsstelle</b> – berät die vorgesetzte Stelle ohne eigene Linienverantwortung (z. B. QM-Beauftragte, Sicherheitsfachkraft); wird seitlich gezeichnet.</span></label>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={d.staff} onChange={(e) => set('staff', e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid="st-r-staff" /><span><b>Stabsstelle</b> – berät die vorgesetzte Stelle ohne eigene Linienverantwortung (z. B. QM-Beauftragte, Sicherheitsfachkraft); wird seitlich gezeichnet.</span></label>
         </div>
         {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
         <div className="mt-4 flex gap-2"><Btn icon={<LuBadgeCheck />} disabled={bl.length > 0} onClick={save} data-testid="st-r-save">{init.id ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
