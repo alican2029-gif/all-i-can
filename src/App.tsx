@@ -21,6 +21,7 @@ import { PruefPage, MatrixPage } from './modules/Pruef';
 import { MassPage, NormenCockpit } from './modules/Mass';
 import { ParetoPage, FaultCatalogPage } from './modules/Pareto';
 import { ShopfloorPage } from './modules/Shopfloor';
+import { OplReviewPrintPage } from './modules/OplReview';
 import { AuditPage, AuditReport, TerminePage } from './modules/Audit';
 import { AufgabenPage } from './modules/Aufgaben';
 import { ProjektePage, ProjectPrint } from './modules/Projekte';
@@ -126,6 +127,7 @@ function Routed() {
   // Druckansicht ohne Rahmen
   if (area === '8d' && parts[2] === 'druck' && param) return <Print8D id={param} />;
 
+  if (area === 'sfm' && param === 'jourfixe' && parts[2] === 'druck') return <OplReviewPrintPage daysRaw={parts[3]} areaRaw={parts[4]} />;
   if (area === 'fmea' && parts[2] === 'bericht' && param) return <FmeaPrint id={param} />;
   if (area === 'audit' && parts[2] === 'bericht' && param) return <AuditReport id={param} />;
   if ((area === 'artikel' || area === 'lieferanten') && parts[2] === 'akte' && parts[3] === 'druck' && param) return <AktePrintPage kind={area === 'artikel' ? 'artikel' : 'lieferant'} id={param} />;
@@ -170,7 +172,7 @@ function Routed() {
       {area === 'audit' && <AuditPage param={param} />}
       {area === 'termine' && <TerminePage />}
       {area === 'projekte' && <ProjektePage param={param} tab={parts[2]} />}
-      {area === 'sfm' && <ShopfloorPage param={param} sub={parts[2]} />}
+      {area === 'sfm' && <ShopfloorPage param={param} sub={parts[2]} rest={parts.slice(3)} />}
       {area === 'pruef' && <PruefPage param={param} />}
       {area === 'mass' && <MassPage param={param} />}
       {area === 'pareto' && <ParetoPage key={param ?? ''} param={param} />}

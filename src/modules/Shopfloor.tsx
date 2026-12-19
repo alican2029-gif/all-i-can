@@ -14,6 +14,8 @@ import { PersonField } from '../components/PersonField';
 import { Ampel, Btn, Card, Empty, Hint, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
 import { ArticlePicker } from '../components/ArticlePicker';
 import { hitLabel, refForText } from '../lib/articles';
+import { OplReviewPage, SfmTabs } from './OplReview';
+import { parseReviewParams, reviewPath } from '../lib/oplReviewLogic';
 
 import { MicButton } from './Fehler';
 import { activeItems, activeLabelFor, defectLocLabel, pickLabels, pickOptions } from '../lib/picklists';
@@ -30,11 +32,14 @@ const CAT_CLS: Record<SfmCat, string> = { S: 'bg-red-50 text-red-800 border-red-
 export const PrioBadge = ({ p }: { p: SfmPrio }) => <span className={cx('inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold', PRIO_CLS[p])} title={SFM_PRIO_LABEL[p]}>{p}</span>;
 const CatChip = ({ c }: { c: SfmCat }) => <span className={cx('rounded border px-1.5 py-0.5 text-[10.5px] font-bold', CAT_CLS[c])}>{SFM_CAT_LABEL[c]}</span>;
 
-export function ShopfloorPage({ param, sub }: { param?: string; sub?: string }) {
+export function ShopfloorPage({ param, sub, rest }: { param?: string; sub?: string; rest?: string[] }) {
   if (!param) return <SfmList />;
   if (param === 'neu') return <SfmNew defectId={sub} />;
   if (param === 'meeting' && sub) return <SfmMeetingPage id={sub} />;
-  return <SfmDetail id={param} />;
+  if (param === 'jourfixe') return <OplReviewPage daysRaw={sub} areaRaw={rest?.[0]} />;
+  // Punkt aus der Besprechungsansicht geöffnet: /sfm/<id>/jf/<Tage>/<Bereich> → Rückweg in dieselbe Ansicht
+  const from = sub === 'jf' ? parseReviewParams(rest?.[0], rest?.[1]) : undefined;
+  return <SfmDetail id={param} from={from} />;
 }
 
 // =====================================================================================================
@@ -95,6 +100,8 @@ function SfmList() {
         <Stat label="Ohne Maßnahme" value={noAction.length} tone={noAction.length ? 'red' : 'green'} sub="im nächsten Meeting festlegen" />
         <Stat label="Erledigt (30 Tage)" value={closed30.length} tone="green" sub={closed30.length ? `Ø ${Math.round(closed30.reduce((a, r) => a + (new Date(r.p.closedAt!).getTime() - new Date(r.p.createdAt).getTime()) / 86400000, 0) / closed30.length)} Tage Durchlaufzeit` : undefined} />
       </div>
+
+      <SfmTabs active="liste" />
 
       <MeetingStarter running={running} last={last} canRun={perm.editSfm} />
 
@@ -346,7 +353,8 @@ function SfmNew({ defectId }: { defectId?: string }) {
 // =====================================================================================================
 // Detail eines Punktes
 // =====================================================================================================
-function SfmDetail({ id }: { id: string }) {
+function SfmDetail({ id, from }: { id: string; from?: { days: Parameters<typeof reviewPath>[0]; area: string } }) {
+  const backTo = from ? { to: reviewPath(from.days, from.area), label: 'Zurück zur Besprechung' } : { to: '/sfm', label: 'Zur Punkteliste' };
   const nrPending = useNrPending(id);
   const perm = usePerm();
   const all = useStore((s) => s.sfmPoints);
@@ -355,7 +363,7 @@ function SfmDetail({ id }: { id: string }) {
   const analyses = useStore((s) => s.analyses);
   const meetings = useStore((s) => s.sfmMeetings);
   const p = all.find((x) => x.id === id);
-  if (!p) return <ToolFrame title="Shopfloor-Meeting (OPL)" icon={<LuUsers />} steps={STEPS} back={{ to: '/sfm', label: 'Zur Punkteliste' }}><Empty>Punkt nicht gefunden.</Empty></ToolFrame>;
+  if (!p) return <ToolFrame title="Shopfloor-Meeting (OPL)" icon={<LuUsers />} steps={STEPS} back={backTo}><Empty>Punkt nicht gefunden.</Empty></ToolFrame>;
   const st = sfmStatus(p);
   const due = sfmDue(p, measures);
   const closed = !!p.closedAt;
@@ -379,7 +387,7 @@ function SfmDetail({ id }: { id: string }) {
       title={`${nrPending ? 'Nummer wird vergeben …' : p.nr} · ${p.title}`} icon={<LuUsers />}
       subtitle={<span className="flex flex-wrap items-center gap-2"><PrioBadge p={p.prio} /><CatChip c={p.cat} />{p.area} · eingebracht von {p.raisedBy} am {fmtDate(p.createdAt)}</span>}
       steps={STEPS} status={SFM_AMPEL[st]} statusLabel={SFM_STATUS_LABEL[st]} onExport={() => window.print()}
-      back={{ to: '/sfm', label: 'Zur Punkteliste' }}
+      back={backTo}
       banner={closed ? <Notice kind="ok">Erledigt am {fmtDate(p.closedAt)}{p.closeNote ? ` – ${p.closeNote}` : ''}. Änderungen nur nach begründetem Wiederöffnen.</Notice> : !perm.editSfm ? <LockBanner>{perm.raiseSfm ? 'Du kannst die Sofortmaßnahme abhaken – Maßnahmen festlegen und schließen machen Bearbeiter/QM-Leitung im Meeting.' : 'Nur Lesen.'}</LockBanner> : undefined}
       ai={<PointAi draft={p} all={all} onApply={applyAi} disabled={!ed} />}
       audit={{ type: 'sfm', id: p.id }}
