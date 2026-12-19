@@ -30,6 +30,8 @@ import { DocSection, PrintDoc } from '../components/PrintDoc';
 import { PkCard, PkEditor, PkRegister, PkResults, PkSide, PkSpecTable, Scaled, usePhotoUrl } from './Pruefkarte';
 import { Btn, Card, Dialog, Empty, LockBanner, MoreMenu, Notice, SelectField, TextField } from '../components/ui';
 import { backendOf } from '../lib/db/adapter';
+import { NR_SERVER_NOTE, nrPreview } from '../lib/dokNrPreview';
+import { kindCfg } from '../lib/dokKinds';
 import { useRequiredLevels } from '../lib/requiredStore';
 import { useDeputies } from '../lib/vertretungStore';
 import { docApprovalGuard, representing } from '../lib/deputyLogic';
@@ -314,7 +316,9 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
   const [f, setF] = useState({ kind: (preset === 'pruefkarte' ? 'PA' : preset ? 'VA' : '') as DokKind | '', title: '', mode: (preset ?? 'text') as Dokument['mode'], nr: '', process: '', owner: me, issuer: '', audience: [] as string[], reviewMonths: '12' });
   const [tried, setTried] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const auto = f.kind ? nextNr(s, f.kind).nr : '';
+  const server = backendOf('dokumente') === 'supabase';
+  const pv = f.kind ? nrPreview(server, kindCfg(f.kind, s).prefix, nextNr(s, f.kind).nr) : null;
+  const auto = pv?.binding ? pv.text : '';
   const nr = f.nr.trim() || auto;
   const guess = guessKind(f.title);
   const people = useMemo(() => personNames(s), [s]);
@@ -366,7 +370,7 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2"><TextField label="Titel" required value={f.title} onChange={(v) => set('title', v)} error={e('title')} placeholder={f.mode === 'pruefkarte' ? 'z. B. Prüfkarte Distanzstück ablängen' : 'z. B. Wareneingang prüfen'} name="dok-title" /></div>
           <SelectField label="Dokumentart" required value={f.kind} options={KINDS.map((k) => ({ value: k, label: kindOption(k) }))} onChange={(v) => v && pickKind(v as DokKind)} error={e('kind')} hint={f.kind ? DOK_KIND_HINT[f.kind] : undefined} />
-          <TextField label="Dokument-Nr." value={f.nr} onChange={(v) => set('nr', v)} error={e('nr')} placeholder={auto || 'wird vergeben, sobald die Art gewählt ist'} hint={f.kind ? `Leer lassen für die nächste freie Nummer: ${auto}. Eigene Nummer nur eintragen, wenn ein bestehendes Dokument übernommen wird.` : undefined} name="dok-nr" />
+          <TextField label="Dokument-Nr." value={f.nr} onChange={(v) => set('nr', v)} error={e('nr')} placeholder={pv && !pv.binding ? `${NR_SERVER_NOTE} (${pv.text})` : auto || 'wird vergeben, sobald die Art gewählt ist'} hint={f.kind ? `Leer lassen für die nächste freie Nummer${pv?.binding ? `: ${auto}` : ' (vergibt der Server beim Speichern)'}. Eigene Nummer nur eintragen, wenn ein bestehendes Dokument übernommen wird.` : undefined} name="dok-nr" />
           <div className="sm:col-span-2">
             <span className="mb-1 block text-xs font-semibold text-slate-700">Wie entsteht der Inhalt? <span className="text-red-600">*</span></span>
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="radiogroup" aria-label="Wie entsteht der Inhalt?">
@@ -388,7 +392,7 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
           <TextField label="Überprüfung alle … Monate" required type="number" min="1" max="60" value={f.reviewMonths} onChange={(v) => set('reviewMonths', v)} error={e('review')} hint="Üblich: 12 Monate. Die App erinnert die verantwortliche Person 30 Tage vorher." />
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
-          <p className="text-xs text-slate-600">{f.kind ? <>Wird angelegt als <b className="font-mono">{nr}</b>, Rev. 1, Status Entwurf.</> : 'Wähle zuerst die Dokumentart.'}</p>
+          <p className="text-xs text-slate-600">{f.kind ? (nr ? <>Wird angelegt als <b className="font-mono">{nr}</b>, Rev. 1, Status Entwurf.</> : <>Wird angelegt mit Nummer {pv?.text} (vergibt der Server beim Speichern), Rev. 1, Status Entwurf.</>) : 'Wähle zuerst die Dokumentart.'}</p>
           <div className="flex gap-2"><Btn variant="ghost" onClick={() => go('/dokumente')}>Abbrechen</Btn><Btn icon={<LuCheck />} onClick={save} data-testid="dok-create">Anlegen &amp; Inhalt bearbeiten</Btn></div>
         </div>
       </Card>
