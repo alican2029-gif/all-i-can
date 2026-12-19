@@ -10,6 +10,9 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Keine Platzhalter, keine leeren TODOs: lieber kleines, vollständiges, typisiertes Teilfeature.
 - Sprache: Oberfläche und Doku Deutsch; Code, Variablen, DB-Spalten Englisch. Kurz, direkt, ohne Floskeln.
 - Läuft die Supabase-Anmeldung der Test-Firma im Browser ab, kann nur der Inhaber sie erneuern: nicht raten oder umgehen, sondern im lokalen Prototyp-Modus auf 127.0.0.1:3001 testen (Dev-Server mit leeren `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`) und das in der ROADMAP vermerken.
+- Prototyp-Browsertests (leere `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`) nur aus einer eigenen Kopie bzw. einem Worktree ohne lokale Env-Datei starten, nie einen zweiten `next dev` im selben Ordner (teilt `.next` und kippt den Cloud-Login auf 3001).
+- Bereits in Supabase eingespielte Migrationen nie nachträglich ändern, nur neue Migrationen anlegen.
+- Bei SQL-Text-/Unicode-Funktionen (Normalisierung, Leerraum, Sortierung, `lower`) entscheidet das Verhalten auf dem gehosteten Supabase, nicht allein der lokale PG16-Container (Locale kann abweichen).
 - **Grundsatz: kein Input von außen.** ALL I CAN importiert nie Daten aus anderen Systemen (kein ERP-Import, keine Lagerstandsprüfung, keine Artikel-/Auftragsimporte); nur interne Werkzeuge, höchstens einseitige Exporte. Bestehende Ausnahmen (CSV-Import Artikel/Lieferanten, KI-Datei-Import mit Vorschau) nicht ausbauen.
 - Demo- und Testdaten nur fiktiv und branchenneutral („Muster Fertigung GmbH“); keine realen Firmen/Personen, keine Sonnenschutz-Begriffe.
 
