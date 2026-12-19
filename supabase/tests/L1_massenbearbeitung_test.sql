@@ -199,6 +199,7 @@ select public.t_ok((select count(*) from public.picklist_items where org_id = :O
 
 -- ---------- 8. Modul aus ----------
 :OP
+select public.feature_flag_set(:ORG_A, 'zeugnis', false) \gset
 select public.feature_flag_set(:ORG_A, 'lieferanten', false) \gset
 :AS_HOST
 select public.t_err('select public.bulk_preview(' || :ORGQ || ', ''lieferanten'', array[' || quote_literal(:'s1') || '::uuid], ''activate'')', 'ausgeschaltet', 'Modul aus: Vorschau abgelehnt');
@@ -207,6 +208,7 @@ select public.t_ok((select (a->>'on')::boolean = false from jsonb_array_elements
 select public.t_ok((select (a->>'on')::boolean = true from jsonb_array_elements(public.bulk_overview(:ORG_A)->'areas') a where a->>'area' = 'artikel'), 'andere Module bleiben an');
 :OP
 select public.feature_flag_set(:ORG_A, 'lieferanten', true) \gset
+select public.feature_flag_set(:ORG_A, 'zeugnis', true) \gset
 
 -- ---------- 9. Liste ----------
 :AS_HOST

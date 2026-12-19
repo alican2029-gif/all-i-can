@@ -108,8 +108,8 @@ export function ModuleTab() {
       })}
 
       <Card title="Teilfunktionen">
-        <ul className="divide-y divide-slate-100"><ModuleRow k="pruef_lager" label="Prüflager & Lagerplätze (Teil der Wareneingangsprüfung)" /></ul>
-        <p className="mt-1 text-xs text-slate-600">Aus: Die Wareneingangsprüfung läuft ohne Lagerort, Prüflagerplatz, Scan, Umbuchung und Hochregal-Fluss. An: voller Ablauf „Prüf-Routing“.</p>
+        <ul className="divide-y divide-slate-100"><ModuleRow k="pruef_lager" label="Prüflager & Lagerplätze (Teil der Wareneingangsprüfung)" /><ModuleRow k="zeugnis" label="Zeugnisprüfung (Zeugnisse prüfen, Zeugnispflicht im Prüfauftrag, Lieferanten-Kennzahl)" /></ul>
+        <p className="mt-1 text-xs text-slate-600">Aus: Die Wareneingangsprüfung läuft ohne Lagerort, Prüflagerplatz, Scan, Umbuchung und Hochregal-Fluss. An: voller Ablauf „Prüf-Routing“. Zeugnisprüfung aus: keine Zeugnispflicht im Prüfauftrag, Zeugnisse und Kennzahl bleiben gespeichert, werden aber nicht verlangt.</p>
       </Card>
 
       <Card title="Immer aktiv">

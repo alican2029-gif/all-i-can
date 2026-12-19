@@ -65,7 +65,7 @@ $$;
 
 -- Prüfregel wieder vollständig validieren (gegen den erweiterten Katalog)
 alter table public.org_settings drop constraint if exists org_settings_feature_flags_check;
-alter table public.org_settings add constraint org_settings_feature_flags_check check (public.feature_flags_error(feature_flags) is null);
+alter table public.org_settings add constraint org_settings_feature_flags_check check (public.feature_flags_error(feature_flags) is null) not valid;  -- NOT VALID wie in 20261215120000: bei erneutem Lauf auf befüllter DB kennt dieser Katalog spätere Schlüssel (z. B. zeugnis) noch nicht
 
 -- ---------- feature_flag_set (nur Bezeichnung des neuen Schalters ergänzt) ----------
 create or replace function public.feature_flag_set(p_org uuid, p_key text, p_value boolean) returns jsonb

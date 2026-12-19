@@ -8,7 +8,7 @@ import {
 } from './featureLogic.ts';
 
 // Der Katalog wird in der letzten Migration neu definiert, die feature_catalog() anlegt
-const SQL = readFileSync(new URL('../../supabase/migrations/20261217100000_qms_kern_profil.sql', import.meta.url), 'utf8');
+const SQL = readFileSync(new URL('../../supabase/migrations/20261219140000_zeugnispruefung.sql', import.meta.url), 'utf8');
 const PERM = readFileSync(new URL('./perm.ts', import.meta.url), 'utf8');
 
 /** feature_catalog() aus der Migration lesen: ('key', def, never_off, '{a,b}'::text[]) */
@@ -16,7 +16,7 @@ const sqlCatalog = [...SQL.matchAll(/\('([a-z0-9_]+)', (true|false), (true|false
   .map((m) => ({ key: m[1], def: m[2] === 'true', neverOff: m[3] === 'true', requires: m[4] ? m[4].split(',') : [] }));
 
 test('Katalog in TypeScript == feature_catalog() der Datenbank (Schlüssel, Standard, Nie-aus, Voraussetzungen, Reihenfolge)', () => {
-  assert.equal(sqlCatalog.length, 43);
+  assert.equal(sqlCatalog.length, 44);
   assert.deepEqual(FEATURE_CATALOG.map((f) => ({ ...f })), sqlCatalog);
 });
 
@@ -32,7 +32,7 @@ test('jeder Bereich der App ist im Katalog (schaltbar oder „nie aus“)', () =
 test('Standard: alle Module an, KI-Schalter aus; Nie-aus-Bereiche haben eine Begründung', () => {
   for (const f of FEATURE_CATALOG) assert.equal(featureOn({}, f.key), !AI_FEATURES.includes(f.key), f.key);   // Katalogstandard = bisheriges Verhalten (auch pruef_lager)
   assert.deepEqual(FEATURE_CATALOG.filter((f) => f.neverOff).map((f) => f.key).sort(), Object.keys(NEVER_OFF_REASON).sort());
-  assert.equal(SWITCHABLE.length, 43 - 5 - 2);
+  assert.equal(SWITCHABLE.length, 44 - 5 - 2);
   assert.equal(featureOn(undefined, 'kosten'), true);
   assert.equal(featureOn(null, 'ai_asset_chat'), false);
 });
@@ -106,10 +106,13 @@ test('Profil lässt sich Schritt für Schritt anwenden und zurücknehmen, ohne A
 
 test('pruef_lager: braucht das Prüf-Routing; ohne Wareneingangsprüfung nicht einschaltbar, mit ausgeschaltetem Lager bleibt die Prüfung an', () => {
   assert.deepEqual(featureDef('pruef_lager')!.requires, ['pruef']);
-  assert.deepEqual(dependentsOf('pruef'), ['pruef_lager']);
+  assert.deepEqual(dependentsOf('pruef'), ['pruef_lager', 'zeugnis']);
   assert.match(setFeatureError({ pruef: false, pruef_lager: false }, 'pruef_lager', true, (k) => k)!, /braucht zuerst: pruef/);
   assert.match(setFeatureError({}, 'pruef', false, (k) => k)!, /pruef_lager/);
-  assert.equal(setFeatureError({ pruef_lager: false }, 'pruef', false, (k) => k), null);
+  assert.match(setFeatureError({}, 'lieferanten', false, (k) => k)!, /zeugnis/);
+  assert.deepEqual(featureDef('zeugnis')!.requires, ['pruef', 'lieferanten']);
+  assert.equal(featureOn(QMS_KERN_FLAGS, 'zeugnis'), true);
+  assert.equal(setFeatureError({ pruef_lager: false, zeugnis: false }, 'pruef', false, (k) => k), null);
   assert.equal(featureOn(QMS_KERN_FLAGS, 'pruef'), true);
   assert.equal(featureOn(QMS_KERN_FLAGS, 'pruef_lager'), false);
 });

@@ -22,6 +22,8 @@ export const FEATURE_CATALOG: readonly FeatureDef[] = [
   // Teil-Flag (kein Menüpunkt): Lagerplatz-/Prüflager-Teil des Prüf-Routings. Katalogstandard = bisheriges Verhalten (an),
   // neue Firmen starten über das Profil „QMS-Kern“ mit aus.
   F('pruef_lager', ['pruef']),
+  // Teil-Flag (kein Menüpunkt): Zeugnisprüfung (Paket 3.2) – Zeugnisse prüfen, siegeln, Zeugnispflicht im Prüfauftrag, Lieferanten-Kennzahl.
+  F('zeugnis', ['pruef', 'lieferanten']),
 ];
 
 /**

@@ -6,6 +6,7 @@ import { LuArrowDown, LuArrowUp, LuAward, LuChartColumn, LuCheck, LuClipboardLis
 import { kpiTotals, LEVEL_TEXT, supplierKpis, type RepeatRule, type SupplierKpi } from '../lib/supplierKpi';
 import { DEFAULT_RATING, rate, type RatingResult, type RatingRule } from '../lib/supplierRating';
 import { PrintDoc, DocSection } from '../components/PrintDoc';
+import { CertKpiCard } from './Zeugnisse';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Hint, Notice, SelectField, TextField } from '../components/ui';
 import {
@@ -131,6 +132,7 @@ function Detail({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean }) {
         {row('Verwendet in', usageText(u))}
         <SupplierYear x={x} s={s} />
         <ScorecardBox x={x} s={s} edit={edit} />
+        <div className="mt-3"><CertKpiCard supplierId={x.id} /></div>
         <SupplierAkteTeaser x={x} s={s} />{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
         {x.note && <div className="mt-2 whitespace-pre-line rounded-xl bg-slate-50 p-2 text-xs text-slate-700">{x.note}</div>}
       </div>

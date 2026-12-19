@@ -45,9 +45,11 @@ select public.t_ok(:'p1'::jsonb = :'p2'::jsonb and (select count(*) = 1 from pub
 -- ---------- 3. Geparktes lässt sich wieder einschalten, Abhängigkeit pruef_lager → pruef ----------
 :AS_SVC
 select public.t_err($$select public.org_apply_profile('$$ || :'org_q' || $$', 'gibtsnicht')$$, 'Unbekanntes Profil', 'unbekanntes Profil abgelehnt');
+select public.feature_flag_set(:ORG_Q, 'zeugnis', false) as x \gset
 select public.feature_flag_set(:ORG_Q, 'pruef', false) as x \gset
 select public.t_err($$select public.feature_flag_set('$$ || :'org_q' || $$', 'pruef_lager', true)$$, 'braucht zuerst: Prüf-Routing', 'pruef_lager braucht die Wareneingangsprüfung');
 select public.feature_flag_set(:ORG_Q, 'pruef', true) as x \gset
+select public.feature_flag_set(:ORG_Q, 'zeugnis', true) as x \gset
 select public.feature_flag_set(:ORG_Q, 'pruef_lager', true) as x \gset
 select public.t_err($$select public.feature_flag_set('$$ || :'org_q' || $$', 'pruef', false)$$, 'abhängige Module aktiv sind: Prüflager', 'pruef lässt sich nicht ausschalten, solange pruef_lager an ist');
 select public.feature_flag_set(:ORG_Q, 'pruef_lager', false) as x \gset

@@ -45,6 +45,7 @@ import './projekte';
 import './dokumente';
 import './dateien';
 import './doktexte';
+import './zeugnisse';
 import './pareto';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'blocked' | 'setPassword' | 'ready';

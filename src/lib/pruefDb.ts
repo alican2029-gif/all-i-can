@@ -24,7 +24,7 @@ export interface OrderRow extends Meta {
   article_ref: PruefAuftrag['articleRef'] | null; supplier: string; supplier_id?: string | null; qty: number | null; unit: string; expected: string | null; lagerort: string; requester: string;
   note: string; report_id: string | null; stage: PruefStage; stage_at: string; due: string | null; booked_place: string; request: PruefAuftrag['request'];
   handover_qty: string; result: PruefAuftrag['result']; result_note: string; protocol_id: string | null; defect_id: string | null; final_place: string; skip_lot: boolean;
-  received_at?: string | null; on_time?: boolean | null;
+  received_at?: string | null; on_time?: boolean | null; cert_required?: boolean; cert_exception?: string;
 }
 export interface ProtocolRow extends Meta {
   id: string; org_id: string; nr: string; order_id: string | null; status: MassProtokoll['status']; status_note: string; art_bez: string; art_nr: string;
@@ -106,6 +106,7 @@ export const orderFromRow = (r: OrderRow): PruefAuftrag => ({
   request: r.request ?? null, handoverQty: r.handover_qty, result: r.result, resultNote: r.result_note, protocolId: r.protocol_id, defectId: r.defect_id,
   finalPlace: r.final_place, ...(r.skip_lot ? { skipLot: true } : {}),
   ...(r.received_at ? { receivedAt: r.received_at } : {}), ...(typeof r.on_time === 'boolean' ? { onTime: r.on_time } : {}),
+  ...(r.cert_required ? { certRequired: true } : {}), ...(r.cert_exception ? { certException: r.cert_exception } : {}),
 });
 export const orderToInsert = (o: PruefAuftrag, orgId: string) => {
   const { protocol_id: _p, ...head } = pick(ORDER_COLS, o);
@@ -323,6 +324,8 @@ export function pruefAuditEntry(r: AuditTrailRow, look: PruefLookup): AuditEntry
   const has = (k: string) => k in ch;
   const isNew = r.action === 'insert';
   const base = { id: `al-${r.id}`, ts: new Date(r.at).toISOString(), role: auditRoleOf(r.by_level), user: r.by_name, hash: r.hash };
+  // Zeugnisprüfung (Paket 3.2): nur die vom Server formulierten Ereignisse (Status, Siegel, Ersatz); Feldänderungen der Entwürfe bleiben weg
+  if (r.entity_type === 'zeugnis' || r.entity_type === 'zeugnis_vorgabe') return r.text ? { ...base, entityType: 'pruef' as const, entityId: r.entity_id, ref: r.ref || 'Zeugnis', text: r.text } : null;
   if (r.entity_type === 'pruef') {
     const e = { ...base, entityType: 'pruef' as const, entityId: r.entity_id, ref: look.orderNr(r.entity_id) || r.ref || 'Prüfauftrag' };
     if (r.action === 'system') return { ...e, text: r.text };                                                              // verhinderte Fehlbuchung

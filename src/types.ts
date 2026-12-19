@@ -807,6 +807,10 @@ export interface PruefAuftrag {
   receivedAt?: string;
   /** Liefertreue „termingerecht“ (AP 3b): beim Buchen erfasst, später korrigierbar; fehlt = nicht erfasst */
   onTime?: boolean;
+  /** Zeugnis (Paket 3.2): beim Anlegen aus dem Artikelstamm festgehalten; Alt-Aufträge bleiben ohne Pflicht */
+  certRequired?: boolean;
+  /** Begründete Ausnahme von der Zeugnispflicht (QM-Leitung) */
+  certException?: string;
 }
 
 // ===== Modul 7: Maßprotokoll (FB-MP-01) & Toleranztabellen ===================================
@@ -903,6 +907,8 @@ export interface Product {
   /** Artikelnummer (Pflicht, wenn das Produkt keine Varianten hat) */
   articleNo: string; drawingNo: string; drawingRev: string;
   active: boolean; source: 'manuell' | 'csv'; createdAt: string; updatedAt: string;
+  /** Zeugnis (Paket 3.2): Prüfaufträge zu diesem Artikel verlangen vor dem Abschluss ein freigegebenes Zeugnis (Variante erbt vom Produkt) */
+  certRequired?: boolean;
 }
 /** Variante eines Produkts – eigene Artikelnummer (Pflicht); Zeichnung leer = Zeichnung des Produkts */
 export interface ProductVariant {

@@ -27,8 +27,8 @@ select count(*) filter (where text = 'Firmenschalter „Anlagen-KI am Tablet“ 
 
 -- ---------- 1. Katalog und Standardwerte ----------
 select public.t_ok(not exists (select 1 from public.app_areas a where not exists (select 1 from public.feature_catalog() c where c.key = a.key)), 'jeder Bereich (app_areas) steht im Katalog');
-select public.t_ok(not exists (select 1 from public.feature_catalog() c where c.key not like 'ai\_%' and c.key <> 'pruef_lager' and not exists (select 1 from public.app_areas a where a.key = c.key)), 'jeder Modul-Schlüssel ist ein Bereich (Teil-Flag pruef_lager ausgenommen)');
-select public.t_ok((select count(*) = 41 from public.feature_catalog() c where c.key not like 'ai\_%') and :n_cat = 43, 'Katalog: 40 Bereiche + Teil-Flag pruef_lager + 2 KI-Schalter');
+select public.t_ok(not exists (select 1 from public.feature_catalog() c where c.key not like 'ai\_%' and c.key not in ('pruef_lager', 'zeugnis') and not exists (select 1 from public.app_areas a where a.key = c.key)), 'jeder Modul-Schlüssel ist ein Bereich (Teil-Flag pruef_lager ausgenommen)');
+select public.t_ok((select count(*) = 42 from public.feature_catalog() c where c.key not like 'ai\_%') and :n_cat = 44, 'Katalog: 40 Bereiche + Teil-Flags pruef_lager und zeugnis + 2 KI-Schalter');
 select public.t_ok((select array_agg(key order by key) from public.feature_catalog() where never_off) = array['auswahllisten', 'einstellungen', 'profil', 'start', 'verwaltung'], 'Nie-aus-Liste: Start, Profil, Verwaltung, Einstellungen, Auswahllisten');
 select public.t_ok(not exists (select 1 from public.feature_catalog() c where c.key not like 'ai\_%' and not c.def), 'Standard: alle Module an');
 select public.t_ok((select not def from public.feature_catalog() where key = 'ai_live_content') and (select not def from public.feature_catalog() where key = 'ai_asset_chat'), 'Standard: KI-Schalter aus');
@@ -44,7 +44,7 @@ select public.t_ok(public.feature_value(:ORG_A, 'gibt-es-nicht'), 'unbekannter S
 -- ---------- 2. Lesen ----------
 :AS_HOST
 select public.feature_flags_get(:ORG_A) as fl \gset
-select public.t_ok((select count(*) = 43 from jsonb_object_keys(:'fl'::jsonb)) and (:'fl'::jsonb->>'kosten')::boolean and not (:'fl'::jsonb->>'ai_asset_chat')::boolean, 'Host liest alle Schalter mit Standardwerten');
+select public.t_ok((select count(*) = 44 from jsonb_object_keys(:'fl'::jsonb)) and (:'fl'::jsonb->>'kosten')::boolean and not (:'fl'::jsonb->>'ai_asset_chat')::boolean, 'Host liest alle Schalter mit Standardwerten');
 :AS_LES
 select public.t_ok((public.feature_flags_get(:ORG_A)->>'kosten')::boolean and public.feature_on(:ORG_A, 'kosten'), 'Leser liest die Schalter');
 :AS_TAB

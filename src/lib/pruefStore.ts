@@ -13,6 +13,7 @@ import { addDays, clip, sha256, todayISO, uid, uuid } from './util';
 import { deptLabel, erpName, locFor, locLabel } from './masterData';
 import { toast } from './toast';
 import { featureOn } from './featureLogic';
+import { certGate, certRequiredFor } from './certStore';
 import type { ProcessEvent } from './processEventLogic';
 import { markupProblem } from './markup';
 import { activeLabelFor, restTypeLabel } from './picklists';
@@ -63,6 +64,7 @@ export const actP = {
         supplier: p.supplier, ...((p.supplierId ?? supplierIdForText(p.supplier)) ? { supplierId: p.supplierId ?? supplierIdForText(p.supplier) } : {}), qty: p.qty, unit: p.unit || 'Stk', expected: p.expected, lagerort: p.lagerort, requester: me(), note: p.note, reportId: p.cat === 'S' ? p.reportId : null,
         stage: none ? 'keine_pruefung' : 'bestellt', ...(none ? { receivedAt: new Date().toISOString() } : {}), stageAt: new Date().toISOString(), due: '', bookedPlace: '', request: null, handoverQty: '', result: '', resultNote: '',
         protocolId: null, defectId: null, finalPlace: '',
+        ...(certRequiredFor(p.articleRef ?? refForText(p.articleNo)) ? { certRequired: true } : {}),
       };
     });
     commit((s) => ({ ...s, orders: [...made, ...s.orders], counters: { ...s.counters, order: n } }), made.map((o) => {
@@ -129,13 +131,15 @@ export const actP = {
   },
 
   /** Prüfentscheidung. i.O. nur ohne offene NON-CONFORM-Maße; Sonderfreigabe nur QM-Leitung. */
-  finish(id: string, result: 'io' | 'nio' | 'sonder', note: string): { ok: boolean; msg: string; defectId?: string } {
+  finish(id: string, result: 'io' | 'nio' | 'sonder', note: string, certException = ''): { ok: boolean; msg: string; defectId?: string } {
     const s = getState(); const o = s.orders.find((x) => x.id === id);
     if (!o || o.stage !== 'in_pruefung') return { ok: false, msg: 'Auftrag ist nicht in Prüfung.' };
     const p = o.protocolId ? s.protocols.find((x) => x.id === o.protocolId) : undefined;
     if (result === 'sonder' && s.role !== 'leitung') return { ok: false, msg: 'Sonderfreigabe darf nur die QM-Leitung erteilen.' };
     if (result === 'io' && p && protocolSummary(p).nokOpen > 0) return { ok: false, msg: 'Das Maßprotokoll enthält NON-CONFORM-Maße – i.O. nicht möglich (n.i.O. oder Sonderfreigabe durch QM-Leitung).' };
     if ((result !== 'io') && !note.trim()) return { ok: false, msg: 'Bitte Begründung / Befund eintragen.' };
+    const gate = result === 'nio' ? { ok: true as const, exception: '' } : certGate(o, certException);
+    if (!gate.ok) return { ok: false, msg: gate.msg };
     const ok = result !== 'nio';
     const finalPlace = targetFor(locFor(o.lagerort), ok);
     let defectId: string | undefined;
@@ -148,19 +152,21 @@ export const actP = {
       });
       defectId = d.id;
     }
-    moveOrder(id, { stage: 'abgeschlossen', result, resultNote: note.trim(), finalPlace, defectId: defectId ?? o.defectId },
-      `Prüfung abgeschlossen: ${result === 'io' ? 'i.O.' : result === 'nio' ? 'n.i.O. – Ware gesperrt, Fehlermeldung angelegt' : 'Sonderfreigabe durch QM-Leitung'}${note.trim() ? ` – ${clip(note.trim(), 80)}` : ''} → Umbuchung auf ${finalPlace}`, 'pruefauftrag.abgeschlossen');
+    moveOrder(id, { stage: 'abgeschlossen', result, resultNote: note.trim(), finalPlace, defectId: defectId ?? o.defectId, ...(gate.exception ? { certException: gate.exception } : {}) },
+      `Prüfung abgeschlossen: ${result === 'io' ? 'i.O.' : result === 'nio' ? 'n.i.O. – Ware gesperrt, Fehlermeldung angelegt' : 'Sonderfreigabe durch QM-Leitung'}${note.trim() ? ` – ${clip(note.trim(), 80)}` : ''}${gate.exception ? ` – Ausnahme von der Zeugnispflicht: ${clip(gate.exception, 120)}` : ''} → Umbuchung auf ${finalPlace}`, 'pruefauftrag.abgeschlossen');
     return { ok: true, msg: ok ? `Abgeschlossen – Logistik bucht auf ${finalPlace} um.` : 'n.i.O. – Fehlermeldung angelegt und Sperrung beauftragt.', defectId };
   },
 
   /** Skip-Lot: Lieferung ohne Prüfung freigeben (nur L/H nach ausreichend Folge-i.O.; Entscheidung durch QS/QM) */
-  skipLot(id: string, reason: string): { ok: boolean; msg: string } {
+  skipLot(id: string, reason: string, certException = ''): { ok: boolean; msg: string } {
     const s = getState(); const o = s.orders.find((x) => x.id === id);
     if (!o) return { ok: false, msg: '' };
     if (s.role !== 'bearbeiter' && s.role !== 'leitung') return { ok: false, msg: 'Skip-Lot entscheidet QS (Bearbeiter) oder QM-Leitung.' };
     if (!['eingegangen', 'angefordert', 'an_pruefstelle'].includes(o.stage)) return { ok: false, msg: 'Nur vor Prüfbeginn möglich.' };
+    const gate = certGate(o, certException);
+    if (!gate.ok) return { ok: false, msg: gate.msg };
     const finalPlace = targetFor(locFor(o.lagerort), true);
-    moveOrder(id, { stage: 'abgeschlossen', result: 'io', skipLot: true, resultNote: `Skip-Lot (reduzierte Prüfung): ${reason}`, finalPlace }, `Skip-Lot: Lieferung ohne Prüfung freigegeben – ${reason} → Umbuchung auf ${finalPlace}`, 'pruefauftrag.skiplot');
+    moveOrder(id, { stage: 'abgeschlossen', result: 'io', skipLot: true, resultNote: `Skip-Lot (reduzierte Prüfung): ${reason}`, finalPlace, ...(gate.exception ? { certException: gate.exception } : {}) }, `Skip-Lot: Lieferung ohne Prüfung freigegeben – ${reason}${gate.exception ? ` – Ausnahme von der Zeugnispflicht: ${clip(gate.exception, 120)}` : ''} → Umbuchung auf ${finalPlace}`, 'pruefauftrag.skiplot');
     return { ok: true, msg: `Ohne Prüfung freigegeben – Logistik bucht auf ${finalPlace} um.` };
   },
 
@@ -472,8 +478,8 @@ const PRUEF_RPC: Partial<Record<keyof typeof actP, After>> = {
   handover: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'liefern', { qty: a[1] }) : undefined),
   startTest: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'starten', {}) : undefined),
   // Zielplatz der App mitgeben: fehlt der Lagerort am Server (Standard-Lagerorte der App), übernimmt ihn der Server
-  finish: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'abschliessen', { result: a[1], note: a[2], defectId: (res as Res)?.defectId ?? null, finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
-  skipLot: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'skiplot', { reason: a[1], finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
+  finish: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'abschliessen', { result: a[1], note: a[2], certException: a[3] ?? '', defectId: (res as Res)?.defectId ?? null, finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
+  skipLot: (w, a, res) => ((res as Res)?.ok ? w.advance(a[0] as string, 'skiplot', { reason: a[1], certException: a[2] ?? '', finalPlace: orderOf(a[0])?.finalPlace ?? '' }) : undefined),
   rebook: (w, a, _r, ch) => (ch ? w.advance(a[0] as string, 'umbuchen', {}) : undefined),
   setOnTime: (w, a, res, ch) => ((res as Res)?.ok && ch ? w.setOnTime(a[0] as string, a[1] as boolean) : undefined),
   generate: (w, a, res) => ((res as Res)?.ok ? w.generate(a[0] as string) : undefined),

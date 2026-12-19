@@ -47,7 +47,7 @@ async function loadPruefen(orgId: string): Promise<Partial<AppState>> {
     c.from('protocol_scans').select('*').eq('org_id', orgId).eq('removed', false).order('created_at'),
     c.from('protocol_markups').select('*').eq('org_id', orgId).eq('removed', false).order('created_at'),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
-      .eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['pruef', 'mass', 'norm', 'rule']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
+      .eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['pruef', 'mass', 'norm', 'rule', 'zeugnis', 'zeugnis_vorgabe']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
   for (const r of [orders, protocols, lines, scans, marks, audit]) if (r.error) throw r.error;
   const lineRows = (lines.data ?? []) as ProtocolLineRow[];

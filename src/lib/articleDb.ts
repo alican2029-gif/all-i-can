@@ -9,7 +9,7 @@ interface Audit { created_at: string; created_by: string; updated_at: string; up
 export interface ProductGroupRow extends Audit { id: string; org_id: string; code: string; name: string; active: boolean }
 export interface ProductRow extends Audit {
   id: string; org_id: string; product_key: string; group_code: string; name: string; article_no: string; drawing_no: string; drawing_rev: string;
-  active: boolean; source: 'manuell' | 'csv';
+  active: boolean; source: 'manuell' | 'csv'; cert_required: boolean;
 }
 export interface ProductVariantRow extends Audit {
   id: string; org_id: string; variant_key: string; product_key: string; name: string; article_no: string; drawing_no: string; drawing_rev: string;
@@ -28,8 +28,8 @@ export interface ArticleDatabase {
     Tables: {
       product_groups: { Row: ProductGroupRow; Insert: Insert<ProductGroupRow, AutoCols | 'active'>; Update: Partial<Pick<ProductGroupRow, 'name' | 'active'>>; Relationships: [] };
       products: {
-        Row: ProductRow; Insert: Insert<ProductRow, AutoCols | 'active' | 'source' | 'article_no' | 'drawing_no' | 'drawing_rev'>;
-        Update: Partial<Pick<ProductRow, 'group_code' | 'name' | 'article_no' | 'drawing_no' | 'drawing_rev' | 'active'>>; Relationships: [];
+        Row: ProductRow; Insert: Insert<ProductRow, AutoCols | 'active' | 'source' | 'article_no' | 'drawing_no' | 'drawing_rev' | 'cert_required'>;
+        Update: Partial<Pick<ProductRow, 'group_code' | 'name' | 'article_no' | 'drawing_no' | 'drawing_rev' | 'active' | 'cert_required'>>; Relationships: [];
       };
       product_variants: {
         Row: ProductVariantRow; Insert: Insert<ProductVariantRow, AutoCols | 'active' | 'source' | 'drawing_no' | 'drawing_rev'>;
@@ -49,7 +49,7 @@ export interface ArticleDatabase {
 export const productGroupFromRow = (r: ProductGroupRow): ProductGroup => ({ code: r.code, name: r.name, active: r.active });
 export const productFromRow = (r: ProductRow): Product => ({
   id: r.product_key, groupCode: r.group_code, name: r.name, articleNo: r.article_no, drawingNo: r.drawing_no, drawingRev: r.drawing_rev,
-  active: r.active, source: r.source, createdAt: r.created_at, updatedAt: r.updated_at,
+  active: r.active, source: r.source, createdAt: r.created_at, updatedAt: r.updated_at, ...(r.cert_required ? { certRequired: true } : {}),
 });
 export const variantFromRow = (r: ProductVariantRow): ProductVariant => ({
   id: r.variant_key, productId: r.product_key, name: r.name, articleNo: r.article_no, drawingNo: r.drawing_no, drawingRev: r.drawing_rev,
@@ -71,7 +71,7 @@ export const productGroupToInsert = (g: ProductGroup, orgId: string): ArticleDat
 export const productGroupToUpdate = (g: ProductGroup): ArticleDatabase['public']['Tables']['product_groups']['Update'] => ({ name: g.name, active: g.active !== false });
 export const productToInsert = (p: Product, orgId: string): ArticleDatabase['public']['Tables']['products']['Insert'] => ({
   org_id: orgId, product_key: p.id, group_code: p.groupCode, name: p.name, article_no: p.articleNo, drawing_no: p.drawingNo, drawing_rev: p.drawingRev,
-  active: p.active, source: p.source,
+  active: p.active, source: p.source, ...(p.certRequired ? { cert_required: true } : {}),
 });
 export const variantToInsert = (v: ProductVariant, orgId: string): ArticleDatabase['public']['Tables']['product_variants']['Insert'] => ({
   org_id: orgId, variant_key: v.id, product_key: v.productId, name: v.name, article_no: v.articleNo, drawing_no: v.drawingNo, drawing_rev: v.drawingRev,
@@ -82,6 +82,7 @@ export const productToUpdate = (p: Partial<Product>): ArticleDatabase['public'][
   ...(p.groupCode !== undefined ? { group_code: p.groupCode } : {}), ...(p.name !== undefined ? { name: p.name } : {}),
   ...(p.articleNo !== undefined ? { article_no: p.articleNo } : {}), ...(p.drawingNo !== undefined ? { drawing_no: p.drawingNo } : {}),
   ...(p.drawingRev !== undefined ? { drawing_rev: p.drawingRev } : {}), ...(p.active !== undefined ? { active: p.active } : {}),
+  ...(p.certRequired !== undefined ? { cert_required: p.certRequired } : {}),
 });
 export const variantToUpdate = (v: Partial<ProductVariant>): ArticleDatabase['public']['Tables']['product_variants']['Update'] => ({
   ...(v.name !== undefined ? { name: v.name } : {}), ...(v.articleNo !== undefined ? { article_no: v.articleNo } : {}),
@@ -112,7 +113,7 @@ export const importPatch = (patch: Partial<Product> | Partial<ProductVariant>): 
 // Jede geänderte Zeile steht in master_data_log (entity 'product_group' | 'product' | 'variant'); die Zusammenfassung eines
 // CSV-Imports schreibt articles_import in audit_log (entity_type 'product', entity_id 'csv-import').
 // Für die Anzeige wird daraus ein Eintrag wie im lokalen Audit-Trail (entityType 'system', entityId 'artikelstamm').
-const FIELD: Record<string, string> = { group_code: 'Produktgruppe', name: 'Name', article_no: 'Artikelnummer', drawing_no: 'Zeichnung', drawing_rev: 'Index' };
+const FIELD: Record<string, string> = { group_code: 'Produktgruppe', name: 'Name', article_no: 'Artikelnummer', drawing_no: 'Zeichnung', drawing_rev: 'Index', cert_required: 'Zeugnis verlangt' };
 const showV = (v: unknown) => (v === null || v === undefined || v === '' ? '–' : `„${String(v)}“`);
 const s = (v: unknown) => String(v ?? '');
 const drawing = (n: Record<string, unknown>, inherit: string) => (n.drawing_no ? ` · Zeichnung ${s(n.drawing_no)}${n.drawing_rev ? ` Index ${s(n.drawing_rev)}` : ''}` : inherit);

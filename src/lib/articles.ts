@@ -167,6 +167,17 @@ export const actArticles = {
     return OK(active ? 'Reaktiviert.' : 'Deaktiviert.');
   },
 
+  /** Zeugnis (Paket 3.2): verlangen Prüfaufträge zu diesem Produkt (und seinen Varianten) vor dem Abschluss ein freigegebenes Zeugnis? */
+  setCertRequired(id: string, on: boolean): Res {
+    if (!canEditArticles()) return NO(RIGHTS);
+    const p = productsOf().find((x) => x.id === id);
+    if (!p || !!p.certRequired === on) return OK('');
+    save((x) => ({ products: (x.products ?? []).map((y) => (y.id === id ? { ...y, certRequired: on, updatedAt: now() } : y)) }),
+      `Produkt ${p.name}: Zeugnis verlangt ${on ? 'Nein → Ja (neue Prüfaufträge brauchen ein freigegebenes Zeugnis; bestehende bleiben unverändert)' : 'Ja → Nein'}`,
+      (w) => w.saveProduct({ ...p, certRequired: on }, false, { certRequired: on }));
+    return OK(on ? 'Zeugnis wird bei neuen Prüfaufträgen verlangt.' : 'Zeugnis wird nicht mehr verlangt.');
+  },
+
   // ---- Varianten ----
   addVariant(productId: string, i: VariantInput): Res & { id?: string } {
     if (!canEditArticles()) return NO(RIGHTS);

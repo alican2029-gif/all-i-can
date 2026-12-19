@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { LuArrowRight, LuCheck, LuCircleAlert, LuFileDown, LuFileSpreadsheet, LuLoader, LuPackageCheck, LuPlus, LuRuler, LuScanLine, LuSparkles, LuTable, LuTriangleAlert, LuUpload, LuX } from 'react-icons/lu';
+import { LuArrowRight, LuCheck, LuFileBadge, LuCircleAlert, LuFileDown, LuFileSpreadsheet, LuLoader, LuPackageCheck, LuPlus, LuRuler, LuScanLine, LuSparkles, LuTable, LuTriangleAlert, LuUpload, LuX } from 'react-icons/lu';
 import { PHASE_LABEL, STAGE_LABEL, type Dept, type Lagerort, type PruefAuftrag, type PruefKat, type PruefPhase, type RoutingRule, type StorageLocation, type ArticleRef } from '../types';
 import { actM, allLocations, deptLabel, departments, erpName, isStoreDept, locations, locOf } from '../lib/masterData';
 import { useStore } from '../lib/store';
@@ -16,6 +16,8 @@ import { Ampel, Btn, Card, Empty, LockBanner, Notice, SelectField, Stat, TextFie
 import { ArticlePicker } from '../components/ArticlePicker';
 import { SupplierPicker } from '../components/SupplierPicker';
 import { refForText } from '../lib/articles';
+import { featureOn } from '../lib/featureLogic';
+import { CertGateBox, OrderCertCard, ZeugnissePage } from './Zeugnisse';
 
 
 const STEPS_NO_LAGER: [string, string, string] = [
@@ -45,7 +47,8 @@ function useCtx() {
 }
 
 // =========================================================================================
-export function PruefPage({ param }: { param?: string }) {
+export function PruefPage({ param, sub, sub2 }: { param?: string; sub?: string; sub2?: string }) {
+  if (param === 'zeugnisse') return <ZeugnissePage sub={sub} sub2={sub2} />;
   if (param === 'neu') return <NewOrderPage />;
   if (param === 'import') return <ImportPage />;
   if (param === 'matrix') return <Redirect to="/pruefregeln" />;
@@ -57,6 +60,7 @@ export function PruefPage({ param }: { param?: string }) {
 function Overview() {
   const perm = usePerm();
   const lager = useLager();
+  const zeugnis = useStore((s) => featureOn(s.features, 'zeugnis'));
   const STEPS = useSteps();
   const { role, dept, rules, locs } = useCtx();
   const orders = useStore((s) => s.orders);
@@ -87,6 +91,7 @@ function Overview() {
       headerExtra={<>
         {canCreate && <Btn icon={<LuPlus />} onClick={() => go('/pruef/neu')} data-testid="new-order">Neuer Prüfauftrag</Btn>}
         {canCreate && <Btn variant="ghost" icon={<LuUpload />} onClick={() => go('/pruef/import')}>Import aus {erpName()}</Btn>}
+        {zeugnis && <Btn variant="ghost" icon={<LuFileBadge />} onClick={() => go('/pruef/zeugnisse')} data-testid="open-certs">Zeugnisse</Btn>}
         <Btn variant="ghost" icon={<LuTable />} onClick={() => go('/pruefregeln')}>{areaLabelFor('pruefregeln', lager)}</Btn>
       </>}
       banner={role === 'leser' ? <LockBanner>Rolle <b>Leser</b>: nur Ansicht.</LockBanner> : undefined}
@@ -351,6 +356,8 @@ function OrderDetail({ id }: { id: string }) {
 
       <SkipLotCard o={o} />
 
+      <OrderCertCard o={o} />
+
       <Card title="Prüfauftrag">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -411,6 +418,7 @@ function StepAction({ o, step, place, rule, lager, protocolSummaryText: sm }: { 
   const [qty, setQty] = useState(o.request ? `${o.request.count} Stk.${o.request.length ? ` à ${o.request.length} mm` : ''}` : '');
   const [note, setNote] = useState('');
   const [onTime, setOnTime] = useState<boolean | null>(null);
+  const [certEx, setCertEx] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   const late = !!o.expected && todayISO() > o.expected;
 
@@ -468,10 +476,11 @@ function StepAction({ o, step, place, rule, lager, protocolSummaryText: sm }: { 
     </div>
   );
   if (step === 'abschliessen') {
-    const fin = (r: 'io' | 'nio' | 'sonder') => { const res = actP.finish(o.id, r, note); if (res.ok) { if (!lager) actP.rebook(o.id); toast(res.msg); if (res.defectId) go(`/fehler/${res.defectId}`); } else toast(res.msg, 'warn'); };
+    const fin = (r: 'io' | 'nio' | 'sonder') => { const res = actP.finish(o.id, r, note, certEx); if (res.ok) { if (!lager) actP.rebook(o.id); toast(res.msg); if (res.defectId) go(`/fehler/${res.defectId}`); } else toast(res.msg, 'warn'); };
     return (
       <div className="space-y-3">
         {sm ? <Notice kind={sm.nokOpen ? 'err' : sm.complete ? 'ok' : 'warn'}>Maßprotokoll: {sm.measured}/{sm.total} gemessen · <b>{sm.nok} NON-CONFORM</b>{sm.nokOpen ? ' – i.O. gesperrt' : ''}</Notice> : <Notice>Kein Maßprotokoll verknüpft – optional über „Verknüpfte Vorgänge“ anlegen.</Notice>}
+        <CertGateBox o={o} exception={certEx} onException={setCertEx} />
         <TextField label="Befund / Begründung" multiline rows={2} value={note} onChange={setNote} placeholder="Pflicht bei n.i.O. und Sonderfreigabe" />
         <div className="flex flex-wrap gap-2">
           <Btn variant="success" icon={<LuCheck />} disabled={!!sm?.nokOpen} data-testid="finish-io" onClick={() => fin('io')}>i.O. – freigeben</Btn>
@@ -666,6 +675,7 @@ function SkipLotCard({ o }: { o: PruefAuftrag }) {
   const orders = useStore((s) => s.orders);
   const role = useStore((s) => s.role);
   const [ok, setOk] = useState(false);
+  const [certEx, setCertEx] = useState('');
   if (!SKIP_CATS.has(o.cat)) return null;
   const pre = ['eingegangen', 'angefordert', 'an_pruefstelle'].includes(o.stage);
   if (!pre && !o.skipLot) return null;
@@ -685,8 +695,9 @@ function SkipLotCard({ o }: { o: PruefAuftrag }) {
               <p className="mt-1">Lieferant <b>{o.supplier}</b> liefert Artikel {o.articleNo} stabil. Vorschlag: <b>diese Lieferung ohne Prüfung freigeben</b>, die nächste reguläre Prüfung spätestens nach {SKIP_EVERY - 1 - sl.skippedSince} weiteren Lieferungen. Ein einziges n.i.O. setzt den Lieferanten sofort auf normale Prüfung zurück.</p>
               {may ? (
                 <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <div className="w-full"><CertGateBox o={o} exception={certEx} onException={setCertEx} /></div>
                   <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} data-testid="skip-check" /> Keine Auffälligkeiten an Lieferschein/Verpackung, kein offener 8D zum Lieferanten</label>
-                  <Btn small variant="success" icon={<LuCheck />} disabled={!ok} data-testid="skip-accept" onClick={() => { const r = actP.skipLot(o.id, `${sl.streak} Lieferungen in Folge i.O.`); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Prüfen & übernehmen</Btn>
+                  <Btn small variant="success" icon={<LuCheck />} disabled={!ok} data-testid="skip-accept" onClick={() => { const r = actP.skipLot(o.id, `${sl.streak} Lieferungen in Folge i.O.`, certEx); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Prüfen & übernehmen</Btn>
                 </div>
               ) : <p className="mt-1 text-xs text-slate-500">Entscheidung trifft QS oder QM-Leitung.</p>}
             </div>

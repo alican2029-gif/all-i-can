@@ -18,6 +18,7 @@ import { FmeaPage } from './modules/Fmea';
 import { FmeaPrint } from './modules/fmea/Print';
 import { CapaPage } from './modules/Capa';
 import { PruefPage, MatrixPage } from './modules/Pruef';
+import { ZeugnisPrint } from './modules/Zeugnisse';
 import { MassPage, NormenCockpit } from './modules/Mass';
 import { ParetoPage, FaultCatalogPage } from './modules/Pareto';
 import { ShopfloorPage } from './modules/Shopfloor';
@@ -132,6 +133,7 @@ function Routed() {
   if (area === 'audit' && parts[2] === 'bericht' && param) return <AuditReport id={param} />;
   if ((area === 'artikel' || area === 'lieferanten') && parts[2] === 'akte' && parts[3] === 'druck' && param) return <AktePrintPage kind={area === 'artikel' ? 'artikel' : 'lieferant'} id={param} />;
   if (area === 'lieferanten' && parts[2] === 'scorecard' && param) return <ScorecardPrint id={param} />;
+  if (area === 'pruef' && param === 'zeugnisse' && parts[2] && parts[3] === 'druck') return <ZeugnisPrint id={parts[2]} />;
   if (area === 'projekte' && param && parts[2] === 'druck' && ['lastenheft', 'pflichtenheft', 'steckbrief'].includes(parts[3] ?? '')) return <ProjectPrint id={param} doc={parts[3] as 'lastenheft' | 'pflichtenheft' | 'steckbrief'} />;
 
   if (area === 'schulungen' && param === 'unterschrift' && parts[2]) return <SignPage id={parts[2]} />;
@@ -173,7 +175,7 @@ function Routed() {
       {area === 'termine' && <TerminePage />}
       {area === 'projekte' && <ProjektePage param={param} tab={parts[2]} />}
       {area === 'sfm' && <ShopfloorPage param={param} sub={parts[2]} rest={parts.slice(3)} />}
-      {area === 'pruef' && <PruefPage param={param} />}
+      {area === 'pruef' && <PruefPage param={param} sub={parts[2]} sub2={parts[3]} />}
       {area === 'mass' && <MassPage param={param} />}
       {area === 'pareto' && <ParetoPage key={param ?? ''} param={param} />}
       {area === 'normen' && <NormenCockpit />}

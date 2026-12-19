@@ -204,6 +204,7 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
               <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEd({ groupCode: p.groupCode, name: p.name, articleNo: p.articleNo, drawingNo: p.drawingNo, drawingRev: p.drawingRev })}>Bearbeiten</Btn>
               {p.active && !groupOff && <Btn small variant="ghost" icon={<LuPlus />} data-testid={`art-variant-new-${p.id}`} onClick={() => setNv({ name: '', articleNo: '', drawingNo: '', drawingRev: '' })}>Variante</Btn>}
               <Btn small variant="ghost" onClick={() => res(actArticles.setProductActive(p.id, !p.active))}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
+              <label className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700" title="Prüfaufträge zu diesem Artikel verlangen vor dem Abschluss ein freigegebenes Zeugnis"><input type="checkbox" checked={!!p.certRequired} onChange={(e) => res(actArticles.setCertRequired(p.id, e.target.checked))} data-testid={`art-cert-${p.id}`} /> Zeugnis verlangt</label>
             </span>
           )}
         </div>
