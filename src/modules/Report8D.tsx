@@ -25,6 +25,7 @@ import { Celebrate } from '../components/Celebrate';
 import { plural } from '../lib/plural';
 import { Ampel, Btn, Card, Collapsible, Empty, Hint, LockBanner, Notice, PhotoGrid, SelectField, TextField } from '../components/ui';
 import { ClosureCard } from '../components/ClosureCard';
+import { CustomerViewCard } from '../components/CustomerViewCard';
 import { MeasureBadges } from '../components/MeasureExtras';
 import { MemoryCard, type MemoryApply } from '../components/MemoryCard';
 import { queryOfReport } from '../lib/memoryLogic';
@@ -515,6 +516,12 @@ export function ReportEditor({ id }: { id: string }) {
           <div className="sm:col-span-2"><TextField label="Würdigung / Kommentar zum Teamerfolg" multiline rows={2} disabled={locked} value={r.d8Comment} onCommit={(v) => set({ d8Comment: v })} placeholder="Was lief gut? Wer hat besonders geholfen?" /></div>
         </div>
       </Card>
+
+      {d.direction === 'kunde' && (
+        <Card id="AUSSEN" title="Außenwirkung" icon={<LuSend />} className="no-print">
+          <CustomerViewCard r={r} />
+        </Card>
+      )}
 
       <Card title="8D-Bewertung nach VDA-Kriterien" icon={<LuSparkles />} className="no-print"><QualityCard steps={crit} /></Card>
 

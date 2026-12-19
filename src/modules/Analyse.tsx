@@ -8,6 +8,7 @@ import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate } from '../lib/util';
 import { toast } from '../lib/toast';
+import { SHORT_REASON_MIN } from '../lib/directionLogic';
 import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
@@ -157,6 +158,7 @@ export function AnalyseEditor({ id }: { id: string }) {
   const d = useStore((s) => s.defects.find((x) => x.id === a?.defectId));
   const report = useStore((s) => s.reports.find((r) => r.id === a?.reportId));
   const [side, setSide] = useState<CauseSide>('auftreten');
+  const [shortReason, setShortReason] = useState('');
   const nrPending = useNrPending(id);
   const nMeasures = useStore((s) => s.measures.filter((m) => m.refType === 'analysis' && m.refId === id).length);
   if (!a || !d) return <Empty>Analyse nicht gefunden. <Link to="/analyse" className="font-semibold text-brand-700 underline">Zur Liste</Link></Empty>;
@@ -289,7 +291,8 @@ export function AnalyseEditor({ id }: { id: string }) {
                 <p className="font-bold text-slate-900">Kurzer Weg: mit Maßnahme abschließen</p>
                 <p className="mt-1 text-xs text-slate-700">Für interne Probleme. Ursache steht fest, mindestens eine Maßnahme ist oben angelegt. Kein 8D-Bericht nötig.</p>
                 <ul className="mt-2 space-y-0.5"><li className={cx('flex items-center gap-2 text-xs', nMeasures ? 'text-emerald-700' : 'text-slate-600')}>{nMeasures ? <LuCheck /> : <LuCircle />}Mindestens 1 Maßnahme mit Verantwortlichem und Frist (aktuell {nMeasures})</li></ul>
-                <Btn className="mt-2" variant="success" icon={<LuCheck />} disabled={!ready || !nMeasures || !perm.editAnalysis} data-testid="close-short" onClick={() => { act.closeAnalysisShort(a.id); toast('Analyse abgeschlossen – die Maßnahmen laufen im Maßnahmen-Cockpit weiter.'); }}>Ohne 8D abschließen</Btn>
+                {d?.direction === 'kunde' && <div className="mt-2"><TextField label="Begründung (Pflicht bei Kundenreklamation, mind. 15 Zeichen)" multiline rows={2} value={shortReason} onChange={setShortReason} hint="Warum genügt hier kein 8D-Bericht? Steht im Audit-Trail." /></div>}
+                <Btn className="mt-2" variant="success" icon={<LuCheck />} disabled={!ready || !nMeasures || !perm.editAnalysis || (d?.direction === 'kunde' && shortReason.trim().length < SHORT_REASON_MIN)} data-testid="close-short" onClick={() => { act.closeAnalysisShort(a.id, shortReason); toast('Analyse abgeschlossen – die Maßnahmen laufen im Maßnahmen-Cockpit weiter.'); }}>Ohne 8D abschließen</Btn>
               </div>
               <div className="rounded-2xl border border-slate-200 p-3">
                 <p className="font-bold text-slate-900">Voller Weg: 8D-Report</p>

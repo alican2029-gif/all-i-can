@@ -7,9 +7,10 @@
 //     Größe und SHA-256 rechnet der Server. Entfernt = active false.
 //   · Ishikawa-Ursachen werden am Server nie gelöscht: in der App entfernte Ursachen gehen mit removed: true mit; beim Laden
 //     blendet die App sie aus und hält sie für das nächste Speichern bereit (hiddenCauses).
-import { EVAL_LABEL, type Analysis, type AuditEntry, type Defect, type IshikawaCause, type M7Cat, type Report8D, type Status } from '../types';
+import { EVAL_LABEL, type Analysis, type AuditEntry, type Defect, type Direction, type IshikawaCause, type M7Cat, type Report8D, type Status } from '../types';
 import { auditRoleOf, type AuditTrailRow } from './masterDataDb';
 import { clip } from './util';
+import { originOf } from './directionLogic';
 import { supplierIdFromRow, withSupplierCol } from './supplierDb';
 
 type Json = string | number | boolean | null | { [k: string]: Json } | Json[];
@@ -20,6 +21,7 @@ export interface DefectRow extends Stamp {
   blocked: boolean | null; qty: number | null; description: string; status: Status; closure: Json | null; status_note: string;
   origin: 'intern' | 'reklamation'; product_group: string; delivery_date: string | null; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbild_proposal: string;
   supplier: string; supplier_id?: string | null;
+  direction?: Direction | null; direction_source?: '' | 'altbestand' | 'erfasst' | 'umgestuft'; direction_reason?: string; customer?: string;
 }
 /** Foto einer Meldung: seit 1k im Datei-Speicher (file_key → file_objects); data_url nur noch Altbestand bis zum Umzug */
 export interface DefectPhotoRow extends Stamp { id: string; org_id: string; defect_id: string; data_url: string | null; file_key: string | null; mime: string; size_bytes: number; sha256: string; sort_order: number; active: boolean }
@@ -28,7 +30,7 @@ export const photoFileKey = (photoId: string) => `defect-photo:${photoId}`;
 export interface AnalysisRow extends Stamp {
   id: string; org_id: string; nr: string; defect_id: string; problem: string; whys: string[]; root_cause: string;
   ishikawa: Record<string, (IshikawaCause & { removed?: boolean })[]>; status: Status; report_id: string | null;
-  short_closed_by: string | null; short_closed_at: string | null; status_note: string;
+  short_closed_by: string | null; short_closed_at: string | null; status_note: string; short_reason?: string;
 }
 export interface Report8DRow extends Stamp {
   id: string; org_id: string; nr: string; defect_id: string; analysis_id: string; status: Status; status_note: string;
@@ -44,8 +46,10 @@ export interface Report8DRow extends Stamp {
 const DEFECT_COLS = {
   article: 'article', articleRef: 'article_ref', batch: 'batch', errorType: 'error_type', errorTypeId: 'error_type_id', location: 'location', locationId: 'location_id',
   blocked: 'blocked', qty: 'qty', description: 'description', origin: 'origin', productGroup: 'product_group', deliveryDate: 'delivery_date',
-  fehlerbild: 'fehlerbild', settlement: 'settlement', fehlerbildProposal: 'fehlerbild_proposal', supplier: 'supplier', supplierId: 'supplier_id',
+  fehlerbild: 'fehlerbild', settlement: 'settlement', fehlerbildProposal: 'fehlerbild_proposal', supplier: 'supplier', supplierId: 'supplier_id', customer: 'customer',
 } as const satisfies Partial<Record<keyof Defect, keyof DefectRow>>;
+/** Beim Aktualisieren geht die Herkunft nie mit: Richtung und origin ändern sich nur über defect_set_direction (der Server spiegelt origin) */
+const DEFECT_UPDATE_COLS = Object.fromEntries(Object.entries(DEFECT_COLS).filter(([k]) => k !== 'origin')) as Record<string, string>;
 const REPORT_COLS = {
   title: 'title', supplier: 'supplier', supplierId: 'supplier_id', sponsor: 'sponsor', startDate: 'start_date', d1Leader: 'd1_leader', d1Team: 'd1_team', d1Partner: 'd1_partner',
   d2Problem: 'd2_problem', d2Gap: 'd2_gap', isNot: 'is_not', d3Containment: 'd3_containment', d3Customer: 'd3_customer', d3Effect: 'd3_effect', d3Risk: 'd3_risk',
@@ -68,6 +72,7 @@ export const defectFromRow = (r: DefectRow, photos: string[]): Defect => ({
   origin: r.origin, productGroup: opt(r.product_group), deliveryDate: opt(r.delivery_date), fehlerbild: opt(r.fehlerbild),
   settlement: r.settlement || undefined, fehlerbildProposal: opt(r.fehlerbild_proposal),
   ...(r.supplier ? { supplier: r.supplier } : {}), ...supplierIdFromRow(r),
+  ...(r.direction ? { direction: r.direction, directionSource: r.direction_source ?? '' } : {}), ...(r.direction_reason ? { directionReason: r.direction_reason } : {}), ...(r.customer ? { customer: r.customer } : {}),
 });
 const CATS: M7Cat[] = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'];
 /** Analyse für die App: entfernte Ursachen ausgeblendet (hidden = die entfernten, für das nächste Speichern) */
@@ -84,7 +89,7 @@ export function analysisFromRow(r: AnalysisRow): { a: Analysis; hidden: Record<s
   return {
     a: {
       id: r.id, defectId: r.defect_id, nr: r.nr, createdAt: r.created_at, problem: r.problem, whys, rootCause: r.root_cause, ishikawa, status: r.status,
-      reportId: r.report_id, ...(r.short_closed_at ? { shortClosed: { by: s(r.short_closed_by), at: r.short_closed_at } } : {}),
+      reportId: r.report_id, ...(r.short_closed_at ? { shortClosed: { by: s(r.short_closed_by), at: r.short_closed_at } } : {}), ...(r.short_reason ? { shortReason: r.short_reason } : {}),
     },
     hidden,
   };
@@ -103,7 +108,7 @@ export function reportFromRow(r: Report8DRow, base: Report8D): Report8D {
 export function defectToInsert(d: Defect, orgId: string): Partial<DefectRow> {
   const out: Record<string, unknown> = { id: d.id, org_id: orgId, nr: '' };
   for (const [k, col] of Object.entries(DEFECT_COLS)) out[col] = toCol(col, (d as unknown as Record<string, unknown>)[k]);
-  out.origin = d.origin ?? 'intern'; out.settlement = d.settlement ?? ''; out.product_group = d.productGroup ?? ''; out.fehlerbild = d.fehlerbild ?? '';
+  out.origin = d.direction ? originOf(d.direction) : d.origin ?? 'intern'; if (d.direction) out.direction = d.direction; out.settlement = d.settlement ?? ''; out.product_group = d.productGroup ?? ''; out.fehlerbild = d.fehlerbild ?? '';
   out.fehlerbild_proposal = d.fehlerbildProposal ?? ''; out.article = d.article ?? ''; out.batch = d.batch ?? ''; out.location = d.location ?? ''; out.description = d.description ?? '';
   out.supplier = d.supplier ?? '';
   return withSupplierCol(out) as Partial<DefectRow>;
@@ -157,7 +162,7 @@ export function diffFehler(prev: Slices, next: Slices, hidden: (analysisId: stri
       const o = old.get(d.id);
       if (!o) { out.push({ kind: 'defect_insert', d }); if (d.photos.length) out.push({ kind: 'photos', defectId: d.id, added: d.photos, removed: [], all: d.photos }); continue; }
       if (o === d) continue;
-      const patch = changedCols(DEFECT_COLS, o, d);
+      const patch = changedCols(DEFECT_UPDATE_COLS, o, d);
       if (Object.keys(patch).length) out.push({ kind: 'defect_update', id: d.id, patch });
       if (o.photos !== d.photos) {
         const added = d.photos.filter((p) => !o.photos.includes(p)), removed = o.photos.filter((p) => !d.photos.includes(p));

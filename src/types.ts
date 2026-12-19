@@ -54,6 +54,9 @@ export interface PickItem {
 export const M7 = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'] as const;
 export type M7Cat = (typeof M7)[number];
 
+/** AP 5.1a: Richtung eines Falls */
+export type Direction = 'kunde' | 'lieferant' | 'intern';
+
 export interface Defect {
   id: string;
   nr: string;
@@ -82,6 +85,13 @@ export interface Defect {
   // --- Reklamation / Produkt-Pareto (FB-PA-01) – optional ---
   /** intern = Produktion/Wareneingang; reklamation = Kundenreklamation */
   origin?: 'intern' | 'reklamation';
+  /** AP 5.1a: wem schulden wir ein 8D / wer ist betroffen? Leer = nicht eingestuft (Altbestand). origin ist der Spiegel (kunde ⇔ reklamation). */
+  direction?: Direction;
+  /** Herkunft der Einstufung: altbestand (automatisch, eindeutig) | erfasst | umgestuft */
+  directionSource?: '' | 'altbestand' | 'erfasst' | 'umgestuft';
+  directionReason?: string;
+  /** Kunde als Text (Kundenstamm später) – Kopfdaten der Kundenfassung */
+  customer?: string;
   /** Produktgruppen-Kürzel (z. B. GG = Getriebegehäuse) – Stammdaten je Firma */
   productGroup?: string;
   /** Lieferdatum der reklamierten Ware – Basis der Statistik (NICHT das Reklamationsdatum) */
@@ -125,6 +135,8 @@ export interface Analysis {
   reportId: string | null;
   /** Kurzer Weg: Analyse mit Maßnahme(n) abgeschlossen, ohne 8D-Report */
   shortClosed?: { by: string; at: string };
+  /** Begründung des kurzen Wegs (bei Kundenreklamation Pflicht, mind. 15 Zeichen) */
+  shortReason?: string;
 }
 
 /** Kostenart je Firma (AP 3f): Grundlage fest; Satz in € je Stunde bzw. Stück (Stück: Vorschlag, je Buchung änderbar), Betrag: 1 */

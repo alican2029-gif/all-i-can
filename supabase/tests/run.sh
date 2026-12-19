@@ -83,6 +83,7 @@ $P -f tests/V1_audit_team_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" |
 $P -f tests/W1_audit_jahresplan_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Audit-Jahresplan, Belastung, Verschieben und Stornieren, Übernahme: /"
 $P -f tests/X1_dokument_texte_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Dokument-Texte, Volltextsuche, Entwurf-Tausch, Freigabe-Sperre: /"
 $P -f tests/Y1_zeugnis_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Zeugnisprüfung, Siegel, Server-Rechnung, Zeugnispflicht im Prüfauftrag: /"
+$P -f tests/Z1_richtung_kundenfassung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Richtung, Kundenfassung, Abschluss je Richtung, Siegel: /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

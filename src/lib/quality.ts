@@ -3,6 +3,7 @@
 // über n8n kann später ein Sprachmodell dieselben Schnittstellen bedienen. Ergebnisse sind immer nur Vorschläge.
 import { M7, type Analysis, type Defect, type FmeaRow, type M7Cat, type PruefAuftrag } from '../types';
 import { norm, stems } from './faultCatalog';
+import { directionReasons } from './directionLogic';
 import { activeLabelFor, defectLocKey, defectTypeKey, isCustomerLoc, isLateLoc, labelOfKey, pickItems } from './picklists';
 
 // ---- Fehlerart aus Beschreibung ------------------------------------------------------------------
@@ -112,16 +113,18 @@ export function skipLot(orders: PruefAuftrag[], o: PruefAuftrag): { eligible: bo
 
 // ---- Einstufung einer Meldung: welcher Weg passt? (regelbasiert, immer nur Empfehlung) ----
 export type TriagePath = 'sofort' | 'kurz' | '8d';
-export function triage(d: Defect, all: Defect[]): { path: TriagePath; reasons: string[]; repeats: number } {
+export function triage(d: Defect, all: Defect[], opts: { fmeaHigh?: boolean } = {}): { path: TriagePath; reasons: string[]; repeats: number } {
   const since = new Date(Date.now() - 90 * 86400000).toISOString();
   const key = (x: Defect) => (x.article ?? '').trim().toLowerCase().split(/[\s,–-]+/).slice(0, 2).join(' ');
   const repeats = all.filter((x) => x.id !== d.id && x.createdAt >= since && defectTypeKey(x) === defectTypeKey(d) && key(x) === key(d)).length;
   const r8: string[] = [];
-  if (d.origin === 'reklamation') r8.push('Kundenreklamation – der Kunde erwartet in der Regel einen 8D-Bericht');
+  if (d.origin === 'reklamation' && !d.direction) r8.push('Kundenreklamation – der Kunde erwartet in der Regel einen 8D-Bericht');
+  const dr = directionReasons(d, repeats, !!opts.fmeaHigh);   // AP 5.1a: Richtung kunde/lieferant, FMEA-Risiko
+  r8.push(...dr.r8);
   if (repeats >= 3) r8.push(`Wiederholfehler: ${repeats} ähnliche Meldungen in 90 Tagen`);
   if (d.blocked && (d.qty ?? 0) >= 50) r8.push(`Ware gesperrt und große Menge (${d.qty} Stück)`);
   if (r8.length) return { path: '8d', reasons: r8, repeats };
-  const rk: string[] = [];
+  const rk: string[] = [...dr.rk];
   if (repeats >= 1) rk.push(`${repeats} ähnliche Meldung${repeats === 1 ? '' : 'en'} in 90 Tagen – Ursache klären, bevor es öfter passiert`);
   if (d.blocked) rk.push('Ware wurde gesperrt – Ursache und Maßnahme festhalten');
   if (rk.length) return { path: 'kurz', reasons: rk, repeats };

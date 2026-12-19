@@ -12,6 +12,7 @@ import { FehlerPage } from './modules/Fehler';
 import { AnalysePage } from './modules/Analyse';
 import { ReportPage } from './modules/Report8D';
 import { Print8D } from './modules/Print8D';
+import { Print8DKunde } from './modules/Print8DKunde';
 import { SignPage, SignProtocol } from './modules/Unterschriften';
 import { RegelkartenPage } from './modules/Regelkarten';
 import { FmeaPage } from './modules/Fmea';
@@ -127,6 +128,7 @@ function Routed() {
 
   // Druckansicht ohne Rahmen
   if (area === '8d' && parts[2] === 'druck' && param) return <Print8D id={param} />;
+  if (area === '8d' && parts[2] === 'kunde' && parts[3] === 'druck' && param) return <Print8DKunde id={param} version={parts[4]} />;
 
   if (area === 'sfm' && param === 'jourfixe' && parts[2] === 'druck') return <OplReviewPrintPage daysRaw={parts[3]} areaRaw={parts[4]} />;
   if (area === 'fmea' && parts[2] === 'bericht' && param) return <FmeaPrint id={param} />;

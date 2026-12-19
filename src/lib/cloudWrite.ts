@@ -241,10 +241,13 @@ export interface FehlerWriter {
   /** Fotos, die beim Speichern nicht hochgeladen werden konnten, erneut hochladen */
   retryPhotos(defectId: string): Promise<void>;
   startAnalysis(defectId: string, analysisId: string): Promise<void>;
-  closeShort(analysisId: string): Promise<void>;
+  closeShort(analysisId: string, reason: string): Promise<void>;
   reopenShort(analysisId: string, reason: string): Promise<void>;
   closeDirect(defectId: string, action: string, reason: string): Promise<void>;
   reopenDefect(defectId: string, reason: string): Promise<void>;
+  /** AP 5.1a: Richtung setzen/ändern (bei abgeschlossenen Fällen mit Pflichtgrund ab 15 Zeichen) */
+  setDirection(defectId: string, direction: string, reason: string): Promise<void>;
+  setDirectionBulk(defectIds: string[], direction: string, reason: string): Promise<void>;
   createReport(analysisId: string, r: Report8D): Promise<void>;
   setReportStatus(id: string, to: Status, note: string): Promise<void>;
 }

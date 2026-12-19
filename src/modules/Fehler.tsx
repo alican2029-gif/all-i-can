@@ -1,7 +1,9 @@
 import { AI_SHORT, type AiMode } from '../lib/aiBackend';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { LuArrowRight, LuCamera, LuCheck, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSparkles, LuX } from 'react-icons/lu';
-import type { ArticleRef, Defect } from '../types';
+import { LuArrowRight, LuCamera, LuCheck, LuCircle, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSparkles, LuX } from 'react-icons/lu';
+import type { ArticleRef, Defect, Direction } from '../types';
+import { DIRECTIONS, DIRECTION_REASON_MIN, closeReasonMin, directionError, directionLabel, originOf, suggestDirection } from '../lib/directionLogic';
+import { akteOfArticle } from '../lib/akteLogic';
 import { hitLabel, hitOfRef, refForText } from '../lib/articles';
 import { ArticlePicker } from '../components/ArticlePicker';
 import { SupplierPicker } from '../components/SupplierPicker';
@@ -16,12 +18,12 @@ import { photoDecodeError, photoFileError } from '../lib/photoCheckLogic';
 import { DefectCosts } from './Kosten';
 import { canAccess, usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
-import { clip, compressImage, cx, fmtDate } from '../lib/util';
+import { clip, compressImage, cx, fmtDate, todayISO } from '../lib/util';
 import { toast } from '../lib/toast';
 import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
-import { Ampel, Btn, Card, Dialog, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
+import { Ampel, Btn, Card, Collapsible, Dialog, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
 import { useRequiredLevels } from '../lib/requiredStore';
 import { isRequired, missingRequired } from '../lib/requiredLogic';
 import { setSpeechConsent, speechConsent } from '../lib/legal';
@@ -31,6 +33,30 @@ const STEPS: [string, string, string] = [
   'Artikel, Charge/Auftrag, Fehlerart, Fehlerort, Sofort-Sperre (Ja/Nein), Beschreibung und mindestens ein Foto. Pflichtfelder sind mit * markiert.',
   'Alle Daten wandern ohne Neueingabe in die Ursachenanalyse (5W & Ishikawa) und später in D1–D3 des 8D-Reports. Jede Änderung wird im Audit-Trail protokolliert.',
 ];
+
+/** „Einstufung prüfen“: Altbestand ohne Richtung, gebündelt nach Vorschlag – nie automatisch, nur auf Klick und mit Begründung (mind. 15 Zeichen) */
+function ReviewDirections({ defects }: { defects: Defect[] }) {
+  const open = defects.filter((d) => !d.direction);
+  const [reason, setReason] = useState('');
+  if (!open.length) return null;
+  const groups = DIRECTIONS.map((o) => ({ ...o, list: open.filter((d) => suggestDirection(d).direction === o.key) })).filter((g) => g.list.length > 0);
+  return (
+    <Collapsible title={`Einstufung prüfen (${open.length} Meldung${open.length === 1 ? '' : 'en'} ohne Richtung)`} defaultOpen={false}>
+      <div className="space-y-3 p-1" data-testid="direction-review">
+        <p className="text-xs text-slate-700">Ältere Meldungen sind noch nicht eingestuft. Die Vorschläge unten sind nur Hinweise – bitte kurz prüfen und gebündelt bestätigen.</p>
+        <TextField label="Begründung für die Einstufung (mind. 15 Zeichen)" value={reason} onChange={setReason} placeholder="z. B. Altbestand geprüft, Vorschlag übernommen" />
+        {groups.map((g) => (
+          <div key={g.key} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+            <div className="min-w-0 flex-1 text-sm"><b>{g.list.length}</b> Meldung{g.list.length === 1 ? '' : 'en'} mit Vorschlag <b>{g.label}</b>
+              <span className="block truncate text-xs text-slate-600">{g.list.slice(0, 6).map((d) => d.nr).join(', ')}{g.list.length > 6 ? ' …' : ''}</span></div>
+            <Btn variant="soft" disabled={reason.trim().length < DIRECTION_REASON_MIN || g.list.length > 200} data-testid={`review-${g.key}`}
+              onClick={() => { act.setDefectDirectionBulk(g.list.map((d) => d.id), g.key, reason.trim()); toast(`${g.list.length} Meldung(en) als „${g.label}“ eingestuft.`); }}>Als „{g.label}“ einstufen</Btn>
+          </div>
+        ))}
+      </div>
+    </Collapsible>
+  );
+}
 
 // ---- Liste ------------------------------------------------------------------------------
 export function FehlerList() {
@@ -58,6 +84,7 @@ export function FehlerList() {
       headerExtra={<Btn icon={<LuPlus />} onClick={() => go('/fehler/neu')}>Neue Fehlermeldung</Btn>}
       banner={perm.seeOnlyOwn ? <LockBanner>Rolle <b>Melder</b>: Du siehst nur eigene Meldungen und kannst Fehler samt Fotos erfassen.</LockBanner> : undefined}
     >
+      {perm.editDefect && <ReviewDirections defects={all} />}
       <Card>
         <div className="no-print mb-3 flex flex-wrap items-center gap-2">
           <label className="relative min-w-[200px] flex-1">
@@ -86,6 +113,7 @@ export function FehlerList() {
                         <span className="text-sm font-extrabold text-brand-800">{d.nr}</span>
                         <Ampel status={d.status} label={d.status === 'freigegeben' ? 'Abgeschlossen' : undefined} />
                         {d.blocked && <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white"><LuPackageX /> GESPERRT</span>}
+                        <span data-testid="direction-chip" className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', d.direction ? 'bg-brand-50 text-brand-800' : 'bg-amber-100 text-amber-900')}>{directionLabel(d.direction)}</span>
                         {an && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">Analyse {an.nr}</span>}
                       </div>
                       <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{d.article}</div>
@@ -103,9 +131,41 @@ export function FehlerList() {
   );
 }
 
+/** Dreier-Schalter „Wer ist betroffen?“ (Paket 5.1a): Kunde, Lieferant oder intern. Bei abgeschlossenen Fällen nur mit Begründung (mind. 15 Zeichen). */
+function DirectionPicker({ value, disabled, closedCase, suggestion, supplierId, onPick }: { value: Direction | null; disabled: boolean; closedCase: boolean; suggestion: { direction: Direction; why: string } | null; supplierId?: string; onPick: (d: Direction, reason: string) => void }) {
+  const [pending, setPending] = useState<Direction | null>(null);
+  const [reason, setReason] = useState('');
+  const choose = (d: Direction) => { if (d === value) return; if (closedCase) { setPending(d); return; } onPick(d, ''); };
+  return (
+    <div data-testid="direction-picker">
+      {value === null && <div className="mb-3"><Notice kind="warn">Noch nicht eingestuft{suggestion ? <> – Vorschlag: <b>{directionLabel(suggestion.direction)}</b> ({suggestion.why})</> : ''}. Bitte einmal bestätigen.</Notice></div>}
+      <div role="radiogroup" aria-label="Wer ist betroffen?" className="grid gap-2 sm:grid-cols-3">
+        {DIRECTIONS.map((o) => (
+          <button key={o.key} type="button" role="radio" aria-checked={value === o.key} disabled={disabled} data-testid={`direction-${o.key}`} onClick={() => choose(o.key)}
+            className={cx('min-h-12 rounded-2xl border-2 p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60', value === o.key ? 'border-brand-700 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}>
+            <span className="flex items-center gap-2 font-bold text-slate-900">{value === o.key ? <LuCheck aria-hidden /> : <LuCircle aria-hidden />}{o.label}</span>
+            <span className="mt-1 block text-xs leading-snug text-slate-700">{o.hint}</span>
+          </button>
+        ))}
+      </div>
+      {pending && (
+        <div className="mt-3 space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-3">
+          <p className="text-sm font-semibold text-amber-900">Richtung eines abgeschlossenen Falls von „{directionLabel(value)}“ auf „{directionLabel(pending)}“ ändern</p>
+          {pending === 'lieferant' && !supplierId && <Notice kind="warn">Dafür muss zuerst ein Lieferant gewählt sein.</Notice>}
+          <TextField label="Begründung (Pflicht, mindestens 15 Zeichen)" multiline rows={2} value={reason} onChange={setReason} />
+          <div className="flex flex-wrap gap-2">
+            <Btn data-testid="direction-apply" disabled={reason.trim().length < DIRECTION_REASON_MIN} onClick={() => { onPick(pending, reason.trim()); setPending(null); setReason(''); }}>Richtung ändern</Btn>
+            <Btn variant="soft" onClick={() => { setPending(null); setReason(''); }}>Abbrechen</Btn>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---- Erfassen / Bearbeiten ------------------------------------------------------------------
-interface Draft { article: string; articleRef?: ArticleRef; batch: string; errorType: string; location: string; blocked: boolean | null; qty: string; description: string; photos: string[]; origin: 'intern' | 'reklamation'; productGroup: string; deliveryDate: string; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbildProposal: string; supplier: string; supplierId?: string }
-const EMPTY: Draft = { article: '', batch: '', errorType: '', location: '', blocked: null, qty: '', description: '', photos: [], origin: 'intern', productGroup: '', deliveryDate: '', fehlerbild: '', settlement: '', fehlerbildProposal: '', supplier: '' };
+interface Draft { article: string; articleRef?: ArticleRef; batch: string; errorType: string; location: string; blocked: boolean | null; qty: string; description: string; photos: string[]; origin: 'intern' | 'reklamation'; direction: Direction; customer: string; productGroup: string; deliveryDate: string; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbildProposal: string; supplier: string; supplierId?: string }
+const EMPTY: Draft = { article: '', batch: '', errorType: '', location: '', blocked: null, qty: '', description: '', photos: [], origin: 'intern', direction: 'intern', customer: '', productGroup: '', deliveryDate: '', fehlerbild: '', settlement: '', fehlerbildProposal: '', supplier: '' };
 
 /** Spracheingabe (Web Speech API – Chrome/Edge/Safari; ohne Unterstützung wird der Knopf ausgeblendet) */
 type SR = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void; onend: () => void; onerror: (e: { error: string }) => void };
@@ -238,7 +298,10 @@ export function FehlerEditor({ id }: { id?: string }) {
   const own = defect?.reporterRole === 'melder' && perm.role === 'melder';
   const canEdit = isNew ? perm.createDefect : !!defect && (perm.editDefect || (own && defect.status === 'offen'));
   const locked = !canEdit;
-  const v: Draft = isNew ? draft : defect ? { ...EMPTY, ...defect, description: defect.description ?? '', article: defect.article ?? '', batch: defect.batch ?? '', photos: defect.photos ?? [], origin: defect.origin ?? 'intern', productGroup: defect.productGroup ?? '', deliveryDate: defect.deliveryDate ?? '', fehlerbild: defect.fehlerbild ?? '', settlement: defect.settlement ?? '', fehlerbildProposal: defect.fehlerbildProposal ?? '', supplier: defect.supplier ?? '', qty: defect.qty === null ? '' : String(defect.qty) } : EMPTY;
+  const v0: Draft = isNew ? draft : defect ? { ...EMPTY, ...defect, description: defect.description ?? '', article: defect.article ?? '', batch: defect.batch ?? '', photos: defect.photos ?? [], origin: defect.origin ?? 'intern', direction: defect.direction ?? (defect.origin === 'reklamation' ? 'kunde' : 'intern'), customer: defect.customer ?? '', productGroup: defect.productGroup ?? '', deliveryDate: defect.deliveryDate ?? '', fehlerbild: defect.fehlerbild ?? '', settlement: defect.settlement ?? '', fehlerbildProposal: defect.fehlerbildProposal ?? '', supplier: defect.supplier ?? '', qty: defect.qty === null ? '' : String(defect.qty) } : EMPTY;
+  const v: Draft = { ...v0, origin: originOf(v0.direction) };
+  const unclassified = !isNew && !!defect && !defect.direction;
+  const closedCase = !isNew && defect?.status === 'freigegeben';
 
   const setField = <K extends keyof Draft>(k: K, val: Draft[K]) => {
     if (isNew) setDraft((d) => ({ ...d, [k]: val }));
@@ -254,10 +317,10 @@ export function FehlerEditor({ id }: { id?: string }) {
     const patch: Partial<Defect> = { article: text, articleRef: ref, ...(grp && grp !== v.productGroup ? { productGroup: grp } : {}) };
     if (isNew) setDraft((d) => ({ ...d, ...patch } as Draft)); else act.updateDefect(defect!.id, patch);
   };
-  const setOrigin = (o: Draft['origin']) => {
-    const grp = o === 'reklamation' && !v.productGroup ? groupOfRef(v.articleRef) : '';
-    if (isNew) setDraft((d) => ({ ...d, origin: o, ...(grp ? { productGroup: grp } : {}) }));
-    else act.updateDefect(defect!.id, { origin: o, ...(grp ? { productGroup: grp } : {}) });
+  const setDirection = (dir: Direction, reason = '') => {
+    const grp = dir === 'kunde' && !v.productGroup ? groupOfRef(v.articleRef) : '';
+    if (isNew) setDraft((d) => ({ ...d, direction: dir, origin: originOf(dir), ...(grp ? { productGroup: grp } : {}) }));
+    else { act.setDefectDirection(defect!.id, dir, reason); if (grp) act.updateDefect(defect!.id, { productGroup: grp }); }
   };
   const bindText = (k: 'article' | 'batch' | 'description' | 'qty') => ({ value: v[k], disabled: locked, ...(isNew ? { onChange: (x: string) => setField(k, x) } : { onCommit: (x: string) => setField(k, x) }) });
   const bindSel = (k: 'errorType' | 'location') => ({ value: v[k], disabled: locked, onChange: (x: string) => setField(k, x) });
@@ -318,11 +381,13 @@ export function FehlerEditor({ id }: { id?: string }) {
 
   const save = () => {
     setShowErr(true);
+    const dirErr = directionError(v.direction, v.supplierId);
+    if (dirErr) { toast(dirErr, 'warn'); return; }
     if (errCount) {
       toast(`Bitte ${errCount} Pflichtangabe${errCount === 1 ? '' : 'n'} ergänzen.`, 'warn');
       return;
     }
-    const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: v.origin, productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal, ...(v.supplier.trim() ? { supplier: v.supplier.trim() } : {}), ...(v.supplierId ? { supplierId: v.supplierId } : {}) });
+    const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: originOf(v.direction), direction: v.direction, ...(v.customer.trim() ? { customer: v.customer.trim() } : {}), productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal, ...(v.supplier.trim() ? { supplier: v.supplier.trim() } : {}), ...(v.supplierId ? { supplierId: v.supplierId } : {}) });
     trackNr('fehler', rec.id);
     void savedNr('fehler', () => getState().defects.find((x) => x.id === rec.id)?.nr, rec.nr).then((nr) => toast(`Meldung ${nr} gespeichert.`)).catch(() => undefined);
     go(`/fehler/${rec.id}`);
@@ -384,15 +449,26 @@ export function FehlerEditor({ id }: { id?: string }) {
           <SelectField label="Fehlerort (wo entdeckt?)" required={rq('location')} options={pickOptions('fehlerorte', v.location)} error={eff('location')} {...bindSel('location')} />
           <YesNo label="Sofort-Sperre der Ware?" required={rq('blocked')} value={v.blocked} onChange={(x) => setField('blocked', x)} disabled={locked} error={eff('blocked')} />
           <TextField label="Betroffene Menge (Stück)" required={rq('qty')} type="number" min="1" placeholder={rq('qty') ? undefined : 'optional'} error={eff('qty')} {...bindText('qty')} />
-          <SupplierPicker label="Lieferant (bei Zukaufteilen)" value={v.supplier} supplierId={v.supplierId} disabled={locked} live={isNew} testId="defect-supplier" hint="Optional – zählt für PPM und Lieferantenbewertung."
+          <SupplierPicker label={v.direction === 'lieferant' ? 'Lieferant (Pflicht)' : 'Lieferant / Verursacher (bei Zukaufteilen)'} value={v.supplier} supplierId={v.supplierId} disabled={locked} live={isNew} testId="defect-supplier" hint={v.direction === 'lieferant' ? 'Pflicht bei Richtung „Lieferant“ – zählt für PPM und Lieferantenbewertung.' : 'Optional – zählt für PPM und Lieferantenbewertung.'}
             onChange={(name, supplierId) => { if (isNew) setDraft((d) => ({ ...d, supplier: name, supplierId })); else act.updateDefect(defect!.id, { supplier: name, supplierId }); }} />
         </div>
       </Card>
 
+      <Card title="Wer ist betroffen?" icon={<LuClipboardList />} id="RICHTUNG">
+        <DirectionPicker value={unclassified ? null : v.direction} disabled={isNew ? locked : !perm.editDefect} closedCase={closedCase} suggestion={unclassified && defect ? suggestDirection(defect) : null} supplierId={v.supplierId}
+          onPick={(dir, reason) => setDirection(dir, reason)} />
+        {v.direction === 'kunde' && (
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <TextField label="Kunde (optional)" value={v.customer} disabled={locked} placeholder="z. B. Muster Kunde AG" maxLength={200} {...(isNew ? { onChange: (x: string) => setField('customer', x) } : { onCommit: (x: string) => setField('customer', x) })} hint="Erscheint in der Kundenfassung des 8D." />
+          </div>
+        )}
+        {v.direction === 'lieferant' && !v.supplierId && <div className="mt-3"><Notice kind="warn">Bei Richtung „Lieferant“ ist der Lieferant Pflicht – bitte oben bei den Fehlerdaten wählen.</Notice></div>}
+        {v.direction === 'kunde' && v.supplierId && <p className="mt-2 text-xs text-slate-700">Der Lieferant (Verursacher) bleibt zusätzlich erfasst – er zählt weiter für PPM und Lieferantenbewertung.</p>}
+      </Card>
+
       <Card title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />}>
         <div className="grid gap-4 sm:grid-cols-2">
-          <SelectField label="Herkunft" value={v.origin} placeholder="" disabled={locked} options={[{ value: 'intern', label: 'Interner Fehler (Produktion / Wareneingang)' }, { value: 'reklamation', label: 'Kundenreklamation' }]} onChange={(x) => setOrigin(x as Draft['origin'])} />
-          {v.origin === 'reklamation' && <>
+          {v.direction === 'kunde' && <>
             <SelectField label="Produktgruppe" required={rq('product_group')} value={v.productGroup} disabled={locked} options={groups.filter((g) => g.active !== false || g.code === v.productGroup).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}` }))} onChange={(x) => setField('productGroup', x)} error={eff('productGroup')} />
             <TextField label="Lieferdatum der Ware" required={rq('delivery_date')} type="date" value={v.deliveryDate} disabled={locked} {...(isNew ? { onChange: (x: string) => setField('deliveryDate', x) } : { onCommit: (x: string) => setField('deliveryDate', x) })} error={eff('deliveryDate')} hint="Statistik nach Lieferdatum – nicht nach Reklamationsdatum (FB-PA-01)." />
             <FehlerbildPicker v={v} locked={locked} setField={setField} isNew={isNew} err={eff('fehlerbild')} />
@@ -449,7 +525,9 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
   const [action, setAction] = useState('');
   const [reason, setReason] = useState('');
   const [reopen, setReopen] = useState('');
-  const t = useMemo(() => triage(defect, all), [defect, all]);
+  const fmeaHigh = useStore((s) => (defect.articleRef ? akteOfArticle(s, defect.articleRef, todayISO())?.kpis.topAp?.ap === 'H' : false));
+  const t = useMemo(() => triage(defect, all, { fmeaHigh }), [defect, all, fmeaHigh]);
+  const minReason = closeReasonMin(defect.direction);
   const c = defect.closure;
 
   if (c) return (
@@ -511,8 +589,8 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
           <div className="mt-3 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
             {t.path !== 'sofort' && <Notice kind="warn">Empfohlen wäre „{OPTS.find((o) => o.k === t.path)!.t}“ ({t.reasons[0]}). Wenn du trotzdem sofort abschließt, begründe es bitte gut.</Notice>}
             <SelectField label="Was wurde getan?" required value={action} options={pickLabels('abschluss').map((x) => ({ value: x, label: x }))} onChange={setAction} />
-            <TextField label="Kurze Begründung" required multiline rows={2} value={reason} onChange={setReason} placeholder="z. B. 3 Gehäuse nachgearbeitet, Rest der Charge geprüft – in Ordnung." hint="Mindestens 10 Zeichen. Steht danach unveränderbar im Audit-Trail." />
-            <Btn icon={<LuCheck />} variant="success" disabled={!action || reason.trim().length < 10} data-testid="close-direct" onClick={() => { act.closeDefectDirect(defect.id, action, reason); toast('Meldung abgeschlossen – keine weitere Arbeit nötig.'); }}>Meldung abschließen</Btn>
+            <TextField label="Kurze Begründung" required multiline rows={2} value={reason} onChange={setReason} placeholder="z. B. 3 Gehäuse nachgearbeitet, Rest der Charge geprüft – in Ordnung." hint={`Mindestens ${minReason} Zeichen.${defect.direction === 'kunde' ? ' Bei einer Kundenreklamation ohne 8D ist die Begründung Pflicht.' : ''} Steht danach unveränderbar im Audit-Trail.`} />
+            <Btn icon={<LuCheck />} variant="success" disabled={!action || reason.trim().length < minReason} data-testid="close-direct" onClick={() => { act.closeDefectDirect(defect.id, action, reason); toast('Meldung abgeschlossen – keine weitere Arbeit nötig.'); }}>Meldung abschließen</Btn>
           </div>
         )}
         {pick === 'kurz' && <div className="mt-3 flex flex-wrap items-center gap-3"><p className="min-w-0 flex-1 text-sm text-slate-700">Du findest in der Analyse die Ursache und legst eine Maßnahme fest. Ist sie erledigt, schließt sich die Meldung von selbst.</p><Btn icon={<LuArrowRight />} data-testid="start-analysis" onClick={() => start(false)}>Ursachenanalyse starten</Btn></div>}

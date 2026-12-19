@@ -18,7 +18,8 @@ import { QMS_KERN_FLAGS } from './featureLogic';
 import { withDefectIds } from './picklists';
 import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter, kiCloud } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
-import type { MeasureKind } from '../types';
+import type { Direction, MeasureKind } from '../types';
+import { DIRECTION_REASON_MIN, SHORT_REASON_MIN, closeReasonMin, deriveDirection, directionLabel, originOf, shortReasonRequired } from './directionLogic';
 import { KIND_LABEL, VERIFY_LABEL, approveError, changeLocked, changeOf, kindOf, mayComplete, supportsExtras, verifyClosed, verifyCloseError, verifyDueError } from './measureVerifyLogic';
 
 const BASE_KEY = 'allican.qm.v1';
@@ -219,7 +220,7 @@ export const isCloudSession = () => KEY !== BASE_KEY;
 
 // ---- Feldbezeichnungen für den Audit-Trail ------------------------------------------
 const L = {
-  defect: { article: 'Artikel / Bauteil', batch: 'Charge / Auftrag', errorType: 'Fehlerart', location: 'Fehlerort', blocked: 'Sofort-Sperre', qty: 'Betroffene Menge', description: 'Fehlerbeschreibung', origin: 'Herkunft', productGroup: 'Produktgruppe', deliveryDate: 'Lieferdatum', fehlerbild: 'Fehlerbild (Pareto)', settlement: 'Abrechnung (Kulanz / verrechnet)', supplier: 'Lieferant' },
+  defect: { article: 'Artikel / Bauteil', batch: 'Charge / Auftrag', errorType: 'Fehlerart', location: 'Fehlerort', blocked: 'Sofort-Sperre', qty: 'Betroffene Menge', description: 'Fehlerbeschreibung', origin: 'Herkunft', productGroup: 'Produktgruppe', deliveryDate: 'Lieferdatum', fehlerbild: 'Fehlerbild (Pareto)', settlement: 'Abrechnung (Kulanz / verrechnet)', supplier: 'Lieferant', direction: 'Richtung', customer: 'Kunde' },
   analysis: { problem: 'Problemstellung', rootCause: 'Grundursache' },
   report: {
     d1Leader: 'D1 Teamleiter', d1Team: 'D1 Teammitglieder', d1Partner: 'D1 Kunde / Ansprechpartner', d2Problem: 'D2 Problembeschreibung',
@@ -269,6 +270,14 @@ const et = (r: Measure['refType']): AuditEntry['entityType'] => (r === 'audit' ?
 const docOf = (m: Pick<Measure, 'refType' | 'refId'>): { nr: string } | undefined => (m.refType === 'workshop' ? (state.liveSessions ?? []).find((x) => x.id === m.refId) : m.refType === 'lieferant' ? (() => { const x = (state.suppliers ?? []).find((y) => y.id === m.refId); return x ? { nr: x.name } : undefined; })() : m.refType === 'risiko' ? (state.risks ?? []).find((x) => x.id === m.refId) : m.refType === 'review' ? (state.reviews ?? []).find((x) => x.id === m.refId) : m.refType === 'analysis' ? state.analyses.find((x) => x.id === m.refId) : m.refType === '8d' ? state.reports.find((x) => x.id === m.refId) : m.refType === 'sfm' ? state.sfmPoints.find((x) => x.id === m.refId) : m.refType === 'audit' ? state.audits.find((x) => x.id === m.refId) : state.fmea.find((x) => x.id === m.refId));
 
 /** Kurzer Weg: Meldung ist erst erledigt, wenn alle Maßnahmen der Analyse erledigt sind */
+function setDirectionLocal(id: string, direction: Direction, reason: string) {
+  const d = state.defects.find((x) => x.id === id);
+  if (!d || d.direction === direction) return;
+  if (d.status === 'freigegeben' && reason.trim().length < DIRECTION_REASON_MIN) { toast('Bei einem abgeschlossenen Fall bitte begründen (mindestens 15 Zeichen).', 'err'); return; }
+  if (direction === 'lieferant' && !d.supplierId) { toast('Bei Richtung „Lieferant“ ist der Lieferant Pflicht – bitte zuerst den Lieferanten wählen.', 'err'); return; }
+  commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => ({ ...x, direction, origin: originOf(direction), directionSource: x.direction ? 'umgestuft' : 'erfasst', directionReason: reason.trim() })) }),
+    { entityType: 'defect', entityId: id, ref: d.nr, text: `Richtung: ${directionLabel(d.direction)} → ${directionLabel(direction)}${reason.trim() ? ` – ${show(reason.trim())}` : ''}` });
+}
 function syncShortPath(analysisId: string) {
   // Supabase: die Meldung folgt am Server den Maßnahmen (Trigger auf measures) – hier nur sofort anzeigen
   fehlerAct(() => syncShortPathLocal(analysisId));
@@ -282,7 +291,7 @@ function syncShortPathLocal(analysisId: string) {
   const allDone = ms.length > 0 && ms.every((m) => m.done);
   const next: Status = allDone ? 'freigegeben' : 'in_pruefung';
   if (d.status === next) return;
-  commit((s) => ({ ...s, defects: setIn(s.defects, d.id, (x) => ({ ...x, status: next, closure: allDone ? { kind: 'kurz', action: 'Ursache + Maßnahme', reason: `Alle Maßnahmen aus ${a.nr} erledigt`, by: userName() ?? '', at: new Date().toISOString() } : undefined })) }),
+  commit((s) => ({ ...s, defects: setIn(s.defects, d.id, (x) => ({ ...x, status: next, closure: allDone ? { kind: 'kurz', action: 'Ursache + Maßnahme', reason: a.shortReason ? a.shortReason : `Alle Maßnahmen aus ${a.nr} erledigt`, by: userName() ?? '', at: new Date().toISOString() } : undefined })) }),
     { entityType: 'defect', entityId: d.id, ref: d.nr, text: allDone ? `Status: → Freigegeben (alle Maßnahmen aus ${a.nr} erledigt – Meldung abgeschlossen)` : `Status: → In Prüfung (Maßnahme aus ${a.nr} wieder offen)` });
 }
 
@@ -327,8 +336,9 @@ export const act = {
   addDefect(d: Omit<Defect, 'id' | 'nr' | 'createdAt' | 'reporterRole' | 'reporter' | 'status'>): Defect {
     const role = state.role;
     const n = state.counters.defect + 1;
+    const direction = d.direction ?? deriveDirection(d);
     const rec: Defect = {
-      ...withDefectIds(d), id: uuid(), nr: `F-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), reporterRole: role,
+      ...withDefectIds(d), direction, directionSource: 'erfasst', origin: originOf(direction), customer: (d.customer ?? '').trim(), id: uuid(), nr: `F-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), reporterRole: role,
       reporter: state.me ?? (role === 'melder' ? 'M. Probe (Produktion)' : 'A. Beispiel (QM)'), status: 'offen',
     };
     commit((s) => ({ ...s, defects: [rec, ...s.defects], counters: { ...s.counters, defect: n } }), {
@@ -350,11 +360,19 @@ export const act = {
       lines.map((text) => ({ entityType: 'defect' as const, entityId: id, ref: old.nr, text })));
   },
 
+  /** AP 5.1a: Richtung setzen/ändern; origin folgt (kunde ⇔ reklamation). Bei abgeschlossenen Fällen Pflichtgrund ab 15 Zeichen. */
+  setDefectDirection(id: string, direction: Direction, reason = '') { setDirectionLocal(id, direction, reason); },
+  setDefectDirectionBulk(ids: string[], direction: Direction, reason: string) {
+    if (reason.trim().length < DIRECTION_REASON_MIN) { toast('Bitte begründen (mindestens 15 Zeichen).', 'err'); return; }
+    for (const id of ids) setDirectionLocal(id, direction, reason);
+  },
+
   // ---------- Modul 2 ----------
   /** Einstufung „Sofort erledigt“: kleine Abweichung ohne Analyse abschließen (mit Begründung, im Audit-Trail) */
   closeDefectDirect(id: string, action: string, reason: string) {
     const d = state.defects.find((x) => x.id === id);
     if (!d) return;
+    if (d.direction === 'kunde' && reason.trim().length < closeReasonMin('kunde')) { toast('Kundenreklamation ohne 8D: bitte begründen (mindestens 15 Zeichen).', 'err'); return; }
     commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => ({ ...x, status: 'freigegeben', closure: { kind: 'sofort', action, reason: reason.trim(), by: userName() ?? '', at: new Date().toISOString() } })) }),
       { entityType: 'defect', entityId: id, ref: d.nr, text: `Einstufung: Sofort erledigt (${action}) – ${show(reason.trim())}. Status: → Freigegeben, keine Ursachenanalyse nötig` });
   },
@@ -367,11 +385,13 @@ export const act = {
   },
 
   /** Kurzer Weg: Analyse mit Ursache + Maßnahme(n) abschließen, ohne 8D-Report */
-  closeAnalysisShort(analysisId: string) {
+  closeAnalysisShort(analysisId: string, reason = '') {
     const a = state.analyses.find((x) => x.id === analysisId);
     if (!a) return;
+    // AP 5.1a: bei Richtung „Kunde“ ist der kurze Weg nur mit Pflichtgrund (mind. 15 Zeichen) möglich – wie am Server
+    if (shortReasonRequired(state.defects.find((x) => x.id === a.defectId)?.direction) && reason.trim().length < SHORT_REASON_MIN) { toast('Kundenreklamation ohne 8D: bitte begründen (mindestens 15 Zeichen).', 'err'); return; }
     const n = state.measures.filter((m) => m.refType === 'analysis' && m.refId === analysisId).length;
-    commit((s) => ({ ...s, analyses: setIn(s.analyses, analysisId, (x) => ({ ...x, status: 'freigegeben', shortClosed: { by: userName() ?? '', at: new Date().toISOString() } })) }),
+    commit((s) => ({ ...s, analyses: setIn(s.analyses, analysisId, (x) => ({ ...x, status: 'freigegeben', shortClosed: { by: userName() ?? '', at: new Date().toISOString() }, ...(reason.trim() ? { shortReason: reason.trim() } : {}) })) }),
       { entityType: 'analysis', entityId: analysisId, ref: a.nr, text: `Analyse ohne 8D abgeschlossen (kurzer Weg) – ${n} Maßnahme(n) im Maßnahmen-Cockpit` });
     syncShortPath(analysisId);
   },
@@ -972,13 +992,15 @@ type RpcAfter = (w: FehlerWriter, args: unknown[], result: unknown) => Promise<v
 const FEHLER_RPC: Partial<Record<string, RpcAfter>> = {
   closeDefectDirect: (w, a) => w.closeDirect(a[0] as string, a[1] as string, a[2] as string),
   reopenDefect: (w, a) => w.reopenDefect(a[0] as string, a[1] as string),
-  closeAnalysisShort: (w, a) => w.closeShort(a[0] as string),
+  closeAnalysisShort: (w, a) => w.closeShort(a[0] as string, (a[1] as string | undefined) ?? ''),
+  setDefectDirection: (w, a) => w.setDirection(a[0] as string, a[1] as string, (a[2] as string | undefined) ?? ''),
+  setDefectDirectionBulk: (w, a) => w.setDirectionBulk(a[0] as string[], a[1] as string, a[2] as string),
   reopenAnalysisShort: (w, a) => w.reopenShort(a[0] as string, a[1] as string),
   startAnalysis: (w, a, res) => w.startAnalysis(a[0] as string, (res as Analysis).id),
   createReport: (w, a, res) => w.createReport(a[0] as string, res as Report8D),
   setReportStatus: (w, a) => w.setReportStatus(a[0] as string, a[1] as Status, (a[2] as string | undefined) ?? ''),
 };
-for (const k of ['addDefect', 'updateDefect', 'closeDefectDirect', 'reopenDefect', 'closeAnalysisShort', 'reopenAnalysisShort', 'startAnalysis', 'updateAnalysis',
+for (const k of ['addDefect', 'updateDefect', 'setDefectDirection', 'setDefectDirectionBulk', 'closeDefectDirect', 'reopenDefect', 'closeAnalysisShort', 'reopenAnalysisShort', 'startAnalysis', 'updateAnalysis',
                  'updateCause', 'addCause', 'removeCause', 'toggleLikely', 'createReport', 'updateReport', 'setReportStatus'] as const) {
   const f = act[k] as unknown as ActFn;
   const after = FEHLER_RPC[k];

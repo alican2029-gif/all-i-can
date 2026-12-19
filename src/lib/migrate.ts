@@ -1,6 +1,7 @@
 import type { AppState, DecisionMatrix, D7Checks, IsNotKey, IsNotRow, Report8D } from '../types';
 import { D7_ITEMS } from '../types';
 import { uid } from './util';
+import { backfillDirection } from './directionLogic';
 import { withFmea } from './fmeaSeed';
 import { withPruef } from './pruefSeed';
 import { withPareto } from './paretoSeed';
@@ -93,7 +94,8 @@ export function migrate(s: AppState): AppState {
   return withSuppliers(withAuditProcesses(withCategories(withArticles(withRisks(withMap(withSkills(withAssets(withDok(withAuth(withProjects(withAudit(withSfm(withPareto(withPruef(withFmea({
     ...s,
     // Altbestand reparieren: Pflicht-Textfelder dürfen nie fehlen (sonst stürzt die Detailansicht ab)
-    defects: s.defects.map((d) => ({ ...d, description: d.description ?? '', article: d.article ?? '', batch: d.batch ?? '', photos: d.photos ?? [] })),
+    // AP 5.1a: Altbestand – nur Reklamation ohne Lieferant wird automatisch zu „Kunde“, alles andere bleibt „nicht eingestuft“
+    defects: s.defects.map((d) => { const dir = backfillDirection(d); return { ...d, description: d.description ?? '', article: d.article ?? '', batch: d.batch ?? '', photos: d.photos ?? [], ...(dir ? { direction: dir, directionSource: 'altbestand' as const } : {}) }; }),
     reports: s.reports.map((r) => ({ ...ex, ...r, startDate: (r as Partial<Report8D>).startDate ?? (r.createdAt || '').slice(0, 10), isNot: { ...ex.isNot, ...(r as Partial<Report8D>).isNot }, d7Checks: { ...ex.d7Checks, ...(r as Partial<Report8D>).d7Checks }, decision: (r as Partial<Report8D>).decision ?? ex.decision, effort: (r as Partial<Report8D>).effort ?? [] })),
   }))))))))))))))));
 }
