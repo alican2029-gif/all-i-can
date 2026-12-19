@@ -277,7 +277,7 @@ export function TerminePage() {
             <SelectField label="Art" required value={f.type} options={(Object.keys(EVENT_LABEL) as AuditEventType[]).map((k) => ({ value: k, label: EVENT_LABEL[k] }))} onChange={(v) => setF({ ...f, type: (v || 'sonstiges') as AuditEventType })} />
             <TextField label="Datum / Frist" type="date" required value={f.date} onChange={(v) => setF({ ...f, date: v })} />
             <TextField label="Titel" required value={f.title} onChange={(v) => setF({ ...f, title: v })} placeholder={f.type === 'reklamation' ? 'z. B. Kunde X: 8D-Bericht D1–D4' : 'z. B. Kundenaudit Firma X'} />
-            <PersonField label="Verantwortlich" required value={f.owner} onChange={(v) => setF({ ...f, owner: v })} />
+            <PersonField label="Verantwortlich" required value={f.owner} onChange={(v) => setF({ ...f, owner: v })} periodDate={f.date} />
             {f.type === 'reklamation' && <SelectField label="Verknüpfter 8D-Report" value={f.reportId} options={reports.map((r) => ({ value: r.id, label: `${r.nr} · ${r.title || r.d1Partner}` }))} onChange={(v) => setF({ ...f, reportId: v })} placeholder="– keiner –" />}
             <TextField label="Notiz" value={f.note} onChange={(v) => setF({ ...f, note: v })} />
           </div>
@@ -500,7 +500,7 @@ function NewAudit() {
           <TextField label="Titel" required value={f.title} onChange={(v) => set('title', v)} placeholder={autoTitle || 'z. B. Systemaudit Kapitel 8'} hint={!f.title && autoTitle ? `leer = „${autoTitle}“` : undefined} error={err.title} />
           <TextField label="Datum" type="date" required value={f.date} onChange={(v) => set('date', v)} min={`${Y - 3}-01-01`} />
           <TextField label="Ende (nur bei mehrtägigem Audit)" type="date" value={f.endDate} onChange={(v) => set('endDate', v)} min={f.date} error={!!f.endDate && f.endDate < f.date && 'Ende vor Beginn'} />
-          <PersonField label="Leitender Auditor" required value={f.lead} onChange={(v) => set('lead', v)} error={err.lead || (leadConflicts.length > 0 && !f.leadReason.trim() && `Interessenkonflikt: ${conflictText(leadConflicts)}`)} />
+          <PersonField label="Leitender Auditor" required value={f.lead} onChange={(v) => set('lead', v)} periodDate={f.date} error={err.lead || (leadConflicts.length > 0 && !f.leadReason.trim() && `Interessenkonflikt: ${conflictText(leadConflicts)}`)} />
           <TextField label="Weitere Beteiligte (Freitext, optional)" value={f.team} onChange={(v) => set('team', v)} hint="Rollen je Person (Co-Auditor, Fachexperte, Beobachter, Betreuer) mit Unabhängigkeitsprüfung folgen nach dem Anlegen im Audit." />
           <TextField label="Auditierte / Ansprechpartner" value={f.auditee} onChange={(v) => set('auditee', v)} />
           {leadConflicts.length > 0 && (
@@ -561,7 +561,7 @@ function AuditDetail({ id }: { id: string }) {
           <TextField label="Titel" value={a.title} disabled={!ed} onCommit={(v) => actA.update(a.id, { title: v })} />
           <TextField label="Datum" type="date" value={a.date} disabled={!ed} onCommit={(v) => actA.update(a.id, { date: v })} />
           <TextField label="Ende (nur bei mehrtägigem Audit)" type="date" value={a.endDate ?? ''} disabled={!ed} min={a.date} onCommit={(v) => actA.update(a.id, { endDate: v })} />
-          <PersonField label="Leitender Auditor" value={a.lead} disabled={!ed} onCommit={(v) => actA.update(a.id, { lead: v })} />
+          <PersonField label="Leitender Auditor" value={a.lead} disabled={!ed} onCommit={(v) => actA.update(a.id, { lead: v })} periodDate={a.date} />
           <TextField label="Weitere Beteiligte (Freitext)" value={a.team} disabled={!ed} onCommit={(v) => actA.update(a.id, { team: v })} />
           <TextField label="Auditierte / Ansprechpartner" value={a.auditee} disabled={!ed} onCommit={(v) => actA.update(a.id, { auditee: v })} />
           {a.kind === 'produkt' && <TextField label="Stichprobe (Stk.)" type="number" value={String(a.sample ?? '')} disabled={!ed} onCommit={(v) => actA.update(a.id, { sample: Number(v) || null })} />}

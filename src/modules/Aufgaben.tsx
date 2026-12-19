@@ -7,7 +7,10 @@ import { cx, fmtDate, addDays, todayISO } from '../lib/util';
 import { actS } from '../lib/sfmStore';
 import { actA } from '../lib/auditStore';
 import { actP } from '../lib/projectStore';
-import { BUCKET_LABEL, allPeople, bucketOf, defaultMe, overdueDays, personKey, tasksFor, toIcs, type Bucket, type Task, type TaskSource } from '../lib/tasks';
+import { BUCKET_LABEL, allPeople, bucketOf, defaultMe, openOwners, overdueDays, personKey, tasksFor, toIcs, type Bucket, type Task, type TaskSource } from '../lib/tasks';
+import { COUNT_RULES, LOAD_NOTE, SOURCE_AREA, countTasks, findUnassigned, hiddenAreaCount, hiddenAreaText, monthLabel, monthOf, roleContext, visibleTasks, gateAll } from '../lib/loadLogic';
+import { gateOf, loadIndexFor } from '../lib/loadIndex';
+import { personOptions, personStatus } from '../lib/people';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, Stat } from '../components/ui';
 import { toast } from '../lib/toast';
@@ -35,8 +38,15 @@ export function AufgabenPage() {
   const people = useMemo(() => { const l = allPeople(s); return l.some((p) => personKey(p) === personKey(person)) ? l : [person, ...l]; }, [s, person]);
   const [src, setSrc] = useState<TaskSource | ''>('');
   const [showDone, setShowDone] = useState(false);
-  const all = useMemo(() => tasksFor(s, person, true), [s, person]);
+  // Eigene Liste: nichts verschwindet still (auch Aufgaben aus Bereichen ohne eigenes Leserecht bleiben sichtbar, mit Hinweis).
+  // Liste einer anderen Person: nur Bereiche, die man selbst sehen darf – ohne zu verraten, ob dort etwas liegt.
+  const gate = useMemo(() => gateOf(s), [s]);
+  const all = useMemo(() => { const a = tasksFor(s, person, true); return mine ? a : visibleTasks(a, gate); }, [s, person, mine, gate]);
   const open = all.filter((t) => !t.done);
+  const cnt = useMemo(() => countTasks(open, todayISO()), [open]);
+  const offModule = useMemo(() => (mine ? tasksFor(s, person, false, true).length - tasksFor(s, person, false).length : 0), [s, person, mine]);
+  const noRights = mine ? open.filter((t) => !gate.rights(SOURCE_AREA[t.source])).length : 0;
+  const hiddenText = !mine ? hiddenAreaText(hiddenAreaCount(gate)) : '';
   const doneRecent = all.filter((t) => t.done && (!t.doneAt || t.doneAt >= addDays(-30)));
   const list = (showDone ? [...open, ...doneRecent] : open).filter((t) => !src || t.source === src);
   const by = (b: Bucket) => list.filter((t) => bucketOf(t) === b).sort((a, c) => (a.due || '9').localeCompare(c.due || '9'));
@@ -78,7 +88,7 @@ export function AufgabenPage() {
     <ToolFrame
       title="Meine Aufgaben" icon={<LuListTodo />}
       subtitle={<span>Persönliche offene Punkteliste von <b data-testid="me-name">{person}</b></span>}
-      steps={STEPS} status={late.length ? 'offen' : open.length ? 'in_arbeit' : 'freigegeben'} statusLabel={late.length ? `${late.length} überfällig` : open.length ? `${open.length} offen` : 'Alles erledigt'}
+      steps={STEPS} status={cnt.late ? 'offen' : cnt.open ? 'in_arbeit' : 'freigegeben'} statusLabel={cnt.late ? `${cnt.late} überfällig` : cnt.open ? `${cnt.open} offen` : 'Alles erledigt'}
       onExport={() => window.print()}
       headerExtra={<>
         {perm.editCapa && !mine && <Btn variant="ghost" onClick={() => actA.setMe(defaultMe(s))}>Zu meiner Liste</Btn>}
@@ -93,11 +103,14 @@ export function AufgabenPage() {
       ai={<FocusCard tasks={open} />}
     >
       {mine && unseenBack > 0 && <Notice kind="info"><span className="flex flex-wrap items-center gap-2">Es gibt eine Übersicht zu deiner Abwesenheit. <Btn small variant="ghost" onClick={() => document.getElementById('abwesenheit')?.scrollIntoView({ behavior: 'smooth' })}>Ansehen</Btn></span></Notice>}
+      {offModule > 0 && <Notice kind="info"><span data-testid="off-module-note">{offModule} {offModule === 1 ? 'offene Aufgabe gehört' : 'offene Aufgaben gehören'} zu Modulen, die deine Firma ausgeschaltet hat – sie werden hier nicht angezeigt.</span></Notice>}
+      {noRights > 0 && <Notice kind="info"><span data-testid="no-rights-note">{noRights} {noRights === 1 ? 'Aufgabe stammt' : 'Aufgaben stammen'} aus Bereichen, für die dir die Ansicht fehlt. {noRights === 1 ? 'Sie bleibt' : 'Sie bleiben'} hier sichtbar; bearbeiten kannst du sie nur mit dem passenden Recht.</span></Notice>}
+      {hiddenText && <Notice kind="info"><span data-testid="hidden-note">{hiddenText}</span></Notice>}
       <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 max-md:order-2 md:grid-cols-4">
-        <Stat label="Offen" value={open.length} tone="amber" />
-        <Stat label="Überfällig" value={late.length} tone={late.length ? 'red' : 'green'} sub={late.length ? `ältestes ${Math.max(...late.map((t) => overdueDays(t)))} Tage` : 'alles im Plan'} />
-        <Stat label="Fällig in 14 Tagen" value={week.length} />
+        <Stat label="Offen" value={cnt.open} tone="amber" sub={cnt.open !== open.length ? 'Audit und Termin mit Audit-Bezug zählen einmal' : undefined} />
+        <Stat label="Überfällig" value={cnt.late} tone={cnt.late ? 'red' : 'green'} sub={cnt.late ? `ältestes ${Math.max(...late.map((t) => overdueDays(t)))} Tage` : 'alles im Plan'} />
+        <Stat label="Fällig in 14 Tagen" value={cnt.soon} />
         <Stat label="Erledigt (30 Tage)" value={doneRecent.length} tone="green" />
       </div>
 
@@ -137,7 +150,7 @@ export function AufgabenPage() {
         </Card>
       ))}
 
-      {(perm.editCapa || perm.role === 'leitung') && <TeamOverview people={people} current={person} />}
+      {(perm.editCapa || perm.role === 'leitung') && <TeamOverview current={person} />}
     </ToolFrame>
   );
 }
@@ -180,27 +193,91 @@ function FocusCard({ tasks }: { tasks: Task[] }) {
   );
 }
 
-function TeamOverview({ people, current }: { people: string[]; current: string }) {
+const STATUS_TEXT = { unbekannt: 'Name steht nicht in der Mitarbeiterliste', inaktiv: 'Konto deaktiviert bzw. ausgeschieden', leser: 'Konto nur mit Leserecht' } as const;
+
+/**
+ * Team-Übersicht (Paket 5.2): reine Zählwerte je Person, alphabetisch – keine Prozente, keine Balken, keine Rangliste.
+ * Nur ab Bearbeitung sichtbar; gezählt wird nur aus Bereichen, die die betrachtende Person selbst sehen darf. Audit-Tage stehen getrennt daneben.
+ */
+function TeamOverview({ current }: { current: string }) {
   const s = useStore((x) => x);
-  const rows = people.map((p) => { const t = tasksFor(s, p); return { p, open: t.length, late: t.filter((x) => bucketOf(x) === 'ueberfaellig').length, week: t.filter((x) => ['heute', 'woche'].includes(bucketOf(x))).length, max: Math.max(0, ...t.map((x) => overdueDays(x))) }; })
-    .filter((r) => r.open > 0).sort((a, b) => b.late - a.late || b.open - a.open);
+  const dep = useDeputies();
+  const [ym, setYm] = useState(monthOf(todayISO()));
+  const idx = loadIndexFor(s, ym);
+  const gate = useMemo(() => gateOf(s), [s]);
+  const visible = useMemo(() => gateAll(gate), [gate]);
+  // In Vertretung: Aufgaben abwesender Personen, die jemand heute vertritt (nur wenn die Vertretungen geladen sind; lokal gibt es keine)
+  const covered = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of dep.list?.rows ?? []) {
+      if (r.state !== 'aktiv' || r.revokedAt) continue;
+      const n = countTasks(visibleTasks(tasksFor(s, r.absentName).filter(isDeputizableTask), gate), todayISO()).open;
+      m.set(personKey(r.deputyName), (m.get(personKey(r.deputyName)) ?? 0) + n);
+    }
+    return m;
+  }, [s, dep.list, gate]);
+  const rows = useMemo(() => Array.from(idx.others.values()).filter((r) => r.open > 0 || (r.auditDays ?? 0) > 0 || (covered.get(r.key) ?? 0) > 0).sort((a, b) => a.name.localeCompare(b.name, 'de')), [idx, covered]);
+  const un = useMemo(() => {
+    const names = personOptions(s).map((p) => p.name);
+    return findUnassigned(openOwners(s), names, (n) => personStatus(s, n), visible);
+  }, [s, visible]);
+  const hidden = hiddenAreaText(idx.hidden);
+  const auditShown = visible('audit');
   return (
     <Card title="Übersicht je Mitarbeiter" icon={<LuUsers />} right={<span className="text-xs text-slate-500">Klick = Liste dieser Person</span>}>
+      <p className="mb-3 text-xs text-slate-600" data-testid="load-note">{LOAD_NOTE} <span title={COUNT_RULES} className="cursor-help underline decoration-dotted">So wird gezählt</span></p>
+      <label className="no-print mb-3 flex items-center gap-2 text-xs font-semibold text-slate-600">Audit-Tage im Monat
+        <input type="month" value={ym} onChange={(e) => e.target.value && setYm(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1 text-sm" data-testid="load-month" />
+      </label>
+      {rows.length === 0 ? <Empty>Keine offenen Aufgaben im Team.</Empty> : (
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm" data-testid="team-table">
-          <thead className="text-xs text-slate-500"><tr><th className="py-1.5 pr-3">Person</th><th className="py-1.5 pr-3 text-right">Offen</th><th className="py-1.5 pr-3 text-right">Überfällig</th><th className="py-1.5 pr-3 text-right">14 Tage</th><th className="py-1.5 text-right">Ältestes</th></tr></thead>
+          <thead className="text-xs text-slate-500"><tr>
+            <th className="py-1.5 pr-3">Person</th><th className="py-1.5 pr-3 text-right">Offen</th><th className="py-1.5 pr-3 text-right">davon Maßnahmen</th>
+            <th className="py-1.5 pr-3 text-right">Überfällig</th><th className="py-1.5 pr-3 text-right">14 Tage</th>
+            {auditShown && <th className="py-1.5 pr-3 text-right">Audit-Tage ({monthLabel(ym)})</th>}
+            {dep.list && <th className="py-1.5 text-right" title="Aufgaben abwesender Personen, die heute vertreten werden – nicht in „Offen“ enthalten">In Vertretung</th>}
+          </tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {rows.map((r) => (
-              <tr key={r.p} className={cx(personKey(r.p) === personKey(current) && 'bg-brand-50/60')}>
-                <td className="py-2 pr-3"><button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => { actA.setMe(r.p); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{r.p}</button></td>
-                <td className="py-2 pr-3 text-right">{r.open}</td>
-                <td className={cx('py-2 pr-3 text-right font-bold', r.late ? 'text-red-700' : 'text-slate-500')}>{r.late}</td>
-                <td className="py-2 pr-3 text-right">{r.week}</td>
-                <td className={cx('py-2 text-right text-xs', r.max > 14 ? 'font-bold text-red-700' : 'text-slate-500')}>{r.max ? `${r.max} T` : '–'}</td>
-              </tr>
-            ))}
+            {rows.map((r) => {
+              const ctx = roleContext(s.orgRoles, r.key);
+              return (
+                <tr key={r.key} className={cx(r.key === personKey(current) && 'bg-brand-50/60')} data-testid={`team-row-${r.key}`}>
+                  <td className="py-2 pr-3">
+                    <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => { actA.setMe(r.name); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{r.name}</button>
+                    {ctx.length > 0 && <div className="text-xs text-slate-500" data-testid="role-context">Stelle: {ctx.join(', ')}</div>}
+                  </td>
+                  <td className="py-2 pr-3 text-right">{r.open}</td>
+                  <td className="py-2 pr-3 text-right text-slate-600">{r.measures}</td>
+                  <td className="py-2 pr-3 text-right font-semibold">{r.late}</td>
+                  <td className="py-2 pr-3 text-right">{r.soon}</td>
+                  {auditShown && <td className="py-2 pr-3 text-right">{r.auditDays ?? 0}</td>}
+                  {dep.list && <td className="py-2 text-right">{covered.get(r.key) ?? 0}</td>}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+      </div>)}
+      <p className="mt-2 text-xs text-slate-500">Personen ohne offene Aufgaben und ohne Audit-Tage sind nicht aufgeführt.{hidden && <> <span data-testid="hidden-note-team">{hidden}</span></>}</p>
+      <div className="mt-4" data-testid="unassigned">
+        <h4 className="mb-1 text-sm font-bold text-slate-800">Unzugeordnet / Schreibweise prüfen</h4>
+        {un.groups.length === 0 && un.variants.length === 0 ? <p className="text-xs text-slate-500">Alle Verantwortlichen offener Einträge sind eindeutig einer Person zugeordnet.</p> : (
+          <ul className="space-y-2 text-xs text-slate-700">
+            {un.groups.map((g) => (
+              <li key={g.key} data-testid="unassigned-group" className="rounded-xl border border-amber-200 bg-amber-50/60 p-2.5">
+                <span className="font-semibold">{g.name}</span> – {STATUS_TEXT[g.status]} ({g.items.length} {g.items.length === 1 ? 'Eintrag' : 'Einträge'})
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{g.items.slice(0, 4).map((it, i) => <Link key={i} to={it.to} className="font-semibold text-brand-700 hover:underline">{it.label}</Link>)}{g.items.length > 4 && <span className="text-slate-500">+{g.items.length - 4} weitere</span>}</div>
+              </li>
+            ))}
+            {un.variants.map((v) => (
+              <li key={v.kind + v.key} data-testid="variant-group" className="rounded-xl border border-amber-200 bg-amber-50/60 p-2.5">
+                {v.kind === 'klammer' ? 'Gleicher Name, verschiedene Abteilung – wird als eine Person gezählt: ' : 'Mögliche Schreibvarianten derselben Person – bitte vereinheitlichen: '}
+                <span className="font-semibold">{v.names.join(' · ')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Card>
   );

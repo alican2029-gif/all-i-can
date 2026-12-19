@@ -30,7 +30,7 @@ export const looseKey = (name: string | null | undefined): string =>
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/[.\-–]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export type KeyIssue =
-  /** gleicher Schlüssel, verschiedene Klammerzusätze („A. Meier (QS)“ / „A. Meier (Produktion)“): wird als eine Person gezählt */
+  /** gleicher Schlüssel, mindestens zwei verschiedene Klammerzusätze („A. Meier (QS)“ / „A. Meier (Produktion)“): wird als eine Person gezählt */
   | { kind: 'klammer'; key: string; names: string[] }
   /** verschiedene Schlüssel, die nur in der Schreibweise abweichen („A. Meier“ / „A Meier“ / „A.  Meier“) */
   | { kind: 'schreibweise'; key: string; names: string[] };
@@ -48,7 +48,8 @@ export function keyIssues(names: (string | null | undefined)[]): KeyIssue[] {
   }
   const out: KeyIssue[] = [];
   for (const [k, set] of byKey) {
-    const suf = new Set(Array.from(set).map(personSuffix));
+    // ein Name ganz ohne Zusatz ist keine Kollision, nur zwei verschiedene Zusätze
+    const suf = new Set(Array.from(set).map(personSuffix).filter(Boolean));
     if (suf.size > 1) out.push({ kind: 'klammer', key: k, names: Array.from(set).sort((a, b) => a.localeCompare(b, 'de')) });
   }
   for (const [l, keys] of loose) {

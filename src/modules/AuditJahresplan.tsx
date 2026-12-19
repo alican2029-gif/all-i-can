@@ -121,7 +121,7 @@ function AddPlan({ year, entries, onDone }: { year: number; entries: CalEntry[];
           <TextField label="Titel" value={f.title} onChange={(v) => set('title', v)} placeholder={auto || 'z. B. Prozessaudit Montage'} maxLength={200} />
           <TextField label="Beginn" type="date" value={f.start} onChange={(v) => set('start', v)} required />
           <TextField label="Ende (leer = eintägig)" type="date" value={f.end} onChange={(v) => set('end', v)} min={f.start} />
-          <PersonField label="Leitender Auditor (kann später ergänzt werden)" value={f.lead} onChange={(v) => set('lead', v)} />
+          <PersonField label="Leitender Auditor (kann später ergänzt werden)" value={f.lead} onChange={(v) => set('lead', v)} periodDate={f.start} />
           <TextField label="Auditierte / Ansprechpartner" value={f.auditee} onChange={(v) => set('auditee', v)} maxLength={500} />
         </div>
         {isWeekend(f.start) && <Notice kind="info">{WEEKEND_NOTE}.</Notice>}
@@ -185,7 +185,7 @@ function PlanDetail({ p, entries }: { p: AuditPlanItem; entries: CalEntry[] }) {
       {p.status === 'uebernommen' && <Notice kind="ok">Als Audit übernommen – der Eintrag ist festgehalten.</Notice>}
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField label="Titel" value={p.title} disabled={!ed} onCommit={(v) => actP.update(p.id, { title: v })} maxLength={200} />
-        <PersonField label="Leitender Auditor" value={p.lead} disabled={!ed} onCommit={(v) => actP.update(p.id, { lead: v })} />
+        <PersonField label="Leitender Auditor" value={p.lead} disabled={!ed} onCommit={(v) => actP.update(p.id, { lead: v })} periodDate={p.start} />
         <TextField label="Auditierte / Ansprechpartner" value={p.auditee} disabled={!ed} onCommit={(v) => actP.update(p.id, { auditee: v })} maxLength={500} />
         <div className="text-sm"><p className="text-xs font-semibold text-slate-600">Termin</p><p className="font-bold text-slate-900" data-testid="plan-term">{termText(p.start, p.end)}</p>{p.movedFrom && <p className="text-xs text-slate-600">{movedBadge(p)}</p>}</div>
       </div>

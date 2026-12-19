@@ -12,6 +12,7 @@ import { mustRead, openRev, readDue, readStats, reviewDays, validRev } from './d
 import { assetAmpel, assetBase } from './assetLogic';
 import { allMeasures } from './measureSource';
 import { dueVerifications } from './measureVerifyLogic';
+import { SOURCE_AREA, type OwnerRef } from './loadLogic';
 
 /** Angemeldete Person (Fallback für Altdaten: aus Rolle/Abteilung) */
 export const defaultMe = (s: AppState) => currentName() ?? (s.role === 'leitung' ? 'QM-Leitung' : PERSON[s.dept ?? 'QS'] ?? 'QS');
@@ -22,6 +23,8 @@ export { personKey };
 export type TaskSource = 'Maßnahme' | 'Shopfloor' | 'Audit' | 'Termin' | '8D' | 'Prüfauftrag' | 'Feststellung' | 'Projekt' | 'Dokument' | 'Anlage' | 'Prüfmittel' | 'Schulung' | 'Wirksamkeit';
 export interface Task {
   id: string; source: TaskSource; origin: string; title: string; sub: string; due: string; to: string; done: boolean; doneAt?: string | null;
+  /** Vorgang, zu dem die Aufgabe gehört: gleiche `ref` zählen in den Zählwerten einmal (z. B. Audit als Leitung + Termin mit Audit-Bezug) */
+  ref?: string;
   /** direkte Erledigung aus der Liste */
   action?: { kind: 'measure' | 'sofort' | 'event' | 'ptask' | 'pms' | 'dokread'; id: string; pid?: string };
 }
@@ -32,18 +35,37 @@ export interface Task {
  * Abgeschlossene Altdaten, feste Demo-Listen und Platzhalter erscheinen nicht mehr.
  */
 export function allPeople(s: AppState): string[] {
-  const open = [
-    ...allMeasures(s).filter((m) => !m.done).map((m) => m.owner),
-    ...s.sfmPoints.filter((p) => !p.closedAt).flatMap((p) => [p.sofortDone ? '' : p.sofortOwner, p.measureId ? '' : p.langOwner]),
-    ...s.audits.filter((a) => a.status !== 'abgeschlossen').map((a) => a.lead), ...s.auditEvents.filter((e) => !e.done).map((e) => e.owner),
-    ...s.reports.filter((r) => r.status !== 'freigegeben').map((r) => r.d1Leader), ...(s.dokumente ?? []).filter((d) => !d.withdrawnAt).map((d) => d.owner),
-    ...(s.projects ?? []).filter((p) => p.status === 'aktiv' || p.status === 'entwurf' || p.status === 'pausiert').flatMap((p) => [p.lead, ...p.tasks.filter((t) => !t.doneAt).map((t) => t.owner), ...p.milestones.filter((m) => !m.doneAt).map((m) => m.owner)]),
-    ...(s.assets ?? []).filter((a) => a.active).map((a) => a.owner), ...(s.risks ?? []).filter((r) => r.active).map((r) => r.owner),
-  ].filter((x) => x && x.trim() && !/^extern/i.test(x));
+  const open = openOwners(s).map((o) => o.name);
   const byKey = new Map<string, string>(personOptions(s).map((p) => [p.key, p.name]));
   // Schreibweise aus der Personenliste hat Vorrang; nur unbekannte Namen offener Aufgaben kommen dazu
   open.forEach((n) => { const k = personKey(n); const cur = byKey.get(k); if (!cur) byKey.set(k, n.trim()); });
   return Array.from(byKey.values()).sort((a, b) => a.localeCompare(b, 'de'));
+}
+
+/**
+ * Alle Verantwortlichen offener Einträge mit Bereich und Sprungziel (eine Quelle für „Aufgaben von …“ und die Prüfung „Unzugeordnet / Schreibweise“).
+ * Externe („extern …“) und leere Namen fehlen.
+ */
+export function openOwners(s: AppState): OwnerRef[] {
+  const out: OwnerRef[] = [];
+  const add = (name: string | null | undefined, area: OwnerRef['area'], label: string, to: string) => { if (name && name.trim() && !/^extern/i.test(name)) out.push({ name: name.trim(), area, label, to }); };
+  allMeasures(s).filter((m) => !m.done).forEach((m) => { const o = measureOrigin(s, m.refType, m.refId); add(m.owner, 'capa', `${o.o}: ${m.title}`, o.to); });
+  s.sfmPoints.filter((p) => !p.closedAt).forEach((p) => {
+    if (!p.sofortDone) add(p.sofortOwner, 'sfm', `${p.nr}: Sofortmaßnahme`, `/sfm/${p.id}`);
+    if (!p.measureId) add(p.langOwner, 'sfm', `${p.nr}: Langfristmaßnahme`, `/sfm/${p.id}`);
+  });
+  s.audits.filter((a) => a.status !== 'abgeschlossen').forEach((a) => add(a.lead, 'audit', `${a.nr}: Auditleitung`, `/audit/${a.id}`));
+  s.auditEvents.filter((e) => !e.done).forEach((e) => add(e.owner, 'termine', `${EVENT_LABEL[e.type]}: ${e.title}`, '/termine'));
+  s.reports.filter((r) => r.status !== 'freigegeben').forEach((r) => add(r.d1Leader, '8d', `${r.nr}: Teamleitung`, `/8d/${r.id}`));
+  (s.dokumente ?? []).filter((d) => !d.withdrawnAt).forEach((d) => add(d.owner, 'dokumente', `${d.nr}: Verantwortung`, `/dokumente/${d.id}`));
+  (s.projects ?? []).filter((p) => p.status === 'aktiv' || p.status === 'entwurf' || p.status === 'pausiert').forEach((p) => {
+    add(p.lead, 'projekte', `${p.nr}: Projektleitung`, `/projekte/${p.id}`);
+    p.tasks.filter((t) => !t.doneAt).forEach((t) => add(t.owner, 'projekte', `${p.nr} · ${t.nr}: ${t.title}`, `/projekte/${p.id}/plan`));
+    p.milestones.filter((m) => !m.doneAt).forEach((m) => add(m.owner, 'projekte', `${p.nr} · Meilenstein ${m.name}`, `/projekte/${p.id}/plan`));
+  });
+  (s.assets ?? []).filter((a) => a.active).forEach((a) => add(a.owner, a.kind === 'pruefmittel' ? 'pruefmittel' : 'anlagen', `${a.nr}: ${a.name}`, `${assetBase(a.kind)}/${a.id}`));
+  (s.risks ?? []).filter((r) => r.active).forEach((r) => add(r.owner, 'risiken', `${r.nr}: Risikoverantwortung`, `/risiken/matrix/${r.id}`));
+  return out;
 }
 
 /** Herkunft einer Maßnahme (Nummer/Name und Sprungziel) – auch für die globale Suche */
@@ -61,7 +83,11 @@ export function measureOrigin(s: AppState, refType: string, refId: string): { o:
   return { o: f ? `FMEA ${f.nr}` : 'FMEA', to: f ? `/fmea/${f.docId}/s6` : '/fmea' };
 }
 
-export function tasksFor(s: AppState, person: string, withDone = false): Task[] {
+/**
+ * `includeOff`: auch Aufgaben aus Modulen, die die Firma ausgeschaltet hat (nur zum Zählen für den Hinweis „n Aufgaben aus ausgeschalteten Modulen“).
+ * Sonst bleiben ausgeschaltete Module (z. B. Prüf-Routing/Wareneingang, Projekte) vollständig draußen.
+ */
+export function tasksFor(s: AppState, person: string, withDone = false, includeOff = false): Task[] {
   const k = personKey(person);
   const mine = (n?: string | null) => !!n && personKey(n) === k;
   const out: Task[] = [];
@@ -82,11 +108,11 @@ export function tasksFor(s: AppState, person: string, withDone = false): Task[] 
   });
   // 3) Audits als leitender Auditor
   s.audits.filter((a) => mine(a.lead) && a.status !== 'abgeschlossen').forEach((a) => {
-    out.push({ id: 'a' + a.id, source: 'Audit', origin: a.nr, title: a.title, sub: a.status === 'geplant' ? 'Audit vorbereiten & durchführen' : a.status === 'durchfuehrung' ? 'Checkliste fertigstellen, Bericht einreichen' : 'Bericht wartet auf Freigabe', due: a.date, to: `/audit/${a.id}`, done: false });
+    out.push({ id: 'a' + a.id, source: 'Audit', origin: a.nr, title: a.title, sub: a.status === 'geplant' ? 'Audit vorbereiten & durchführen' : a.status === 'durchfuehrung' ? 'Checkliste fertigstellen, Bericht einreichen' : 'Bericht wartet auf Freigabe', due: a.date, to: `/audit/${a.id}`, done: false, ref: 'audit:' + a.id });
   });
   // 4) Termine (Rezertifizierung, Kundenaudit, Reklamationsfristen …)
   s.auditEvents.filter((e) => mine(e.owner) && (withDone || !e.done)).forEach((e) => {
-    out.push({ id: 'e' + e.id, source: 'Termin', origin: EVENT_LABEL[e.type], title: e.title, sub: e.note, due: e.date, to: e.reportId ? `/8d/${e.reportId}` : e.auditId ? `/audit/${e.auditId}` : e.type === 'managementreview' ? '/managementbewertung' : '/termine', done: e.done, action: { kind: 'event', id: e.id } });
+    out.push({ id: 'e' + e.id, source: 'Termin', origin: EVENT_LABEL[e.type], title: e.title, sub: e.note, due: e.date, to: e.reportId ? `/8d/${e.reportId}` : e.auditId ? `/audit/${e.auditId}` : e.type === 'managementreview' ? '/managementbewertung' : '/termine', done: e.done, action: { kind: 'event', id: e.id }, ref: e.auditId ? 'audit:' + e.auditId : undefined });
   });
   // 5a) Projekte: Arbeitspakete und Meilensteine
   (s.projects ?? []).filter((p) => p.status === 'aktiv').forEach((p) => {
@@ -131,7 +157,7 @@ export function tasksFor(s: AppState, person: string, withDone = false): Task[] 
     if (a.locked) out.push({ id: 'al' + a.id, source: a.kind === 'pruefmittel' ? 'Prüfmittel' : 'Anlage', origin: `${a.nr} · gesperrt`, title: a.needsCheck ? `Prüfung nach Reparatur: ${a.name}` : `Defekt beheben: ${a.name}`, sub: a.lockReason, due: '', to: `${assetBase(a.kind)}/${a.id}`, done: false });
     else if (amp.ampel !== 'gruen' && a.nextDue) out.push({ id: 'ap' + a.id, source: a.kind === 'pruefmittel' ? 'Prüfmittel' : 'Anlage', origin: `${a.nr} · ${a.checkKind || 'Prüfung'}`, title: `${a.checkKind || 'Prüfung'} fällig: ${a.name}`, sub: amp.reason, due: a.nextDue, to: `${assetBase(a.kind)}/${a.id}/pruefungen`, done: false });
   });
-  return out;
+  return includeOff ? out : out.filter((t) => featureOn(s.features, SOURCE_AREA[t.source]));
 }
 
 export type Bucket = 'ueberfaellig' | 'heute' | 'woche' | 'spaeter' | 'ohne' | 'erledigt';

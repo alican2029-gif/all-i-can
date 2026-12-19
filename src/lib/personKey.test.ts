@@ -71,6 +71,10 @@ test('Klammer-Kollision: gleicher Schlüssel, verschiedene Zusätze wird erkennb
   assert.equal(personSuffix('A. Meier'), '');
 });
 
+test('Ein Name ohne Klammerzusatz neben einem mit Zusatz ist keine Klammer-Kollision', () => {
+  assert.deepEqual(keyIssues(['A. Meier', 'A. Meier (QS)']), []);
+});
+
 test('Keine Warnung bei gleicher Schreibweise, Groß-/Kleinschreibung des Zusatzes oder leeren Namen', () => {
   assert.deepEqual(keyIssues(['A. Meier (QS)', 'A. Meier (qs)', 'A. Meier (QS)', '', null, undefined, '   ']), []);
   assert.equal(personKey(null), '');

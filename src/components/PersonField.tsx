@@ -4,6 +4,8 @@ import { useId, useMemo, useState } from 'react';
 import { LuCircleMinus, LuTriangleAlert } from 'react-icons/lu';
 import { useStore } from '../lib/store';
 import { personOptions, personStatus } from '../lib/people';
+import { useLoadIndex } from '../lib/loadIndex';
+import { LOAD_NOTE, LOAD_NOTE_SHORT, hiddenAreaText, loadLine, pickRow } from '../lib/loadLogic';
 import { TextField } from './ui';
 
 const NOTE = {
@@ -12,9 +14,31 @@ const NOTE = {
   leser: { cls: 'text-slate-500', icon: <LuCircleMinus aria-hidden />, text: 'Konto nur mit Leserecht – kann Aufgaben nicht abschließen' },
 } as const;
 
-export function PersonField({ label, value, onChange, onCommit, required, error, disabled, placeholder = 'Name …', hint, testId }: {
+/**
+ * Kurzzeile „4 offen, 1 überfällig · 3 Audit-Tage (Dez. 2026)“ unter dem Feld (Paket 5.2). Eigene Zahlen sieht jede Person; Zahlen anderer nur,
+ * wer auch die Team-Übersicht sehen darf, und nur aus Bereichen, die die betrachtende Person selbst sehen darf (sonst nur „n Bereiche nicht sichtbar“).
+ * Eigene Komponente, damit die Zählwerte nur dort berechnet werden, wo eine bekannte Person im Feld steht (einmal je Store-Stand, nicht je Tastendruck).
+ */
+function LoadLine({ name, periodDate, testId }: { name: string; periodDate?: string | null; testId?: string }) {
+  const idx = useLoadIndex(periodDate);
+  const pick = pickRow(idx, name);
+  if (!pick) return null;
+  const { row, mine } = pick;
+  const hidden = !mine ? hiddenAreaText(idx.hidden) : '';
+  return (
+    <span className="mt-1 block text-xs text-slate-600" data-testid={testId ? `${testId}-load` : 'person-load'} title={LOAD_NOTE}>
+      {loadLine(row, idx.ym)} · {LOAD_NOTE_SHORT}{hidden && <> · {hidden}</>}
+    </span>
+  );
+}
+
+export function PersonField({ label, value, onChange, onCommit, required, error, disabled, placeholder = 'Name …', hint, testId, load = true, periodDate }: {
   label: string; value: string; onChange?: (v: string) => void; onCommit?: (v: string) => void;
   required?: boolean; error?: string | false | null; disabled?: boolean; placeholder?: string; hint?: string; testId?: string;
+  /** Last-Kurzzeile unter dem Feld (Standard an; aus z. B. bei Stellenbesetzung im Organigramm) */
+  load?: boolean;
+  /** Datum aus dem Vorgang (z. B. Termin): bestimmt den Monat der Audit-Tage; ohne Angabe der aktuelle Monat */
+  periodDate?: string | null;
 }) {
   const users = useStore((x) => x.users);
   const employees = useStore((x) => x.employees);
@@ -36,6 +60,7 @@ export function PersonField({ label, value, onChange, onCommit, required, error,
       />
       <datalist id={listId}>{names.map((n) => <option key={n} value={n} />)}</datalist>
       {note && !error && <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${note.cls}`} data-testid={testId ? `${testId}-note` : undefined}>{note.icon} {note.text}</span>}
+      {load && st === 'ok' && <LoadLine name={shown} periodDate={periodDate} testId={testId} />}
     </div>
   );
 }
