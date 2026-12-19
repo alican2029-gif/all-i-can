@@ -7,6 +7,7 @@ import { OrgMark } from '../components/OrgMark';
 import { Wordmark } from '../components/Logo';
 import { usePrintRunning, brandLine } from '../components/PrintDoc';
 import { Btn, Card, Empty, Stat } from '../components/ui';
+import { featureOn } from '../lib/featureLogic';
 import { akteEur, akteOfArticle, akteOfSupplier, akteOpenPoints, TIMELINE_LABEL, type Akte, type AkteBadge, type AkteGroup, type AkteRow, type TimelineKind, type Tone } from '../lib/akteLogic';
 import { eurKpi } from '../lib/qualityCost';
 import { APP, orgLine } from '../lib/brand';
@@ -48,7 +49,7 @@ export function AmpelPill({ a }: { a: Akte }) {
 function RowItem({ r, costs }: { r: AkteRow; costs?: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-sm" data-testid="akte-row">
-      <Link to={r.to} className="font-semibold text-brand-700 hover:underline">{r.nr}</Link>
+      {r.to ? <Link to={r.to} className="font-semibold text-brand-700 hover:underline">{r.nr}</Link> : <span className="font-semibold text-slate-600">{r.nr}</span>}
       <span className="min-w-0 [overflow-wrap:anywhere]">{r.title}</span>
       {r.date && <span className="text-xs text-slate-500">{fmtDate(r.date)}</span>}
       {costs && r.amount !== undefined && <b className="tabular-nums">{akteEur(r.amount)}</b>}
@@ -92,7 +93,7 @@ function Timeline({ a }: { a: Akte }) {
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-xs font-semibold text-slate-500">{fmtDate(e.date)}</span>
               <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold', KIND[e.kind].cls)}>{TIMELINE_LABEL[e.kind]}</span>
-              <Link to={e.to} className="min-w-0 text-sm font-semibold text-slate-900 hover:text-brand-700 hover:underline [overflow-wrap:anywhere]" data-testid="akte-event">{e.title}</Link>
+              {e.to ? <Link to={e.to} className="min-w-0 text-sm font-semibold text-slate-900 hover:text-brand-700 hover:underline [overflow-wrap:anywhere]" data-testid="akte-event">{e.title}</Link> : <span className="min-w-0 text-sm font-semibold text-slate-600 [overflow-wrap:anywhere]" data-testid="akte-event">{e.title}</span>}
               {e.sub && <Chip b={{ text: e.sub, tone: e.tone }} />}
             </div>
           </li>
@@ -232,12 +233,13 @@ export function AktePrint({ a, backTo }: { a: Akte | null; backTo: string }) {
 /** Druckroute ohne Rahmen: /artikel/<Artikel>/akte/druck und /lieferanten/<Lieferant>/akte/druck */
 export function AktePrintPage({ kind, id }: { kind: 'artikel' | 'lieferant'; id: string }) {
   const s = useStore((x) => x);
+  const pruefOn = featureOn(s.features, 'pruef');
   const a = useMemo(() => {
     const today = todayISO();
-    if (kind === 'lieferant') return akteOfSupplier(s, id, today);
+    if (kind === 'lieferant') return akteOfSupplier(s, id, today, { pruefOn });
     const prod = (s.products ?? []).find((p) => p.id === id);
     const v = (s.productVariants ?? []).find((x) => x.id === id);
-    return akteOfArticle(s, v ? { productId: v.productId, variantId: v.id } : { productId: prod?.id ?? id }, today);
-  }, [s, kind, id]);
+    return akteOfArticle(s, v ? { productId: v.productId, variantId: v.id } : { productId: prod?.id ?? id }, today, { pruefOn });
+  }, [s, kind, id, pruefOn]);
   return <AktePrint a={a} backTo={`/${kind === 'artikel' ? 'artikel' : 'lieferanten'}/${id}/akte`} />;
 }

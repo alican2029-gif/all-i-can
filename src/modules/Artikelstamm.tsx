@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { LuBoxes, LuCheck, LuFileSpreadsheet, LuPencil, LuPlus, LuSearch, LuSparkles, LuUpload, LuX } from 'react-icons/lu';
 import { AkteView } from './Akte';
 import { akteOfArticle } from '../lib/akteLogic';
+import { featureOn } from '../lib/featureLogic';
 import { todayISO } from '../lib/util';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Empty, Notice, SelectField, TextField } from '../components/ui';
@@ -175,6 +176,7 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
   const [ed, setEd] = useState<ProductInput | null>(null);
   const [nv, setNv] = useState<VariantInput | null>(null);
   const groups = useStore((s) => s.productGroups);
+  const zeugnisOn = useStore((s) => featureOn(s.features, 'zeugnis') && featureOn(s.features, 'pruef'));
   const n = used.get(p.id) ?? 0;
   const noNumber = !p.articleNo && variants.length === 0;
   return (
@@ -204,7 +206,9 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
               <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEd({ groupCode: p.groupCode, name: p.name, articleNo: p.articleNo, drawingNo: p.drawingNo, drawingRev: p.drawingRev })}>Bearbeiten</Btn>
               {p.active && !groupOff && <Btn small variant="ghost" icon={<LuPlus />} data-testid={`art-variant-new-${p.id}`} onClick={() => setNv({ name: '', articleNo: '', drawingNo: '', drawingRev: '' })}>Variante</Btn>}
               <Btn small variant="ghost" onClick={() => res(actArticles.setProductActive(p.id, !p.active))}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
-              <label className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700" title="Prüfaufträge zu diesem Artikel verlangen vor dem Abschluss ein freigegebenes Zeugnis"><input type="checkbox" checked={!!p.certRequired} onChange={(e) => res(actArticles.setCertRequired(p.id, e.target.checked))} data-testid={`art-cert-${p.id}`} /> Zeugnis verlangt</label>
+              {zeugnisOn
+                ? <label className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700" title="Prüfaufträge zu diesem Artikel verlangen vor dem Abschluss ein freigegebenes Zeugnis"><input type="checkbox" checked={!!p.certRequired} onChange={(e) => res(actArticles.setCertRequired(p.id, e.target.checked))} data-testid={`art-cert-${p.id}`} /> Zeugnis verlangt</label>
+                : p.certRequired && <span className="inline-flex items-center rounded-lg px-2 py-1 text-xs text-slate-500" title="Der Wert bleibt gespeichert und gilt wieder, sobald die Zeugnisprüfung eingeschaltet ist" data-testid={`art-cert-off-${p.id}`}>Zeugnis verlangt: aktuell inaktiv (Zeugnisprüfung aus)</span>}
             </span>
           )}
         </div>
@@ -253,7 +257,7 @@ function VariantRow({ v, p, used, edit }: { v: ProductVariant; p: Product; used:
 function ArtikelAkte({ id, s }: { id: string; s: AppState }) {
   const a = useMemo(() => {
     const v = (s.productVariants ?? []).find((x) => x.id === id);
-    return akteOfArticle(s, v ? { productId: v.productId, variantId: v.id } : { productId: id }, todayISO());
+    return akteOfArticle(s, v ? { productId: v.productId, variantId: v.id } : { productId: id }, todayISO(), { pruefOn: featureOn(s.features, 'pruef') });
   }, [s, id]);
   if (!a) return <Empty>Artikel nicht gefunden.</Empty>;
   return <AkteView a={a} printTo={`/artikel/${id}/akte/druck`} backTo="/artikel" backLabel="Zurück zum Artikelstamm" />;

@@ -240,7 +240,7 @@ function articleMatch(s: S, target: ArticleRef, hits: ArticleHit[], ref: Article
 const unresolved = (s: S, ref: ArticleRef | undefined, ...texts: (string | undefined)[]) => !ref && !texts.some((t) => t?.trim() && resolveArticle(t, undefined, s));
 
 /** 360-Grad-Akte eines Artikels (Produkt ohne oder mit Variante); `today` als ISO-Tag (YYYY-MM-DD) */
-export function akteOfArticle(s: S, ref: ArticleRef, today: string): Akte | null {
+function akteOfArticleRaw(s: S, ref: ArticleRef, today: string): Akte | null {
   const stamm = { productGroups: s.productGroups, products: s.products, productVariants: s.productVariants };
   const hit = hitOfRef(ref, stamm);
   if (!hit) return null;
@@ -297,7 +297,7 @@ export function akteOfArticle(s: S, ref: ArticleRef, today: string): Akte | null
 
 // ---------- Lieferant ----------
 /** 360-Grad-Akte eines Lieferanten – dieselbe Struktur wie die Artikel-Akte */
-export function akteOfSupplier(s: S, supplierId: string, today: string): Akte | null {
+function akteOfSupplierRaw(s: S, supplierId: string, today: string): Akte | null {
   const list: Supplier[] = s.suppliers ?? [];
   const x = list.find((y) => y.id === supplierId);
   if (!x) return null;
@@ -341,3 +341,24 @@ export function akteOpenPoints(a: Akte, limit = 8): OpenPoint[] {
 }
 
 export { eur as akteEur };
+
+// ---------- Prüf-Routing ausgeschaltet (Flag „pruef“) ----------
+export const PRUEF_OFF_NOTE = 'Prüf-Routing deaktiviert';
+export interface AkteOpts { /** Prüf-Routing (Flag „pruef“) an? Standard: an */ pruefOn?: boolean }
+/** Bei ausgeschaltetem Prüf-Routing führen Prüfauftrag-Einträge nirgends hin (to = ''), tragen den Hinweis und bleiben sichtbar (nie löschen, nie verstecken) */
+export function withPruefOff(a: Akte): Akte {
+  const isPruef = (to: string) => to.startsWith('/pruef/');
+  const badge: AkteBadge = { text: PRUEF_OFF_NOTE, tone: 'slate' };
+  return {
+    ...a,
+    kpis: { ...a.kpis, lastCheck: a.kpis.lastCheck && isPruef(a.kpis.lastCheck.to) ? { ...a.kpis.lastCheck, to: '', label: `${a.kpis.lastCheck.label} (${PRUEF_OFF_NOTE})` } : a.kpis.lastCheck },
+    timeline: a.timeline.map((e) => (isPruef(e.to) ? { ...e, to: '', sub: e.sub ? `${e.sub} · ${PRUEF_OFF_NOTE}` : PRUEF_OFF_NOTE, tone: 'slate' as Tone } : e)),
+    groups: a.groups.map((g) => (g.key === 'orders' ? { ...g, rows: g.rows.map((r) => (isPruef(r.to) ? { ...r, to: '', badges: [...r.badges, badge] } : r)) } : g)),
+  };
+}
+export function akteOfArticle(s: S, ref: ArticleRef, today: string, o: AkteOpts = {}): Akte | null {
+  const a = akteOfArticleRaw(s, ref, today); return a && o.pruefOn === false ? withPruefOff(a) : a;
+}
+export function akteOfSupplier(s: S, supplierId: string, today: string, o: AkteOpts = {}): Akte | null {
+  const a = akteOfSupplierRaw(s, supplierId, today); return a && o.pruefOn === false ? withPruefOff(a) : a;
+}

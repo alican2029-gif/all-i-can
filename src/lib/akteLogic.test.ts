@@ -2,7 +2,7 @@
 // Familien-/Produkt-Einträge in der Varianten-Akte, nicht zuordenbare Altdaten, leere Akte – Start: npm run test:logic
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { akteOfArticle, akteOfSupplier, akteOpenPoints } from './akteLogic.ts';
+import { akteOfArticle, akteOfSupplier, akteOpenPoints, PRUEF_OFF_NOTE } from './akteLogic.ts';
 import { apOfV1, apOfV2 } from './fmeaLogic.ts';
 import { emptySupplier } from './supplierMatch.ts';
 import type { Defect, Dokument, FmeaDoc, FmeaRow, Measure, MassProtokoll, PruefAuftrag, QAudit, QualityCost, Report8D, Supplier } from '../types.ts';
@@ -211,4 +211,17 @@ test('Wichtigste offene Punkte: rot vor gelb, erledigte und abgeschlossene fehle
   assert.deepEqual(pts.map((p) => p.tone), ['red', 'red', 'amber', 'amber']);
   assert.equal(pts[0].tone, 'red');
   assert.equal(akteOpenPoints(akteOfArticle(s, { productId: 'p2' }, TODAY)!, 2).length, 2);
+});
+
+test('Prüf-Routing aus: Prüfauftrag-Einträge ohne Ziel mit Hinweis, Daten bleiben sichtbar, Maßprotokolle unberührt', () => {
+  const s = base();
+  s.orders = [ord('o1', { supplier: 'GW Ost', receivedAt: '2026-12-10T08:00:00Z', result: 'nio' })];
+  const an = akteOfSupplier(s, 'g', TODAY, { pruefOn: true })!;
+  const aus = akteOfSupplier(s, 'g', TODAY, { pruefOn: false })!;
+  assert.equal(an.groups.find((g) => g.key === 'orders')!.rows[0].to, '/pruef/o1');
+  const rows = aus.groups.find((g) => g.key === 'orders')!.rows;
+  assert.equal(rows.length, 1); assert.equal(rows[0].to, ''); assert.ok(rows[0].badges.some((b) => b.text === PRUEF_OFF_NOTE));
+  assert.ok(aus.timeline.filter((e) => e.kind === 'wareneingang').every((e) => e.to === '' && e.sub.includes(PRUEF_OFF_NOTE)));
+  assert.ok(aus.kpis.lastCheck && aus.kpis.lastCheck.to === '' && aus.kpis.lastCheck.label.includes(PRUEF_OFF_NOTE));
+  assert.ok(aus.timeline.every((e) => !e.to.startsWith('/pruef/')));
 });

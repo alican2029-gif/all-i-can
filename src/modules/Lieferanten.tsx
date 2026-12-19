@@ -27,6 +27,7 @@ import { AUDIT_VALID_YEARS, isSupplierAudit } from '../lib/supplierAudit';
 import { planSupplierAudit } from './Audit';
 import { AkteTeaser, AkteView } from './Akte';
 import { akteOfSupplier } from '../lib/akteLogic';
+import { featureOn } from '../lib/featureLogic';
 import { costsOf } from '../lib/costs';
 import { eur } from '../lib/qualityCost';
 import { canAccess } from '../lib/perm';
@@ -335,6 +336,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
   const rs = ranges(); const [rk, setRk] = useState(rs[0].key); const r = rs.find((x) => x.key === rk) ?? rs[0];
   const list = useMemo(() => kpisFor(s, r), [s, r]);
   const tot = kpiTotals(list);
+  const pruefOn = featureOn(s.features, 'pruef');
   const rule = s.supplierRules?.repeat ?? rulesOf().repeat;
   const rating = s.supplierRules?.rating ?? DEFAULT_RATING;
   const hits = list.flatMap((k) => k.repeats.map((h) => ({ k, h })));
@@ -343,6 +345,7 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
     <div className="space-y-4">
       <Card title={<>Reklamationscontrolling & PPM <Hint term="ppm" className="ml-1 align-middle" /></>} icon={<LuChartColumn />} right={
         <select aria-label="Zeitraum" value={rk} onChange={(e) => setRk(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm" data-testid="sup-range">{rs.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</select>}>
+        {!pruefOn && <p className="mb-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700" data-testid="sup-pruef-off">Wareneingangsprüfung derzeit deaktiviert – keine neuen Eingänge. Lieferungen, Teile, PPM und Liefertreue zeigen nur den bisherigen Bestand.</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="sup-totals">
           {([['PPM gesamt', fmtPpm(tot.ppm)], ['Gelieferte Teile', tot.deliveredQty.toLocaleString('de-AT')], ['Reklamationen', `${tot.complaints} (${tot.open} offen)`], ['Liefertreue', fmtPct(tot.onTimeRate)], ['Eskaliert', String(tot.escalated)]] as const).map(([l, v]) => (
             <div key={l} className="rounded-xl bg-slate-50 p-2.5"><div className="text-[11px] font-semibold text-slate-500">{l}</div><div className="text-lg font-bold text-slate-900">{v}</div></div>
@@ -551,7 +554,7 @@ function EscalateBtn({ x, text, s }: { x: Supplier; text: string; s: AppState })
 /** Lieferanten-Akte (Paket 1.2): Auswahl und Darstellung kommen aus der gemeinsamen 360-Grad-Akte (akteLogic.ts / Akte.tsx);
  *  hier nur die Aktionen des Lieferanten: Maßnahme anlegen und Lieferantenaudit planen. */
 function SupplierAkte({ x, s }: { x: Supplier; s: AppState }) {
-  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO()), [s, x.id]);
+  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO(), { pruefOn: featureOn(s.features, 'pruef') }), [s, x.id]);
   if (!a) return <Empty>Lieferant nicht gefunden.</Empty>;
   return <AkteView a={a} printTo={`/lieferanten/${x.id}/akte/druck`} backTo={`/lieferanten/${x.id}`} backLabel="Zurück zum Lieferanten" actions={<SupplierActions x={x} />} />;
 }
@@ -580,7 +583,7 @@ function SupplierActions({ x }: { x: Supplier }) {
 
 /** Kurzfassung in der Lieferanten-Detailseite mit Absprung in die volle Akte */
 function SupplierAkteTeaser({ x, s }: { x: Supplier; s: AppState }) {
-  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO()), [s, x.id]);
+  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO(), { pruefOn: featureOn(s.features, 'pruef') }), [s, x.id]);
   return a ? <AkteTeaser a={a} to={`/lieferanten/${x.id}/akte`} /> : null;
 }
 
