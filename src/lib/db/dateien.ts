@@ -6,7 +6,7 @@
 // Der Bereich hat keine eigenen Slices: Verweise in den Fachdaten („local/<id>“ bzw. DokFile mit id und SHA-256) bleiben gleich.
 import { registerFileCloud } from '../fileStore';
 import { sha256 } from '../util';
-import { uploadFile, type StorageErrorLike, type UploadDeps } from '../fileUploadLogic';
+import { fetchAllPages, uploadFile, type StorageErrorLike, type UploadDeps } from '../fileUploadLogic';
 import { backendOf, getActiveOrg, registerAdapter } from './adapter';
 import { sb } from './client';
 
@@ -109,9 +109,13 @@ function adopt(key: string, blob: Blob): void {
 registerAdapter({
   area: AREA, slices: [],
   load: async (orgId) => {
-    const { data, error } = await sb().from('file_objects').select('file_key, sha256').eq('org_id', orgId);
-    if (error) throw error;
-    known = new Map((data ?? []).map((r: { file_key: string; sha256: string }) => [r.file_key, r.sha256]));
+    // seitenweise (PostgREST: höchstens 1000 Zeilen je Abfrage), stabile Reihenfolge über id
+    const data = await fetchAllPages<{ file_key: string; sha256: string }>(async (from, to) => {
+      const { data: rows, error } = await sb().from('file_objects').select('file_key, sha256').eq('org_id', orgId).order('id').range(from, to);
+      if (error) throw error;
+      return (rows ?? []) as { file_key: string; sha256: string }[];
+    });
+    known = new Map(data.map((r: { file_key: string; sha256: string }) => [r.file_key, r.sha256]));
     knownOrg = orgId;
     loadedWaiters.get(orgId)?.done();
     loadedWaiters.delete(orgId);

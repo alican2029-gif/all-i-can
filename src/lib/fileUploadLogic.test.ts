@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isDuplicateObject, uploadFile, type StorageErrorLike, type UploadDeps } from './fileUploadLogic.ts';
+import { fetchAllPages, isDuplicateObject, uploadFile, type StorageErrorLike, type UploadDeps } from './fileUploadLogic.ts';
 
 const blob = new Blob(['abc'], { type: 'image/jpeg' });
 const SHA = 'a'.repeat(64);
@@ -76,4 +76,26 @@ test('Fehler von file_register (z. B. Objekt fehlt) wird weitergereicht', async 
   const { d } = deps({ register: async () => { throw new Error('Datei liegt nicht im Speicher'); } });
   await assert.rejects(() => uploadFile('k', blob, d), /nicht im Speicher/);
   assert.equal(d.known.has('k'), false);
+});
+
+test('fetchAllPages: holt mehr als 1000 Zeilen in Seiten und stoppt an der letzten', async () => {
+  const all = Array.from({ length: 2500 }, (_, i) => i);
+  const calls: [number, number][] = [];
+  const out = await fetchAllPages(async (f, t) => { calls.push([f, t]); return all.slice(f, t + 1); });
+  assert.equal(out.length, 2500);
+  assert.deepEqual(calls, [[0, 999], [1000, 1999], [2000, 2999]]);
+});
+
+test('fetchAllPages: genau 1000 Zeilen braucht eine leere Folgeseite, 0 Zeilen eine Abfrage', async () => {
+  const all = Array.from({ length: 1000 }, (_, i) => i);
+  let n = 0;
+  assert.equal((await fetchAllPages(async (f, t) => { n++; return all.slice(f, t + 1); })).length, 1000);
+  assert.equal(n, 2);
+  n = 0;
+  assert.equal((await fetchAllPages(async () => { n++; return []; })).length, 0);
+  assert.equal(n, 1);
+});
+
+test('fetchAllPages: Fehler einer Seite wird weitergereicht', async () => {
+  await assert.rejects(() => fetchAllPages(async (f) => { if (f > 0) throw new Error('boom'); return new Array(1000).fill(1); }), /boom/);
 });
