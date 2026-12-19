@@ -57,7 +57,7 @@ export function TextLayerBlock({ d, r, canEdit }: { d: Dokument; r: DokRevision;
           <div className="text-xs leading-relaxed">{reading ? 'Die PDF wird im Browser gelesen. Du kannst weiterarbeiten.' : st.detail}</div>
           {error && <div className="mt-1 text-xs font-semibold text-red-700">Status nicht abrufbar: {error}</div>}
         </div>
-        {canRead && <Btn small variant="ghost" onClick={() => void run()} disabled={reading} data-testid="dok-textlayer-read">{meta ? 'Text erneut lesen' : 'Text auslesen'}</Btn>}
+        {canRead && <Btn small variant="ghost" onClick={() => void run()} disabled={reading} data-testid="dok-textlayer-read">{meta ? 'Text erneut lesen' : 'Text jetzt auslesen'}</Btn>}
       </div>
     </div>
   );

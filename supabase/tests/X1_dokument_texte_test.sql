@@ -146,6 +146,9 @@ select public.t_ok((select count(*) = 0 from public.document_search(:ORG_A, 'Pr�
 select public.t_ok((select count(*) = 1 from public.document_search(:ORG_A, 'Dichtung -Silikon') where rev_status = 'gueltig' and nr = (select nr from public.documents where id = :'d2')), 'Ausschluss mit Minuszeichen');
 select public.t_ok((select count(*) = 1 from public.document_search(:ORG_A, '"Montage der Dichtung"')), 'Satz in Anführungszeichen');
 select public.t_ok((select count(*) = 0 from public.document_search(:ORG_A, 'x')), 'zu kurze Suche: nichts');
+select public.t_ok((select count(*) >= 0 from (select * from public.document_search(:ORG_A, 'HB-80') union all select * from public.document_search(:ORG_A, 'a &') union all select * from public.document_search(:ORG_A, '"')
+  union all select * from public.document_search(:ORG_A, '((') union all select * from public.document_search(:ORG_A, '!! | <->') union all select * from public.document_search(:ORG_A, E'a\\b:*') union all select * from public.document_search(:ORG_A, '''')) x),
+  'Sonderzeichen (HB-80, a &, Anführungszeichen, Klammern, Operatoren) werfen keinen Fehler');
 select public.t_ok((select count(*) = 0 from public.document_search(:ORG_A, repeat('a', 201))), 'zu lange Suche: nichts');
 select public.t_ok((select count(*) <= 1 from (select distinct nr, rev from public.document_search(:ORG_A, 'Dichtung', false, 1)) x), 'p_limit zählt Treffer (Dokument+Revision)');
 select public.t_ok((select count(*) >= 1 from public.document_search(:ORG_A, 'Werten') where page = 2), 'Seitenzahl immer gesetzt');
