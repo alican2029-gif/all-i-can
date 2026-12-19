@@ -20,6 +20,7 @@ import {
 import { MAX_FILE, actD } from '../lib/dokStore';
 import { revDiff, type DiffItem } from '../lib/dokDiff';
 import { DocImportPage } from './DocImport';
+import { DocTextSearch, PdfCompareCard, TextLayerBlock } from './DokTexte';
 import { GuideEditor, GuidePrintBody, GuideSide } from './Anleitung';
 import { ToolFrame } from '../components/ToolFrame';
 import { AuditCompact } from '../components/AuditTrail';
@@ -215,6 +216,7 @@ function Register({ tab }: { tab: Tab }) {
           {t === 'gueltig' && <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-4 w-4 accent-brand-700" /> Nur ungelesene</label>}
         </div>
 
+        {(t === 'gueltig' || t === 'arbeit' || t === 'archiv') && <div className="no-print mb-3 empty:hidden"><DocTextSearch q={q} docs={docs} seeAll={seeArchive} /></div>}
         {t === 'karten' && <PkRegister q={q} />}
         {t === 'lesestatus' && <ReadStatus q={q} kind={kind} />}
 
@@ -573,6 +575,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
 
       {/* ---------- Was ist neu? (AP 5b) ---------- */}
       {r.status === 'gueltig' && <WhatsNew d={d} r={r} />}
+      <PdfCompareCard d={d} r={r} />
 
       {/* ---------- Lesebestätigungen ---------- */}
       {r.status === 'gueltig' && <ReadCard d={d} r={r} me={me} />}
@@ -720,6 +723,7 @@ function TextContent({ d, r, edit, whoOptions }: { d: Dokument; r: DokRevision; 
 
 // ---------- Inhalt: hochgeladene Datei ----------
 function FileCard({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }) {
+  const perm = usePerm();
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const v = validRev(d);
@@ -742,6 +746,7 @@ function FileCard({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }
             <Btn small variant="ghost" icon={<LuDownload />} onClick={() => void download(d, r)} data-testid="file-download">Herunterladen</Btn>
           </div>
         ) : <Empty>Noch keine Datei hochgeladen.</Empty>}
+        {r.file && <TextLayerBlock d={d} r={r} canEdit={perm.editDok} />}
         {unchanged && <Notice kind="warn">Im Entwurf liegt noch die <b>gültige Datei aus Rev. {v!.rev}</b>. Herunterladen, bearbeiten und die geänderte Datei hier hochladen.</Notice>}
         {edit && (
           <div>

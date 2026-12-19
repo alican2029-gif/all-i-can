@@ -48,7 +48,8 @@ export async function openPdf(data: Uint8Array): Promise<PdfFile> {
     return { doc, pages: doc.numPages };
   } catch (e) {
     const n = (e as { name?: string }).name;
-    throw new Error(n === 'PasswordException' ? 'Die PDF ist mit einem Kennwort geschützt.' : 'Die PDF-Datei ist nicht lesbar.');
+    const password = n === 'PasswordException';
+    throw Object.assign(new Error(password ? 'Die PDF ist mit einem Kennwort geschützt.' : 'Die PDF-Datei ist nicht lesbar.'), { code: password ? 'password' : 'broken' });
   }
 }
 

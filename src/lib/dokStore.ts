@@ -1,4 +1,5 @@
 // Aktionen der Dokumentenlenkung. Jede Änderung über commit() → LocalStorage + Audit-Trail.
+import { isPdfFile, readAndStoreDocText } from './docTextStore';
 import { type Bildanleitung, type Dept, type DokFile, type GuideStep, type DokKind, type DokRevision, type DokStep, type DokRead, type Dokument, type PkMark, type PkMerkmal, type PkPruefmittel, type PkRecord, type ProcFlow, type Pruefkarte, type Workplace } from '../types';
 import { kindLabel, nrSeq } from './dokKinds';
 import { deptLabel } from './masterData';
@@ -460,6 +461,8 @@ export const actD = {
       // Die alte Datei nur löschen, wenn keine andere Revision sie noch verwendet (ein neuer Entwurf startet mit der gültigen Datei)
       if (old && !d.revisions.some((r) => r.rev !== o.rev && r.file?.id === old.id)) void delFile(`dok:${old.id}`).catch(() => undefined);
       commit(setDoc(id, (x) => setRev(x, o.rev, (r) => ({ ...r, file: f }))), log(d, `Rev. ${o.rev} · Datei ${old ? 'ersetzt' : 'hochgeladen'}: ${show(f.name)} (${fmtSize(f.size)}, SHA-256 ${f.sha256.slice(0, 16)}…)`));
+      // Textschicht (Paket 3.1) erst NACH dem Speichern der Datei und unabhängig davon: ein Fehler hier lässt den Upload nie scheitern
+      if (isPdfFile(f)) void readAndStoreDocText({ docId: d.id, rev: o.rev, revStatus: 'entwurf', file: f }).then((r) => { if (!r.ok) toast(`Datei gespeichert. ${r.message}`, 'warn'); });
       return true;
     } catch {
       toast('Die Datei konnte nicht gespeichert werden (Browser-Speicher voll oder gesperrt).', 'err');

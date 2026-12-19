@@ -44,6 +44,7 @@ import { isBlocked, showBlockedAfterLogin, switchTargets, type BlockedOrg } from
 import './projekte';
 import './dokumente';
 import './dateien';
+import './doktexte';
 import './pareto';
 
 export type CloudPhase = 'init' | 'signedOut' | 'chooseOrg' | 'noOrg' | 'blocked' | 'setPassword' | 'ready';
