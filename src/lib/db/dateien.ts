@@ -6,6 +6,7 @@
 // Der Bereich hat keine eigenen Slices: Verweise in den Fachdaten („local/<id>“ bzw. DokFile mit id und SHA-256) bleiben gleich.
 import { registerFileCloud } from '../fileStore';
 import { sha256 } from '../util';
+import { uploadFile, type StorageErrorLike, type UploadDeps } from '../fileUploadLogic';
 import { backendOf, getActiveOrg, registerAdapter } from './adapter';
 import { sb } from './client';
 
@@ -33,16 +34,39 @@ const orgOrThrow = () => {
   return o;
 };
 
+const uploadDeps = (org: string): UploadDeps => ({
+  hash: sha256Hex,
+  known,
+  lookup: async (key) => {
+    const { data, error } = await sb().from('file_objects').select('sha256').eq('org_id', org).eq('file_key', key).maybeSingle();
+    if (error) throw error;
+    return (data?.sha256 as string | undefined) ?? undefined;
+  },
+  put: async (sha, blob) => ({
+    error: (await sb().storage.from(BUCKET).upload(`${org}/${sha}`, blob, { contentType: blob.type || 'application/octet-stream', upsert: false })).error as StorageErrorLike | null,
+  }),
+  register: async (key, sha, blob) => {
+    const { error } = await sb().rpc('file_register', { p_org: org, p_key: key, p_sha256: sha, p_size: blob.size, p_mime: blob.type || '' });
+    if (error) throw error;
+  },
+});
+
 async function upload(key: string, blob: Blob): Promise<void> {
-  const org = orgOrThrow();
-  const sha = await sha256Hex(blob);
-  if (known.get(key) === sha) return;
-  const up = await sb().storage.from(BUCKET).upload(`${org}/${sha}`, blob, { contentType: blob.type || 'application/octet-stream', upsert: false });
-  // Gleicher Inhalt liegt schon im Bucket (inhaltsadressiert) – das ist kein Fehler
-  if (up.error && !/exist|duplicate|409/i.test(`${up.error.message} ${(up.error as { statusCode?: string }).statusCode ?? ''}`)) throw up.error;
-  const { error } = await sb().rpc('file_register', { p_org: org, p_key: key, p_sha256: sha, p_size: blob.size, p_mime: blob.type || '' });
-  if (error) throw error;
-  known.set(key, sha);
+  await uploadFile(key, blob, uploadDeps(orgOrThrow()));
+}
+
+/** Wird fertig, sobald file_objects der Firma geladen ist (Abruf der Fachdaten läuft parallel dazu). */
+const loadedWaiters = new Map<string, { promise: Promise<void>; done: () => void }>();
+function loadedFor(org: string): Promise<void> {
+  if (knownOrg === org) return Promise.resolve();
+  let w = loadedWaiters.get(org);
+  if (!w) {
+    let done!: () => void;
+    const promise = new Promise<void>((r) => { done = r; });
+    w = { promise, done };
+    loadedWaiters.set(org, w);
+  }
+  return w.promise;
 }
 
 async function shaOf(key: string): Promise<string | undefined> {
@@ -71,7 +95,15 @@ const adopting = new Set<string>();
 function adopt(key: string, blob: Blob): void {
   if (known.has(key) || adopting.has(key) || !blob.size || blob.size > 26214400) return;
   adopting.add(key);
-  void upload(key, blob).catch(() => undefined).finally(() => adopting.delete(key));
+  void (async () => {
+    const org = orgOrThrow();
+    // Erst den Abruf von file_objects abwarten (läuft parallel zu den Fachdaten), sonst wäre „known“ beim kalten Reload noch leer
+    await Promise.race([loadedFor(org), new Promise<void>((r) => setTimeout(r, 10000))]);
+    if (known.has(key) && knownOrg === org) return;
+    await uploadFile(key, blob, uploadDeps(org), true);
+  })()
+    .catch((e) => console.warn(`Datei ${key} konnte nicht in den Speicher übernommen werden:`, e instanceof Error ? e.message : e))
+    .finally(() => adopting.delete(key));
 }
 
 registerAdapter({
@@ -81,6 +113,8 @@ registerAdapter({
     if (error) throw error;
     known = new Map((data ?? []).map((r: { file_key: string; sha256: string }) => [r.file_key, r.sha256]));
     knownOrg = orgId;
+    loadedWaiters.get(orgId)?.done();
+    loadedWaiters.delete(orgId);
     return {};
   },
 });
