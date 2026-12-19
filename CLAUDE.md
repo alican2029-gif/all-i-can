@@ -9,7 +9,7 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Neue Tabellen oder Architektur-Änderungen vorher kurz abstimmen (außer der Auftrag nennt sie ausdrücklich).
 - Keine Platzhalter, keine leeren TODOs: lieber kleines, vollständiges, typisiertes Teilfeature.
 - Sprache: Oberfläche und Doku Deutsch; Code, Variablen, DB-Spalten Englisch. Kurz, direkt, ohne Floskeln.
-- Läuft die Supabase-Anmeldung der Test-Firma im Browser ab, kann nur der Inhaber sie erneuern: nicht raten oder umgehen, sondern im lokalen Prototyp-Modus auf 127.0.0.1:3001 testen (Dev-Server mit leeren `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`) und das in der ROADMAP vermerken.
+- Läuft die Supabase-Anmeldung der Test-Firma im Browser ab, kann nur der Inhaber sie erneuern: nicht raten oder umgehen, sondern im lokalen Prototyp-Modus testen (leere `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`, nur aus einer eigenen Kopie bzw. einem Worktree ohne lokale Env-Datei, auf einem eigenen Port, siehe nächste Regel) und das in der ROADMAP vermerken.
 - Prototyp-Browsertests (leere `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`) nur aus einer eigenen Kopie bzw. einem Worktree ohne lokale Env-Datei starten, nie einen zweiten `next dev` im selben Ordner (teilt `.next` und kippt den Cloud-Login auf 3001).
 - Bereits in Supabase eingespielte Migrationen nie nachträglich ändern, nur neue Migrationen anlegen.
 - Bei SQL-Text-/Unicode-Funktionen (Normalisierung, Leerraum, Sortierung, `lower`) entscheidet das Verhalten auf dem gehosteten Supabase, nicht allein der lokale PG16-Container (Locale kann abweichen).

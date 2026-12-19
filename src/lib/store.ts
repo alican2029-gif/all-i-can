@@ -174,6 +174,9 @@ export function commit(mut: (s: AppState) => AppState, audit: AuditDraft | Audit
   listeners.forEach((f) => f());
 }
 
+/** Zustand neu melden, ohne Inhalt zu ändern (z. B. wenn ein eigener kleiner Store Aufgaben nachliefert) */
+export function touchState() { state = { ...state }; listeners.forEach((f) => f()); }
+
 /** Vom Server geladene Slices übernehmen (Adapter-Schicht) – ohne Audit-Eintrag, der Server protokolliert selbst */
 export function setSlices(patch: Partial<AppState>) {
   if (!Object.keys(patch).length) return;

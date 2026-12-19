@@ -26,6 +26,7 @@ import { plural } from '../lib/plural';
 import { Ampel, Btn, Card, Collapsible, Empty, Hint, LockBanner, Notice, PhotoGrid, SelectField, TextField } from '../components/ui';
 import { ClosureCard } from '../components/ClosureCard';
 import { CustomerViewCard } from '../components/CustomerViewCard';
+import { SupplierRequestCard } from '../components/SupplierRequestCard';
 import { MeasureBadges } from '../components/MeasureExtras';
 import { MemoryCard, type MemoryApply } from '../components/MemoryCard';
 import { queryOfReport } from '../lib/memoryLogic';
@@ -517,9 +518,12 @@ export function ReportEditor({ id }: { id: string }) {
         </div>
       </Card>
 
-      {d.direction === 'kunde' && (
+      {(d.direction === 'kunde' || d.supplierId) && (
         <Card id="AUSSEN" title="Außenwirkung" icon={<LuSend />} className="no-print">
-          <CustomerViewCard r={r} />
+          <div className="space-y-4">
+            {d.supplierId && <SupplierRequestCard defectId={d.id} />}
+            {d.direction === 'kunde' && <CustomerViewCard r={r} />}
+          </div>
         </Card>
       )}
 

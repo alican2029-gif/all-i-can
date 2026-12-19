@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { LehrlingePage } from './modules/Lehrlinge';
 import { useStore } from './lib/store';
+import './lib/supplierRequestStore';
 import { AREA_LABEL, canAccess, homeFor, rightsAccess, type Area } from './lib/perm';
 import { FEATURE_OFF, FEATURE_OFF_HINT } from './lib/featureLogic';
 import { go, useRoute } from './lib/router';

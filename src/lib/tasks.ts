@@ -87,6 +87,11 @@ export function measureOrigin(s: AppState, refType: string, refId: string): { o:
  * `includeOff`: auch Aufgaben aus Modulen, die die Firma ausgeschaltet hat (nur zum Zählen für den Hinweis „n Aufgaben aus ausgeschalteten Modulen“).
  * Sonst bleiben ausgeschaltete Module (z. B. Prüf-Routing/Wareneingang, Projekte) vollständig draußen.
  */
+/** Weitere Aufgabenquellen mit eigenem Store (z. B. Lieferanten-8D, Paket 5.1b): sie laufen unter einer bestehenden Quelle und zählen wie alle anderen */
+export interface TaskProviderCtx { s: AppState; mine: (n?: string | null) => boolean; withDone: boolean; today: string }
+const providers: ((c: TaskProviderCtx) => Task[])[] = [];
+export const registerTaskProvider = (f: (c: TaskProviderCtx) => Task[]) => { providers.push(f); };
+
 export function tasksFor(s: AppState, person: string, withDone = false, includeOff = false): Task[] {
   const k = personKey(person);
   const mine = (n?: string | null) => !!n && personKey(n) === k;
@@ -157,6 +162,7 @@ export function tasksFor(s: AppState, person: string, withDone = false, includeO
     if (a.locked) out.push({ id: 'al' + a.id, source: a.kind === 'pruefmittel' ? 'Prüfmittel' : 'Anlage', origin: `${a.nr} · gesperrt`, title: a.needsCheck ? `Prüfung nach Reparatur: ${a.name}` : `Defekt beheben: ${a.name}`, sub: a.lockReason, due: '', to: `${assetBase(a.kind)}/${a.id}`, done: false });
     else if (amp.ampel !== 'gruen' && a.nextDue) out.push({ id: 'ap' + a.id, source: a.kind === 'pruefmittel' ? 'Prüfmittel' : 'Anlage', origin: `${a.nr} · ${a.checkKind || 'Prüfung'}`, title: `${a.checkKind || 'Prüfung'} fällig: ${a.name}`, sub: amp.reason, due: a.nextDue, to: `${assetBase(a.kind)}/${a.id}/pruefungen`, done: false });
   });
+  for (const p of providers) out.push(...p({ s, mine, withDone, today: todayISO() }));
   return includeOff ? out : out.filter((t) => featureOn(s.features, SOURCE_AREA[t.source]));
 }
 

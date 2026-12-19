@@ -7,6 +7,7 @@ import { akteOfArticle } from '../lib/akteLogic';
 import { hitLabel, hitOfRef, refForText } from '../lib/articles';
 import { ArticlePicker } from '../components/ArticlePicker';
 import { SupplierPicker } from '../components/SupplierPicker';
+import { SupplierRequestCard } from '../components/SupplierRequestCard';
 import { isRestType, pickOptions, pickLabels, restTypeLabel } from '../lib/picklists';
 import { classify, entriesFor, resolve } from '../lib/faultCatalog';
 import { classifyErrorType, triage, type TriagePath } from '../lib/quality';
@@ -453,6 +454,10 @@ export function FehlerEditor({ id }: { id?: string }) {
             onChange={(name, supplierId) => { if (isNew) setDraft((d) => ({ ...d, supplier: name, supplierId })); else act.updateDefect(defect!.id, { supplier: name, supplierId }); }} />
         </div>
       </Card>
+
+      {!isNew && defect && defect.supplierId && perm.editDefect && (
+        <Card title="Lieferanten-8D" icon={<LuClipboardList />} className="no-print"><SupplierRequestCard defectId={defect.id} /></Card>
+      )}
 
       <Card title="Wer ist betroffen?" icon={<LuClipboardList />} id="RICHTUNG">
         <DirectionPicker value={unclassified ? null : v.direction} disabled={isNew ? locked : !perm.editDefect} closedCase={closedCase} suggestion={unclassified && defect ? suggestDirection(defect) : null} supplierId={v.supplierId}
