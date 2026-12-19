@@ -12,6 +12,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'dokumente' as const;
 const AUDIT_LIMIT = 1500;
@@ -20,9 +21,9 @@ const COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, e
 async function loadDokumente(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [docs, revs, reads, audit] = await Promise.all([
-    c.from('documents').select('*').eq('org_id', orgId).eq('active', true).order('nr'),
-    c.from('document_revisions').select('*').eq('org_id', orgId).eq('removed', false),
-    c.from('document_reads').select('*').eq('org_id', orgId),
+    pageAll(() => c.from('documents').select('*').eq('org_id', orgId).eq('active', true).order('nr')),
+    pageAll(() => c.from('document_revisions').select('*').eq('org_id', orgId).eq('removed', false)),
+    pageAll(() => c.from('document_reads').select('*').eq('org_id', orgId)),
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'dok').order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
   for (const r of [docs, revs, reads, audit]) if (r.error) throw r.error;

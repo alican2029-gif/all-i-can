@@ -8,11 +8,12 @@ import { checkFlow } from './procLogic';
 import { cardBlockers, cardHashPart } from './pkLogic';
 import { guideBlockers, guideHashPart } from './guideLogic';
 import { levelsOf, missingRequired, type RequiredLevel } from './requiredLogic';
+import { personKey } from './personKey';
 
 // Anzeigename wie in auth.ts – hier eigenständig, damit Seed/Migration keinen Import-Zyklus über auth → store auslösen
 const displayName = (u: Pick<User, 'firstName' | 'lastName' | 'position' | 'dept'>) => { const tag = u.position.trim() || (u.dept ? deptTag(u.dept) : ''); return `${u.firstName.trim().charAt(0).toUpperCase()}. ${u.lastName.trim()}${tag ? ` (${tag})` : ''}`; };
 
-export const personKey = (n: string) => n.split('(')[0].trim().toLowerCase();
+export { personKey };
 
 /** Die Fassung, die gerade gilt (höchstens eine) */
 export const validRev = (d: Dokument): DokRevision | undefined => d.revisions.find((r) => r.status === 'gueltig');

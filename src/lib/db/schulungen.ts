@@ -16,6 +16,7 @@ import {
 } from '../skillDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 import { loadBulkAuditCloud } from './massenbearbeitung';
 
 const AREA = 'schulungen' as const;
@@ -25,10 +26,10 @@ const AUDIT_LIMIT = 800;
 async function loadSchulungen(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [emps, contacts, skills, sessions, records, audit] = await Promise.all([
-    c.from('employees').select('*').eq('org_id', orgId).order('last_name'),
+    pageAll(() => c.from('employees').select('*').eq('org_id', orgId).order('last_name')),
     c.from('employee_contacts').select('*').eq('org_id', orgId),
     c.from('skills').select('*').eq('org_id', orgId).order('name'),
-    c.from('training_sessions').select('*').eq('org_id', orgId).order('date'),
+    pageAll(() => c.from('training_sessions').select('*').eq('org_id', orgId).order('date')),
     c.from('training_records').select('*').eq('org_id', orgId).order('created_at'),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
       .eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'schulung').order('at', { ascending: false }).limit(AUDIT_LIMIT),

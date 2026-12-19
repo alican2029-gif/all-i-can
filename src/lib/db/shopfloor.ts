@@ -11,6 +11,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { diffShopfloor, meetingFromRow, meetingToInsert, pointFromRow, pointToInsert, sfmAuditEntries, type SfmMeetingRow, type SfmPointRow } from '../sfmDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'shopfloor' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
@@ -19,7 +20,7 @@ const AUDIT_LIMIT = 800;
 async function loadShopfloor(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [points, meetings, defects, analyses, audit] = await Promise.all([
-    c.from('sfm_points').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    pageAll(() => c.from('sfm_points').select('*').eq('org_id', orgId).order('created_at', { ascending: false })),
     c.from('sfm_meetings').select('*').eq('org_id', orgId).order('started_at', { ascending: false }),
     // Nummern für den Audit-Trail (der Bereich „fehler“ lädt parallel – sein Bestand ist hier noch nicht da)
     c.from('defects').select('id, nr').eq('org_id', orgId),

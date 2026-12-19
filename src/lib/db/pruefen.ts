@@ -17,6 +17,7 @@ import {
 } from '../pruefDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'pruefen' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
@@ -41,7 +42,7 @@ async function loadPruefen(orgId: string): Promise<Partial<AppState>> {
     if (!error) base = await loadRules(orgId);
   }
   const [orders, protocols, lines, scans, marks, audit] = await Promise.all([
-    c.from('inspection_orders').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    pageAll(() => c.from('inspection_orders').select('*').eq('org_id', orgId).order('created_at', { ascending: false })),
     c.from('protocols').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
     c.from('protocol_rows').select('*').eq('org_id', orgId).order('nr'),
     c.from('protocol_scans').select('*').eq('org_id', orgId).eq('removed', false).order('created_at'),

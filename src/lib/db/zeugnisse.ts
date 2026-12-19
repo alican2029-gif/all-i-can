@@ -26,7 +26,7 @@ const check = (r: CheckRow, rows: CertRow[]): CertCheck => ({ id: r.id, nr: r.nr
 async function all<T>(table: string, cols: string, org: string, order: string): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await sb().from(table).select(cols).eq('org_id', org).order(order).range(from, from + 999);
+    const { data, error } = await sb().from(table).select(cols).eq('org_id', org).order(order).order('id').range(from, from + 999);
     if (error) throw error;
     const part = (data ?? []) as unknown as T[];
     out.push(...part);

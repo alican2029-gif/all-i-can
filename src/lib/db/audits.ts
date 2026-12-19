@@ -14,6 +14,7 @@ import {
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, queueOf, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'audits' as const;
 const AUDIT_LIMIT = 800;
@@ -22,16 +23,16 @@ const COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, e
 async function loadAudits(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [audits, answers, findings, events, audit, team, planItems, planMembers, planEvents] = await Promise.all([
-    c.from('audits').select('*').eq('org_id', orgId).eq('active', true).order('audit_date', { ascending: false }),
+    pageAll(() => c.from('audits').select('*').eq('org_id', orgId).eq('active', true).order('audit_date', { ascending: false })),
     c.from('audit_answers').select('*').eq('org_id', orgId),
-    c.from('audit_findings').select('*').eq('org_id', orgId).eq('removed', false),
-    c.from('audit_events').select('*').eq('org_id', orgId).eq('active', true).order('event_date'),
+    pageAll(() => c.from('audit_findings').select('*').eq('org_id', orgId).eq('removed', false)),
+    pageAll(() => c.from('audit_events').select('*').eq('org_id', orgId).eq('active', true).order('event_date')),
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'qaudit').order('at', { ascending: false }).limit(AUDIT_LIMIT),
     // Paket 2.4a: vor dem Einspielen der Migration fehlt die Tabelle – dann bleibt das Auditteam leer (Altbestand), das Laden bricht nicht ab
-    c.from('audit_team_members').select('*').eq('org_id', orgId),
+    pageAll(() => c.from('audit_team_members').select('*').eq('org_id', orgId)),
     // Paket 2.4b: ebenso – ohne die Migration bleibt der Jahresplan leer und lokal-only ist ausgeschlossen (Hinweis in der Ansicht)
-    c.from('audit_plan_items').select('*').eq('org_id', orgId).order('start_date'),
-    c.from('audit_plan_members').select('*').eq('org_id', orgId),
+    pageAll(() => c.from('audit_plan_items').select('*').eq('org_id', orgId).order('start_date')),
+    pageAll(() => c.from('audit_plan_members').select('*').eq('org_id', orgId)),
     c.from('audit_plan_events').select('*').eq('org_id', orgId).order('at'),
   ]);
   for (const r of [audits, answers, findings, events, audit]) if (r.error) throw r.error;

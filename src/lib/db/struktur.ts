@@ -16,6 +16,7 @@ import {
 import type { AuditTrailRow } from '../masterDataDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'struktur' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) – eine KI-Vorlage schreibt viele Zeilen */
@@ -25,7 +26,7 @@ async function loadStruktur(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [units, roles, procs, rels, state, audit] = await Promise.all([
     c.from('org_units').select('*').eq('org_id', orgId).order('name'),
-    c.from('org_roles').select('*').eq('org_id', orgId).order('title'),
+    pageAll(() => c.from('org_roles').select('*').eq('org_id', orgId).order('title')),
     c.from('map_processes').select('*').eq('org_id', orgId).order('type').order('sort_order'),
     c.from('map_releases').select('id, org_id, version, at, by_name, by_user, hash, note, processes, roles').eq('org_id', orgId).order('version'),
     c.from('map_state').select('*').eq('org_id', orgId).maybeSingle(),

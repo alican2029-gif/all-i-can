@@ -18,6 +18,7 @@ import {
 } from '../assetDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 import { loadBulkAuditCloud } from './massenbearbeitung';
 
 const byNewest = (a: { ts: string }, b: { ts: string }) => b.ts.localeCompare(a.ts);
@@ -28,7 +29,7 @@ const AUDIT_LIMIT = 800;
 async function loadAnlagen(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [assets, events, docs, videos, audit] = await Promise.all([
-    c.from('assets').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    pageAll(() => c.from('assets').select('*').eq('org_id', orgId).order('created_at', { ascending: false })),
     c.from('asset_events').select('*').eq('org_id', orgId).order('at', { ascending: false }),
     c.from('asset_documents').select('*').eq('org_id', orgId).order('at', { ascending: false }),
     c.from('asset_videos').select('*').eq('org_id', orgId).order('at', { ascending: false }),

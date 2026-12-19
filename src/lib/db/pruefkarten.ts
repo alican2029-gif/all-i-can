@@ -11,6 +11,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { diffPruefkarten, gaugeFromRow, pkAuditEntry, recordFromRow, recordToRpc, workplaceFromRow, type GaugeRow, type PkRecordRow, type WorkplaceRow } from '../pkDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 import { loadBulkAuditCloud } from './massenbearbeitung';
 
 const AREA = 'pruefkarten' as const;
@@ -23,7 +24,7 @@ async function loadPruefkarten(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [wps, gauges, recs, audit, checks] = await Promise.all([
     c.from('workplaces').select('*').eq('org_id', orgId).order('created_at'),
-    c.from('pk_gauges').select('*').eq('org_id', orgId).order('created_at'),
+    pageAll(() => c.from('pk_gauges').select('*').eq('org_id', orgId).order('created_at')),
     c.from('pk_records').select('*').eq('org_id', orgId).order('at', { ascending: false }).limit(RECORD_LIMIT),
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['arbeitsplatz', 'pk_gauge']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'dok').eq('action', 'insert').like('text', 'Prüfung erfasst an%')

@@ -18,6 +18,7 @@ import {
 } from '../riskDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'risiken' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
@@ -26,10 +27,10 @@ const AUDIT_LIMIT = 800;
 async function loadRisiken(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [risks, measures, reviews, decisions, audit, pulse] = await Promise.all([
-    c.from('risks').select('*').eq('org_id', orgId).order('created_at'),
-    c.from('risk_measures').select('*').eq('org_id', orgId).order('created_at'),
+    pageAll(() => c.from('risks').select('*').eq('org_id', orgId).order('created_at')),
+    pageAll(() => c.from('risk_measures').select('*').eq('org_id', orgId).order('created_at')),
     c.from('management_reviews').select('*').eq('org_id', orgId).order('year'),
-    c.from('review_decisions').select('*').eq('org_id', orgId).order('created_at'),
+    pageAll(() => c.from('review_decisions').select('*').eq('org_id', orgId).order('created_at')),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
       .eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['risiko', 'review']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
     // Puls-Verlauf: nur Aggregate, Rechte wie die Managementbewertung (die Funktion prüft selbst)

@@ -3,6 +3,7 @@
 // Ergebnisse in der Oberfläche und rechnet im lokalen Prototyp-Modus. Keine Normtexte, nur eigene kurze Hinweise.
 import type { AuditConflict, AuditException, AuditExec, AuditTeamMember, AuditTeamRole, Department, Employee, MapProcess, OrgRole, OrgUnit, QAudit, User } from '../types.ts';
 import { AUDIT_EXEC_LABEL, AUDIT_TEAM_ROLE_LABEL } from '../types.ts';
+import { pgNorm, personKey } from './personKey.ts';
 
 export interface TeamCtx {
   users: Pick<User, 'firstName' | 'lastName' | 'dept' | 'active' | 'level'>[];
@@ -29,8 +30,8 @@ export const ROLE_HINT: Record<AuditTeamRole, string> = {
 };
 
 /** Gleiche Normalisierung wie audit_norm / audit_person_key in der Datenbank */
-export const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
-export const personKey = (name: string | null | undefined) => norm((name ?? '').split('(')[0]);
+export const norm = pgNorm;
+export { personKey };
 const initialName = (first: string, last: string) => `${first.trim().charAt(0).toUpperCase()}. ${last.trim()}`;
 const uniq = (a: string[]) => Array.from(new Set(a.filter((x) => x !== '')));
 

@@ -10,6 +10,7 @@ import { getState } from '../store';
 import { diffMeasures, measureAuditEntry, measureFromRow, measureToInsert, type MeasureRefType, type MeasureRow } from '../measureDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'massnahmen' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
@@ -37,7 +38,7 @@ function refLabel(s: AppState, refType: MeasureRefType, refId: string): string {
 async function loadMassnahmen(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [rows, audit] = await Promise.all([
-    c.from('measures').select('*').eq('org_id', orgId).order('created_at'),
+    pageAll(() => c.from('measures').select('*').eq('org_id', orgId).order('created_at')),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
       .eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'measure').order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);

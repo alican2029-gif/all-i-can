@@ -10,6 +10,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { diffProjects, projectAuditEntry, projectFromRow, type ProjectMilestoneRow, type ProjectReqRow, type ProjectRow, type ProjectTaskRow } from '../projectDb';
 import { backendOf, getActiveOrg, queueOf, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { pageAll } from './paging';
 
 const AREA = 'projekte' as const;
 const AUDIT_LIMIT = 800;
@@ -18,10 +19,10 @@ const COLS = 'source, id, org_id, at, by_user, by_name, by_level, entity_type, e
 async function loadProjekte(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [projects, reqs, ms, tasks, audit] = await Promise.all([
-    c.from('projects').select('*').eq('org_id', orgId).eq('active', true).order('created_at', { ascending: false }),
+    pageAll(() => c.from('projects').select('*').eq('org_id', orgId).eq('active', true).order('created_at', { ascending: false })),
     c.from('project_reqs').select('*').eq('org_id', orgId).eq('removed', false),
-    c.from('project_milestones').select('*').eq('org_id', orgId).eq('removed', false).order('due'),
-    c.from('project_tasks').select('*').eq('org_id', orgId).eq('removed', false),
+    pageAll(() => c.from('project_milestones').select('*').eq('org_id', orgId).eq('removed', false).order('due')),
+    pageAll(() => c.from('project_tasks').select('*').eq('org_id', orgId).eq('removed', false)),
     c.from('audit_trail_v').select(COLS).eq('org_id', orgId).eq('source', 'audit').eq('entity_type', 'projekt').order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
   for (const r of [projects, reqs, ms, tasks, audit]) if (r.error) throw r.error;

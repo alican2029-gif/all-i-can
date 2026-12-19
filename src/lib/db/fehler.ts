@@ -19,6 +19,7 @@ import { getFile, putFile } from '../fileStore';
 import { failedPhotos, photoFailText } from '../photoFailLogic';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
+import { pageAll } from './paging';
 import { dbMessage, sb } from './client';
 import { PartialSaveError } from './connLogic';
 
@@ -40,10 +41,10 @@ const reportBase = (): Report8D => ({
 async function loadFehler(orgId: string): Promise<Partial<AppState>> {
   const c = sb();
   const [defects, photos, analyses, reports, audit] = await Promise.all([
-    c.from('defects').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    pageAll(() => c.from('defects').select('*').eq('org_id', orgId).order('created_at', { ascending: false })),
     c.from('defect_photos').select('id, defect_id, data_url, file_key, sha256, sort_order, created_at').eq('org_id', orgId).eq('active', true).order('sort_order').order('created_at'),
-    c.from('analyses').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
-    c.from('reports_8d').select('*').eq('org_id', orgId).order('created_at', { ascending: false }),
+    pageAll(() => c.from('analyses').select('*').eq('org_id', orgId).order('created_at', { ascending: false })),
+    pageAll(() => c.from('reports_8d').select('*').eq('org_id', orgId).order('created_at', { ascending: false })),
     c.from('audit_trail_v').select('source, id, org_id, at, by_user, by_name, by_level, entity_type, entity_id, ref, action, changes, text, hash')
       .eq('org_id', orgId).eq('source', 'audit').in('entity_type', ['defect', 'analysis', '8d']).order('at', { ascending: false }).limit(AUDIT_LIMIT),
   ]);
