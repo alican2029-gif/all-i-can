@@ -3,6 +3,8 @@
 // verrechnete Reklamationen werden separat ausgewiesen und nicht bewertet; Vorrausschau = (100 − J) × C / 100.
 import type { Defect, Delivery, FaultEntry, Improvement, Measure, ParetoSheet, ProductGroup } from '../types';
 import { resolve } from './faultCatalog';
+import { defectGroup } from './paretoGroupLogic';
+export { UNASSIGNED, UNASSIGNED_LABEL, defectGroup, isAggregateGroup } from './paretoGroupLogic';
 import { defectTypeLabel, isRestType, restTypeLabel } from './picklists';
 
 export const IMPROVEMENTS: { v: Improvement; label: string; tone: 'green' | 'amber' | 'red' }[] = [
@@ -33,10 +35,10 @@ export interface ParetoResult {
   total: number; totalAll: number; quarters: QuarterStat[]; year: QuarterStat; usedCreatedAt: number; defects: Defect[];
 }
 
-export function filterDefects(defects: Defect[], f: { year: number; period: Period; group: string; basis: Basis }) {
+export function filterDefects(defects: Defect[], f: { year: number; period: Period; group: string; basis: Basis; known?: ReadonlySet<string> }) {
   return defects.filter((d) => {
     if (f.basis === 'reklamation' && d.origin !== 'reklamation') return false;
-    if (f.group !== 'alle' && d.productGroup !== f.group) return false;
+    if (f.group !== 'alle' && defectGroup(d, f.known) !== f.group) return false;
     const dt = statDate(d);
     if (Number(dt.slice(0, 4)) !== f.year) return false;
     if (f.period !== 'J' && `Q${quarterOf(dt)}` !== f.period) return false;
@@ -56,7 +58,7 @@ function group(list: Defect[], mode: CountMode, key: (d: Defect) => string) {
 /** Pareto-Schlüssel: Katalogname (auch über Alias), sonst der erfasste Text / die Fehlerart */
 export const keyOf = (cat: FaultEntry[]) => (d: Defect) => resolve(cat, d.fehlerbild, d.productGroup)?.name ?? errorKey(d);
 
-export function computePareto(defects: Defect[], deliveries: Delivery[], f: { year: number; period: Period; group: string; basis: Basis; mode: CountMode }, cat: FaultEntry[] = []): ParetoResult {
+export function computePareto(defects: Defect[], deliveries: Delivery[], f: { year: number; period: Period; group: string; basis: Basis; mode: CountMode; known?: ReadonlySet<string> }, cat: FaultEntry[] = []): ParetoResult {
   const list = filterDefects(defects, f);
   const valued = list.filter((d) => !d.settlement);
   const kf = keyOf(cat);
@@ -172,7 +174,7 @@ export function effectiveness(defects: Defect[], deliveries: Delivery[], sheet: 
   if (!sheet) return [];
   const kf = keyOf(cat);
   const quarters = [sheet.year, sheet.year + 1].flatMap((y) => [1, 2, 3, 4].map((q) => ({ y, q, s: qStart(y, q), e: qEnd(y, q) })));
-  const ds = defects.filter((d) => (basis === 'alle' || d.origin === 'reklamation') && d.productGroup === sheet.group && !d.settlement);
+  const ds = defects.filter((d) => (basis === 'alle' || d.origin === 'reklamation') && defectGroup(d) === sheet.group && !d.settlement);
   const del = deliveries.filter((x) => x.group === sheet.group);
   const useDel = del.length > 0;
   return Object.entries(sheet.items).filter(([, it]) => it.improvement != null && it.measure.trim()).map(([key, it]) => {

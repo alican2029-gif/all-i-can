@@ -7,7 +7,7 @@ import { act, useStore } from '../lib/store';
 import { actCatalog, actPareto, actRelease, escalate, releaseHash, releaseId } from '../lib/paretoStore';
 import { bestMatch, variants } from '../lib/faultCatalog';
 import {
-  DELIVERY_FIELDS, DELIVERY_TEMPLATE, IMPROVEMENTS, PERIOD_LABEL, computePareto, fmtN, fmtPct, forecast, forecastOf, impLabel, itemComplete, mapDeliveryHeader, parseQuarter,
+  DELIVERY_FIELDS, DELIVERY_TEMPLATE, IMPROVEMENTS, PERIOD_LABEL, UNASSIGNED, UNASSIGNED_LABEL, computePareto, isAggregateGroup, defectGroup, fmtN, fmtPct, forecast, forecastOf, impLabel, itemComplete, mapDeliveryHeader, parseQuarter,
   VERDICT_LABEL, effectiveness, sheetId, statDate, suggestFor, type Basis, type Effect, type CountMode, type ParetoResult, type ParetoRow, type Period,
 } from '../lib/paretoLogic';
 import { download, parseCsv, parseDate } from '../lib/pruefLogic';
@@ -64,21 +64,22 @@ function ParetoMain({ param }: { param?: string }) {
   const years = useMemo(() => Array.from(new Set([Y, ...defects.filter((d) => d.origin === 'reklamation').map((d) => Number(statDate(d).slice(0, 4))), ...deliveries.map((d) => d.year)])).sort((a, b) => b - a), [defects, deliveries]);
   const [year, setYear] = useState(py || Y);
   const [period, setPeriod] = useState<Period>('J');
-  const [group, setGroup] = useState(pg || groups[0]?.code || '');
+  const known = useMemo(() => new Set(groups.map((g) => g.code)), [groups]);
+  const [group, setGroup] = useState(pg || groups[0]?.code || UNASSIGNED);
   const [basis, setBasis] = useState<Basis>('reklamation');
   const [mode, setMode] = useState<CountMode>('stk');
   const [sel, setSel] = useState<string | null>(null);
   const [sugs, setSugs] = useState<Record<string, Sug>>({});
   const [busy, setBusy] = useState(false);
   const [showImport, setShowImport] = useState(false);
-  const live = useMemo(() => computePareto(defects, deliveries, { year, period, group, basis, mode }, cat), [defects, deliveries, year, period, group, basis, mode, cat]);
+  const live = useMemo(() => computePareto(defects, deliveries, { year, period, group, basis, mode, known }, cat), [defects, deliveries, year, period, group, basis, mode, cat, known]);
   const liveSheet = sheets.find((s) => s.id === sheetId(year, group));
   const rels = releases.filter((r) => r.id === releaseId(year, period, group)).sort((a, b) => b.version - a.version);
   const rel = rels[0];
   const frozen = !!rel && view === 'frei';
   const res = useMemo(() => (frozen ? fromSnap(rel!, defects) : live), [frozen, rel, defects, live]);
   const sheet = frozen ? rel!.snap.sheet ?? undefined : liveSheet;
-  const canEdit = (role === 'bearbeiter' || role === 'leitung') && !frozen;
+  const canEdit = (role === 'bearbeiter' || role === 'leitung') && !frozen && group !== UNASSIGNED;
   const eff = useMemo(() => effectiveness(defects, deliveries, liveSheet, measures, cat, basis, todayISO()), [defects, deliveries, liveSheet, measures, cat, basis]);
   const added = rel ? live.defects.filter((d) => !rel.snap.defectIds.includes(d.id)) : [];
   const removed = rel ? rel.snap.defectIds.filter((id) => !live.defects.some((d) => d.id === id)).length : 0;
@@ -90,14 +91,14 @@ function ParetoMain({ param }: { param?: string }) {
   const status = rel ? 'freigegeben' : !top.length ? 'offen' : done < top.length ? 'offen' : allClosed ? 'in_pruefung' : 'in_arbeit';
   const uncat = live.rows.filter((r) => r.uncat).length;
   const checks = [
-    { ok: group !== 'alle', t: 'Eine Produktgruppe gewählt (eine Auswertung je Produktgruppe)' },
+    { ok: !isAggregateGroup(group), t: 'Eine Produktgruppe gewählt (eine Auswertung je Produktgruppe)' },
     { ok: periodEnd(year, period) < todayISO(), t: `Zeitraum ${PERIOD_LABEL[period]} ${year} ist vorbei` },
     { ok: (period === 'J' ? live.year.delStk : live.quarters[Number(period[1]) - 1]?.delStk ?? 0) > 0, t: 'Liefermengen für den Zeitraum geladen' },
     { ok: uncat === 0, t: 'Alle Fehlerbilder im Katalog (keine Schreibvarianten)' },
     { ok: live.rows.filter((r) => r.top).every((r) => itemComplete(liveSheet?.items[r.key])), t: 'Top 5 vollständig bewertet' },
   ];
-  const groupName = group === 'alle' ? 'Alle Produktgruppen' : `${groups.find((g) => g.code === group)?.name ?? group} (${group})`;
-  const counts = useMemo(() => { const m: Record<string, number> = {}; defects.forEach((d) => { if (d.origin === 'reklamation' && d.productGroup && statDate(d).startsWith(String(year))) m[d.productGroup] = (m[d.productGroup] ?? 0) + 1; }); return m; }, [defects, year]);
+  const groupName = group === 'alle' ? 'Alle Produktgruppen' : group === UNASSIGNED ? UNASSIGNED_LABEL : `${groups.find((g) => g.code === group)?.name ?? group} (${group})`;
+  const counts = useMemo(() => { const m: Record<string, number> = {}; defects.forEach((d) => { if (d.origin === 'reklamation' && statDate(d).startsWith(String(year))) { const g = defectGroup(d, known); m[g] = (m[g] ?? 0) + 1; } }); return m; }, [defects, year, known]);
 
   /** Export: freigegebener Stand (revisionssicher) – sonst nur als ENTWURF */
   const exportX = async () => {
@@ -130,7 +131,7 @@ function ParetoMain({ param }: { param?: string }) {
 
   return (
     <ToolFrame title="Produkt-Pareto & Quartalsauswertung" icon={<LuChartColumn />} steps={STEPS} subtitle={<>{groupName} · {year} · {PERIOD_LABEL[period]}</>}
-      status={status} statusLabel={rel ? `Freigegeben V${rel.version}${frozen ? '' : ' · Ansicht: aktueller Stand'}` : !top.length ? 'Keine Reklamationen' : done < top.length ? `Top 5: ${done}/${top.length} bewertet` : allClosed ? 'Bereit zur Freigabe' : 'Top 5 bewertet – Maßnahmen laufen'}
+      status={status} statusLabel={group === UNASSIGNED ? 'Nur Ansicht – ohne Produktgruppe' : rel ? `Freigegeben V${rel.version}${frozen ? '' : ' · Ansicht: aktueller Stand'}` : !top.length ? 'Keine Reklamationen' : done < top.length ? `Top 5: ${done}/${top.length} bewertet` : allClosed ? 'Bereit zur Freigabe' : 'Top 5 bewertet – Maßnahmen laufen'}
       onExport={() => window.print()}
       headerExtra={<Btn variant="ghost" icon={<LuFileSpreadsheet />} data-testid="export-pareto" disabled={!res.totalAll} onClick={exportX}>{rel && frozen ? `Excel exportieren (V${rel.version})` : 'Excel als Entwurf exportieren'}</Btn>}
       audit={{ type: 'pareto', id: sheetId(year, group) }}
@@ -148,7 +149,7 @@ function ParetoMain({ param }: { param?: string }) {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           <Sel label="Jahr" value={String(year)} onChange={(v) => setYear(Number(v))} options={years.map((y) => ({ value: String(y), label: String(y) }))} />
           <Sel label="Quartal" value={period} onChange={(v) => setPeriod(v as Period)} options={(Object.keys(PERIOD_LABEL) as Period[]).map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} />
-          <Sel label="Produktgruppe" value={group} onChange={(v) => { setGroup(v); setSel(null); setSugs({}); }} options={[{ value: 'alle', label: 'Alle Produktgruppen' }, ...[...groups].sort((a, b) => (counts[b.code] ?? 0) - (counts[a.code] ?? 0)).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}${counts[g.code] ? ` · ${counts[g.code]}` : ''}` }))]} />
+          <Sel label="Produktgruppe" value={group} onChange={(v) => { setGroup(v); setSel(null); setSugs({}); }} options={[{ value: 'alle', label: 'Alle Produktgruppen' }, ...(counts[UNASSIGNED] || group === UNASSIGNED ? [{ value: UNASSIGNED, label: `${UNASSIGNED_LABEL}${counts[UNASSIGNED] ? ` · ${counts[UNASSIGNED]}` : ''}` }] : []), ...[...groups].sort((a, b) => (counts[b.code] ?? 0) - (counts[a.code] ?? 0)).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}${counts[g.code] ? ` · ${counts[g.code]}` : ''}` }))]} />
           <Sel label="Basis" value={basis} onChange={(v) => setBasis(v as Basis)} options={[{ value: 'reklamation', label: 'Kundenreklamationen' }, { value: 'alle', label: 'Alle Meldungen (inkl. intern)' }]} />
           <Sel label="Zählweise" value={mode} onChange={(v) => setMode(v as CountMode)} options={[{ value: 'stk', label: 'Stück (betroffene Menge)' }, { value: 'anzahl', label: 'Anzahl Meldungen' }]} />
         </div>
@@ -165,6 +166,9 @@ function ParetoMain({ param }: { param?: string }) {
         </div>
       </div>
 
+      {group === UNASSIGNED && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="unassigned-note"><b>Nicht zugeordnet:</b> Meldungen ohne (gültige) Produktgruppe. Sie zählen in „Alle Produktgruppen“ mit, aber in keiner einzelnen Gruppe. Nur Ansicht: Bewertung, Liefermengen und Freigabe gibt es je Produktgruppe – die Produktgruppe in der jeweiligen Meldung nachtragen, dann wandert sie in ihre Gruppe.</p>}
+      {group === 'alle' && (() => { const n = live.defects.filter((d) => defectGroup(d, known) === UNASSIGNED).length; return n > 0 ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="unassigned-hint">Davon <b>{n}</b> {n === 1 ? 'Meldung' : 'Meldungen'} ohne Produktgruppe – einzeln unter „{UNASSIGNED_LABEL}“ auswählbar.</p> : null; })()}
+
       {showImport && canEdit && <DeliveryImport year={year} group={group} onDone={() => setShowImport(false)} />}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -176,7 +180,7 @@ function ParetoMain({ param }: { param?: string }) {
       {frozen && <Notice kind="ok"><b>Freigegebener Stand V{rel!.version}</b> vom {fmtDate(rel!.releasedAt)} ({rel!.by}) – eingefroren, ändert sich nicht mehr.{added.length + removed > 0 && <> Seitdem: <b data-testid="nachmeldungen">{added.length} Nachmeldungen</b> (+{fmtN(added.reduce((a, d) => a + Math.max(1, d.qty ?? 1), 0))} Stk.){removed ? `, ${removed} entfallen` : ''} – sichtbar unter „Aktueller Stand“.</>}</Notice>}
       {!frozen && uncat > 0 && <Notice kind="warn">{uncat} Fehlerbilder sind nicht im Katalog (Schreibvarianten) – sie verfälschen die Rangfolge. <Link to="/fehlerbilder" className="font-semibold underline">Im Katalog bereinigen</Link></Notice>}
       {res.usedCreatedAt > 0 && <Notice kind="warn">{res.usedCreatedAt} Meldungen ohne Lieferdatum – dort wird ersatzweise das Meldedatum verwendet. Laut Auswertungsregel zählt das Lieferdatum.</Notice>}
-      {!res.year.delStk && <Notice kind="warn">Für {groupName} {year} sind keine Liefermengen geladen – ohne sie gibt es keine Reklamationsquote. „Liefermengen importieren“ (CSV aus {erpName()}).</Notice>}
+      {!res.year.delStk && group !== UNASSIGNED && <Notice kind="warn">Für {groupName} {year} sind keine Liefermengen geladen – ohne sie gibt es keine Reklamationsquote. „Liefermengen importieren“ (CSV aus {erpName()}).</Notice>}
 
       <Card title={<>Pareto-Diagramm <span className="ml-1 text-xs font-normal text-slate-500">absteigend · Top 5 rot · kumulierte Linie</span></>} icon={<LuChartColumn />}>
         {res.rows.length === 0 && !res.rest ? <Empty>Keine Reklamationen für diese Auswahl.</Empty> : <ParetoChart res={res} sel={sel} onSel={(k) => setSel(sel === k ? null : k)} />}
@@ -192,7 +196,7 @@ function ParetoMain({ param }: { param?: string }) {
         {top.length > 0 && done < top.length && <div className="mt-3"><Notice kind="err">Pflicht: Für jeden der Top-5-Fehler Maßnahme, Verbesserungsstufe, Verursacher, Status, Verantwortlich und Frist festlegen. Erst dann ist der Export kein Entwurf mehr.</Notice></div>}
       </Card>
 
-      <EffectCard eff={eff} year={year} group={group} canEdit={(role === 'bearbeiter' || role === 'leitung') && group !== 'alle'} />
+      <EffectCard eff={eff} year={year} group={group} canEdit={(role === 'bearbeiter' || role === 'leitung') && !isAggregateGroup(group)} />
 
       <Card title="Abschluss & Freigabe (revisionssicher)" icon={<LuShieldCheck />}>
         {rels.length > 0 && (
@@ -228,11 +232,11 @@ function ParetoMain({ param }: { param?: string }) {
           <Info k="Reklamationsquote Elemente [Stk.]" v={fmtPct(res.year.quoteStk, 2)} />
           <Info k="Zu erwartende Rückläufer Folgejahr [Stk.]" v={`${fmtN(fc.expected, 1)} · ${fmtPct(fc.expQuote, 2)}`} />
           <Info k="Erwartete Verbesserung (Elemente)" v={fmtPct(fc.gain, 2)} />
-          <TextField label="Soll / festgelegtes Limit [%]" value={sheet?.limit != null ? String(sheet.limit).replace('.', ',') : ''} disabled={!canEdit || group === 'alle'} onCommit={(v) => actPareto.setMeta(year, group, { limit: v.trim() ? Number(v.replace(',', '.')) : null })} placeholder="z. B. 1,5" />
-          <TextField label="Folgetermin" type="date" value={sheet?.followUp ?? ''} disabled={!canEdit || group === 'alle'} onCommit={(v) => actPareto.setMeta(year, group, { followUp: v })} />
-          <div className="sm:col-span-3"><TextField label="Kommentar" multiline rows={2} value={sheet?.comment ?? ''} disabled={!canEdit || group === 'alle'} onCommit={(v) => actPareto.setMeta(year, group, { comment: v })} /></div>
+          <TextField label="Soll / festgelegtes Limit [%]" value={sheet?.limit != null ? String(sheet.limit).replace('.', ',') : ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { limit: v.trim() ? Number(v.replace(',', '.')) : null })} placeholder="z. B. 1,5" />
+          <TextField label="Folgetermin" type="date" value={sheet?.followUp ?? ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { followUp: v })} />
+          <div className="sm:col-span-3"><TextField label="Kommentar" multiline rows={2} value={sheet?.comment ?? ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { comment: v })} /></div>
         </div>
-        {group === 'alle' && <p className="mt-2 text-[11px] text-slate-500">Bewertung, Limit und Folgetermin werden je Produktgruppe geführt (eine Auswertung je Produktgruppe). Wähle oben eine Produktgruppe.</p>}
+        {isAggregateGroup(group) && <p className="mt-2 text-[11px] text-slate-500">Bewertung, Limit und Folgetermin werden je Produktgruppe geführt (eine Auswertung je Produktgruppe). Wähle oben eine Produktgruppe.</p>}
       </Card>
 
       <DeliveriesCard year={year} group={group} canEdit={canEdit} />
@@ -254,7 +258,7 @@ function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | nul
   const W = Math.max(640, bars.length * 58 + 90); const H = 330; const L = 44; const R = 46; const T = 16; const B = 112;
   const iw = W - L - R; const ih = H - T - B; const bw = iw / bars.length;
   const max = Math.max(1, ...bars.map((b) => b.n));
-  const ticks = Array.from({ length: 5 }, (_, i) => Math.round((max * (i + 1)) / 5));
+  const ticks = Array.from(new Set(Array.from({ length: 5 }, (_, i) => Math.round((max * (i + 1)) / 5))));
   const y = (v: number) => T + ih - (v / max) * ih;
   const yp = (p: number) => T + ih - (p / 100) * ih;
   const pts = bars.map((b, i) => `${L + i * bw + bw / 2},${yp(b.cumPct)}`).join(' ');
@@ -305,7 +309,7 @@ function TopRow({ rank, row, year, group, item, sug, onSugDone, canEdit, capa }:
   const [tried, setTried] = useState(false);
   const [fromAi, setFromAi] = useState(false);
   const dirty = JSON.stringify(f) !== JSON.stringify(init);
-  const locked = !canEdit || group === 'alle';
+  const locked = !canEdit || isAggregateGroup(group);
   const miss = { measure: f.measure.trim().length < 5, improvement: f.improvement == null, cause: !f.cause.trim(), status: !f.status, owner: !f.owner.trim(), due: !f.due };
   const complete = !Object.values(miss).some(Boolean);
   const save = () => {
@@ -377,7 +381,7 @@ function ParetoTable({ res, sheet, year, group, canEdit }: { res: ParetoResult; 
               <tr key={r.key} className={cx('border-b border-slate-100', r.top && 'bg-red-50/50')}>
                 <td className="py-1.5 pr-2 font-semibold">{r.rest ? 'X' : i + 1}</td>
                 <td className="pr-2"><span className={r.top ? 'font-semibold text-red-800' : ''}>{r.key}</span>
-                  {!r.top && !r.rest && canEdit && group !== 'alle' && <button type="button" className="ml-2 text-[11px] font-semibold text-brand-700 underline" onClick={() => setOpen(open === r.key ? null : r.key)}>{open === r.key ? 'schließen' : 'bewerten'}</button>}</td>
+                  {!r.top && !r.rest && canEdit && !isAggregateGroup(group) && <button type="button" className="ml-2 text-[11px] font-semibold text-brand-700 underline" onClick={() => setOpen(open === r.key ? null : r.key)}>{open === r.key ? 'schließen' : 'bewerten'}</button>}</td>
                 <td className="pr-2 text-right font-mono">{fmtN(r.n)}</td>
                 <td className="pr-2 text-right font-mono">{fmtN(r.cum)}</td>
                 <td className="pr-2 text-right font-mono">{fmtPct(r.cumPct)}</td>
@@ -483,7 +487,7 @@ function DeliveriesCard({ year, group, canEdit }: { year: number; group: string;
   const list = all.filter((d) => d.year === year && (group === 'alle' || d.group === group));
   const qs = [1, 2, 3, 4].map((q) => { const l = list.filter((d) => d.q === q); return { q, n: l.length, s: l.reduce((a, d) => a + d.qty, 0) }; });
   return (
-    <Collapsible title={`Liefermengen ${group === 'alle' ? 'alle Gruppen' : group} ${year} – ${fmtN(list.length)} Aufträge`}>
+    <Collapsible title={`Liefermengen ${group === 'alle' ? 'alle Gruppen' : group === UNASSIGNED ? UNASSIGNED_LABEL : group} ${year} – ${fmtN(list.length)} Aufträge`}>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{qs.map((q) => <Info key={q.q} k={`${q.q}Q · ${fmtN(q.n)} Aufträge`} v={`${fmtN(q.s)} Stk.`} />)}</div>
       {canEdit && list.length > 0 && <div className="mt-3"><Btn small variant="ghost" icon={<LuTrash2 />} onClick={() => { if (window.confirm(`${list.length} Liefermengen-Zeilen löschen?`)) actPareto.clearDeliveries(year, group); }}>Diese Liefermengen löschen</Btn></div>}
     </Collapsible>
@@ -506,7 +510,7 @@ const VERDICT_TONE: Record<string, string> = { wirksam: 'bg-emerald-100 text-eme
 function EffectCard({ eff, year, group, canEdit }: { eff: Effect[]; year: number; group: string; canEdit: boolean }) {
   const sheet = useStore((s) => s.paretoSheets.find((x) => x.id === sheetId(year, group)));
   const analyses = useStore((s) => s.analyses);
-  if (group === 'alle') return null;
+  if (isAggregateGroup(group)) return null;
   const f = (n: number | null) => (n == null ? '–' : n.toFixed(2).replace('.', ','));
   return (
     <Card title="Regelkreis: Haben die Maßnahmen gewirkt?" icon={<LuRefreshCw />}>

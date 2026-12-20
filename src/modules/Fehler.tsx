@@ -472,6 +472,10 @@ export function FehlerEditor({ id }: { id?: string }) {
       </Card>
 
       <Card title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />}>
+        {!isNew && v.direction === 'kunde' && (() => {
+          const miss = [!v.productGroup.trim() && 'Produktgruppe (zählt im Pareto unter „Nicht zugeordnet“)', !v.deliveryDate && 'Lieferdatum (ersatzweise gilt das Meldedatum)', !v.fehlerbild.trim() && 'Fehlerbild (ersatzweise zählt die Fehlerart)'].filter(Boolean) as string[];
+          return miss.length ? <div className="mb-3" data-testid="pareto-missing"><Notice kind="warn">Für das Produkt-Pareto fehlt noch: {miss.join('; ')}. Kein Muss – die Auswertung läuft auch so, wird mit den Angaben aber genauer.</Notice></div> : null;
+        })()}
         <div className="grid gap-4 sm:grid-cols-2">
           {v.direction === 'kunde' && <>
             <SelectField label="Produktgruppe" required={rq('product_group')} value={v.productGroup} disabled={locked} options={groups.filter((g) => g.active !== false || g.code === v.productGroup).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}` }))} onChange={(x) => setField('productGroup', x)} error={eff('productGroup')} />
