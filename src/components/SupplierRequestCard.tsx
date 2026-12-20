@@ -69,7 +69,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
       {!d.supplierId && <p className="text-xs text-slate-700">Zum Einfordern zuerst den Verursacher (Lieferant) an der Fehlermeldung wählen.</p>}
 
       {!cur && d.supplierId && perm.editDefect && mode !== 'create' && (
-        <Btn variant="soft" className="min-h-12" disabled={busy} data-testid="s8d-create" onClick={() => { setMode('create'); setDueV(plus(14)); setText(''); }}>Lieferanten-8D anfordern</Btn>
+        <Btn variant="soft" className="!min-h-12" disabled={busy} data-testid="s8d-create" onClick={() => { setMode('create'); setDueV(plus(14)); setText(''); }}>Lieferanten-8D anfordern</Btn>
       )}
 
       {cur && (
@@ -96,7 +96,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
 
           {mode === null && acts.main && (
             <div className="flex flex-wrap items-center gap-2">
-              <Btn className="min-h-12" disabled={busy} data-testid={`s8d-main-${acts.main}`} onClick={() => open(acts.main!)}>{ACTION_LABEL[acts.main]}</Btn>
+              <Btn className="!min-h-12" disabled={busy} data-testid={`s8d-main-${acts.main}`} onClick={() => open(acts.main!)}>{ACTION_LABEL[acts.main]}</Btn>
               {acts.more.length > 0 && (
                 <div className="relative">
                   <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Weitere Aktionen" data-testid="s8d-more" onClick={() => setMenu(!menu)} className="flex min-h-12 min-w-12 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800"><LuEllipsis /></button>
@@ -136,8 +136,8 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
           {mode === 'note' && <TextField label="Interne Notiz" multiline rows={3} value={text} onChange={setText} />}
           {mode === 'cancel' && <TextField label="Begründung der Stornierung (mind. 15 Zeichen)" multiline rows={2} value={text} onChange={setText} />}
           <div className="flex flex-wrap gap-2">
-            <Btn className="min-h-12" disabled={busy} data-testid="s8d-submit" onClick={mode === 'create' ? () => void run(() => createRequest(defectId, due, text), 'Lieferanten-8D angefordert.') : submit}>{mode === 'create' ? 'Anfordern' : 'Speichern'}</Btn>
-            <Btn variant="soft" className="min-h-12" onClick={close}>Abbrechen</Btn>
+            <Btn className="!min-h-12" disabled={busy} data-testid="s8d-submit" onClick={mode === 'create' ? () => void run(() => createRequest(defectId, due, text), 'Lieferanten-8D angefordert.') : submit}>{mode === 'create' ? 'Anfordern' : 'Speichern'}</Btn>
+            <Btn variant="soft" className="!min-h-12" onClick={close}>Abbrechen</Btn>
           </div>
         </div>
       )}

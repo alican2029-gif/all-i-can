@@ -51,7 +51,7 @@ export function CustomerViewCard({ r }: { r: Report8D }) {
         )}
 
         {!draft && perm.edit8D && (
-          <Btn className="min-h-12" variant={released.length ? 'soft' : 'primary'} icon={<LuFileText />} disabled={busy} data-testid="cv-start" onClick={() => void run(() => startDraft(r))}>
+          <Btn className="!min-h-12" variant={released.length ? 'soft' : 'primary'} icon={<LuFileText />} disabled={busy} data-testid="cv-start" onClick={() => void run(() => startDraft(r))}>
             {released.length ? 'Neuen Stand beginnen' : 'Kundenfassung beginnen'}
           </Btn>
         )}
@@ -85,7 +85,7 @@ export function CustomerViewCard({ r }: { r: Report8D }) {
             {blockers.length > 0 && <p className="text-xs text-slate-700" data-testid="cv-blockers">Noch offen: {blockers.join(' ')}</p>}
             <div className="flex flex-wrap items-center gap-3">
               {perm.approve
-                ? <Btn className="min-h-12" icon={<LuStamp />} disabled={busy || blockers.length > 0 || (hits.length > 0 && !ack)} data-testid="cv-release" onClick={() => void run(() => releaseView(draft.id, kind, ack), 'Kundenfassung freigegeben.')}>Für Kunden freigeben</Btn>
+                ? <Btn className="!min-h-12" icon={<LuStamp />} disabled={busy || blockers.length > 0 || (hits.length > 0 && !ack)} data-testid="cv-release" onClick={() => void run(() => releaseView(draft.id, kind, ack), 'Kundenfassung freigegeben.')}>Für Kunden freigeben</Btn>
                 : <p className="text-xs text-slate-700">Freigeben darf nur, wer das Freigabe-Recht hat.</p>}
               <button type="button" className="inline-flex min-h-12 items-center gap-1 px-2 text-sm font-semibold text-brand-700 underline" data-testid="cv-preview" onClick={() => go(`/8d/${r.id}/kunde/druck`)}>Vorschau (Entwurf) <LuArrowRight /></button>
             </div>
