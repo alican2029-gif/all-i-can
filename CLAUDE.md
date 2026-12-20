@@ -5,14 +5,14 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 
 ## 1. Arbeitsweise
 - Vor jeder größeren Erweiterung nur den relevanten Teil von `ROADMAP.md` lesen (Kopf, „Teil 3“ und das beauftragte Paket per `grep -n`/Zeilenbereich), nie pauschal die ganze Datei und nie `ROADMAP_ARCHIV.md`; Vorhandenes per `grep` (auch im Archiv) suchen, nie neu bauen.
-- Genau ein Teilpaket pro Auftrag. Je Schritt: PG16-Test → SQL-Editor → `schema_migrations` → Browser-Test → ROADMAP abhaken → ein Git-Commit.
+- Genau ein Teilpaket pro Auftrag. Je Schritt: PG17-Test → SQL-Editor → `schema_migrations` → Browser-Test → ROADMAP abhaken → ein Git-Commit.
 - Neue Tabellen oder Architektur-Änderungen vorher kurz abstimmen (außer der Auftrag nennt sie ausdrücklich).
 - Keine Platzhalter, keine leeren TODOs: lieber kleines, vollständiges, typisiertes Teilfeature.
 - Sprache: Oberfläche und Doku Deutsch; Code, Variablen, DB-Spalten Englisch. Kurz, direkt, ohne Floskeln.
 - Läuft die Supabase-Anmeldung der Test-Firma im Browser ab, kann nur der Inhaber sie erneuern: nicht raten oder umgehen, sondern im lokalen Prototyp-Modus testen (leere `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`, nur aus einer eigenen Kopie bzw. einem Worktree ohne lokale Env-Datei, auf einem eigenen Port, siehe nächste Regel) und das in der ROADMAP vermerken.
 - Prototyp-Browsertests (leere `NEXT_PUBLIC_SUPABASE_URL`/`_AREAS`) nur aus einer eigenen Kopie bzw. einem Worktree ohne lokale Env-Datei starten, nie einen zweiten `next dev` im selben Ordner (teilt `.next` und kippt den Cloud-Login auf 3001).
 - Bereits in Supabase eingespielte Migrationen nie nachträglich ändern, nur neue Migrationen anlegen.
-- Bei SQL-Text-/Unicode-Funktionen (Normalisierung, Leerraum, Sortierung, `lower`) entscheidet das Verhalten auf dem gehosteten Supabase, nicht allein der lokale PG16-Container (Locale kann abweichen).
+- Bei SQL-Text-/Unicode-Funktionen (Normalisierung, Leerraum, Sortierung, `lower`) entscheidet das Verhalten auf dem gehosteten Supabase, nicht allein der lokale PG17-Container (Locale kann abweichen).
 - **Grundsatz: kein Input von außen.** ALL I CAN importiert nie Daten aus anderen Systemen (kein ERP-Import, keine Lagerstandsprüfung, keine Artikel-/Auftragsimporte); nur interne Werkzeuge, höchstens einseitige Exporte. Bestehende Ausnahmen (CSV-Import Artikel/Lieferanten, KI-Datei-Import mit Vorschau) nicht ausbauen.
 - Demo- und Testdaten nur fiktiv und branchenneutral („Muster Fertigung GmbH“); keine realen Firmen/Personen, keine Sonnenschutz-Begriffe.
 
@@ -37,9 +37,9 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Audit-Trail: jede Änderung über `audit_append`/`audit_row` (Zeitstempel, Name, Rolle, Hash-Kette). Rechte über `can_report`/`can_edit`/`can_admin`/`area_allowed`; 6 Rechte-Stufen.
 - Betreiber-Funktionen nur für `service_role` (`is_operator()`), Server-Routen mit `CRON_SECRET` (Bearer, `timingSafeEqual`).
 
-## 4. Tests (PG16)
-- Lokal PostgreSQL 16 (Socket `/tmp/pg`, Port 5544, Benutzer `postgres`); `supabase/tests/run.sh` baut die Datenbank „test“ neu auf und läuft komplett: Neuinstallation, zweiter Lauf, Verhaltenstests, Lauf auf befüllter DB, Parallelbetrieb, Manipulationsprüfung.
-- Auf dem Mac: `bash scripts/pg16-check.sh` (Skill `pg16-gesamttest`; Docker-Container `allican-pg16`, gibt Exit-Code und Zähler aus).
+## 4. Tests (PG17.12, wie gehostetes Supabase)
+- Lokal PostgreSQL 17.12 (Socket `/tmp/pg`, Port 5544, Benutzer `postgres`); `supabase/tests/run.sh` baut die Datenbank „test“ neu auf und läuft komplett: Neuinstallation, zweiter Lauf, Verhaltenstests, Lauf auf befüllter DB, Parallelbetrieb, Manipulationsprüfung.
+- Auf dem Mac: `bash scripts/pg16-check.sh` (Skill `pg16-gesamttest`; Docker-Container `allican-pg17` mit `postgres:17.12`, Anlage-Befehl steht im Skript; gibt Exit-Code und Zähler aus).
 - Erst wenn der Gesamttest grün ist, wird eingespielt. Zusätzlich `npx tsc --noEmit` und die Logik-Tests müssen grün sein.
 
 ## 5. Supabase-Einspielen (SQL-Editor)
@@ -60,6 +60,6 @@ Ausführliche Produktbeschreibung: `docs/PRODUKT-REGELWERK.md`. Offenes: `ROADMA
 - Barrierefreiheit WCAG 2.1 AA (Kontrast ≥ 4,5:1).
 
 ## 8. Git
-- Ein Commit je Teilpaket, Nachricht „AP <Nr>: <Inhalt> (PG16-Gesamttest, in Supabase eingespielt), ROADMAP“.
+- Ein Commit je Teilpaket, Nachricht „AP <Nr>: <Inhalt> (PG17-Gesamttest, in Supabase eingespielt), ROADMAP“.
 - `tsconfig.tsbuildinfo`, `.transport/`, `.env*` nicht committen.
 - Skills: `.claude/skills/supabase-migration`, `qm-modul-bauen`, `browser-test`, `pg16-gesamttest`, `db-regeln`.

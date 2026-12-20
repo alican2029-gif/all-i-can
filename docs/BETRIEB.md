@@ -161,7 +161,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3001/        # 200
 journalctl -u allican -n 30 --no-pager          # keine Fehler
 ```
 
-**Migrationen** (nur wenn der Stand neue Dateien unter `supabase/migrations/` bringt): erst im PG16-Gesamttest (`docker exec -u postgres allican-pg16 bash /work/supabase/tests/run.sh`), dann im Supabase-SQL-Editor „ALL I CAN Frankfurt“, danach in `supabase_migrations.schema_migrations` eintragen. **Reihenfolge: erst Migration, dann App-Update** (neue App braucht neue Funktionen; alte App läuft meist mit neuer Datenbank weiter, weil Migrationen nur ergänzen).
+**Migrationen** (nur wenn der Stand neue Dateien unter `supabase/migrations/` bringt): erst im PG17-Gesamttest (`docker exec -u postgres allican-pg17 bash /work/supabase/tests/run.sh`), dann im Supabase-SQL-Editor „ALL I CAN Frankfurt“, danach in `supabase_migrations.schema_migrations` eintragen. **Reihenfolge: erst Migration, dann App-Update** (neue App braucht neue Funktionen; alte App läuft meist mit neuer Datenbank weiter, weil Migrationen nur ergänzen).
 
 **Rollback der App:**
 
@@ -226,12 +226,12 @@ Die Dateien sind **personenbezogen und vertraulich**: verschlüsselt ablegen (`a
 
 ### Restore-Probe (technisch geprüft, Dez. 2026)
 
-Skript `supabase/tests/restore_probe.sh` (läuft im PG16-Container wie `run.sh`).
+Skript `supabase/tests/restore_probe.sh` (läuft im PG17-Container wie `run.sh`).
 
 **a) Selbsttest** – baut eine frische Quelle (alle Migrationen + End-to-End-Daten), zieht den Dump mit **denselben Befehlen wie oben**, stellt ihn in eine leere Datenbank `restore_probe` wieder her und prüft:
 
 ```bash
-docker exec -u postgres allican-pg16 bash /work/supabase/tests/restore_probe.sh
+docker exec -u postgres allican-pg17 bash /work/supabase/tests/restore_probe.sh
 ```
 
 Ergebnis (16.12.2026): `RESTORE-PROBE BESTANDEN` mit 18 Prüfungen: `pg_restore` ohne Fehler; **117 Tabellen, 563 Funktionen, 768 Trigger, 214 Richtlinien** identisch zur Quelle; **Zeilenzahl jeder Tabelle** identisch; RLS auf allen Tabellen, **kein** `anon`-Zugriff, keine Funktion ohne festen `search_path`; **`audit_verify` und `master_data_verify` für alle Firmen gültig**; Hash-Folge des Audit-Trails (alle Einträge) identisch; Audit-Trail nicht löschbar; **eine absichtliche Manipulation wird von `audit_verify` erkannt** (Gegenprobe, dass die Prüfung anschlägt); keine verwaisten Mitgliedschaften.
@@ -240,15 +240,15 @@ Ergebnis (16.12.2026): `RESTORE-PROBE BESTANDEN` mit 18 Prüfungen: `pg_restore`
 
 ```bash
 # Dateien in den Container-Arbeitsordner legen (entschlüsselt, nur für die Probe), z. B. nach /work/real:
-docker cp ~/allican-restore/real allican-pg16:/tmp/real && docker exec allican-pg16 chown -R postgres /tmp/real
-docker exec -u postgres allican-pg16 bash /work/supabase/tests/restore_probe.sh real /tmp/real/public.dump /tmp/real/users.csv
+docker cp ~/allican-restore/real allican-pg17:/tmp/real && docker exec allican-pg17 chown -R postgres /tmp/real
+docker exec -u postgres allican-pg17 bash /work/supabase/tests/restore_probe.sh real /tmp/real/public.dump /tmp/real/users.csv
 ```
 
 Der Modus `real` stellt den Dump in `restore_probe` wieder her und führt dieselben Prüfungen aus; Zeilenzahlen werden **ausgegeben** (es gibt keine Quelle zum Vergleich). **Mit dem Dashboard abgleichen:** Zeilenzahlen von 3–4 großen Tabellen (z. B. `audit_log`, `defects`, `documents`, `memberships`) per SQL-Editor in Supabase zählen und mit der Ausgabe vergleichen (Dump-Zeitpunkt beachten). Bestanden heißt: Zeile `RESTORE-PROBE BESTANDEN` und keine `FEHLER`-Zeile. Danach:
 
 ```bash
-docker exec -u postgres allican-pg16 psql -h /tmp/pg -p 5544 -U postgres -d postgres -c "drop database restore_probe"
-docker exec allican-pg16 rm -rf /tmp/real && rm -rf ~/allican-restore/real      # Klartext weg
+docker exec -u postgres allican-pg17 psql -h /tmp/pg -p 5544 -U postgres -d postgres -c "drop database restore_probe"
+docker exec allican-pg17 rm -rf /tmp/real && rm -rf ~/allican-restore/real      # Klartext weg
 ```
 
 **Zu beachten:** Der echte Dump enthält Daten aus dem Supabase-Projekt; das Supabase-Schema `auth` fehlt bewusst (die Probe bildet es mit dem Test-Gerüst nach und lädt nur `users.csv`). Weicht die Postgres-Hauptversion ab (Supabase kann neuer sein als 16), meldet `pg_restore` das: dann `pg_dump`/`pg_restore` in der Version des Servers benutzen (z. B. `docker run postgres:17`).

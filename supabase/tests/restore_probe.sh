@@ -1,7 +1,7 @@
 #!/bin/bash
-# Restore-Probe (AP H6): Sicherung wiederherstellen und prüfen, ob sie wirklich trägt. Läuft im PG16-Container wie run.sh:
-#   docker exec -u postgres allican-pg16 bash /work/supabase/tests/restore_probe.sh                       # Selbsttest mit selbst erzeugtem Dump
-#   docker exec -u postgres allican-pg16 bash /work/supabase/tests/restore_probe.sh real /tmp/real/public.dump /tmp/real/users.csv
+# Restore-Probe (AP H6): Sicherung wiederherstellen und prüfen, ob sie wirklich trägt. Läuft im PG17-Container wie run.sh:
+#   docker exec -u postgres allican-pg17 bash /work/supabase/tests/restore_probe.sh                       # Selbsttest mit selbst erzeugtem Dump
+#   docker exec -u postgres allican-pg17 bash /work/supabase/tests/restore_probe.sh real /tmp/real/public.dump /tmp/real/users.csv
 #                                                                                                       # mit dem echten Supabase-Dump (Schritte: docs/BETRIEB.md)
 # Der Selbsttest baut Quelle (frische Test-DB + End-to-End-Daten), erzeugt den Dump mit DENSELBEN Befehlen wie beim echten Abzug
 # (pg_dump -Fc --no-owner --schema=public + users.csv), stellt ihn in eine leere Datenbank „restore_probe“ wieder her und prüft.
