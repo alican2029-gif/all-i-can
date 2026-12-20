@@ -511,7 +511,7 @@ export function ReportEditor({ id }: { id: string }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><TextField label="Abschlusstext / Lessons Learned" required multiline rows={4} disabled={locked} value={r.d8Text} onCommit={(v) => set({ d8Text: v })} error={showMissing && r.d8Text.trim().length < 10 && 'Pflichtfeld'} /></div>
           <TextField label="Abschlussdatum" required type="date" disabled={locked} value={r.d8Date} onCommit={(v) => set({ d8Date: v })} error={showMissing && !r.d8Date && 'Pflichtfeld'} />
-          <TextField label="8D-Review-Partner" value={r.reviewPartner} disabled={locked} onCommit={(v) => set({ reviewPartner: v })} placeholder="Unabhängige Person für den finalen Review" />
+          <PersonField label="8D-Review-Partner" load={false} testId="d8-review-partner" value={r.reviewPartner} disabled={locked} onCommit={(v) => set({ reviewPartner: v })} placeholder="Unabhängige Person für den finalen Review" />
           <Toggle label="Ursache verstanden?" on={r.d8Understood} disabled={locked} onChange={(v) => set({ d8Understood: v })} />
           <Toggle label="Maßnahmen überprüft und dauerhaft wirksam?" on={r.d8Effective} disabled={locked} onChange={(v) => set({ d8Effective: v })} />
           <div className="sm:col-span-2"><TextField label="Würdigung / Kommentar zum Teamerfolg" multiline rows={2} disabled={locked} value={r.d8Comment} onCommit={(v) => set({ d8Comment: v })} placeholder="Was lief gut? Wer hat besonders geholfen?" /></div>

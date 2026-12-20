@@ -6,6 +6,7 @@ import { useStore } from '../lib/store';
 import { personOptions, personStatus } from '../lib/people';
 import { useLoadIndex } from '../lib/loadIndex';
 import { LOAD_NOTE, LOAD_NOTE_SHORT, hiddenAreaText, loadLine, pickRow } from '../lib/loadLogic';
+import { commitValue } from '../lib/personInputLogic';
 import { TextField } from './ui';
 
 const NOTE = {
@@ -46,19 +47,28 @@ export function PersonField({ label, value, onChange, onCommit, required, error,
   const names = useMemo(() => personOptions(s).map((p) => p.name), [s]);
   const listId = useId();
   const [cur, setCur] = useState<string | null>(null);
+  // Unfertiger Suchtext beim Verlassen: wird nicht gespeichert, nur angezeigt
+  const [fragment, setFragment] = useState(false);
   // Mit onChange ist das Feld gesteuert (value = Eingabe); nur mit onCommit zählt bis zum Verlassen die lokale Eingabe
   const shown = onChange ? value : cur ?? value;
   const st = personStatus(s, shown);
   const note = st === 'unbekannt' || st === 'inaktiv' || st === 'leser' ? NOTE[st] : null;
   return (
-    <div data-testid={testId} data-person-status={st}>
+    <div data-testid={testId} data-person-status={st}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.target.blur(); }}>
       <TextField
         label={label} value={value} required={required} error={error} disabled={disabled} placeholder={placeholder} list={listId}
         hint={note || error ? undefined : hint}
-        onChange={(v) => { setCur(v); onChange?.(v); }}
-        onCommit={(v) => { setCur(null); onCommit?.(v.trim()); }}
+        onChange={(v) => { setCur(v); setFragment(false); onChange?.(v); }}
+        onCommit={(v) => {
+          setCur(null);
+          const c = commitValue(v, names);
+          if (!c.save) { setFragment(true); return; }
+          setFragment(false); onCommit?.(c.value);
+        }}
       />
       <datalist id={listId}>{names.map((n) => <option key={n} value={n} />)}</datalist>
+      {fragment && <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-700" role="status" data-testid={testId ? `${testId}-fragment` : undefined}><LuTriangleAlert aria-hidden /> Nicht gespeichert – bitte einen Namen aus der Liste wählen oder den vollständigen Namen eingeben.</span>}
       {note && !error && <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${note.cls}`} data-testid={testId ? `${testId}-note` : undefined}>{note.icon} {note.text}</span>}
       {load && st === 'ok' && <LoadLine name={shown} periodDate={periodDate} testId={testId} />}
     </div>
