@@ -3,7 +3,7 @@
 //   Lokaler Prototyp-Modus: dieselben Regeln aus supplierRequestLogic.ts; Daten im Browser dieses Geräts.
 // Kein externer Zugang: die QS erfasst, was der Lieferant geschickt hat (Originaltext, optional Datei). Die Lieferantennote bleibt unberührt.
 import { useSyncExternalStore } from 'react';
-import { ACTION_LABEL, EVENT_LABEL, cancelError, createError, receiveError, reworkError, s8dTasks, type S8dEvent, type S8dRequest } from './supplierRequestLogic';
+import { notifiesStore, ACTION_LABEL, EVENT_LABEL, cancelError, createError, receiveError, reworkError, s8dTasks, type S8dEvent, type S8dRequest } from './supplierRequestLogic';
 import { currentName } from './auth';
 import { getState, touchState } from './store';
 import { personKey } from './people';
@@ -37,7 +37,7 @@ interface S8dState { requests: S8dRequest[]; events: S8dEvent[]; loaded: boolean
 const LKEY = 'allican.lieferant8d.v1';
 let st: S8dState = { requests: [], events: [], loaded: false, loading: false, error: '' };
 const subs = new Set<() => void>();
-const set = (p: Partial<S8dState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); if (p.requests || p.events) touchState(); };
+const set = (p: Partial<S8dState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); if (notifiesStore(p)) touchState(); };
 export const useS8d = (): S8dState => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st, () => st);
 const persist = () => { if (!cl()) { try { localStorage.setItem(LKEY, JSON.stringify({ requests: st.requests, events: st.events })); } catch { /* Speicher voll */ } } };
 export const resetS8d = () => { st = { requests: [], events: [], loaded: false, loading: false, error: '' }; subs.forEach((f) => f()); };

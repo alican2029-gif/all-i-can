@@ -1,7 +1,7 @@
 // Logik-Tests Paket 5.1b: Lieferanten-8D (Aktionen je Status, Eingabeprüfungen, Kennzahlen als Zählwerte, Überfälligkeit)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { s8dTasks, actionsFor, cancelError, createError, daysLate, isOverdue, receiveError, reworkError, s8dKpi, waiting, type S8dEvent, type S8dRequest } from './supplierRequestLogic.ts';
+import { notifiesStore, s8dTasks, actionsFor, cancelError, createError, daysLate, isOverdue, receiveError, reworkError, s8dKpi, waiting, type S8dEvent, type S8dRequest } from './supplierRequestLogic.ts';
 
 const req = (o: Partial<S8dRequest> = {}): S8dRequest => ({ id: 'r1', defectId: 'd1', defectNr: 'F-2026-001', reportId: null, supplierId: 's1', round: 1, status: 'angefordert', requestedAt: '2026-12-01T08:00:00Z',
   responseDue: '2026-12-15', receivedAt: null, acceptedBy: '', acceptedAt: null, selfReleased: false, cancelReason: '', note: '', requestedBy: 'A', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-01T08:00:00Z', ...o });
@@ -74,4 +74,12 @@ test('Aufgaben (5.2): nur eigene, Quelle „8D“, überfällig im Untertitel, E
 test('Lieferantennote (Scorecard/supplierKpi) kennt die Lieferanten-8D-Kennzahlen nicht', async () => {
   const { readFileSync } = await import('node:fs');
   for (const f of ['src/lib/supplierKpi.ts', 'src/lib/suppliers.ts']) assert.equal(/s8d|supplierRequest/i.test(readFileSync(f, 'utf8')), false, `${f} bleibt unberührt`);
+});
+
+test('notifiesStore: Nachladen und Änderungen melden den Store, reine Statusflags nicht', () => {
+  assert.equal(notifiesStore({ requests: [], events: [], loaded: true }), true);
+  assert.equal(notifiesStore({ requests: [] }), true);
+  assert.equal(notifiesStore({ events: [] }), true);
+  assert.equal(notifiesStore({ loading: true }), false);
+  assert.equal(notifiesStore({ error: 'x' }), false);
 });

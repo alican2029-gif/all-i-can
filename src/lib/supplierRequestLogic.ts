@@ -102,3 +102,6 @@ export function s8dTasks(requests: S8dRequest[], o: { suppliers: { id: string; n
   }
   return out;
 }
+
+/** Ändert ein Teil-Update Anforderungen oder Verlauf, muss der zentrale Store neu melden (Aufgaben-Zähler, Lastanzeige 5.2). */
+export const notifiesStore = (p: { requests?: unknown; events?: unknown; loaded?: unknown; loading?: unknown; error?: unknown }): boolean => p.requests !== undefined || p.events !== undefined;
