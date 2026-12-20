@@ -1,6 +1,6 @@
 import { AI_SHORT, type AiMode } from '../lib/aiBackend';
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { LuArrowRight, LuCamera, LuCheck, LuCircle, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSparkles, LuX } from 'react-icons/lu';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { LuArrowRight, LuCamera, LuCheck, LuCircle, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSend, LuSparkles, LuX } from 'react-icons/lu';
 import type { ArticleRef, Defect, Direction } from '../types';
 import { DIRECTIONS, DIRECTION_REASON_MIN, closeReasonMin, directionError, directionLabel, originOf, suggestDirection } from '../lib/directionLogic';
 import { akteOfArticle } from '../lib/akteLogic';
@@ -12,7 +12,10 @@ import { isRestType, pickOptions, pickLabels, restTypeLabel } from '../lib/pickl
 import { classify, entriesFor, resolve } from '../lib/faultCatalog';
 import { classifyErrorType, triage, type TriagePath } from '../lib/quality';
 import { act, getState, useStore } from '../lib/store';
-import { savedNr, trackNr, useNrPending } from '../lib/db/adapter';
+import { getActiveOrg, outbox, queueOf, resendArea, savedNr, trackNr, useNrPending } from '../lib/db/adapter';
+import { PartialSaveError } from '../lib/db/connLogic';
+import { clearDraft, draftKey, draftNotice, loadDraft, nextSubmitStep, saveDraft } from '../lib/draftLogic';
+import { effectiveErrorType, errorTypeRequired, hiddenHasError, needsCompletion, quickGaps, skippedRequired } from '../lib/quickReportLogic';
 import { fehlerCloud } from '../lib/cloudWrite';
 import { failedPhotos } from '../lib/photoFailLogic';
 import { photoDecodeError, photoFileError } from '../lib/photoCheckLogic';
@@ -22,19 +25,19 @@ import { useReviewCtx } from '../lib/firstReviewStore';
 import { inFirstReview } from '../lib/firstReviewLogic';
 import { canAccess, usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
-import { clip, compressImage, cx, fmtDate, todayISO } from '../lib/util';
+import { clip, compressImage, cx, fmtDate, todayISO, uuid } from '../lib/util';
 import { toast } from '../lib/toast';
 import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
 import { Ampel, Btn, Card, Collapsible, Dialog, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
-import { useRequiredLevels } from '../lib/requiredStore';
+import { useRequiredInfo } from '../lib/requiredStore';
 import { isRequired, missingRequired } from '../lib/requiredLogic';
 import { setSpeechConsent, speechConsent } from '../lib/legal';
 
 const STEPS: [string, string, string] = [
   'Schnelle Aufnahme eines Fehlers direkt in Halle oder Wareneingang – vom Handy aus, in unter einer Minute.',
-  'Artikel, Charge/Auftrag, Fehlerart, Fehlerort, Sofort-Sperre (Ja/Nein), Beschreibung und mindestens ein Foto. Pflichtfelder sind mit * markiert.',
+  'Bereich/Ort antippen, „Teile gesperrt?“ (Ja/Nein), ein kurzer Satz und mindestens ein Foto – das genügt. Artikel, Charge, Fehlerart u. a. stehen unter „Weitere Angaben“ (sonst ergänzt sie die QM). Pflichtfelder sind mit * markiert.',
   'Alle Daten wandern ohne Neueingabe in die Ursachenanalyse (5W & Ishikawa) und später in D1–D3 des 8D-Reports. Jede Änderung wird im Audit-Trail protokolliert.',
 ];
 
@@ -63,21 +66,26 @@ function ReviewDirections({ defects }: { defects: Defect[] }) {
 }
 
 // ---- Liste ------------------------------------------------------------------------------
+type ListFilter = 'alle' | 'offen' | 'in_arbeit' | 'freigegeben' | 'ergaenzen';
+const FILTERS = (toComplete: number): [ListFilter, string][] => [['alle', 'Alle'], ['offen', 'Offen'], ['in_arbeit', 'In Arbeit'], ['freigegeben', 'Abgeschlossen'], ...(toComplete > 0 ? [['ergaenzen', `Angaben ergänzen (${toComplete})`] as [ListFilter, string]] : [])];
 export function FehlerList() {
   const perm = usePerm();
   const rcl = useReviewCtx();
   const all = useStore((s) => s.defects);
   const analyses = useStore((s) => s.analyses);
   const [q, setQ] = useState('');
-  const [f, setF] = useState<'alle' | 'offen' | 'in_arbeit' | 'freigegeben'>('alle');
+  const [f, setF] = useState<ListFilter>('alle');
 
   const rows = useMemo(() => {
     let r = perm.seeOnlyOwn ? all.filter((d) => d.reporterRole === 'melder') : all;
-    if (f !== 'alle') r = r.filter((d) => d.status === f);
+    if (f === 'ergaenzen') r = r.filter((d) => needsCompletion(d, isRestType(d)));
+    else if (f !== 'alle') r = r.filter((d) => d.status === f);
     const t = q.trim().toLowerCase();
     if (t) r = r.filter((d) => [d.nr, d.article, d.batch, d.errorType, d.location].join(' ').toLowerCase().includes(t));
     return r;
   }, [all, perm.seeOnlyOwn, f, q]);
+  /** Schnell erfasste Meldungen, denen Artikel oder Charge fehlt – fallen der QM im Eingang auf, bis sie nachgepflegt sind */
+  const toComplete = useMemo(() => all.filter((d) => needsCompletion(d, isRestType(d))).length, [all]);
 
   return (
     <ToolFrame
@@ -97,8 +105,8 @@ export function FehlerList() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Suchen: Nummer, Artikel, Charge …" aria-label="Meldungen durchsuchen" className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-3 text-sm" />
           </label>
           <div className="flex gap-1.5" role="group" aria-label="Statusfilter">
-            {([['alle', 'Alle'], ['offen', 'Offen'], ['in_arbeit', 'In Arbeit'], ['freigegeben', 'Abgeschlossen']] as const).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setF(k)} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', f === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>
+            {FILTERS(perm.editDefect ? toComplete : 0).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setF(k)} data-testid={`filter-${k}`} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', f === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>
             ))}
           </div>
         </div>
@@ -119,11 +127,12 @@ export function FehlerList() {
                         <Ampel status={d.status} label={d.status === 'freigegeben' ? 'Abgeschlossen' : undefined} />
                         {d.blocked && <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white"><LuPackageX /> GESPERRT</span>}
                         <span data-testid="direction-chip" className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', d.direction ? 'bg-brand-50 text-brand-800' : 'bg-amber-100 text-amber-900')}>{directionLabel(d.direction)}</span>
+                        {needsCompletion(d, isRestType(d)) && <span data-testid="gaps-chip" className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Angaben ergänzen</span>}
                         {inFirstReview(d, rcl.flagOn) && <span data-testid="review-chip" className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Zur Erstprüfung</span>}
                         {an && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">Analyse {an.nr}</span>}
                       </div>
-                      <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{d.article}</div>
-                      <div className="truncate text-xs text-slate-500">{d.errorType} · {d.location} · {d.batch} · {fmtDate(d.createdAt)}</div>
+                      <div className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]" title={d.article} data-testid="defect-title">{d.article || <span className="font-normal text-slate-500">(ohne Artikel)</span>}</div>
+                      <div className="truncate text-xs text-slate-500" title={`${d.errorType} · ${d.location} · ${d.batch}`}>{d.errorType} · {d.location} · {d.batch || 'ohne Charge'} · {fmtDate(d.createdAt)}</div>
                     </div>
                     <LuArrowRight className="mt-1 shrink-0 text-slate-500" />
                   </Link>
@@ -285,6 +294,30 @@ function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locke
   );
 }
 
+/** Auswahl per Fingertipp (Handy, Halle): große Flächen statt Aufklappliste. Bei sehr vielen Einträgen bleibt es eine Liste. */
+const CHIP_MAX = 9;
+function ChipChoice({ label, options, value, onChange, disabled, error, required }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void; disabled?: boolean; error?: string | false | null; required?: boolean }) {
+  if (options.length > CHIP_MAX) return <SelectField label={label} required={required} options={options} value={value} onChange={onChange} disabled={disabled} error={error} />;
+  return (
+    <div data-testid="chip-choice">
+      <span className="mb-1 flex items-center gap-2 text-xs font-semibold text-slate-700">{label}{required && <span className="text-red-600">*</span>}</span>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={label}>
+        {options.map((o) => {
+          const on = value === o;
+          return (
+            <button key={o} type="button" role="radio" aria-checked={on} disabled={disabled} onClick={() => onChange(o)}
+              className={cx('min-h-[52px] rounded-2xl border-2 px-3 py-2 text-left text-sm font-bold leading-snug transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60',
+                on ? 'border-brand-700 bg-brand-50 text-brand-900' : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50', !on && error && 'border-red-400')}>
+              <span className="flex items-center gap-1.5">{on ? <LuCheck aria-hidden className="shrink-0" /> : null}{o}</span>
+            </button>
+          );
+        })}
+      </div>
+      {error && <p className="mt-1 text-[11px] font-medium text-red-600" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export function FehlerEditor({ id }: { id?: string }) {
   useStore((s) => s.picklists); // neu zeichnen, wenn die QM-Leitung Auswahllisten ändert
   const perm = usePerm();
@@ -303,7 +336,61 @@ export function FehlerEditor({ id }: { id?: string }) {
   const isNew = !id;
   const own = defect?.reporterRole === 'melder' && perm.role === 'melder';
   const canEdit = isNew ? perm.createDefect : !!defect && (perm.editDefect || (own && defect.status === 'offen'));
-  const locked = !canEdit;
+  /** Schnellmeldung (Handy/Halle): nur das Nötigste im ersten Block, der Rest eingeklappt (Stufe A) */
+  const quick = isNew && perm.role === 'melder';
+
+  // ---- Lokaler Entwurf (Stufe A): Reload oder Verbindungsabbruch vernichtet die Eingabe nicht ----
+  const draftId = useRef('');
+  if (!draftId.current) draftId.current = uuid();
+  const storageKey = useMemo(() => draftKey('defect', getActiveOrg(), getState().me ?? null), []);
+  const [ready, setReady] = useState(!isNew);
+  const [restored, setRestored] = useState<{ at: number; photosDropped: number } | null>(null);
+  const [saveWarn, setSaveWarn] = useState<string | null>(null);
+  const finished = useRef(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const readyRef = useRef(false);
+  const persist = useCallback(() => {
+    if (!readyRef.current || finished.current) return;
+    const r = saveDraft(window.localStorage, storageKey, draftId.current, draftRef.current, EMPTY);
+    setSaveWarn(!r.ok ? 'Der Entwurf kann auf diesem Gerät nicht gesichert werden (Speicher voll oder gesperrt) – beim Neuladen der Seite gehen die Eingaben verloren.' : draftNotice(r.photosDropped));
+  }, [storageKey]);
+  useEffect(() => {
+    if (!isNew) return;
+    const l = loadDraft(window.localStorage, storageKey, EMPTY, Date.now(), ['articleRef', 'supplierId']);
+    if (l) { setDraft(l.draft); draftId.current = l.id; setRestored({ at: l.savedAt, photosDropped: l.photosDropped }); }
+    readyRef.current = true;
+    setReady(true);
+  }, [isNew, storageKey]);
+  useEffect(() => {
+    if (!isNew || !ready) return;
+    const t = window.setTimeout(persist, 300);
+    return () => window.clearTimeout(t);
+  }, [draft, isNew, ready, persist]);
+  useEffect(() => {
+    if (!isNew) return;
+    const flush = () => persist();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flush);
+    return () => { window.removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', flush); };
+  }, [isNew, persist]);
+
+  // ---- Senden mit Wiederholung ----
+  const [send, setSend] = useState<{ state: 'idle' | 'sending' | 'failed'; msg: string; transient: boolean }>({ state: 'idle', msg: '', transient: false });
+  const heldHere = useSyncExternalStore(outbox.subscribe, () => outbox.has('fehler'), () => false);
+  /** Während der Vorgang läuft oder auf „Erneut senden“ wartet, sind die Felder gesperrt – sonst gingen spätere Änderungen beim Senden verloren */
+  const lockedBySend = isNew && (send.state === 'sending' || (send.state === 'failed' && heldHere));
+  const locked = !canEdit || lockedBySend;
+  /** Wurde die wartende Meldung über die Leiste oben gesendet, ist hier nichts mehr zu tun: weiter zur Meldung */
+  const savedMeanwhile = useStore((st) => st.defects.some((x) => x.id === draftId.current));
+  useEffect(() => {
+    if (isNew && send.state === 'failed' && !heldHere && savedMeanwhile && !finished.current) {
+      finished.current = true;
+      clearDraft(window.localStorage, storageKey);
+      setSend({ state: 'idle', msg: '', transient: false });
+      go(`/fehler/${draftId.current}`);
+    }
+  }, [isNew, send.state, heldHere, savedMeanwhile, storageKey]);
   const v0: Draft = isNew ? draft : defect ? { ...EMPTY, ...defect, description: defect.description ?? '', article: defect.article ?? '', batch: defect.batch ?? '', photos: defect.photos ?? [], origin: defect.origin ?? 'intern', direction: defect.direction ?? (defect.origin === 'reklamation' ? 'kunde' : 'intern'), customer: defect.customer ?? '', productGroup: defect.productGroup ?? '', deliveryDate: defect.deliveryDate ?? '', fehlerbild: defect.fehlerbild ?? '', settlement: defect.settlement ?? '', fehlerbildProposal: defect.fehlerbildProposal ?? '', supplier: defect.supplier ?? '', qty: defect.qty === null ? '' : String(defect.qty) } : EMPTY;
   const v: Draft = { ...v0, origin: originOf(v0.direction) };
   const unclassified = !isNew && !!defect && !defect.direction;
@@ -331,7 +418,9 @@ export function FehlerEditor({ id }: { id?: string }) {
   const bindText = (k: 'article' | 'batch' | 'description' | 'qty') => ({ value: v[k], disabled: locked, ...(isNew ? { onChange: (x: string) => setField(k, x) } : { onCommit: (x: string) => setField(k, x) }) });
   const bindSel = (k: 'errorType' | 'location') => ({ value: v[k], disabled: locked, onChange: (x: string) => setField(k, x) });
 
-  const reqLevels = useRequiredLevels('defect');
+  const { levels: reqLevels, active: reqActive } = useRequiredInfo('defect');
+  const mode = { quick, formActive: reqActive };
+  const skip = skippedRequired(mode);
   const rq = (f: string) => isRequired(reqLevels, f);
   const errors = useMemo(() => {
     const e: Partial<Record<keyof Draft, string>> = {};
@@ -344,11 +433,11 @@ export function FehlerEditor({ id }: { id?: string }) {
       product_group: 'Bei Kundenreklamationen Pflicht – sonst fehlt sie im Produkt-Pareto.', fehlerbild: 'Fehlerbild aus dem Katalog wählen (oder neues vorschlagen).',
       delivery_date: 'Lieferdatum ist die Basis der Pareto-Statistik (nicht das Reklamationsdatum).',
     };
-    if (!v.errorType) e.errorType = 'Bitte Fehlerart wählen.';
-    for (const m of missingRequired('defect', 'anlegen', row, reqLevels, { photos: v.photos.length })) { const k = KEY[m.field]; if (k) e[k] = MSG[m.field] ?? `Bitte ${m.label} angeben.`; }
+    if (!v.errorType && errorTypeRequired(mode)) e.errorType = 'Bitte Fehlerart wählen.';
+    for (const m of missingRequired('defect', 'anlegen', row, reqLevels, { photos: v.photos.length })) { if (skip.includes(m.field)) continue; const k = KEY[m.field]; if (k) e[k] = MSG[m.field] ?? `Bitte ${m.label} angeben.`; }
     if (v.qty !== '' && !(Number.isInteger(Number(v.qty)) && Number(v.qty) >= 1)) e.qty = 'Menge als ganze Zahl ab 1.';
     return e;
-  }, [reqLevels, v.article, v.batch, v.errorType, v.location, v.blocked, v.description, v.photos.length, v.qty, v.origin, v.productGroup, v.deliveryDate, v.fehlerbild, v.fehlerbildProposal]);
+  }, [reqLevels, quick, reqActive, v.article, v.batch, v.errorType, v.location, v.blocked, v.description, v.photos.length, v.qty, v.origin, v.productGroup, v.deliveryDate, v.fehlerbild, v.fehlerbildProposal]);
   const errCount = Object.keys(errors).length;
   const eff = (k: keyof Draft) => (isNew && showErr ? errors[k] : undefined);
   if (!isNew && !defect) return <Empty>Meldung nicht gefunden. <Link to="/fehler" className="font-semibold text-brand-700 underline">Zur Liste</Link></Empty>;
@@ -385,18 +474,54 @@ export function FehlerEditor({ id }: { id?: string }) {
     try { await w.retryPhotos(defect.id); toast('Foto gespeichert.'); } catch { /* Hinweis kommt aus dem Speichervorgang */ } finally { setRetrying(false); }
   };
 
+  /** Meldung ist gespeichert (oder der Server hat sie samt allem Wesentlichen): Entwurf leeren, zur Meldung wechseln */
+  const finishOk = (recId: string, nrText?: string) => {
+    finished.current = true;
+    clearDraft(window.localStorage, storageKey);
+    setSend({ state: 'idle', msg: '', transient: false });
+    if (nrText) toast(`Meldung ${nrText} gespeichert.`);
+    go(`/fehler/${recId}`);
+  };
+  const failSend = (e: unknown) => {
+    const msg = e instanceof Error ? e.message : String(e);
+    setSend({ state: 'failed', msg, transient: /Keine Verbindung|wartet|warten/.test(msg) });
+  };
+  const create = async () => {
+    const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: effectiveErrorType(v.errorType, mode, restTypeLabel()), location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: originOf(v.direction), direction: v.direction, ...(v.customer.trim() ? { customer: v.customer.trim() } : {}), productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal, ...(v.supplier.trim() ? { supplier: v.supplier.trim() } : {}), ...(v.supplierId ? { supplierId: v.supplierId } : {}) }, { id: draftId.current });
+    if (!fehlerCloud()) { finished.current = true; clearDraft(window.localStorage, storageKey); toast(`Meldung ${rec.nr} gespeichert.`); go(`/fehler/${rec.id}`); return; }
+    trackNr('fehler', rec.id);
+    setSend({ state: 'sending', msg: '', transient: false });
+    try {
+      await queueOf('fehler');
+      const nr = await savedNr('fehler', () => getState().defects.find((x) => x.id === rec.id)?.nr, rec.nr).catch(() => rec.nr);
+      finishOk(rec.id, nr);
+    } catch (e) {
+      // Nur ein Foto fehlt: die Meldung steht am Server – weiter zur Meldung, dort gibt es „Erneut versuchen“ für das Foto
+      if (e instanceof PartialSaveError) finishOk(rec.id);
+      else failSend(e);
+    }
+  };
+  const resend = async () => {
+    setSend({ state: 'sending', msg: '', transient: false });
+    const rep = await resendArea('fehler');
+    if (rep.busy) { setSend({ state: 'failed', msg: 'Ein Sendevorgang läuft schon – bitte einen Moment warten.', transient: true }); return; }
+    if (outbox.has('fehler')) { setSend({ state: 'failed', msg: 'Noch keine Verbindung – nichts verloren. Bitte später erneut senden.', transient: true }); return; }
+    if (getState().defects.some((x) => x.id === draftId.current)) finishOk(draftId.current, getState().defects.find((x) => x.id === draftId.current)?.nr);
+    else await create();   // vom Server abgelehnt oder verworfen: mit denselben Eingaben und derselben ID neu versuchen
+  };
   const save = () => {
     setShowErr(true);
+    if (send.state === 'sending') return;   // Doppelklick: kein zweiter Vorgang
     const dirErr = directionError(v.direction, v.supplierId);
     if (dirErr) { toast(dirErr, 'warn'); return; }
     if (errCount) {
       toast(`Bitte ${errCount} Pflichtangabe${errCount === 1 ? '' : 'n'} ergänzen.`, 'warn');
       return;
     }
-    const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: v.errorType, location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: originOf(v.direction), direction: v.direction, ...(v.customer.trim() ? { customer: v.customer.trim() } : {}), productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal, ...(v.supplier.trim() ? { supplier: v.supplier.trim() } : {}), ...(v.supplierId ? { supplierId: v.supplierId } : {}) });
-    trackNr('fehler', rec.id);
-    void savedNr('fehler', () => getState().defects.find((x) => x.id === rec.id)?.nr, rec.nr).then((nr) => toast(`Meldung ${nr} gespeichert.`)).catch(() => undefined);
-    go(`/fehler/${rec.id}`);
+    const step = nextSubmitStep({ savedInStore: getState().defects.some((x) => x.id === draftId.current), held: outbox.has('fehler') });
+    if (step === 'resend') void resend();
+    else if (step === 'finish') finishOk(draftId.current, getState().defects.find((x) => x.id === draftId.current)?.nr);
+    else void create();
   };
 
   const applyAi = (s: Suggestion): boolean => {
@@ -405,6 +530,103 @@ export function FehlerEditor({ id }: { id?: string }) {
     else if (s.target === 'blocked') setField('blocked', !!s.extra?.value);
     else return false;
     return true;
+  };
+
+  const articleF = (
+          <ArticlePicker label="Artikel / Bauteil" required={rq('article')} value={v.article} articleRef={v.articleRef} disabled={locked} error={eff('article')} live={isNew} testId="defect-article"
+            onPick={(h) => setArticle(hitLabel(h), h.ref)} onText={(t) => setArticle(t, refForText(t))} />
+  );
+  const batchF = (
+          <TextField label="Charge / Auftrag" required={rq('batch')} placeholder="z. B. Auftrag 4500123 / Charge WA-24-1187" error={eff('batch')} {...bindText('batch')} />
+  );
+  const descF = (
+          <div className="sm:col-span-2 space-y-2">
+            <div className="relative">
+              <TextField label={quick ? 'Kurz beschreiben – eintippen oder einsprechen' : 'Fehlerbeschreibung – einfach eintippen oder einsprechen'} required={rq('description')} multiline rows={quick ? 3 : 4} placeholder="Was ist der Fehler? Wo am Teil? Wie viele Teile? Soll-Ist?" error={eff('description')} hint="Mindestens 15 Zeichen. Die KI schlägt daraus die Fehlerart vor." {...bindText('description')} />
+              {!locked && <MicButton onText={(t) => setField('description', (v.description ? v.description.trim() + ' ' : '') + t)} />}
+            </div>
+            {!locked && <ErrorTypeHint text={`${v.description} ${v.fehlerbild}`} current={v.errorType} onApply={(t) => setField('errorType', t)} />}
+          </div>
+  );
+  const errF = (
+          <SelectField label={quick ? 'Fehlerart (wenn bekannt)' : 'Fehlerart'} required={errorTypeRequired(mode)} placeholder={quick && !reqActive ? '– noch offen (QM ordnet zu) –' : undefined} options={pickOptions('fehlerarten', v.errorType)} error={eff('errorType')} {...bindSel('errorType')} />
+  );
+  const locF = (
+          <SelectField label="Fehlerort (wo entdeckt?)" required={rq('location')} options={pickOptions('fehlerorte', v.location)} error={eff('location')} {...bindSel('location')} />
+  );
+  const blockedF = (
+          <YesNo label={quick ? 'Teile gesperrt?' : 'Sofort-Sperre der Ware?'} big={quick} required={rq('blocked')} value={v.blocked} onChange={(x) => setField('blocked', x)} disabled={locked} error={eff('blocked')} />
+  );
+  const qtyF = (
+          <TextField label="Betroffene Menge (Stück)" required={rq('qty')} type="number" min="1" placeholder={rq('qty') ? undefined : 'optional'} error={eff('qty')} {...bindText('qty')} />
+  );
+  const supF = (
+          <SupplierPicker label={v.direction === 'lieferant' ? 'Lieferant (Pflicht)' : 'Lieferant / Verursacher (bei Zukaufteilen)'} value={v.supplier} supplierId={v.supplierId} disabled={locked} live={isNew} testId="defect-supplier" hint={v.direction === 'lieferant' ? 'Pflicht bei Richtung „Lieferant“ – zählt für PPM und Lieferantenbewertung.' : 'Optional – zählt für PPM und Lieferantenbewertung.'}
+            onChange={(name, supplierId) => { if (isNew) setDraft((d) => ({ ...d, supplier: name, supplierId })); else act.updateDefect(defect!.id, { supplier: name, supplierId }); }} />
+  );
+  const directionCard = (
+      <Card title="Wer ist betroffen?" icon={<LuClipboardList />} id="RICHTUNG">
+        <DirectionPicker value={unclassified ? null : v.direction} disabled={isNew ? locked : !perm.editDefect} closedCase={closedCase} suggestion={unclassified && defect ? suggestDirection(defect) : null} supplierId={v.supplierId}
+          onPick={(dir, reason) => setDirection(dir, reason)} />
+        {v.direction === 'kunde' && (
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <TextField label="Kunde (optional)" value={v.customer} disabled={locked} placeholder="z. B. Muster Kunde AG" maxLength={200} {...(isNew ? { onChange: (x: string) => setField('customer', x) } : { onCommit: (x: string) => setField('customer', x) })} hint="Erscheint in der Kundenfassung des 8D." />
+          </div>
+        )}
+        {v.direction === 'lieferant' && !v.supplierId && <div className="mt-3"><Notice kind="warn">Bei Richtung „Lieferant“ ist der Lieferant Pflicht – bitte oben bei den Fehlerdaten wählen.</Notice></div>}
+        {v.direction === 'kunde' && v.supplierId && <p className="mt-2 text-xs text-slate-700">Der Lieferant (Verursacher) bleibt zusätzlich erfasst – er zählt weiter für PPM und Lieferantenbewertung.</p>}
+      </Card>
+  );
+  const reklaCard = (
+      <Card title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />}>
+        {!isNew && v.direction === 'kunde' && (() => {
+          const miss = [!v.productGroup.trim() && 'Produktgruppe (zählt im Pareto unter „Nicht zugeordnet“)', !v.deliveryDate && 'Lieferdatum (ersatzweise gilt das Meldedatum)', !v.fehlerbild.trim() && 'Fehlerbild (ersatzweise zählt die Fehlerart)'].filter(Boolean) as string[];
+          return miss.length ? <div className="mb-3" data-testid="pareto-missing"><Notice kind="warn">Für das Produkt-Pareto fehlt noch: {miss.join('; ')}. Kein Muss – die Auswertung läuft auch so, wird mit den Angaben aber genauer.</Notice></div> : null;
+        })()}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {v.direction === 'kunde' && <>
+            <SelectField label="Produktgruppe" required={rq('product_group')} value={v.productGroup} disabled={locked} options={groups.filter((g) => g.active !== false || g.code === v.productGroup).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}` }))} onChange={(x) => setField('productGroup', x)} error={eff('productGroup')} />
+            <TextField label="Lieferdatum der Ware" required={rq('delivery_date')} type="date" value={v.deliveryDate} disabled={locked} {...(isNew ? { onChange: (x: string) => setField('deliveryDate', x) } : { onCommit: (x: string) => setField('deliveryDate', x) })} error={eff('deliveryDate')} hint="Statistik nach Lieferdatum – nicht nach Reklamationsdatum (FB-PA-01)." />
+            <FehlerbildPicker v={v} locked={locked} setField={setField} isNew={isNew} err={eff('fehlerbild')} />
+            <SelectField label="Abrechnung" value={v.settlement} placeholder="" disabled={locked} options={[{ value: '', label: 'normal bewerten' }, { value: 'kulanz', label: 'Kulanz (nicht bewertet)' }, { value: 'verrechnet', label: 'Reklamation verrechnet (nicht bewertet)' }]} onChange={(x) => setField('settlement', x as Draft['settlement'])} />
+          </>}
+        </div>
+      </Card>
+  );
+  const photoCard = (
+      <Card title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />}>
+        <PhotoGrid photos={v.photos} onRemove={!locked && (isNew || v.photos.length > 1) ? (i) => setField('photos', v.photos.filter((_, j) => j !== i)) : undefined} />
+        {!locked && (
+          <div className="no-print mt-3">
+            <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} data-testid="photo-input" aria-label="Foto aufnehmen oder hochladen" />
+            <Btn variant="soft" icon={<LuCamera />} onClick={() => fileRef.current?.click()} disabled={busy || v.photos.length >= 5}>{busy ? 'Foto wird verarbeitet …' : 'Foto aufnehmen / hochladen'}</Btn>
+            <span className="ml-3 whitespace-nowrap text-[11px] text-slate-500">{v.photos.length} von 5 Fotos</span>
+            <p className="mt-2 text-[11px] text-slate-500">Pflicht: Mindestens ein Foto – es belegt den Fehler und hilft bei der Ursachensuche.</p>
+            {eff('photos') && <p className="mt-2 text-[11px] font-medium text-red-600" role="alert">{eff('photos')}</p>}
+            {photoErrs.length > 0 && <div className="mt-2"><Notice kind="err"><ul className="space-y-0.5" role="alert">{photoErrs.map((m) => <li key={m}>{m}</li>)}</ul></Notice></div>}
+          </div>
+        )}
+        {!isNew && lostPhotos.length > 0 && (
+          <div className="mt-3 space-y-2" data-testid="photo-failed">
+            <Notice kind="err">
+              <span><b>{lostPhotos.length === 1 ? '1 Foto ist nicht gespeichert.' : `${lostPhotos.length} Fotos sind nicht gespeichert.`}</b> Die Meldung selbst ist gespeichert. Das Foto bleibt auf diesem Gerät, bis es hochgeladen ist ({lostPhotos[0].reason}).</span>
+            </Notice>
+            <PhotoGrid photos={lostPhotos.map((p) => p.url)} size="sm" />
+            <Btn variant="soft" icon={<LuLoader />} onClick={retryPhotos} disabled={retrying} data-testid="photo-retry">{retrying ? 'Wird hochgeladen …' : 'Erneut versuchen'}</Btn>
+          </div>
+        )}
+        {isNew && showErr && errCount > 0 && <div className="mt-3"><Notice kind="err">Es fehlen noch {errCount} Pflichtangabe{errCount === 1 ? '' : 'n'} – rot markiert.</Notice></div>}
+      </Card>
+  );
+  const locQ = (
+          <ChipChoice label="Bereich / Ort – wo ist es aufgefallen?" required={rq('location')} options={pickOptions('fehlerorte', v.location)} value={v.location} disabled={locked} error={eff('location')} onChange={(x) => setField('location', x)} />
+  );
+  const gaps = defect ? quickGaps(defect, isRestType(defect)) : null;
+  const draftHasContent = draft.photos.length > 0 || JSON.stringify({ ...draft, photos: [] }) !== JSON.stringify({ ...EMPTY, photos: [] });
+  const discardDraft = () => {
+    clearDraft(window.localStorage, storageKey);
+    draftId.current = uuid();
+    setDraft(EMPTY); setRestored(null); setShowErr(false); setSaveWarn(null); setSend({ state: 'idle', msg: '', transient: false });
   };
 
   const status = defect?.status ?? 'offen';
@@ -439,88 +661,82 @@ export function FehlerEditor({ id }: { id?: string }) {
         </div>
       )}
 
-      <Card title="Fehlerdaten" icon={<LuClipboardList />}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ArticlePicker label="Artikel / Bauteil" required={rq('article')} value={v.article} articleRef={v.articleRef} disabled={locked} error={eff('article')} live={isNew} testId="defect-article"
-            onPick={(h) => setArticle(hitLabel(h), h.ref)} onText={(t) => setArticle(t, refForText(t))} />
-          <TextField label="Charge / Auftrag" required={rq('batch')} placeholder="z. B. Auftrag 4500123 / Charge WA-24-1187" error={eff('batch')} {...bindText('batch')} />
-          <div className="sm:col-span-2 space-y-2">
-            <div className="relative">
-              <TextField label="Fehlerbeschreibung – einfach eintippen oder einsprechen" required={rq('description')} multiline rows={4} placeholder="Was ist der Fehler? Wo am Teil? Wie viele Teile? Soll-Ist?" error={eff('description')} hint="Mindestens 15 Zeichen. Die KI schlägt daraus die Fehlerart vor." {...bindText('description')} />
-              {!locked && <MicButton onText={(t) => setField('description', (v.description ? v.description.trim() + ' ' : '') + t)} />}
-            </div>
-            {!locked && <ErrorTypeHint text={`${v.description} ${v.fehlerbild}`} current={v.errorType} onApply={(t) => setField('errorType', t)} />}
-          </div>
-          <SelectField label="Fehlerart" required options={pickOptions('fehlerarten', v.errorType)} error={eff('errorType')} {...bindSel('errorType')} />
-          <SelectField label="Fehlerort (wo entdeckt?)" required={rq('location')} options={pickOptions('fehlerorte', v.location)} error={eff('location')} {...bindSel('location')} />
-          <YesNo label="Sofort-Sperre der Ware?" required={rq('blocked')} value={v.blocked} onChange={(x) => setField('blocked', x)} disabled={locked} error={eff('blocked')} />
-          <TextField label="Betroffene Menge (Stück)" required={rq('qty')} type="number" min="1" placeholder={rq('qty') ? undefined : 'optional'} error={eff('qty')} {...bindText('qty')} />
-          <SupplierPicker label={v.direction === 'lieferant' ? 'Lieferant (Pflicht)' : 'Lieferant / Verursacher (bei Zukaufteilen)'} value={v.supplier} supplierId={v.supplierId} disabled={locked} live={isNew} testId="defect-supplier" hint={v.direction === 'lieferant' ? 'Pflicht bei Richtung „Lieferant“ – zählt für PPM und Lieferantenbewertung.' : 'Optional – zählt für PPM und Lieferantenbewertung.'}
-            onChange={(name, supplierId) => { if (isNew) setDraft((d) => ({ ...d, supplier: name, supplierId })); else act.updateDefect(defect!.id, { supplier: name, supplierId }); }} />
-        </div>
-      </Card>
+      {!isNew && gaps?.open && perm.editDefect && (
+        <div data-testid="quick-gaps"><Notice kind="warn"><span><b>Schnell erfasst – bitte nachpflegen:</b> {gaps.labels.join(', ')}. Ohne diese Angaben fehlt die Meldung in Artikel- und Chargen-Auswertungen.</span></Notice></div>
+      )}
 
+      {isNew && restored && !finished.current && (
+        <div data-testid="draft-restored"><Notice kind="ok"><span><b>Entwurf wiederhergestellt</b> (gesichert {new Date(restored.at).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}). Er bleibt auf diesem Gerät, bis du ihn verwirfst oder die Meldung gesendet ist.{restored.photosDropped > 0 ? ` ${restored.photosDropped} Foto${restored.photosDropped === 1 ? '' : 's'} konnte${restored.photosDropped === 1 ? '' : 'n'} nicht mitgesichert werden – bitte neu aufnehmen.` : ''}</span></Notice></div>
+      )}
+      {isNew && saveWarn && <div data-testid="draft-warn"><Notice kind="warn">{saveWarn}</Notice></div>}
+      {isNew && send.state === 'failed' && (
+        <div data-testid="send-failed"><Notice kind="err"><span><b>{send.transient ? 'Nicht gespeichert – Verbindung prüfen.' : 'Nicht gespeichert.'}</b> {send.transient ? 'Deine Eingaben sind erhalten (auch nach einem Neuladen der Seite). Sobald die Verbindung steht, unten „Erneut senden“ – es entsteht kein zweiter Eintrag.' : `Der Server hat die Meldung abgelehnt: ${send.msg} Deine Eingaben sind erhalten – bitte anpassen und erneut senden.`}</span></Notice></div>
+      )}
+
+      {isNew ? (
+        <>
+          <Card title={quick ? 'Schnellmeldung' : 'Fehlerdaten'} icon={<LuClipboardList />}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {quick ? <div className="sm:col-span-2">{locQ}</div> : locF}
+              <div className={quick ? 'sm:col-span-2' : ''}>{blockedF}</div>
+              {descF}
+            </div>
+          </Card>
+          {photoCard}
+          <Collapsible title="Weitere Angaben (optional, sonst QM)" defaultOpen={!quick} forceOpen={showErr && hiddenHasError(Object.keys(errors))} testId="more-toggle">
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {articleF}
+                {batchF}
+                {errF}
+                {qtyF}
+                {supF}
+              </div>
+              {directionCard}
+              {reklaCard}
+            </div>
+          </Collapsible>
+        </>
+      ) : (
+        <>
+          <Card title="Fehlerdaten" icon={<LuClipboardList />}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {articleF}
+              {batchF}
+              {descF}
+              {errF}
+              {locF}
+              {blockedF}
+              {qtyF}
+              {supF}
+            </div>
+          </Card>
       {!isNew && defect && defect.supplierId && perm.editDefect && (
         <Card title="Lieferanten-8D" icon={<LuClipboardList />} className="no-print"><SupplierRequestCard defectId={defect.id} /></Card>
       )}
 
-      <Card title="Wer ist betroffen?" icon={<LuClipboardList />} id="RICHTUNG">
-        <DirectionPicker value={unclassified ? null : v.direction} disabled={isNew ? locked : !perm.editDefect} closedCase={closedCase} suggestion={unclassified && defect ? suggestDirection(defect) : null} supplierId={v.supplierId}
-          onPick={(dir, reason) => setDirection(dir, reason)} />
-        {v.direction === 'kunde' && (
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <TextField label="Kunde (optional)" value={v.customer} disabled={locked} placeholder="z. B. Muster Kunde AG" maxLength={200} {...(isNew ? { onChange: (x: string) => setField('customer', x) } : { onCommit: (x: string) => setField('customer', x) })} hint="Erscheint in der Kundenfassung des 8D." />
-          </div>
-        )}
-        {v.direction === 'lieferant' && !v.supplierId && <div className="mt-3"><Notice kind="warn">Bei Richtung „Lieferant“ ist der Lieferant Pflicht – bitte oben bei den Fehlerdaten wählen.</Notice></div>}
-        {v.direction === 'kunde' && v.supplierId && <p className="mt-2 text-xs text-slate-700">Der Lieferant (Verursacher) bleibt zusätzlich erfasst – er zählt weiter für PPM und Lieferantenbewertung.</p>}
-      </Card>
+          {directionCard}
 
-      <Card title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />}>
-        {!isNew && v.direction === 'kunde' && (() => {
-          const miss = [!v.productGroup.trim() && 'Produktgruppe (zählt im Pareto unter „Nicht zugeordnet“)', !v.deliveryDate && 'Lieferdatum (ersatzweise gilt das Meldedatum)', !v.fehlerbild.trim() && 'Fehlerbild (ersatzweise zählt die Fehlerart)'].filter(Boolean) as string[];
-          return miss.length ? <div className="mb-3" data-testid="pareto-missing"><Notice kind="warn">Für das Produkt-Pareto fehlt noch: {miss.join('; ')}. Kein Muss – die Auswertung läuft auch so, wird mit den Angaben aber genauer.</Notice></div> : null;
-        })()}
-        <div className="grid gap-4 sm:grid-cols-2">
-          {v.direction === 'kunde' && <>
-            <SelectField label="Produktgruppe" required={rq('product_group')} value={v.productGroup} disabled={locked} options={groups.filter((g) => g.active !== false || g.code === v.productGroup).map((g) => ({ value: g.code, label: `${g.name} (${g.code})${g.active === false ? ' – deaktiviert' : ''}` }))} onChange={(x) => setField('productGroup', x)} error={eff('productGroup')} />
-            <TextField label="Lieferdatum der Ware" required={rq('delivery_date')} type="date" value={v.deliveryDate} disabled={locked} {...(isNew ? { onChange: (x: string) => setField('deliveryDate', x) } : { onCommit: (x: string) => setField('deliveryDate', x) })} error={eff('deliveryDate')} hint="Statistik nach Lieferdatum – nicht nach Reklamationsdatum (FB-PA-01)." />
-            <FehlerbildPicker v={v} locked={locked} setField={setField} isNew={isNew} err={eff('fehlerbild')} />
-            <SelectField label="Abrechnung" value={v.settlement} placeholder="" disabled={locked} options={[{ value: '', label: 'normal bewerten' }, { value: 'kulanz', label: 'Kulanz (nicht bewertet)' }, { value: 'verrechnet', label: 'Reklamation verrechnet (nicht bewertet)' }]} onChange={(x) => setField('settlement', x as Draft['settlement'])} />
-          </>}
-        </div>
-      </Card>
+          {reklaCard}
 
-      <Card title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />}>
-        <PhotoGrid photos={v.photos} onRemove={!locked && (isNew || v.photos.length > 1) ? (i) => setField('photos', v.photos.filter((_, j) => j !== i)) : undefined} />
-        {!locked && (
-          <div className="no-print mt-3">
-            <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} data-testid="photo-input" aria-label="Foto aufnehmen oder hochladen" />
-            <Btn variant="soft" icon={<LuCamera />} onClick={() => fileRef.current?.click()} disabled={busy || v.photos.length >= 5}>{busy ? 'Foto wird verarbeitet …' : 'Foto aufnehmen / hochladen'}</Btn>
-            <span className="ml-3 whitespace-nowrap text-[11px] text-slate-500">{v.photos.length} von 5 Fotos</span>
-            <p className="mt-2 text-[11px] text-slate-500">Pflicht: Mindestens ein Foto – es belegt den Fehler und hilft bei der Ursachensuche.</p>
-            {eff('photos') && <p className="mt-2 text-[11px] font-medium text-red-600" role="alert">{eff('photos')}</p>}
-            {photoErrs.length > 0 && <div className="mt-2"><Notice kind="err"><ul className="space-y-0.5" role="alert">{photoErrs.map((m) => <li key={m}>{m}</li>)}</ul></Notice></div>}
-          </div>
-        )}
-        {!isNew && lostPhotos.length > 0 && (
-          <div className="mt-3 space-y-2" data-testid="photo-failed">
-            <Notice kind="err">
-              <span><b>{lostPhotos.length === 1 ? '1 Foto ist nicht gespeichert.' : `${lostPhotos.length} Fotos sind nicht gespeichert.`}</b> Die Meldung selbst ist gespeichert. Das Foto bleibt auf diesem Gerät, bis es hochgeladen ist ({lostPhotos[0].reason}).</span>
-            </Notice>
-            <PhotoGrid photos={lostPhotos.map((p) => p.url)} size="sm" />
-            <Btn variant="soft" icon={<LuLoader />} onClick={retryPhotos} disabled={retrying} data-testid="photo-retry">{retrying ? 'Wird hochgeladen …' : 'Erneut versuchen'}</Btn>
-          </div>
-        )}
-        {isNew && showErr && errCount > 0 && <div className="mt-3"><Notice kind="err">Es fehlen noch {errCount} Pflichtangabe{errCount === 1 ? '' : 'n'} – rot markiert.</Notice></div>}
-      </Card>
+          {photoCard}
+        </>
+      )}
 
       {!isNew && defect && canAccess(perm.role, 'kosten') && <DefectCosts defectId={defect.id} />}
 
+      {isNew && draftHasContent && !lockedBySend && send.state !== 'sending' && (
+        <div className="no-print"><button type="button" onClick={discardDraft} data-testid="draft-discard" className="text-xs font-semibold text-slate-600 underline">Eingaben verwerfen und leeres Formular</button></div>
+      )}
+
       {isNew ? (
-        <div className="no-print sticky bottom-20 z-10 flex gap-2 md:bottom-4">
-          <Btn icon={<LuSave />} onClick={save} className="flex-1 sm:flex-none" data-testid="save-defect">Meldung speichern</Btn>
-          <Btn variant="ghost" onClick={() => go('/fehler')}>Abbrechen</Btn>
+        <div className="no-print sticky bottom-20 z-10 space-y-2 md:bottom-4">
+          <div className="flex flex-wrap gap-2">
+            <Btn icon={send.state === 'sending' ? <LuLoader className="animate-spin" /> : send.state === 'failed' ? <LuSend /> : <LuSave />} onClick={save} disabled={send.state === 'sending'} className="flex-1 sm:flex-none" data-testid={send.state === 'failed' ? 'resend-defect' : 'save-defect'}>
+              {send.state === 'sending' ? 'Wird gesendet …' : send.state === 'failed' ? 'Erneut senden' : 'Meldung speichern'}
+            </Btn>
+            <Btn variant="ghost" onClick={() => go('/fehler')}>Abbrechen</Btn>
+          </div>
         </div>
       ) : (
         <NextStep defect={defect!} analysis={analysis} />
@@ -619,6 +835,7 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
 
 export function FehlerPage({ param }: { param?: string }) {
   if (!param) return <FehlerList />;
-  if (param === 'neu') return <FehlerEditor />;
-  return <FehlerEditor id={param} />;
+  // key: jede Meldung und jede neue Erfassung bekommt einen frischen Editor (sonst blieben Entwurf-ID und „fertig“-Marke der letzten Erfassung hängen)
+  if (param === 'neu') return <FehlerEditor key="neu" />;
+  return <FehlerEditor key={param} id={param} />;
 }

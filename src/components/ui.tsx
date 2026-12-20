@@ -170,7 +170,7 @@ export function SelectField({ label, value, options, onChange, onCommit, require
   );
 }
 
-export function YesNo({ label, value, onChange, disabled, error, required }: { label: string; value: boolean | null; onChange: (v: boolean) => void; disabled?: boolean; error?: string | false | null; required?: boolean }) {
+export function YesNo({ label, value, onChange, disabled, error, required, big }: { label: string; value: boolean | null; onChange: (v: boolean) => void; disabled?: boolean; error?: string | false | null; required?: boolean; big?: boolean }) {
   return (
     <div>
       <span className="mb-1 flex items-center gap-2 text-xs font-semibold text-slate-700">{label}{required && <span className="text-red-600">*</span>}{disabled && <LuLock className="text-slate-500" />}</span>
@@ -180,7 +180,7 @@ export function YesNo({ label, value, onChange, disabled, error, required }: { l
           return (
             <button
               key={String(opt)} type="button" role="radio" aria-checked={on} disabled={disabled} onClick={() => onChange(opt)}
-              className={cx('min-h-[46px] rounded-2xl border px-3 py-2 text-sm font-bold transition active:scale-[.98] disabled:cursor-not-allowed',
+              className={cx('rounded-2xl border px-3 py-2 font-bold transition active:scale-[.98] disabled:cursor-not-allowed', big ? 'min-h-[60px] text-base' : 'min-h-[46px] text-sm',
                 on ? (opt ? 'border-red-500 bg-red-600 text-white' : 'border-emerald-500 bg-emerald-700 text-white') : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
                 !on && error && 'border-red-400')}
             >
@@ -212,11 +212,13 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="rounded-3xl border border-dashed border-slate-300 bg-white/70 px-4 py-12 text-center text-sm text-slate-500">{children}</div>;
 }
 
-export function Collapsible({ title, defaultOpen = false, children, icon }: { title: ReactNode; defaultOpen?: boolean; children: ReactNode; icon?: ReactNode }) {
+export function Collapsible({ title, defaultOpen = false, children, icon, forceOpen, testId }: { title: ReactNode; defaultOpen?: boolean; children: ReactNode; icon?: ReactNode; forceOpen?: boolean; testId?: string }) {
   const [open, setOpen] = useState(defaultOpen);
+  // Von außen aufklappen (z. B. wenn ein Pflichtfeld im eingeklappten Block fehlt); Zuklappen bleibt Sache der Person
+  useEffect(() => { if (forceOpen) setOpen(true); }, [forceOpen]);
   return (
     <div className="rounded-2xl border border-brand-100 bg-brand-50/70">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-bold text-brand-800">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} data-testid={testId} className="flex w-full items-center justify-between gap-2 px-4 py-2.5 text-left text-sm font-bold text-brand-800">
         <span className="flex items-center gap-2">{icon}{title}</span>
         <LuChevronDown className={cx('transition', open && 'rotate-180')} />
       </button>

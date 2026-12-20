@@ -14,6 +14,11 @@ export const setRequiredCache = (rows: RequiredFormRow[]) => { cache = rows; };
 export const requiredLevelsNow = (form: string): Record<string, RequiredLevel> => levelsOf(form, cache?.filter((r) => r.active));
 
 export function useRequiredLevels(form: string): Record<string, RequiredLevel> {
+  return useRequiredInfo(form).levels;
+}
+
+/** Stufen und ob die Firma das Formular am Server aktiviert hat (nur dann sind ihre Stufen verbindlich; sonst gelten Standardpflichten) */
+export function useRequiredInfo(form: string): { levels: Record<string, RequiredLevel>; active: boolean } {
   const [rows, setRows] = useState<RequiredFormRow[] | null>(cache);
   useEffect(() => {
     if (!cloudEnabled || cache) return;
@@ -22,5 +27,5 @@ export function useRequiredLevels(form: string): Record<string, RequiredLevel> {
       .then((r) => { if (live) setRows(r); });
     return () => { live = false; };
   }, []);
-  return levelsOf(form, rows?.filter((r) => r.active));
+  return { levels: levelsOf(form, rows?.filter((r) => r.active)), active: !!rows?.some((r) => r.form === form && r.active) };
 }
