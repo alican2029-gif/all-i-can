@@ -3,6 +3,7 @@
 // cloudAuth.handleAuthRedirect selbst aus, weil die App das Hash-Routing (#/…) nutzt.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_PUBLIC_KEY, SUPABASE_URL, cloudEnabled } from './env';
+import { withTimeout } from './fetchTimeoutLogic';
 
 let client: SupabaseClient | null = null;
 
@@ -11,6 +12,8 @@ export function sb(): SupabaseClient {
   if (!client) {
     client = createClient(SUPABASE_URL, SUPABASE_PUBLIC_KEY, {
       auth: { storageKey: 'allican.auth', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: 'implicit' },
+      // Zeitlimit je Anfrage (schwaches Hallen-WLAN): hängende Anfragen enden als „Keine Verbindung“ statt minutenlang zu warten
+      global: { fetch: withTimeout((input, init) => fetch(input, init)) },
     });
   }
   return client;

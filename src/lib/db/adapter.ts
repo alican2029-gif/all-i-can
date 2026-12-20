@@ -10,6 +10,7 @@ import { AREA_REQUIRES, DATA_AREAS, wantedBackend, type Backend, type DataArea }
 import { dbMessage } from './client';
 import { connectionRecovered, PartialSaveError, type Conn, type ConnState } from './connLogic';
 import { nrPending, resolveNr } from './nrLogic';
+import { createOutbox, heldText, isTransientMessage, type ResendReport, type SendOutcome } from './outboxLogic';
 import { cloudEnabled } from './env';
 
 export interface AreaAdapter {
@@ -39,6 +40,11 @@ const cloudAdapters = () => [...adapters.values()].filter((a) => backendOf(a.are
 // Slices der Supabase-Bereiche nicht in den LocalStorage schreiben (die Quelle ist der Server)
 registerPersistFilter(() => new Set(cloudAdapters().flatMap((a) => a.slices)));
 
+// ---------- Ausgang: nicht gespeicherte Änderungen (Stufe A) ----------
+/** Vorübergehend gescheiterte, wiederholbare Schreibvorgänge – sichtbar mit „Erneut senden“ (Verbindungsleiste) */
+export const outbox = createOutbox();
+export const useOutbox = () => useSyncExternalStore(outbox.subscribe, outbox.snapshot, outbox.snapshot);
+
 // ---------- Verbindungsstatus ----------
 export type { ConnState, Conn };
 let conn: Conn = { state: 'ok', text: '', pending: 0 };
@@ -50,12 +56,13 @@ const recovered = () => { const n = connectionRecovered(conn); if (n) setConn(n)
 export const clearConnection = () => setConn({ state: typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'ok', text: '' });
 
 if (typeof window !== 'undefined' && cloudEnabled) {
-  window.addEventListener('offline', () => setConn({ state: 'offline', text: 'Keine Internetverbindung – Änderungen werden nicht gespeichert.' }));
+  window.addEventListener('offline', () => setConn({ state: 'offline', text: 'Keine Internetverbindung – Änderungen sind noch nicht gespeichert.' }));
   window.addEventListener('online', () => { if (conn.state === 'offline') setConn({ state: 'ok', text: '' }); if (activeOrg) void loadAreas(activeOrg).catch(() => undefined); });
-  if (!navigator.onLine) setConn({ state: 'offline', text: 'Keine Internetverbindung – Änderungen werden nicht gespeichert.' });
+  if (!navigator.onLine) setConn({ state: 'offline', text: 'Keine Internetverbindung – Änderungen sind noch nicht gespeichert.' });
 }
 
-const isNetwork = (m: string) => /Keine Verbindung/.test(m);
+const isNetwork = isTransientMessage;
+const NET_MSG = 'Keine Verbindung zum Server – bitte Internetverbindung prüfen.';
 
 /** Teilstände zusammenführen; serverAudit gehört mehreren Bereichen (je Bereich ein Schlüssel) und wird gemischt statt ersetzt */
 function merged(parts: Partial<AppState>[]): Partial<AppState> {
@@ -67,13 +74,14 @@ function merged(parts: Partial<AppState>[]): Partial<AppState> {
 
 /** Alle Supabase-Bereiche der Firma laden und in den Store übernehmen */
 export async function loadAreas(orgId: string): Promise<void> {
-  const parts = await Promise.all(cloudAdapters().map((a) => a.load(orgId)));
+  // Bereiche mit nicht gesendeten Änderungen nicht überschreiben (die Eingaben bleiben, bis sie gesendet oder verworfen sind)
+  const parts = await Promise.all(cloudAdapters().filter((a) => !outbox.has(a.area)).map((a) => a.load(orgId)));
   setSlices(merged(parts));
   if (conn.state === 'error') setConn({ state: 'ok', text: '' });
 }
 export async function reloadArea(area: DataArea): Promise<void> {
   const a = adapters.get(area);
-  if (!a || !activeOrg || backendOf(area) !== 'supabase') return;
+  if (!a || !activeOrg || backendOf(area) !== 'supabase' || outbox.has(area)) return;
   setSlices(merged([await a.load(activeOrg)]));
   recovered();
 }
@@ -88,33 +96,104 @@ export const savedNr = (area: DataArea, find: () => string | undefined, provisio
   resolveNr({ cloud: backendOf(area) === 'supabase', wait: queueOf(area), find, provisional });
 export const useNrPending = (id: string | undefined): boolean => useSyncExternalStore(nrPending.subscribe, () => (id ? nrPending.has(id) : false), () => false);
 
+export interface QueueOpts {
+  /** Nach dem Schreiben den Bereich neu laden (Standard: ja) */
+  reload?: boolean;
+  /**
+   * Der Vorgang lässt sich gefahrlos wiederholen (feste IDs, reine Feld-Änderungen). Scheitert er nur an der Verbindung, bleibt er
+   * im Ausgang (outbox) liegen: kein Neuladen, die Eingaben bleiben sichtbar, „Erneut senden“ führt ihn nochmal aus.
+   */
+  resendable?: boolean;
+  /** Bezeichnung für den Ausgang (Standard „Änderung“) */
+  label?: string;
+}
+
+/** Hinweis „nicht gespeichert“ – bei wiederholbaren Vorgängen mit dem Weg „Erneut senden“, sonst wie bisher */
+async function execute<T>(area: DataArea, fn: () => Promise<T>, opts: QueueOpts, resending: boolean): Promise<T> {
+  setConn({ pending: conn.pending + 1 });
+  try {
+    if (conn.state === 'offline') throw new Error(NET_MSG);
+    const r = await fn();
+    if (opts.reload !== false && !resending) await reloadArea(area);
+    recovered();
+    return r;
+  } catch (e) {
+    const msg = dbMessage(e);
+    const transient = isNetwork(msg);
+    if (transient && conn.state !== 'offline') setConn({ state: 'error', text: 'Nicht gespeichert – keine Verbindung zum Server.' });
+    else if (/Sitzung abgelaufen/.test(msg)) reportExpired();
+    if (transient && opts.resendable) {
+      // Bleibt liegen statt neu zu laden: die eingegebenen Werte gehen nicht verloren
+      if (!resending) { outbox.hold(area, opts.label ?? 'Änderung', fn); toast('Nicht gespeichert – Verbindung prüfen. Die Eingaben bleiben erhalten; oben „Erneut senden“.', 'err'); }
+      throw new Error(msg);
+    }
+    toast(e instanceof PartialSaveError ? msg : `Nicht gespeichert: ${msg}`, 'err');
+    if (!resending) await reloadArea(area).catch(() => undefined);
+    throw e instanceof PartialSaveError ? e : new Error(msg);
+  } finally {
+    setConn({ pending: Math.max(0, conn.pending - 1) });
+  }
+}
+
 /**
  * Führt eine Schreib-Aktion für einen Bereich aus – nach allen vorher gestarteten desselben Bereichs.
  * Danach wird der Bereich neu geladen (der Server ist die Quelle). Fehler: Hinweis, Bereich neu laden, Fehler weiterreichen.
+ * Mit opts.resendable bleibt ein an der Verbindung gescheiterter Vorgang im Ausgang liegen (siehe QueueOpts).
  */
-export function runQueued<T>(area: DataArea, fn: () => Promise<T>, opts: { reload?: boolean } = {}): Promise<T> {
+export function runQueued<T>(area: DataArea, fn: () => Promise<T>, opts: QueueOpts = {}): Promise<T> {
   const prev = queues.get(area) ?? Promise.resolve();
   const job = prev.catch(() => undefined).then(async () => {
-    if (conn.state === 'offline') throw new Error('Keine Verbindung zum Server – bitte Internetverbindung prüfen.');
-    setConn({ pending: conn.pending + 1 });
-    try {
-      const r = await fn();
-      if (opts.reload !== false) await reloadArea(area);
-      recovered();
-      return r;
-    } catch (e) {
-      const msg = dbMessage(e);
-      if (isNetwork(msg)) setConn({ state: 'error', text: 'Nicht gespeichert – keine Verbindung zum Server.' });
-      else if (/Sitzung abgelaufen/.test(msg)) reportExpired();
-      toast(e instanceof PartialSaveError ? msg : `Nicht gespeichert: ${msg}`, 'err');
-      await reloadArea(area).catch(() => undefined);
-      throw new Error(msg);
-    } finally {
-      setConn({ pending: Math.max(0, conn.pending - 1) });
+    if (outbox.has(area)) {
+      // Ältere Änderungen warten noch: Reihenfolge wahren – wiederholbare Vorgänge anstellen, alles andere abweisen
+      if (opts.resendable) { outbox.hold(area, opts.label ?? 'Änderung', fn); throw new Error(heldText(outbox.count(area))); }
+      const m = 'Nicht gespeichert – zuerst die wartenden Änderungen erneut senden (oben in der Leiste).';
+      toast(m, 'err');
+      throw new Error(m);
     }
+    return execute(area, fn, opts, false);
   });
   queues.set(area, job);
   return job;
+}
+
+/**
+ * „Erneut senden“: wartende Änderungen eines Bereichs der Reihe nach wiederholen (nie zwei Läufe gleichzeitig).
+ * Danach wird der Bereich vom Server neu geladen, sofern nichts mehr wartet.
+ */
+export function resendArea(area: DataArea): Promise<ResendReport> {
+  const prev = queues.get(area) ?? Promise.resolve();
+  const run = prev.catch(() => undefined).then(async (): Promise<ResendReport> => {
+    if (outbox.isResending(area)) return { busy: true, sent: 0, dropped: 0, left: outbox.count(area) };
+    const rep = await outbox.resend(area, async (job): Promise<SendOutcome> => {
+      if (conn.state === 'offline') return 'transient';
+      setConn({ pending: conn.pending + 1 });
+      try { await job.run(); return 'ok'; }
+      catch (e) {
+        const msg = dbMessage(e);
+        if (e instanceof PartialSaveError) { toast(msg, 'err'); return 'ok'; }   // gespeichert, nur ein Foto fehlt (eigener Weg an der Meldung)
+        if (isNetwork(msg)) return 'transient';
+        toast(`Nicht gespeichert: ${msg}`, 'err');
+        return 'rejected';
+      } finally { setConn({ pending: Math.max(0, conn.pending - 1) }); }
+    });
+    if (rep.busy) return rep;
+    if (!outbox.has(area)) {
+      if (rep.sent || rep.dropped) await reloadArea(area).catch(() => undefined);
+      if (conn.state === 'error') setConn({ state: 'ok', text: '' });
+      if (rep.sent && !rep.dropped) toast('Gespeichert.');
+    } else toast('Noch keine Verbindung – nichts verloren, bitte später erneut senden.', 'err');
+    return rep;
+  });
+  queues.set(area, run);
+  return run;
+}
+
+/** Alle wartenden Änderungen eines Bereichs verwerfen und den Stand vom Server holen (bewusster Weg, Eingaben gehen verloren) */
+export async function discardHeld(area?: DataArea): Promise<void> {
+  const areas = area ? [area] : (outbox.areas() as DataArea[]);
+  outbox.discard(area);
+  if (conn.state === 'error') setConn({ state: 'ok', text: '' });
+  await Promise.all(areas.map((a) => reloadArea(a).catch(() => undefined)));
 }
 
 /**
@@ -123,7 +202,7 @@ export function runQueued<T>(area: DataArea, fn: () => Promise<T>, opts: { reloa
  */
 export function refreshArea(area: DataArea): Promise<boolean> {
   const a = adapters.get(area);
-  if (!a || !activeOrg || backendOf(area) !== 'supabase') return Promise.resolve(true);
+  if (!a || !activeOrg || backendOf(area) !== 'supabase' || outbox.has(area)) return Promise.resolve(true);
   const org = activeOrg;
   const prev = queues.get(area) ?? Promise.resolve();
   const run = prev.catch(() => undefined).then(async () => {

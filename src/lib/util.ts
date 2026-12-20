@@ -11,6 +11,21 @@ export function uuid(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+/** Feste, UUID-förmige ID aus einem Text (gleicher Text → gleiche ID). Für wiederholbare Schreibvorgänge: „Erneut senden“ schreibt
+ *  dieselbe ID und erzeugt so keinen Doppeleintrag. Kein Sicherheitsmerkmal – nur Eindeutigkeit innerhalb eines Vorgangs. */
+export function stableId(text: string): string {
+  // vier 32-Bit-Hashes (FNV-1a-Variante mit unterschiedlichem Startwert) → 128 Bit
+  const seeds = [0x811c9dc5, 0x9747b28c, 0xc2b2ae35, 0x27d4eb2f];
+  const h = seeds.map((seed) => {
+    let x = seed;
+    for (let i = 0; i < text.length; i++) { x ^= text.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; }
+    x ^= x >>> 15; x = Math.imul(x, 0x85ebca6b) >>> 0; x ^= x >>> 13;
+    return (x >>> 0).toString(16).padStart(8, '0');
+  }).join('');
+  const v = `${h.slice(0, 12)}4${h.slice(13, 16)}${'89ab'[parseInt(h[16], 16) & 3]}${h.slice(17, 20)}${h.slice(20, 32)}`;
+  return `${v.slice(0, 8)}-${v.slice(8, 12)}-${v.slice(12, 16)}-${v.slice(16, 20)}-${v.slice(20)}`;
+}
+
 export const todayISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

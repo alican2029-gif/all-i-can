@@ -17,7 +17,7 @@ import {
 import { dataUrlToBlob } from '../dataUrl';
 import { getFile, putFile } from '../fileStore';
 import { failedPhotos, photoFailText } from '../photoFailLogic';
-import { uuid } from '../util';
+import { stableId, uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { pageAll } from './paging';
 import { dbMessage, sb } from './client';
@@ -121,9 +121,8 @@ const rpc = async (fn: string, args: Record<string, unknown>) => { const { error
  * Ein Foto hochladen und eintragen. Gelingt das nicht, bleibt das Bild im Fehlerspeicher (failedPhotos) und der Grund wird
  * zurückgegeben – die Meldung selbst bleibt gespeichert, das Foto geht nicht still verloren.
  */
-async function uploadPhoto(o: string, defectId: string, url: string, sort: number): Promise<string | null> {
+async function uploadPhoto(o: string, defectId: string, url: string, sort: number, id: string = uuid()): Promise<string | null> {
   try {
-    const id = uuid();
     let row: Record<string, unknown> = { id, org_id: o, defect_id: defectId, data_url: url, sort_order: sort };
     if (filesOnServer()) {
       const key = photoFileKey(id);
@@ -131,7 +130,8 @@ async function uploadPhoto(o: string, defectId: string, url: string, sort: numbe
       row = { id, org_id: o, defect_id: defectId, file_key: key, sort_order: sort };
     }
     const { error } = await sb().from('defect_photos').insert(row);
-    if (error) throw error;
+    // Wiederholtes Senden (feste ID): das Foto ist schon da – kein zweiter Eintrag, kein Fehler
+    if (error && !isDuplicate(error, 'defect_photos_pkey')) throw error;
     photoIds.set(photoKey(defectId, url), id);
     failedPhotos.remove(defectId, url);
     return null;
@@ -141,6 +141,11 @@ async function uploadPhoto(o: string, defectId: string, url: string, sort: numbe
     return reason;
   }
 }
+/** Eintrag mit dieser ID gibt es schon (PostgreSQL 23505 auf dem Primärschlüssel) – beim erneuten Senden kein Fehler */
+const isDuplicate = (e: unknown, constraint: string): boolean => {
+  const x = e as { code?: string; message?: string } | null;
+  return !!x && (x.code === '23505' || /duplicate key/i.test(x.message ?? '')) && (x.message ?? '').includes(constraint);
+};
 /** Nach dem Schreiben: Fehler melden, wenn Fotos nicht gespeichert wurden (Netzfehler behalten ihren Text für den Verbindungshinweis) */
 function throwPhotoFailures(failures: string[]): void {
   if (!failures.length) return;
@@ -155,18 +160,22 @@ registerFehlerWriter({
   sync: (prev, next) => {
     const ops = diffFehler(prev, next, (id) => hiddenCauses.get(id) ?? {});
     if (!ops.length) return Promise.resolve();
+    // Eine Kennung je Speichervorgang: Foto-IDs daraus ableiten, damit „Erneut senden“ dieselben IDs schreibt (keine Doppelten)
+    const attempt = uuid();
+    const label = ops.some((x) => x.kind === 'defect_insert') ? 'Neue Fehlermeldung' : 'Änderung an Fehlermeldung/Analyse/8D';
     return runQueued(AREA, async () => {
       const o = org();
       const failures: string[] = [];
       for (const op of ops) {
-        if (op.kind === 'defect_insert') { const { error } = await sb().from('defects').insert(defectToInsert(op.d, o)); if (error) throw error; }
+        // Neue Meldung: feste ID – kam der erste Versuch beim Server an, aber die Antwort nicht zurück, ist der zweite ein No-op
+        if (op.kind === 'defect_insert') { const { error } = await sb().from('defects').insert(defectToInsert(op.d, o)); if (error && !isDuplicate(error, 'defects_pkey')) throw error; }
         else if (op.kind === 'defect_update') await update('defects', op.id, op.patch);
         else if (op.kind === 'analysis_update') await update('analyses', op.id, op.patch);
         else if (op.kind === 'report_update') await update('reports_8d', op.id, op.patch);
         else {
-          for (const url of op.added) {
+          for (const [i, url] of op.added.entries()) {
             const sort = Math.max(0, op.all.indexOf(url));
-            const reason = await uploadPhoto(o, op.defectId, url, sort);
+            const reason = await uploadPhoto(o, op.defectId, url, sort, stableId(`${attempt}|${op.defectId}|${i}`));
             if (reason) failures.push(reason);
           }
           for (const url of op.removed) {
@@ -176,7 +185,7 @@ registerFehlerWriter({
         }
       }
       throwPhotoFailures(failures);
-    });
+    }, { resendable: true, label });
   },
 
   retryPhotos: (defectId) => runQueued(AREA, async () => {

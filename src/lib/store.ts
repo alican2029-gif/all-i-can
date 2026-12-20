@@ -339,12 +339,12 @@ export const act = {
   },
 
   // ---------- Modul 1 ----------
-  addDefect(d: Omit<Defect, 'id' | 'nr' | 'createdAt' | 'reporterRole' | 'reporter' | 'status'>): Defect {
+  addDefect(d: Omit<Defect, 'id' | 'nr' | 'createdAt' | 'reporterRole' | 'reporter' | 'status'>, opts: { id?: string } = {}): Defect {
     const role = state.role;
     const n = state.counters.defect + 1;
     const direction = d.direction ?? deriveDirection(d);
     let rec: Defect = {
-      ...withDefectIds(d), direction, directionSource: 'erfasst', origin: originOf(direction), customer: (d.customer ?? '').trim(), id: uuid(), nr: `F-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), reporterRole: role,
+      ...withDefectIds(d), direction, directionSource: 'erfasst', origin: originOf(direction), customer: (d.customer ?? '').trim(), id: opts.id ?? uuid(), nr: `F-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), reporterRole: role,
       reporter: state.me ?? (role === 'melder' ? 'M. Probe (Produktion)' : 'A. Beispiel (QM)'), status: 'offen',
     };
     // Paket 5.3a: Review-Werte kommen nie vom Aufrufer; Eintritt nur intern, nicht gesperrt, Abteilung und Firmenschalter an (mit Supabase setzt der Server dasselbe)
