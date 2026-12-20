@@ -1,7 +1,7 @@
 // 360-Grad-Akte (Paket 1.2): gemeinsames Layout für Artikel und Lieferanten.
 // Wer sieht sie: alle mit Zugriff auf Artikelstamm bzw. Lieferanten (Fehlerkosten nur mit Recht „kosten“). Tablet: Lesen, große Kacheln.
 // Ohne Klick sichtbar (Top-4): Gesamtampel, offene Fehler, offene 8D, höchste offene AP – dazu Fehlerkosten und letzte Prüfung.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuBadgeCheck, LuClipboardCheck, LuFileWarning, LuFlaskConical, LuInfo, LuPackageCheck, LuPrinter, LuRuler, LuShieldCheck, LuWrench } from 'react-icons/lu';
 import { OrgMark } from '../components/OrgMark';
 import { Wordmark } from '../components/Logo';
@@ -9,6 +9,8 @@ import { usePrintRunning, brandLine } from '../components/PrintDoc';
 import { Btn, Card, Empty, Stat } from '../components/ui';
 import { featureOn } from '../lib/featureLogic';
 import { akteEur, akteOfArticle, akteOfSupplier, akteOpenPoints, TIMELINE_LABEL, type Akte, type AkteBadge, type AkteGroup, type AkteRow, type TimelineKind, type Tone } from '../lib/akteLogic';
+import { s8dKpiText } from '../lib/supplierRequestLogic';
+import { useS8d, loadS8d } from '../lib/supplierRequestStore';
 import { eurKpi } from '../lib/qualityCost';
 import { APP, orgLine } from '../lib/brand';
 import { currentName } from '../lib/auth';
@@ -113,6 +115,7 @@ function Kpis({ a, costs }: { a: Akte; costs: boolean }) {
       <Stat label="Offene 8D" value={k.openReports} tone={k.openReports ? 'amber' : 'green'} sub={k.openMeasures ? `${k.openMeasures} Maßnahmen offen${k.overdueMeasures ? `, ${k.overdueMeasures} überfällig` : ''}` : 'keine offenen Maßnahmen'} />
       {costs && <Stat label="Fehlerkosten 12 Monate" value={eurKpi(k.costs12m)} title={akteEur(k.costs12m)} sub={`gesamt ${eurKpi(k.costsTotal)}`} />}
       <Stat label="Letzte Prüfung" value={k.lastCheck ? fmtDate(k.lastCheck.date) : '–'} sub={k.lastCheck?.label ?? 'noch keine Prüfung erfasst'} to={k.lastCheck?.to} />
+      {a.kind === 'lieferant' && a.s8d && <Stat label="Lieferanten-8D (12 Monate)" value={s8dKpiText(a.s8d).value} sub={s8dKpiText(a.s8d).sub} />}
       {a.kind === 'artikel' && <Stat label="Höchste offene AP" value={k.topAp ? k.topAp.label : '–'} tone={k.topAp ? (k.topAp.ap === 'H' ? 'red' : k.topAp.ap === 'M' ? 'amber' : 'green') : 'plain'}
         sub={k.topAp ? `${k.topAp.fmeaNr}, ${k.topAp.text}${k.topAp.via ? ` · ${k.topAp.via}` : ''}` : 'keine FMEA zugeordnet'} to={k.topAp?.to} />}
     </div>
@@ -180,6 +183,7 @@ export function AktePrint({ a, backTo }: { a: Akte | null; backTo: string }) {
     ['Offene Maßnahmen', `${k.openMeasures}${k.overdueMeasures ? ` (${k.overdueMeasures} überfällig)` : ''}`],
     ...(costs ? [['Fehlerkosten 12 Monate', akteEur(k.costs12m)] as [string, string]] : []),
     ['Letzte Prüfung', k.lastCheck ? `${fmtDate(k.lastCheck.date)} · ${k.lastCheck.label}` : 'noch keine erfasst'],
+    ...(a.kind === 'lieferant' && a.s8d ? [['Lieferanten-8D (12 Monate)', `${s8dKpiText(a.s8d).value} · ${s8dKpiText(a.s8d).sub}`] as [string, string]] : []),
     ...(a.kind === 'artikel' ? [['Höchste offene AP', k.topAp ? `${k.topAp.label} · ${k.topAp.fmeaNr}, Zeile ${k.topAp.rowNr} (${k.topAp.text})${k.topAp.via ? ` · ${k.topAp.via}` : ''}` : 'keine FMEA zugeordnet'] as [string, string]] : []),
   ];
   return (
@@ -234,12 +238,14 @@ export function AktePrint({ a, backTo }: { a: Akte | null; backTo: string }) {
 export function AktePrintPage({ kind, id }: { kind: 'artikel' | 'lieferant'; id: string }) {
   const s = useStore((x) => x);
   const pruefOn = featureOn(s.features, 'pruef');
+  const { requests, events } = useS8d();
+  useEffect(() => { if (kind === 'lieferant') void loadS8d(); }, [kind]);
   const a = useMemo(() => {
     const today = todayISO();
-    if (kind === 'lieferant') return akteOfSupplier(s, id, today, { pruefOn });
+    if (kind === 'lieferant') return akteOfSupplier(s, id, today, { pruefOn, s8d: { requests, events } });
     const prod = (s.products ?? []).find((p) => p.id === id);
     const v = (s.productVariants ?? []).find((x) => x.id === id);
     return akteOfArticle(s, v ? { productId: v.productId, variantId: v.id } : { productId: prod?.id ?? id }, today, { pruefOn });
-  }, [s, kind, id, pruefOn]);
+  }, [s, kind, id, pruefOn, requests, events]);
   return <AktePrint a={a} backTo={`/${kind === 'artikel' ? 'artikel' : 'lieferanten'}/${id}/akte`} />;
 }

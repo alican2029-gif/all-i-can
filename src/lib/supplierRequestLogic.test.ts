@@ -1,7 +1,7 @@
 // Logik-Tests Paket 5.1b: Lieferanten-8D (Aktionen je Status, Eingabeprüfungen, Kennzahlen als Zählwerte, Überfälligkeit)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { notifiesStore, s8dTasks, actionsFor, cancelError, createError, daysLate, isOverdue, receiveError, reworkError, s8dKpi, waiting, type S8dEvent, type S8dRequest } from './supplierRequestLogic.ts';
+import { notifiesStore, s8dTasks, actionsFor, cancelError, createError, daysLate, isOverdue, receiveError, reworkError, s8dKpi, s8dKpiText, waiting, type S8dEvent, type S8dRequest } from './supplierRequestLogic.ts';
 
 const req = (o: Partial<S8dRequest> = {}): S8dRequest => ({ id: 'r1', defectId: 'd1', defectNr: 'F-2026-001', reportId: null, supplierId: 's1', round: 1, status: 'angefordert', requestedAt: '2026-12-01T08:00:00Z',
   responseDue: '2026-12-15', receivedAt: null, acceptedBy: '', acceptedAt: null, selfReleased: false, cancelReason: '', note: '', requestedBy: 'A', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-01T08:00:00Z', ...o });
@@ -82,4 +82,14 @@ test('notifiesStore: Nachladen und Änderungen melden den Store, reine Statusfla
   assert.equal(notifiesStore({ events: [] }), true);
   assert.equal(notifiesStore({ loading: true }), false);
   assert.equal(notifiesStore({ error: 'x' }), false);
+});
+
+test('Kennzahl-Text: unter 5 Fällen nur Zählwerte, ab 5 Antwortzeit und Nachbesserungsquote', () => {
+  const k4 = s8dKpiText(s8dKpi(Array.from({ length: 4 }, (_, i) => req({ id: `r${i}` })), [], '2026-12-19'));
+  assert.equal(k4.value, '4'); assert.match(k4.sub, /ab 5 Fällen/); assert.doesNotMatch(k4.sub, /Quote|Ø/);
+  const rs5 = Array.from({ length: 5 }, (_, i) => req({ id: `r${i}`, status: 'akzeptiert' }));
+  const evs = [ev({ requestId: 'r0', eventDate: '2026-12-04' }), ev({ requestId: 'r1', eventDate: '2026-12-06' }), ev({ requestId: 'r1', kind: 'nachbesserung', channel: 'intern' })];
+  const k5 = s8dKpiText(s8dKpi(rs5, evs, '2026-12-19'));
+  assert.equal(k5.value, '5'); assert.match(k5.sub, /Ø Antwortzeit 4 Tage/); assert.match(k5.sub, /Nachbesserungsquote 20 %/);
+  assert.equal(s8dKpiText(s8dKpi([], [], '2026-12-19')).value, '–');
 });

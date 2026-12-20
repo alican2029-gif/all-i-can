@@ -16,6 +16,7 @@ import { allMeasures } from './measureSource.ts';
 import { matchSupplier } from './supplierMatch.ts';
 import { isSupplierAudit, auditOfSupplier } from './supplierAudit.ts';
 import { eur } from './qualityCost.ts';
+import { s8dKpi, type S8dEvent, type S8dKpi, type S8dRequest } from './supplierRequestLogic.ts';
 
 export type Tone = 'red' | 'amber' | 'green' | 'slate';
 /** Wie ein Eintrag zur Akte gehört: direkt oder über eine übergeordnete Ebene (Anzeige „über Produkt“ usw.) */
@@ -52,6 +53,8 @@ export interface Akte {
   id: string; title: string; subtitle: string;
   ampel: { level: AmpelLevel; reasons: string[] };
   kpis: AkteKpis;
+  /** Nur Lieferanten-Akte: Zählwerte der Lieferanten-8D-Anforderungen (12 Monate) – getrennt von kpis und von der Scorecard-Note; null = nicht geladen */
+  s8d?: S8dKpi | null;
   timeline: TimelineEvent[];
   groups: AkteGroup[];
   /** Datensätze im Bestand, die sich keinem Eintrag des Stamms zuordnen lassen (nicht Teil dieser Akte) */
@@ -344,7 +347,7 @@ export { eur as akteEur };
 
 // ---------- Prüf-Routing ausgeschaltet (Flag „pruef“) ----------
 export const PRUEF_OFF_NOTE = 'Prüf-Routing deaktiviert';
-export interface AkteOpts { /** Prüf-Routing (Flag „pruef“) an? Standard: an */ pruefOn?: boolean }
+export interface AkteOpts { /** Prüf-Routing (Flag „pruef“) an? Standard: an */ pruefOn?: boolean; /** Lieferanten-8D-Anforderungen (supplierRequestStore); ohne Angabe keine Kennzahl */ s8d?: { requests: S8dRequest[]; events: S8dEvent[] } }
 /** Bei ausgeschaltetem Prüf-Routing führen Prüfauftrag-Einträge nirgends hin (to = ''), tragen den Hinweis und bleiben sichtbar (nie löschen, nie verstecken) */
 export function withPruefOff(a: Akte): Akte {
   const isPruef = (to: string) => to.startsWith('/pruef/');
@@ -359,6 +362,9 @@ export function withPruefOff(a: Akte): Akte {
 export function akteOfArticle(s: S, ref: ArticleRef, today: string, o: AkteOpts = {}): Akte | null {
   const a = akteOfArticleRaw(s, ref, today); return a && o.pruefOn === false ? withPruefOff(a) : a;
 }
+const uniqueById = (rs: S8dRequest[]) => { const seen = new Set<string>(); return rs.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))); };
 export function akteOfSupplier(s: S, supplierId: string, today: string, o: AkteOpts = {}): Akte | null {
-  const a = akteOfSupplierRaw(s, supplierId, today); return a && o.pruefOn === false ? withPruefOff(a) : a;
+  const raw = akteOfSupplierRaw(s, supplierId, today);
+  const a = raw && o.s8d ? { ...raw, s8d: s8dKpi(uniqueById(o.s8d.requests), o.s8d.events, today, supplierId) } : raw;
+  return a && o.pruefOn === false ? withPruefOff(a) : a;
 }

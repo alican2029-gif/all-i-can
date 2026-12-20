@@ -2,6 +2,7 @@
 // Familien-/Produkt-Einträge in der Varianten-Akte, nicht zuordenbare Altdaten, leere Akte – Start: npm run test:logic
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { S8dEvent, S8dRequest } from './supplierRequestLogic.ts';
 import { akteOfArticle, akteOfSupplier, akteOpenPoints, PRUEF_OFF_NOTE } from './akteLogic.ts';
 import { apOfV1, apOfV2 } from './fmeaLogic.ts';
 import { emptySupplier } from './supplierMatch.ts';
@@ -224,4 +225,20 @@ test('Prüf-Routing aus: Prüfauftrag-Einträge ohne Ziel mit Hinweis, Daten ble
   assert.ok(aus.timeline.filter((e) => e.kind === 'wareneingang').every((e) => e.to === '' && e.sub.includes(PRUEF_OFF_NOTE)));
   assert.ok(aus.kpis.lastCheck && aus.kpis.lastCheck.to === '' && aus.kpis.lastCheck.label.includes(PRUEF_OFF_NOTE));
   assert.ok(aus.timeline.every((e) => !e.to.startsWith('/pruef/')));
+});
+
+test('Lieferanten-Akte: 8D-Anforderungen als eigene Zählwerte, nichts doppelt, Kennzahlen und Ampel unverändert', () => {
+  const s = base(); s.suppliers = SUP;
+  s.defects = [def('d1', { supplier: 'Gusswerk Ost AG', supplierId: 'g' })];
+  const r = (id: string, supplierId: string, extra: Partial<S8dRequest> = {}): S8dRequest => ({ id, defectId: 'd1', defectNr: 'F-1', reportId: null, supplierId, round: 1, status: 'angefordert', requestedAt: '2026-12-01T08:00:00Z',
+    responseDue: '2026-12-20', receivedAt: null, acceptedBy: '', acceptedAt: null, selfReleased: false, cancelReason: '', note: '', requestedBy: 'A', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-01T08:00:00Z', ...extra });
+  const ev: S8dEvent = { id: 'e1', requestId: 'a', round: 1, kind: 'antwort', channel: 'lieferant_erfasst', body: 'x', eventDate: '2026-12-04', fileKey: '', fileSha256: '', fileName: '', byName: 'A', createdAt: '2026-12-04T08:00:00Z' };
+  const requests = [r('a', 'g'), r('a', 'g'), r('b', 'g', { status: 'storniert' }), r('c', 'p')];
+  const without = akteOfSupplier(s, 'g', TODAY)!;
+  const a = akteOfSupplier(s, 'g', TODAY, { s8d: { requests, events: [ev] } })!;
+  assert.equal(without.s8d, undefined);
+  assert.equal(a.s8d!.cases, 1); assert.equal(a.s8d!.withAnswer, 1); assert.equal(a.s8d!.enough, false); assert.equal(a.s8d!.avgResponseDays, null);
+  assert.deepEqual(a.kpis, without.kpis); assert.deepEqual(a.ampel, without.ampel);
+  assert.equal(akteOfSupplier(s, 'p', TODAY, { s8d: { requests, events: [] } })!.s8d!.cases, 1);
+  assert.equal(akteOfArticle(s, { productId: 'p1' }, TODAY)?.s8d, undefined);
 });

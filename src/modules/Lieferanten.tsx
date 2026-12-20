@@ -1,7 +1,8 @@
 // Werkzeug „Lieferanten“ (AP 3a): Lieferantenstamm je Firma mit Aliasen/früheren Namen, CSV-Import aus dem ERP,
 // Zuordnungshilfe für bestehende Freitexte und Zusammenführen doppelter Lieferanten. Nichts wird gelöscht.
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { loadS8d, useS8d } from '../lib/supplierRequestStore';
 import { LuArrowDown, LuArrowUp, LuAward, LuChartColumn, LuCheck, LuClipboardList, LuFileDown, LuShieldCheck, LuCombine, LuFileSpreadsheet, LuLink2, LuPencil, LuPlus, LuSearch, LuSettings, LuSiren, LuSparkles, LuTruck, LuUpload, LuX } from 'react-icons/lu';
 import { kpiTotals, LEVEL_TEXT, supplierKpis, type RepeatRule, type SupplierKpi } from '../lib/supplierKpi';
 import { DEFAULT_RATING, rate, type RatingResult, type RatingRule } from '../lib/supplierRating';
@@ -554,7 +555,9 @@ function EscalateBtn({ x, text, s }: { x: Supplier; text: string; s: AppState })
 /** Lieferanten-Akte (Paket 1.2): Auswahl und Darstellung kommen aus der gemeinsamen 360-Grad-Akte (akteLogic.ts / Akte.tsx);
  *  hier nur die Aktionen des Lieferanten: Maßnahme anlegen und Lieferantenaudit planen. */
 function SupplierAkte({ x, s }: { x: Supplier; s: AppState }) {
-  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO(), { pruefOn: featureOn(s.features, 'pruef') }), [s, x.id]);
+  const { requests, events } = useS8d();
+  useEffect(() => { void loadS8d(); }, []);
+  const a = useMemo(() => akteOfSupplier(s, x.id, todayISO(), { pruefOn: featureOn(s.features, 'pruef'), s8d: { requests, events } }), [s, x.id, requests, events]);
   if (!a) return <Empty>Lieferant nicht gefunden.</Empty>;
   return <AkteView a={a} printTo={`/lieferanten/${x.id}/akte/druck`} backTo={`/lieferanten/${x.id}`} backLabel="Zurück zum Lieferanten" actions={<SupplierActions x={x} />} />;
 }

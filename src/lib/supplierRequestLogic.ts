@@ -83,6 +83,15 @@ export function s8dKpi(requests: S8dRequest[], events: S8dEvent[], today: string
   };
 }
 
+/** Anzeige der Zählwerte (Lieferanten-Akte): unter 5 Fällen nur Anzahlen, ab 5 zusätzlich Ø Antwortzeit und Nachbesserungsquote – nie eine Note */
+export function s8dKpiText(k: S8dKpi): { value: string; sub: string } {
+  if (!k.cases) return { value: '–', sub: 'Keine Lieferanten-8D-Anforderung in 12 Monaten' };
+  const base = `${k.withAnswer} mit Antwort · ${k.reworkCases} mit Nachbesserung`;
+  if (!k.enough) return { value: String(k.cases), sub: `${base} · Mittelwerte ab ${KPI_MIN_CASES} Fällen` };
+  const rate = k.cases ? Math.round((k.reworkCases / k.cases) * 100) : 0;
+  return { value: String(k.cases), sub: `${k.avgResponseDays != null ? `Ø Antwortzeit ${String(k.avgResponseDays).replace('.', ',')} Tage` : 'noch keine Antwort'} · Nachbesserungsquote ${rate} %${k.overdue ? ` · ${k.overdue} überfällig` : ''}` };
+}
+
 // ---------- Meine Aufgaben (5.2) ----------
 /** Aufgabenform wie in tasks.ts (hier nicht importiert, damit die Datei rein bleibt) */
 export interface S8dTask { id: string; source: '8D'; origin: string; title: string; sub: string; due: string; to: string; done: boolean; doneAt?: string | null; ref?: string }
