@@ -12,6 +12,7 @@ import {
   DELIVERY_FIELDS, DELIVERY_TEMPLATE, IMPROVEMENTS, PERIOD_LABEL, UNASSIGNED, UNASSIGNED_LABEL, computePareto, isAggregateGroup, defectGroup, fmtN, fmtPct, forecast, forecastOf, impLabel, itemComplete, mapDeliveryHeader, parseQuarter,
   VERDICT_LABEL, effectiveness, sheetId, statDate, suggestFor, type Basis, type Effect, type CountMode, type ParetoResult, type ParetoRow, type Period,
 } from '../lib/paretoLogic';
+import { barBox, chartWidth } from '../lib/paretoChartLogic';
 import { download, parseCsv, parseDate } from '../lib/pruefLogic';
 import { exportFormPa01 } from '../lib/paretoExport';
 import { fileName } from '../lib/brand';
@@ -262,7 +263,7 @@ const Info = ({ k, v }: { k: string; v: string }) => <div className="rounded-2xl
 // ---- Diagramm (SVG) -------------------------------------------------------------------------
 function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | null; onSel: (k: string) => void }) {
   const bars = [...res.rows, ...(res.rest ? [res.rest] : [])];
-  const W = Math.max(640, bars.length * 58 + 90); const H = 330; const L = 44; const R = 46; const T = 16; const B = 112;
+  const W = chartWidth(bars.length); const H = 330; const L = 44; const R = 46; const T = 16; const B = 112;
   const iw = W - L - R; const ih = H - T - B; const bw = iw / bars.length;
   const max = Math.max(1, ...bars.map((b) => b.n));
   const ticks = Array.from(new Set(Array.from({ length: 5 }, (_, i) => Math.round((max * (i + 1)) / 5))));
@@ -277,7 +278,7 @@ function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | nul
         <line x1={L} x2={W - R} y1={yp(80)} y2={yp(80)} stroke="#991b1b" strokeDasharray="5 4" strokeOpacity=".5" />
         <text x={W - R - 4} y={yp(80) - 4} fontSize="10" textAnchor="end" fill="#991b1b">80 %</text>
         {bars.map((b, i) => {
-          const x = L + i * bw + bw * 0.14; const w = bw * 0.72;
+          const { x, w } = barBox(i, bars.length, iw, L);
           const fill = b.top ? '#dc2626' : b === res.rest ? '#94a3b8' : '#0f766e';
           return (
             <g key={b.key} onClick={() => onSel(b.key)} className="cursor-pointer" data-bar={b.key}>

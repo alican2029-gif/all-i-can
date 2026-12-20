@@ -61,15 +61,15 @@ export function AuditTable({ type, id }: { type: AuditEntry['entityType']; id: s
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500">
-              <tr><th className="px-4 py-2 font-semibold">Datum / Uhrzeit</th><th className="px-2 py-2 font-semibold">Rolle</th><th className="px-2 py-2 font-semibold">Änderung</th><th className="px-4 py-2 font-semibold">Prüfsumme</th></tr>
+              <tr><th className="px-2 py-2 font-semibold sm:px-4">Datum / Uhrzeit</th><th className="px-2 py-2 font-semibold">Rolle</th><th className="px-2 py-2 font-semibold">Änderung</th><th className="hidden px-4 py-2 font-semibold sm:table-cell print:table-cell">Prüfsumme</th></tr>
             </thead>
             <tbody>
               {rows.map((a) => (
                 <tr key={a.id} className="border-t border-slate-100 align-top">
-                  <td className="whitespace-nowrap px-4 py-2 text-slate-600">{fmtDateTime(a.ts)}</td>
-                  <td className="px-2 py-2">{a.user && <span className="mr-1 block whitespace-nowrap text-xs font-semibold text-slate-800">{a.user}</span>}<RoleChip role={a.role} /></td>
-                  <td className="px-2 py-2 text-slate-800">{a.text}</td>
-                  <td className="whitespace-nowrap px-4 py-2 font-mono text-[10px] text-slate-500"><HashCell hash={a.hash} /></td>
+                  <td className="px-2 py-2 text-slate-600 sm:whitespace-nowrap sm:px-4">{fmtDateTime(a.ts)}</td>
+                  <td className="px-2 py-2">{a.user && <span className="mr-1 block text-xs font-semibold text-slate-800 sm:whitespace-nowrap">{a.user}</span>}<RoleChip role={a.role} /></td>
+                  <td className="px-2 py-2 text-slate-800 [overflow-wrap:anywhere]">{a.text}</td>
+                  <td className="hidden whitespace-nowrap px-4 py-2 font-mono text-[10px] text-slate-500 sm:table-cell print:table-cell"><HashCell hash={a.hash} /></td>
                 </tr>
               ))}
             </tbody>
