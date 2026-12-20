@@ -37,7 +37,7 @@ interface S8dState { requests: S8dRequest[]; events: S8dEvent[]; loaded: boolean
 const LKEY = 'allican.lieferant8d.v1';
 let st: S8dState = { requests: [], events: [], loaded: false, loading: false, error: '' };
 const subs = new Set<() => void>();
-const set = (p: Partial<S8dState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); };
+const set = (p: Partial<S8dState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); if (p.requests || p.events) touchState(); };
 export const useS8d = (): S8dState => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st, () => st);
 const persist = () => { if (!cl()) { try { localStorage.setItem(LKEY, JSON.stringify({ requests: st.requests, events: st.events })); } catch { /* Speicher voll */ } } };
 export const resetS8d = () => { st = { requests: [], events: [], loaded: false, loading: false, error: '' }; subs.forEach((f) => f()); };
