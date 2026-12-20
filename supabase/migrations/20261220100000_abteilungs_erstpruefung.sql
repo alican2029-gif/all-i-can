@@ -244,6 +244,15 @@ begin
      where d.org_id = p_org and d.active and d.first_review and public.first_review_user_dept(p_org, p_user, d.code)
      order by (d.code = (select m.dept_code from public.memberships m where m.org_id = p_org and m.user_id = p_user limit 1)) desc, d.code
      limit 1;
+  if found then return; end if;
+  -- Klärfall (kein stilles Durchrutschen): Melder ohne jede Abteilung (weder Hauptabteilung noch gültige Zuordnung), obwohl mindestens eine Abteilung die
+  -- Erstprüfung hat. Die Meldung geht ohne Abteilung in die Erstprüfung; sehen und entscheiden darf nur das QM (plus Melder selbst).
+  if not exists (select 1 from public.memberships m where m.org_id = p_org and m.user_id = p_user and m.active and nullif(btrim(m.dept_code), '') is not null)
+     and not exists (select 1 from public.person_departments pd where pd.org_id = p_org and pd.user_id = p_user and pd.active
+                        and pd.valid_from <= public.org_today(p_org) and (pd.valid_to is null or pd.valid_to >= public.org_today(p_org)))
+     and exists (select 1 from public.departments d where d.org_id = p_org and d.active and d.first_review) then
+    return query select null::text, 14;
+  end if;
 end $$;
 
 -- ---------- 6. Trigger auf defects: Eintritt, Schutz der Spalten, automatischer Austritt ----------
@@ -257,7 +266,7 @@ begin
     new.review_state := null; new.review_dept := null; new.review_due := null; new.review_by := ''; new.review_at := null; new.review_reason := '';
     if current_user = 'authenticated' then
       select * into e from public.first_review_entry(new.org_id, new.reported_by, new.direction, new.blocked);
-      if e.dept is not null then
+      if found then
         new.review_state := 'erstpruefung'; new.review_dept := e.dept; new.review_due := public.org_today(new.org_id) + e.days;
       end if;
     end if;
@@ -270,6 +279,16 @@ begin
   if old.review_state = 'erstpruefung' then
     if not public.first_review_access(old.org_id, old.review_dept, old.reported_by, old.reported_by_employee_id) then
       raise exception 'Fehlermeldung nicht gefunden oder keine Berechtigung' using errcode = '42501';
+    end if;
+    -- der Melder selbst (ohne Abteilung/QM) kann die Erstprüfung nicht durch einen Richtungswechsel verlassen; eine Sofort-Sperre bleibt ihm aus Sicherheitsgründen erlaubt
+    if public.feature_on(old.org_id, 'erstpruefung') and not public.first_review_reviewer(old.org_id, old.review_dept) then
+      if new.direction is distinct from old.direction then
+        raise exception 'Die Richtung ändert während der Erstprüfung nur die Abteilung oder das QM' using errcode = '42501';
+      end if;
+      -- Abschluss nur über die Entscheidung der Abteilung/des QM (sonst umgeht der Melder per defect_close_direct, analysis_close_short usw. die Erstprüfung)
+      if new.status is distinct from old.status or new.closure is distinct from old.closure then
+        raise exception 'Die Meldung ist in der Erstprüfung: Abschluss nur durch die Abteilung oder das QM' using errcode = '42501';
+      end if;
     end if;
     if new.review_state = 'erstpruefung' and new.direction is distinct from old.direction and new.direction in ('kunde', 'lieferant') then
       new.review_state := 'freigegeben'; new.review_by := 'System'; new.review_at := now();
@@ -362,8 +381,8 @@ begin
      where id = d.id returning * into d;
   end if;
   perform public.qual_end(v_prev);
-  perform public.audit_append(d.org_id, null, 'defect', d.id::text, d.nr, 'status', jsonb_build_object('erstpruefung', p_action, 'abteilung', d.review_dept),
-    'Erstprüfung ' || d.review_dept || ': ' || case p_action when 'freigeben' then 'freigegeben' else 'begründet geschlossen' end || case when v_reason <> '' then ' – ' || left(v_reason, 200) else '' end);
+  perform public.audit_append(d.org_id, null, 'defect', d.id::text, d.nr, 'status', jsonb_build_object('erstpruefung', p_action, 'abteilung', coalesce(d.review_dept, '')),
+    'Erstprüfung ' || coalesce(d.review_dept, 'QM-Klärung') || ': ' || case p_action when 'freigeben' then 'freigegeben' else 'begründet geschlossen' end || case when v_reason <> '' then ' – ' || left(v_reason, 200) else '' end);
   return d;
 end $$;
 
@@ -381,6 +400,15 @@ begin
    where n.org_id = p_org and n.resolved_at is null and n.ref_type = 'erstpruefung'
      and not exists (select 1 from public.defects d where d.org_id = p_org and d.id::text = n.ref_id and d.review_state = 'erstpruefung');
   perform public.qual_end(v_p);
+  -- Klärfälle ohne Abteilung: das QM bekommt sie sofort (einmal je Meldung)
+  for r in select d.id, d.nr, d.article from public.defects d where d.org_id = p_org and d.review_state = 'erstpruefung' and d.review_dept is null loop
+    for u in select m.user_id from public.memberships m
+              where m.org_id = p_org and m.active and coalesce(m.kind, 'person') = 'person' and m.level in ('host', 'admin', 'freigabe') loop
+      if public.notify_push(p_org, u.user_id, 'info', left('Erstprüfung ohne Abteilung: ' || r.nr, 120),
+           left('Interne Meldung „' || coalesce(nullif(btrim(r.article), ''), r.nr) || '“ kommt von einer Person ohne Abteilung. Bitte Abteilung klären, freigeben oder begründet schließen.', 500),
+           '/fehler/' || r.id, 'erstpruefung', r.id::text, 'erstpr-clar:' || r.id) then v_n := v_n + 1; end if;
+    end loop;
+  end loop;
   for r in select d.id, d.nr, d.review_dept, d.review_due, d.article from public.defects d
             where d.org_id = p_org and d.review_state = 'erstpruefung' and d.review_due <= v_today + 2 order by d.review_due, d.nr loop
     v_link := '/fehler/' || r.id; v_late := v_today - r.review_due;
@@ -389,11 +417,11 @@ begin
                 and m.level in ('host', 'admin', 'freigabe', 'bearbeiten') loop
       if v_late < 0 then
         v_title := left('Erstprüfung bald fällig: ' || r.nr, 120);
-        v_body := left('Interne Meldung „' || coalesce(nullif(btrim(r.article), ''), r.nr) || '“ wartet in Abteilung ' || r.review_dept || ' bis ' || to_char(r.review_due, 'DD.MM.YYYY') || ' auf Freigabe oder begründetes Schließen.', 500);
+        v_body := left('Interne Meldung „' || coalesce(nullif(btrim(r.article), ''), r.nr) || '“ wartet in Abteilung ' || coalesce(r.review_dept, 'QM-Klärung') || ' bis ' || to_char(r.review_due, 'DD.MM.YYYY') || ' auf Freigabe oder begründetes Schließen.', 500);
         if public.notify_push(p_org, u.user_id, 'info', v_title, v_body, v_link, 'erstpruefung', r.id::text, 'erstpr-soon:' || r.id) then v_n := v_n + 1; end if;
       elsif v_late >= 1 then
         v_title := left('Erstprüfung überfällig: ' || r.nr, 120);
-        v_body := left('Seit ' || to_char(r.review_due, 'DD.MM.YYYY') || ' (' || v_late || ' Tage) offen in Abteilung ' || r.review_dept || '. Bitte freigeben oder begründet schließen.', 500);
+        v_body := left('Seit ' || to_char(r.review_due, 'DD.MM.YYYY') || ' (' || v_late || ' Tage) offen in Abteilung ' || coalesce(r.review_dept, 'QM-Klärung') || '. Bitte freigeben oder begründet schließen.', 500);
         if public.notify_push(p_org, u.user_id, 'info', v_title, v_body, v_link, 'erstpruefung', r.id::text, 'erstpr-late:' || r.id) then v_n := v_n + 1; end if;
       end if;
     end loop;
@@ -402,7 +430,7 @@ begin
       for u in select m.user_id from public.memberships m
                 where m.org_id = p_org and m.active and coalesce(m.kind, 'person') = 'person' and m.level in ('host', 'admin', 'freigabe') loop
         v_title := left('Eskalation Erstprüfung: ' || r.nr, 120);
-        v_body := left('Abteilung ' || r.review_dept || ' hat die Erstprüfung seit ' || v_late || ' Tagen nicht entschieden (Frist ' || to_char(r.review_due, 'DD.MM.YYYY') || ').', 500);
+        v_body := left('Abteilung ' || coalesce(r.review_dept, 'QM-Klärung') || ' hat die Erstprüfung seit ' || v_late || ' Tagen nicht entschieden (Frist ' || to_char(r.review_due, 'DD.MM.YYYY') || ').', 500);
         if public.notify_push(p_org, u.user_id, 'info', v_title, v_body, v_link, 'erstpruefung', r.id::text, 'erstpr-qm:' || r.id) then v_n := v_n + 1; end if;
       end loop;
     end if;

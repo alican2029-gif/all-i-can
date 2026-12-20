@@ -18,7 +18,7 @@ export function FirstReviewCard({ defect }: { defect: Defect }) {
   const [reason, setReason] = useState('');
   const late = overdueDays(defect, today);
   const may = canDecide(defect, viewer, flagOn) || (cloud && flagOn && viewer.canEdit);   // mit Supabase entscheidet der Server (inkl. Vertretung)
-  const dept = deptLabel(defect.reviewDept) || defect.reviewDept || '';
+  const dept = defect.reviewDept ? deptLabel(defect.reviewDept) || defect.reviewDept : '';
   const run = () => {
     if (!mode) return;
     act.decideReview(defect.id, mode, reason);
@@ -28,11 +28,11 @@ export function FirstReviewCard({ defect }: { defect: Defect }) {
   return (
     <Card title="Zur Erstprüfung" icon={<LuClipboardCheck />} className="no-print">
       <div data-testid="first-review" className="space-y-3">
-        <p className="text-sm text-slate-700">Interne Meldung für die Abteilung <b>{dept}</b>. Bis zur Entscheidung sehen sie nur Melder, die Abteilung und das QM; sie zählt noch nicht in Pareto und Kennzahlen.</p>
+        <p className="text-sm text-slate-700">{dept ? <>Interne Meldung für die Abteilung <b>{dept}</b>.</> : <>Interne Meldung einer Person ohne Abteilung – <b>QM-Klärung</b>.</>} Bis zur Entscheidung sehen sie nur Melder, die Abteilung und das QM; sie zählt noch nicht in Pareto und Kennzahlen.</p>
         <p className={late > 0 ? 'text-sm font-semibold text-red-700' : 'text-xs text-slate-600'} data-testid="first-review-due">
           Frist bis {defect.reviewDue ? fmtDate(defect.reviewDue) : '–'}{late > 0 ? ` · ${late} ${late === 1 ? 'Tag' : 'Tage'} überfällig, das QM ist informiert` : ''}
         </p>
-        {!may && <Notice kind="info">Die Abteilung {dept} oder das QM entscheidet, ob die Meldung weiterläuft.</Notice>}
+        {!may && <Notice kind="info">{dept ? `Die Abteilung ${dept} oder das QM` : 'Das QM'} entscheidet, ob die Meldung weiterläuft.</Notice>}
         {may && !mode && (
           <div className="flex flex-wrap gap-2">
             <Btn icon={<LuCheck />} className={TAP} data-testid="review-release" onClick={() => setMode('freigeben')}>Freigeben</Btn>

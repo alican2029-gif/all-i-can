@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Defect, Department, PersonDept } from '../types.ts';
 import {
-  ACTION_LABEL, REASON_MIN, applyDecision, applyEntry, applyRelease, canDecide, clampDays, countInFirstReview, decideError, enters, inFirstReview, leavesOnChange,
+  officialState, applyClarify, entersClarify, ACTION_LABEL, REASON_MIN, applyDecision, applyEntry, applyRelease, canDecide, clampDays, countInFirstReview, decideError, enters, inFirstReview, leavesOnChange,
   officialDefects, overdueDays, personDepts, reviewNote, reviewTasks,
 } from './firstReviewLogic.ts';
 import { SOURCE_AREA, countTasks, visibleTasks, type Gate } from './loadLogic.ts';
@@ -135,4 +135,29 @@ test('Zählwerte (loadLogic): Erstprüfungs-Aufgaben zählen im Bereich Fehler, 
   const gate: Gate = { rights: (a) => a === 'fehler', module: () => true };
   assert.equal(visibleTasks([t('1', '')], gate).length, 1);
   assert.equal(visibleTasks([t('1', '')], { rights: () => false, module: () => true }).length, 0, 'ohne Recht im Bereich Fehler nicht gezählt');
+});
+
+test('Klärfall: Melder ganz ohne Abteilung geht ins QM statt still durchzurutschen', () => {
+  const deps = [dep('MO'), dep('EK', false)];
+  assert.equal(entersClarify(defect(), [], deps, true), true);
+  assert.equal(entersClarify(defect(), ['EK'], deps, true), false, 'Abteilung ohne Erstprüfung: kein Klärfall');
+  assert.equal(entersClarify(defect(), [], [dep('EK', false)], true), false, 'keine Abteilung mit Erstprüfung');
+  assert.equal(entersClarify(defect(), [], deps, false), false, 'Firmenschalter aus');
+  assert.equal(entersClarify(defect({ direction: 'kunde' }), [], deps, true), false);
+  assert.equal(entersClarify(defect({ blocked: true }), [], deps, true), false);
+  const c = applyClarify(defect(), TODAY);
+  assert.equal(c.reviewState, 'erstpruefung'); assert.equal(c.reviewDept, undefined); assert.equal(c.reviewDue, '2027-03-24');
+  assert.equal(canDecide(c, { qm: false, depts: ['MO'], canEdit: true }, true), false, 'Abteilung entscheidet den Klärfall nicht');
+  assert.equal(canDecide(c, { qm: true, depts: [], canEdit: true }, true), true);
+  assert.equal(reviewTasks([c], { qm: false, depts: ['MO'], canEdit: true }, true, TODAY).length, 0);
+  assert.equal(reviewTasks([c], { qm: true, depts: [], canEdit: true }, true, TODAY).length, 1, 'QM bekommt den Klärfall sofort');
+});
+
+test('Nebenansichten: Erstprüfungen zählen für alle gleich nicht mit, Schalter aus = unverändert', () => {
+  const a = defect({ id: 'a' }); const b = defect({ id: 'b', reviewState: 'erstpruefung', reviewDept: 'MO' }); const c = defect({ id: 'c', reviewState: 'freigegeben' });
+  const on = { defects: [a, b, c], features: { erstpruefung: true } };
+  assert.deepEqual(officialState(on).defects.map((d) => d.id), ['a', 'c']);
+  const off = { defects: [a, b, c], features: {} };
+  assert.equal(officialState(off), off, 'Schalter aus: dasselbe Objekt, nichts gefiltert');
+  assert.equal(officialState({ defects: [a, c], features: { erstpruefung: true } }).defects.length, 2);
 });

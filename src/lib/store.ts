@@ -15,7 +15,7 @@ import { failureKindInfo, linkProblem, quellenForSnapshot, sourceInfo, sourceTyp
 import { toast } from './toast';
 import { cloudEnabled } from './db/env';
 import { QMS_KERN_FLAGS, featureOn } from './featureLogic';
-import { FIRST_REVIEW_FLAG, applyDecision, applyEntry, applyRelease, decideError, enters, leavesOnChange, type ReviewAction } from './firstReviewLogic';
+import { FIRST_REVIEW_FLAG, applyClarify, applyDecision, applyEntry, applyRelease, decideError, enters, entersClarify, leavesOnChange, type ReviewAction } from './firstReviewLogic';
 import { withDefectIds } from './picklists';
 import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter, kiCloud } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
@@ -350,7 +350,9 @@ export const act = {
     // Paket 5.3a: Review-Werte kommen nie vom Aufrufer; Eintritt nur intern, nicht gesperrt, Abteilung und Firmenschalter an (mit Supabase setzt der Server dasselbe)
     rec = { ...rec, reviewState: undefined, reviewDept: undefined, reviewDue: undefined, reviewBy: undefined, reviewAt: undefined, reviewReason: undefined };
     const reviewDept = (state.departments?.length || isCloudSession() ? state.departments ?? [] : DEFAULT_DEPARTMENTS).find((x) => x.code === (state.dept ?? ''));
-    if (reviewDept && enters(rec, reviewDept, featureOn(state.features, FIRST_REVIEW_FLAG))) rec = applyEntry(rec, reviewDept, todayISO());
+    const reviewFlag = featureOn(state.features, FIRST_REVIEW_FLAG);
+    if (reviewDept && enters(rec, reviewDept, reviewFlag)) rec = applyEntry(rec, reviewDept, todayISO());
+    else if (!reviewDept && !(state.dept ?? '') && entersClarify(rec, [], state.departments?.length || isCloudSession() ? state.departments ?? [] : DEFAULT_DEPARTMENTS, reviewFlag)) rec = applyClarify(rec, todayISO());
     commit((s) => ({ ...s, defects: [rec, ...s.defects], counters: { ...s.counters, defect: n } }), {
       entityType: 'defect', entityId: rec.id, ref: rec.nr,
       text: `Fehlermeldung angelegt (${rec.photos.length} Foto${rec.photos.length === 1 ? '' : 's'}, Sofort-Sperre: ${rec.blocked ? 'Ja' : 'Nein'})${rec.reviewState === 'erstpruefung' ? ` – zur Erstprüfung der Abteilung ${rec.reviewDept}` : ''}`,

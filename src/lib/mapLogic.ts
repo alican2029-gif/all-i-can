@@ -3,6 +3,7 @@
 // im Datenformat von React Flow ({ id, type, position, data, width, height } / { id, source, target, type }).
 // Die App zeichnet sie mit einem schlanken SVG-Renderer (components/MapCanvas.tsx). Wer später @xyflow/react installiert,
 // kann dieselben nodes/edges direkt an <ReactFlow nodes={…} edges={…} nodesDraggable={false} /> übergeben (siehe README).
+import { officialState } from './firstReviewLogic';
 import type { AppState, Defect, Dokument, MapProcess, MapProcType, OrgRole, OrgUnit } from '../types';
 import { assetAmpel } from './assetLogic';
 import { activeEmployees, activeSkills, cellOf } from './skillLogic';
@@ -59,7 +60,7 @@ export function processLinks(s: AppState, p: MapProcess, today = todayISO()): Pr
   const docs = all.filter((d) => d.mode !== 'pruefkarte' && docMatches(p, d));
   // Fehlerorte der Prozesse über die stabile id zuordnen – umbenannte Orte bleiben verknüpft
   const loc = new Set(p.locations.map((l) => pickKey('fehlerorte', l, null, s)));
-  const defects = s.defects.filter((d) => loc.has(defectLocKey(d, s))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const defects = officialState(s).defects.filter((d) => loc.has(defectLocKey(d, s))).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const since = new Date(today + 'T00:00:00'); since.setDate(since.getDate() - 30);
   const defects30 = defects.filter((d) => new Date(d.createdAt) >= since).length;
   const openDefects = defects.filter((d) => d.status !== 'freigegeben').length;

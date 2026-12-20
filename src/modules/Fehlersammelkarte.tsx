@@ -1,5 +1,6 @@
 // Digitale Fehlersammelkarte & Trend-Analyse (Read-Only): Heatmap Fehlerart × Tag/Schicht/Ort, Sparklines (14 Tage),
 // Anomalie-Warnungen gegen den 30-Tage-Schnitt. Keine Eingabe – alle Zahlen kommen aus der Fehleraufnahme.
+import { officialState } from '../lib/firstReviewLogic';
 import { useEffect, useMemo, useState } from 'react';
 import { LuArrowDownRight, LuArrowRight, LuArrowUpRight, LuCircleCheck, LuExternalLink, LuGrid3X3, LuSparkles, LuTriangleAlert, LuUsers } from 'react-icons/lu';
 import type { Defect } from '../types';
@@ -28,7 +29,7 @@ type Prefs = Omit<FskOpts, 'today'>;
 const readPrefs = (): Prefs => { try { return { cols: 'tage', range: 7, measure: 'meldungen', origin: 'intern', ...JSON.parse(localStorage.getItem(PREF) || '{}') }; } catch { return { cols: 'tage', range: 7, measure: 'meldungen', origin: 'intern' }; } };
 
 export function FehlersammelkartePage() {
-  const defects = useStore((s) => s.defects);
+  const defects = useStore((s) => officialState(s).defects);
   const role = useStore((s) => s.role);
   const shifts = useStore((s) => s.shifts); // Schichten geändert → neu gruppieren
   const today = todayISO();

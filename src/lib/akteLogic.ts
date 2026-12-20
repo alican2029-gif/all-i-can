@@ -9,6 +9,7 @@
 //             Auf dem Produkt (ohne Variante) kommen die Einträge seiner Varianten dazu („Variante X“).
 //   Lieferant Verweis supplierId, sonst Name/Alias/Nummer (matchSupplier) – wie die Kennzahlen in supplierKpi.ts.
 // FMEA: höchste Aufgabenpriorität über fmeaLogic (Bewertungsregel je Dokument = Bestandsschutz, Regel 1 oder 2), nie die alte RPZ.
+import { officialState } from './firstReviewLogic.ts';
 import type { AppState, ArticleRef, Defect, FmeaDoc, FmeaRow, Measure, MassProtokoll, PruefAuftrag, QAudit, QualityCost, Report8D, Supplier } from '../types.ts';
 import { articleHits, hitOfRef, resolveArticle, type ArticleHit } from './articleMatch.ts';
 import { AP_LABEL, rowAp, rowAp2, withRule, type AP } from './fmeaLogic.ts';
@@ -63,7 +64,7 @@ export interface Akte {
   empty: boolean;
 }
 
-type S = Pick<AppState, 'defects' | 'reports' | 'orders' | 'protocols' | 'audits' | 'measures' | 'fmea' | 'fmeaDocs' | 'productGroups'>
+type S = Pick<AppState, 'defects' | 'reports' | 'orders' | 'protocols' | 'audits' | 'measures' | 'fmea' | 'fmeaDocs' | 'productGroups'> & Partial<Pick<AppState, 'features'>>
   & Partial<Pick<AppState, 'cloudMeasures' | 'qualityCosts' | 'fmeaProjects' | 'dokumente' | 'products' | 'productVariants' | 'suppliers' | 'risks'>>;
 
 const day = (iso?: string | null) => (iso ?? '').slice(0, 10);
@@ -360,11 +361,11 @@ export function withPruefOff(a: Akte): Akte {
   };
 }
 export function akteOfArticle(s: S, ref: ArticleRef, today: string, o: AkteOpts = {}): Akte | null {
-  const a = akteOfArticleRaw(s, ref, today); return a && o.pruefOn === false ? withPruefOff(a) : a;
+  const a = akteOfArticleRaw(officialState(s), ref, today); return a && o.pruefOn === false ? withPruefOff(a) : a;
 }
 const uniqueById = (rs: S8dRequest[]) => { const seen = new Set<string>(); return rs.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true))); };
 export function akteOfSupplier(s: S, supplierId: string, today: string, o: AkteOpts = {}): Akte | null {
-  const raw = akteOfSupplierRaw(s, supplierId, today);
+  const raw = akteOfSupplierRaw(officialState(s), supplierId, today);
   const a = raw && o.s8d ? { ...raw, s8d: s8dKpi(uniqueById(o.s8d.requests), o.s8d.events, today, supplierId) } : raw;
   return a && o.pruefOn === false ? withPruefOff(a) : a;
 }

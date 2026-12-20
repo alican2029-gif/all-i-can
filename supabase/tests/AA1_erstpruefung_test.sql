@@ -280,6 +280,45 @@ select public.t_ok((select count(*) > 0 from public.audit_trail_v where entity_t
 :AS_QM
 select public.t_ok((select count(*) > 0 from public.audit_trail_v where entity_type = 'defect' and entity_id = :'d6'), 'QM: Audit-Einträge sichtbar');
 
+-- ---------- 11b. Melder ohne Abteilung (Klärfall), Richtungswechsel nur durch Abteilung/QM ----------
+\set U_N '''00000000-0000-0000-0000-00000000f30a'''
+\set AS_N 'reset role; select set_config(''request.jwt.claims'', ''{"sub":"00000000-0000-0000-0000-00000000f30a","role":"authenticated"}'', false); set role authenticated;'
+:OP
+insert into auth.users (id, email) values (:U_N, 'n@ep.test');
+insert into public.memberships (org_id, user_id, level, first_name, last_name, personnel_no, dept_code) values (:ORG, :U_N, 'bearbeiten', 'Nora', 'OhneAbt', '7010', null);
+:AS_N
+insert into public.defects (org_id, article, error_type, location, description, direction) values (:ORG, 'EP Klär', 'Kratzer', 'Montage', 'Melder ohne Abteilung', 'intern') returning id as d7 \gset
+select public.t_ok((select review_state = 'erstpruefung' and review_dept is null and review_due = :'today'::date + 14 from public.defects where id = :'d7'), 'Melder ohne Abteilung: Klärfall (Erstprüfung ohne Abteilung, Frist 14 Tage) statt stilles Durchrutschen');
+select public.t_ok((select count(*) = 1 from public.defects where id = :'d7'), 'Melder sieht den Klärfall selbst');
+select public.t_err($$select public.defect_set_direction('$$ || :'d7' || $$', 'kunde', '')$$, 'nur die Abteilung oder das QM', 'Melder (Bearbeiter) verlässt die Erstprüfung nicht per Richtungswechsel');
+select public.t_err($$update public.defects set direction = 'lieferant' where id = '$$ || :'d7' || $$'$$, 'nur die Abteilung oder das QM|Lieferant', 'auch nicht per direktem UPDATE');
+select public.t_err($$select public.defect_review_decide('$$ || :'d7' || $$', 'freigeben', '')$$, 'keine Berechtigung', 'Melder gibt sich nicht selbst frei');
+select public.t_err($$select public.defect_close_direct('$$ || :'d7' || $$', 'Aussortiert', 'Melder will selbst schließen')$$, 'nur durch die Abteilung oder das QM', 'Melder schließt die Erstprüfung nicht per defect_close_direct ab');
+select public.t_err($$update public.defects set status = 'freigegeben' where id = '$$ || :'d7' || $$'$$, 'Status und Abschluss ändern sich nur|nur durch die Abteilung oder das QM', 'auch nicht per direktem Status-UPDATE');
+:AS_A1
+select public.t_ok((select count(*) = 0 from public.defects where id = :'d7'), 'Abteilung EA sieht den Klärfall nicht');
+select public.t_err($$select public.defect_review_decide('$$ || :'d7' || $$', 'freigeben', '')$$, 'keine Berechtigung', 'Abteilung entscheidet den Klärfall nicht');
+:AS_QM
+select public.t_ok((select count(*) = 1 from public.defects where id = :'d7'), 'QM sieht den Klärfall');
+:OP
+select public.notify_due_first_reviews(:ORG) as nk \gset
+select public.t_ok(exists (select 1 from public.notifications where org_id = :ORG and user_id = :U_QM and ref_type = 'erstpruefung' and ref_id = :'d7' and title like 'Erstprüfung ohne Abteilung%')
+  and not exists (select 1 from public.notifications where org_id = :ORG and user_id = :U_A1 and ref_id = :'d7'), 'QM wird sofort informiert, Abteilungen nicht');
+select public.notify_due_first_reviews(:ORG) as nk2 \gset
+select public.t_ok(not exists (select 1 from public.notifications where ref_id = :'d7' group by user_id having count(*) > 1), 'Klärfall-Hinweis nur einmal je Person');
+:AS_QM
+select public.t_ok((public.defect_set_direction(:'d7', 'kunde', '')).direction = 'kunde', 'QM stellt den Klärfall auf Kunde um');
+select public.t_ok((select review_state = 'freigegeben' and review_by = 'System' from public.defects where id = :'d7'), 'Erstprüfung endet mit „System“ als Freigeber');
+:AS_N
+insert into public.defects (org_id, article, error_type, location, description, direction) values (:ORG, 'EP Klär2', 'Kratzer', 'Montage', 'zweiter Klärfall', 'intern') returning id as d8 \gset
+:AS_QM
+select public.t_ok((public.defect_review_decide(:'d8', 'schliessen', 'Doppelmeldung, Fall schon erfasst')).review_state = 'geschlossen', 'QM schließt den Klärfall begründet (Audit mit „QM-Klärung“)');
+:OP
+select public.t_ok(exists (select 1 from public.audit_log where entity_id = :'d8' and text like 'Erstprüfung QM-Klärung:%'), 'Audit-Text für Klärfall');
+:AS_V
+insert into public.defects (org_id, article, error_type, location, description, direction) values (:ORG, 'EP Aus-Abt', 'Kratzer', 'Montage', 'Abteilung ED ohne Erstprüfung', 'intern') returning id as d9 \gset
+select public.t_ok((select review_state is null from public.defects where id = :'d9'), 'Melder einer Abteilung ohne Erstprüfung: kein Eintritt (gewollt, nicht Klärfall)');
+
 -- ---------- 12. Schalter wieder AUS: alles wie vorher ----------
 :AS_HOST
 select public.feature_flag_set(:ORG, 'erstpruefung', false) is not null as fl_off \gset

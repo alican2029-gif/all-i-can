@@ -1,6 +1,7 @@
 // Aktionen Audit-Jahresplan (Paket 2.4b). Jede Änderung → commit() → LocalStorage + Audit-Trail (lokal) bzw. Supabase (Datenbank protokolliert).
 // Verschieben, Stornieren, Prüfung vor dem Start und Verknüpfung mit dem echten Audit laufen im Supabase-Modus über RPCs;
 // die gleichen Regeln (Grund ab 15 Zeichen, Status bleibt „geplant“, Historie) gelten im lokalen Prototyp-Modus.
+import { officialState } from './firstReviewLogic';
 import type { AuditInterval, AuditKind, AuditPlanItem, AuditTeamRole, QAudit } from '../types';
 import { AUDIT_INTERVAL_LABEL, AUDIT_TEAM_ROLE_LABEL } from '../types';
 import { auditsCloud } from './cloudWrite';
@@ -23,7 +24,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 const errText = (e: unknown) => (e instanceof Error ? e.message : (e as { message?: string })?.message ?? 'Unbekannter Fehler');
 
 export const densityCtx = (s = getState()): DensityCtx => ({
-  audits: s.audits ?? [], defects: s.defects ?? [], reports: s.reports ?? [], fmeaRows: (s.fmea ?? []) as DensityCtx['fmeaRows'], fmeaDocs: s.fmeaDocs ?? [],
+  audits: s.audits ?? [], defects: officialState({ defects: s.defects ?? [], features: s.features }).defects, reports: s.reports ?? [], fmeaRows: (s.fmea ?? []) as DensityCtx['fmeaRows'], fmeaDocs: s.fmeaDocs ?? [],
   procs: s.mapProcesses ?? [], today: today(),
 });
 export const densityOf = (p: Pick<AuditPlanItem, 'kind' | 'processId' | 'productGroup'>, s = getState()): Density => densityFor({ kind: p.kind, processId: p.processId, productGroup: p.productGroup }, densityCtx(s));

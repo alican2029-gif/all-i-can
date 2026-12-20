@@ -1,5 +1,6 @@
 // „Das wissen wir schon“ (Paket 1.3): ruhige Kontextkarte in FMEA-Schritt 4–6 und 8D D4/D5.
 // Rechnet deterministisch über die eigenen Daten (memoryLogic.ts), kein neues Modul, keine KI. Übernommen wird nur per Klick.
+import { officialState } from '../lib/firstReviewLogic';
 import { useMemo, useState } from 'react';
 import { LuBrain, LuCheck, LuChevronDown, LuExternalLink } from 'react-icons/lu';
 import { AP_LABEL } from '../lib/fmeaLogic';
@@ -52,7 +53,7 @@ function More<T>({ items, render }: { items: T[]; render: (x: T) => React.ReactN
 export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedReason = 'Gesperrt – hier lässt sich nichts übernehmen.', onApply, defaultOpen = false, tid = 'memory' }: {
   query: MemoryQuery; /** Artikeltext (Altdaten ohne Verweis), wird über den Artikelstamm aufgelöst */ articleText?: string; pots: MemoryPot[]; locked: boolean; lockedReason?: string; onApply: (a: MemoryApply) => void; defaultOpen?: boolean; tid?: string;
 }) {
-  const defects = useStore((s) => s.defects); const analyses = useStore((s) => s.analyses); const reports = useStore((s) => s.reports);
+  const defects = useStore((s) => officialState(s).defects); const analyses = useStore((s) => s.analyses); const reports = useStore((s) => s.reports);
   const fmea = useStore((s) => s.fmea); const fmeaDocs = useStore((s) => s.fmeaDocs); const measures = useStore((s) => s.measures);
   const fmeaSources = useStore((s) => s.fmeaSources);
   const groups = useStore((s) => s.productGroups); const products = useStore((s) => s.products); const variants = useStore((s) => s.productVariants);

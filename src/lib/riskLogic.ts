@@ -1,6 +1,7 @@
 // Risiken & Chancen (ISO 9001:2026 6.1.2 / 6.1.3) – reine Logik.
 // Risikowert R = Auswirkung × Wahrscheinlichkeit (je 1–5 → 1–25). Bewusst NICHT „RPZ“: die heißt in der FMEA B × A × E (1–1000).
 // Der Status wird nie gesetzt, sondern berechnet (wie die Ampel bei Anlagen).
+import { officialState } from './firstReviewLogic';
 import type { AppState, Measure, Risk, RiskKind, RiskRating, RiskStrategy } from '../types';
 import { catFor } from './picklistDefs';
 import { activeProcs } from './mapLogic';
@@ -134,7 +135,7 @@ export function riskSuggestions(s: AppState, today = todayISO()): RiskSuggestion
     kind: 'risiko', title: h.title.replace(/^Engpass /, 'Qualifikationsengpass '), description: `${h.text} Bei Urlaub oder Krankheit steht der Arbeitsplatz still oder wird von nicht freigegebenen Personen bedient.`, category: catFor('risikoKategorien', 'staff', s),
     processId: activeProcs(s).find((p) => /personal|qualifik/i.test(p.name))?.id ?? null, assetId: null, supplier: '', impact: 3, likelihood: h.level === 'kritisch' ? 4 : 3, strategy: 'vermindern' } }));
   // 4) Prozess: deutlich steigende Fehlerart (Fehlersammelkarte)
-  anomalies(rowsFromDefects(s.defects), { measure: 'meldungen', origin: 'alle', today }).filter((a) => a.level === 'kritisch' && a.kind !== 'tag').forEach((a) => out.push({ key: `ki:trend:${a.type.toLowerCase()}`, why: `Fehlerart „${a.type}“: ${a.current} Meldungen in 7 Tagen (erwartet ${(Math.round(a.expected * 10) / 10).toLocaleString('de-AT')}).`, draft: {
+  anomalies(rowsFromDefects(officialState(s).defects), { measure: 'meldungen', origin: 'alle', today }).filter((a) => a.level === 'kritisch' && a.kind !== 'tag').forEach((a) => out.push({ key: `ki:trend:${a.type.toLowerCase()}`, why: `Fehlerart „${a.type}“: ${a.current} Meldungen in 7 Tagen (erwartet ${(Math.round(a.expected * 10) / 10).toLocaleString('de-AT')}).`, draft: {
     kind: 'risiko', title: `Steigende Fehlerrate „${a.type}“`, description: `Die Fehlerart „${a.type}“ nimmt deutlich zu – Ursache unklar, Gefahr von Reklamationen.`, category: catFor('risikoKategorien', 'process', s),
     processId: null, assetId: null, supplier: '', impact: 3, likelihood: 4, strategy: 'vermindern' } }));
   // 5) Organisation: Prozess ohne Verantwortung

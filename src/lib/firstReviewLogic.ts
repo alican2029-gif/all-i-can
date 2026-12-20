@@ -2,6 +2,7 @@
 // in supabase/migrations/20261220100000_abteilungs_erstpruefung.sql; dort wird alles zusätzlich per RLS erzwungen).
 // Grundsatz: nur Meldungen mit Richtung „intern“ und ohne Sofort-Sperre; Kunde/Lieferant und Sperre treten nie ein und verlassen die Erstprüfung sofort.
 import type { Defect, Department, PersonDept } from '../types.ts';
+import { featureOn } from './featureLogic.ts';
 
 export const FIRST_REVIEW_FLAG = 'erstpruefung';
 export const REASON_MIN = 15;
@@ -34,6 +35,17 @@ export function leavesOnChange(d: Pick<Defect, 'reviewState'>, next: { direction
   if (next.blocked === true) return 'Sofort-Sperre gesetzt';
   return null;
 }
+
+/**
+ * Klärfall (kein stilles Durchrutschen): interne, nicht gesperrte Meldung einer Person ganz ohne Abteilung, obwohl mindestens eine Abteilung die Erstprüfung hat.
+ * Sie geht ohne Abteilung in die Erstprüfung; nur das QM (und der Melder) sieht und entscheidet sie.
+ */
+export function entersClarify(d: Pick<Defect, 'direction' | 'blocked'>, reporterDepts: readonly string[], depts: readonly Pick<Department, 'firstReview' | 'active'>[], flagOn: boolean): boolean {
+  if (!flagOn || reporterDepts.length > 0) return false;
+  return (d.direction ?? 'intern') === 'intern' && !d.blocked && depts.some((x) => x.active && x.firstReview);
+}
+export const applyClarify = (d: Defect, today: string): Defect =>
+  ({ ...d, reviewState: 'erstpruefung', reviewDept: undefined, reviewDue: addDays(today, DAYS_DEFAULT), reviewBy: '', reviewAt: undefined, reviewReason: '' });
 
 /** Eintritt anwenden (Prototyp-Modus; mit Supabase setzt das der Server) */
 export const applyEntry = (d: Defect, dept: Department, today: string): Defect =>
@@ -89,10 +101,20 @@ export function reviewTasks(defects: Defect[], v: Viewer, flagOn: boolean, today
   const out: ReviewTask[] = [];
   for (const d of defects) {
     if (d.reviewState !== 'erstpruefung') continue;
-    const mine = v.depts.includes(d.reviewDept ?? '');
+    const mine = d.reviewDept ? v.depts.includes(d.reviewDept) : v.qm;   // Klärfall ohne Abteilung gehört dem QM
     const late = overdueDays(d, today) > 0;
     if (!(mine || (v.qm && late))) continue;
     out.push({ defectId: d.id, nr: d.nr, title: `${d.article || 'Meldung'} · ${d.errorType}`, due: d.reviewDue ?? '', overdue: late, escalated: v.qm && !mine && late, to: `/fehler/${d.id}` });
   }
   return out.sort((a, b) => a.due.localeCompare(b.due));
+}
+
+/**
+ * Zählwerte aus Nebenansichten (Akte, Gedächtnis, Auditdichte, Karte, Risiko-Hinweise, Fehlersammelkarte): Meldungen in der Erstprüfung zählen für ALLE gleich nicht mit
+ * (auch für das QM). Die Suche bleibt bewusst außen vor: das QM darf Entwürfe in der Erstprüfung dort finden.
+ */
+export function officialState<T extends { defects: Defect[]; features?: Parameters<typeof featureOn>[0] }>(s: T): T {
+  if (!featureOn(s.features, FIRST_REVIEW_FLAG)) return s;
+  const defects = officialDefects(s.defects, true);
+  return defects.length === s.defects.length ? s : { ...s, defects };
 }
