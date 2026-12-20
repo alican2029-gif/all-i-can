@@ -20,6 +20,14 @@ export const DRAFT_PHOTO_BUDGET = 1_800_000;
 
 export const draftKey = (form: string, org: string | null, user: string | null): string => `allican.draft.${form}.v${DRAFT_VERSION}:${org ?? 'lokal'}:${user ?? 'anonym'}`;
 
+/**
+ * Schlüssel für den Entwurf dieser Person in dieser Firma. In der Cloud nur mit Firma UND Benutzerkennung (Konto-ID, nicht Anzeigename):
+ * fehlt eine davon (Anmeldung läuft noch), gibt es keinen Entwurf – so landet nie etwas unter einem gemeinsamen Schlüssel.
+ * Im Prototyp-Modus (ohne Server) gilt „lokal“ plus Anzeigename.
+ */
+export const draftKeyFor = (form: string, cloud: boolean, org: string | null, user: string | null): string | null =>
+  cloud ? (org && user ? draftKey(form, org, user) : null) : (user ? draftKey(form, 'lokal', user) : null);
+
 interface Stored<F> { v: number; savedAt: number; id: string; fields: F; photos: string[]; photosDropped: number }
 
 export interface SaveResult {

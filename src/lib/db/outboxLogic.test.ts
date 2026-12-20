@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createOutbox, heldText, isTransientMessage, type SendOutcome } from './outboxLogic.ts';
+import { createOutbox, isDuplicateOn, heldText, isTransientMessage, type SendOutcome } from './outboxLogic.ts';
 
 test('Ausgang: nur Verbindungsprobleme gelten als vorübergehend', () => {
   assert.equal(isTransientMessage('Keine Verbindung zum Server – bitte Internetverbindung prüfen.'), true);
@@ -98,4 +98,13 @@ test('Ausgang: Abonnenten werden bei Änderungen benachrichtigt', () => {
 test('Ausgang: Text der Leiste nennt die Anzahl', () => {
   assert.match(heldText(1), /1 Änderung wartet/);
   assert.match(heldText(3), /3 Änderungen warten/);
+});
+
+test('Duplikat zählt nur bei Konflikt auf dem Primärschlüssel dieser Tabelle als Erfolg', () => {
+  const pk = { code: '23505', message: 'duplicate key value violates unique constraint "defects_pkey"' };
+  assert.equal(isDuplicateOn(pk, 'defects_pkey'), true);
+  assert.equal(isDuplicateOn({ code: '23505', message: 'duplicate key value violates unique constraint "defects_org_id_nr_key"' }, 'defects_pkey'), false);
+  assert.equal(isDuplicateOn({ code: '23505', message: 'duplicate key value violates unique constraint "defect_photos_pkey"' }, 'defects_pkey'), false);
+  assert.equal(isDuplicateOn({ code: '23514', message: 'Pflichtfeld fehlt: Artikel' }, 'defects_pkey'), false);
+  assert.equal(isDuplicateOn(null, 'defects_pkey'), false);
 });

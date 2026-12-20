@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DRAFT_MAX_AGE_MS, clearDraft, draftKey, draftNotice, loadDraft, nextSubmitStep, pickPhotos, saveDraft, type KeyValueStorage } from './draftLogic.ts';
+import { DRAFT_MAX_AGE_MS, clearDraft, draftKey, draftKeyFor, draftNotice, loadDraft, nextSubmitStep, pickPhotos, saveDraft, type KeyValueStorage } from './draftLogic.ts';
 
 interface D { article: string; articleRef?: { id: string }; blocked: boolean | null; qty: string; photos: string[] }
 const EMPTY: D = { article: '', blocked: null, qty: '', photos: [] };
@@ -105,4 +105,14 @@ test('Senden: wartende Meldung wird erneut gesendet, gespeicherte nicht noch ein
   assert.equal(nextSubmitStep({ savedInStore: false, held: true }), 'resend');
   assert.equal(nextSubmitStep({ savedInStore: true, held: false }), 'finish');
   assert.equal(nextSubmitStep({ savedInStore: false, held: false }), 'create');
+});
+
+test('Entwurfsschlüssel (Cloud): ohne Firma oder Konto-ID kein Entwurf, Wechsel von Person oder Firma trennt die Entwürfe', () => {
+  assert.equal(draftKeyFor('defect', true, null, 'u1'), null);
+  assert.equal(draftKeyFor('defect', true, 'o1', null), null);
+  assert.notEqual(draftKeyFor('defect', true, 'o1', 'u1'), draftKeyFor('defect', true, 'o1', 'u2'));
+  assert.notEqual(draftKeyFor('defect', true, 'o1', 'u1'), draftKeyFor('defect', true, 'o2', 'u1'));
+  assert.equal(draftKeyFor('defect', true, 'o1', 'u1'), draftKeyFor('defect', true, 'o1', 'u1'));   // nach Sitzungsablauf dieselbe Person: derselbe Entwurf
+  assert.equal(draftKeyFor('defect', false, null, null), null);
+  assert.ok(draftKeyFor('defect', false, null, 'A. Muster'));
 });

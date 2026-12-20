@@ -22,6 +22,7 @@ export function sb(): SupabaseClient {
 /** Fehlermeldung aus Supabase/PostgreSQL für die Oberfläche (Meldungen der Datenbank sind bereits deutsch) */
 export function dbMessage(e: unknown): string {
   const m = (e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : String(e ?? '')).trim();
+  if (/Failed to fetch \(Serverfehler (\d+)\)/i.test(m)) return `Keine Verbindung zum Server (Serverfehler ${/Serverfehler (\d+)/.exec(m)?.[1]}) – bitte gleich noch einmal senden.`;
   if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(m)) return 'Keine Verbindung zum Server – bitte Internetverbindung prüfen.';
   if (/JWT expired|invalid JWT|refresh_token/i.test(m)) return 'Sitzung abgelaufen – bitte neu anmelden.';
   if (/duplicate key.*personnel/i.test(m)) return 'Personalnummer ist in dieser Firma schon vergeben.';

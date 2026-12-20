@@ -22,6 +22,7 @@ import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { pageAll } from './paging';
 import { dbMessage, sb } from './client';
 import { PartialSaveError } from './connLogic';
+import { isDuplicateOn } from './outboxLogic';
 
 const AREA = 'fehler' as const;
 /** So viele Protokolleinträge werden für die Anzeige geladen (neueste zuerst) */
@@ -131,7 +132,7 @@ async function uploadPhoto(o: string, defectId: string, url: string, sort: numbe
     }
     const { error } = await sb().from('defect_photos').insert(row);
     // Wiederholtes Senden (feste ID): das Foto ist schon da – kein zweiter Eintrag, kein Fehler
-    if (error && !isDuplicate(error, 'defect_photos_pkey')) throw error;
+    if (error && !isDuplicateOn(error, 'defect_photos_pkey')) throw error;
     photoIds.set(photoKey(defectId, url), id);
     failedPhotos.remove(defectId, url);
     return null;
@@ -141,11 +142,6 @@ async function uploadPhoto(o: string, defectId: string, url: string, sort: numbe
     return reason;
   }
 }
-/** Eintrag mit dieser ID gibt es schon (PostgreSQL 23505 auf dem Primärschlüssel) – beim erneuten Senden kein Fehler */
-const isDuplicate = (e: unknown, constraint: string): boolean => {
-  const x = e as { code?: string; message?: string } | null;
-  return !!x && (x.code === '23505' || /duplicate key/i.test(x.message ?? '')) && (x.message ?? '').includes(constraint);
-};
 /** Nach dem Schreiben: Fehler melden, wenn Fotos nicht gespeichert wurden (Netzfehler behalten ihren Text für den Verbindungshinweis) */
 function throwPhotoFailures(failures: string[]): void {
   if (!failures.length) return;
@@ -168,7 +164,7 @@ registerFehlerWriter({
       const failures: string[] = [];
       for (const op of ops) {
         // Neue Meldung: feste ID – kam der erste Versuch beim Server an, aber die Antwort nicht zurück, ist der zweite ein No-op
-        if (op.kind === 'defect_insert') { const { error } = await sb().from('defects').insert(defectToInsert(op.d, o)); if (error && !isDuplicate(error, 'defects_pkey')) throw error; }
+        if (op.kind === 'defect_insert') { const { error } = await sb().from('defects').insert(defectToInsert(op.d, o)); if (error && !isDuplicateOn(error, 'defects_pkey')) throw error; }
         else if (op.kind === 'defect_update') await update('defects', op.id, op.patch);
         else if (op.kind === 'analysis_update') await update('analyses', op.id, op.patch);
         else if (op.kind === 'report_update') await update('reports_8d', op.id, op.patch);

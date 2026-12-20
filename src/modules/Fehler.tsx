@@ -12,9 +12,11 @@ import { isRestType, pickOptions, pickLabels, restTypeLabel } from '../lib/pickl
 import { classify, entriesFor, resolve } from '../lib/faultCatalog';
 import { classifyErrorType, triage, type TriagePath } from '../lib/quality';
 import { act, getState, useStore } from '../lib/store';
+import { useCloud } from '../lib/db/cloudAuth';
+import { cloudEnabled } from '../lib/db/env';
 import { getActiveOrg, outbox, queueOf, resendArea, savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { PartialSaveError } from '../lib/db/connLogic';
-import { clearDraft, draftKey, draftNotice, loadDraft, nextSubmitStep, saveDraft } from '../lib/draftLogic';
+import { clearDraft, draftKeyFor, draftNotice, loadDraft, nextSubmitStep, saveDraft } from '../lib/draftLogic';
 import { effectiveErrorType, errorTypeRequired, hiddenHasError, needsCompletion, quickGaps, skippedRequired } from '../lib/quickReportLogic';
 import { fehlerCloud } from '../lib/cloudWrite';
 import { failedPhotos } from '../lib/photoFailLogic';
@@ -342,7 +344,9 @@ export function FehlerEditor({ id }: { id?: string }) {
   // ---- Lokaler Entwurf (Stufe A): Reload oder Verbindungsabbruch vernichtet die Eingabe nicht ----
   const draftId = useRef('');
   if (!draftId.current) draftId.current = uuid();
-  const storageKey = useMemo(() => draftKey('defect', getActiveOrg(), getState().me ?? null), []);
+  const cloudUser = useCloud().userId;
+  const storageKey = draftKeyFor('defect', cloudEnabled, getActiveOrg(), cloudEnabled ? cloudUser : (getState().me ?? null));
+  const clearOwnDraft = () => { if (storageKey) clearDraft(window.localStorage, storageKey); };
   const [ready, setReady] = useState(!isNew);
   const [restored, setRestored] = useState<{ at: number; photosDropped: number } | null>(null);
   const [saveWarn, setSaveWarn] = useState<string | null>(null);
@@ -351,13 +355,14 @@ export function FehlerEditor({ id }: { id?: string }) {
   draftRef.current = draft;
   const readyRef = useRef(false);
   const persist = useCallback(() => {
-    if (!readyRef.current || finished.current) return;
+    if (!readyRef.current || finished.current || !storageKey) return;
     const r = saveDraft(window.localStorage, storageKey, draftId.current, draftRef.current, EMPTY);
     setSaveWarn(!r.ok ? 'Der Entwurf kann auf diesem Gerät nicht gesichert werden (Speicher voll oder gesperrt) – beim Neuladen der Seite gehen die Eingaben verloren.' : draftNotice(r.photosDropped));
   }, [storageKey]);
   useEffect(() => {
     if (!isNew) return;
-    const l = loadDraft(window.localStorage, storageKey, EMPTY, Date.now(), ['articleRef', 'supplierId']);
+    if (cloudEnabled && !storageKey) return;   // Anmeldung läuft noch: erst mit Konto-ID einen Entwurf laden
+    const l = storageKey ? loadDraft(window.localStorage, storageKey, EMPTY, Date.now(), ['articleRef', 'supplierId']) : null;
     if (l) { setDraft(l.draft); draftId.current = l.id; setRestored({ at: l.savedAt, photosDropped: l.photosDropped }); }
     readyRef.current = true;
     setReady(true);
@@ -386,7 +391,7 @@ export function FehlerEditor({ id }: { id?: string }) {
   useEffect(() => {
     if (isNew && send.state === 'failed' && !heldHere && savedMeanwhile && !finished.current) {
       finished.current = true;
-      clearDraft(window.localStorage, storageKey);
+      clearOwnDraft();
       setSend({ state: 'idle', msg: '', transient: false });
       go(`/fehler/${draftId.current}`);
     }
@@ -477,7 +482,7 @@ export function FehlerEditor({ id }: { id?: string }) {
   /** Meldung ist gespeichert (oder der Server hat sie samt allem Wesentlichen): Entwurf leeren, zur Meldung wechseln */
   const finishOk = (recId: string, nrText?: string) => {
     finished.current = true;
-    clearDraft(window.localStorage, storageKey);
+    clearOwnDraft();
     setSend({ state: 'idle', msg: '', transient: false });
     if (nrText) toast(`Meldung ${nrText} gespeichert.`);
     go(`/fehler/${recId}`);
@@ -488,7 +493,7 @@ export function FehlerEditor({ id }: { id?: string }) {
   };
   const create = async () => {
     const rec = act.addDefect({ article: v.article.trim(), articleRef: v.articleRef, batch: v.batch.trim(), errorType: effectiveErrorType(v.errorType, mode, restTypeLabel()), location: v.location, blocked: v.blocked, qty: v.qty === '' ? null : Number(v.qty), description: v.description.trim(), photos: v.photos, origin: originOf(v.direction), direction: v.direction, ...(v.customer.trim() ? { customer: v.customer.trim() } : {}), productGroup: v.productGroup, deliveryDate: v.deliveryDate, fehlerbild: v.fehlerbild.trim(), settlement: v.settlement, fehlerbildProposal: v.fehlerbildProposal, ...(v.supplier.trim() ? { supplier: v.supplier.trim() } : {}), ...(v.supplierId ? { supplierId: v.supplierId } : {}) }, { id: draftId.current });
-    if (!fehlerCloud()) { finished.current = true; clearDraft(window.localStorage, storageKey); toast(`Meldung ${rec.nr} gespeichert.`); go(`/fehler/${rec.id}`); return; }
+    if (!fehlerCloud()) { finished.current = true; clearOwnDraft(); toast(`Meldung ${rec.nr} gespeichert.`); go(`/fehler/${rec.id}`); return; }
     trackNr('fehler', rec.id);
     setSend({ state: 'sending', msg: '', transient: false });
     try {
@@ -624,7 +629,7 @@ export function FehlerEditor({ id }: { id?: string }) {
   const gaps = defect ? quickGaps(defect, isRestType(defect)) : null;
   const draftHasContent = draft.photos.length > 0 || JSON.stringify({ ...draft, photos: [] }) !== JSON.stringify({ ...EMPTY, photos: [] });
   const discardDraft = () => {
-    clearDraft(window.localStorage, storageKey);
+    clearOwnDraft();
     draftId.current = uuid();
     setDraft(EMPTY); setRestored(null); setShowErr(false); setSaveWarn(null); setSend({ state: 'idle', msg: '', transient: false });
   };

@@ -85,3 +85,15 @@ export type Outbox = ReturnType<typeof createOutbox>;
 export function heldText(count: number): string {
   return count === 1 ? 'Nicht gespeichert – 1 Änderung wartet. Verbindung prüfen, dann „Erneut senden“.' : `Nicht gespeichert – ${count} Änderungen warten. Verbindung prüfen, dann „Erneut senden“.`;
 }
+
+/**
+ * Beim erneuten Senden gilt „Eintrag mit dieser ID gibt es schon“ als Erfolg – aber nur bei einem Konflikt auf dem Primärschlüssel
+ * genau dieser Tabelle (z. B. defects_pkey). Jede andere Eindeutigkeitsverletzung (Nummer, Kürzel …) bleibt ein Fehler.
+ */
+export function isDuplicateOn(e: unknown, constraint: string): boolean {
+  const x = e as { code?: string; message?: string; details?: string } | null;
+  if (!x) return false;
+  const text = `${x.message ?? ''} ${x.details ?? ''}`;
+  if (!(x.code === '23505' || /duplicate key value violates unique constraint/i.test(text))) return false;
+  return new RegExp(`unique constraint "${constraint}"`).test(text);
+}
