@@ -76,3 +76,17 @@ test('Druckauswahl: freigegebener Stand, sonst Entwurf mit Wasserzeichen, gewäh
   assert.deepEqual(pickForPrint([]), { view: null, draft: false });
   assert.match(WATERMARK, /ENTWURF/);
 });
+
+test('scanText: Wortgrenzen wie PostgreSQL – Umlaute neben EUR/intern zählen als Wortzeichen (Abgleich mit gehostetem en_US.UTF-8)', () => {
+  const terms = (s: string) => scanText(s, []).map((h) => h.term).join(',');
+  assert.equal(terms('Müeur'), '');
+  assert.equal(terms('eurö'), '');
+  assert.equal(terms('Éeur'), '');
+  assert.equal(terms('Zwischenintern'), '');
+  assert.equal(terms('120 EUR'), 'EUR');
+  assert.equal(terms('120 €'), '€');
+  assert.equal(terms('interne Liste'), 'intern');
+  assert.equal(terms('Ärger intern!'), 'intern');
+  assert.equal(terms('USD-Preis'), 'USD');
+  assert.equal(terms('Neuro'), '');
+});

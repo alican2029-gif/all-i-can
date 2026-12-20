@@ -52,8 +52,10 @@ export function publicView(v: CustomerView): PublicView {
 
 // ---------- Warn-Scan (nur Hinweis, keine Garantie) ----------
 export interface ScanHit { kind: 'lieferant' | 'betrag' | 'begriff'; term: string }
-const AMOUNT = /(€|\b(?:eur|chf|usd)\b)/gi;
-const INTERN = /\bintern(?:e|en|er|es|em)?\b/i;
+// Wortgrenzen wie PostgreSQL (\m \M, en_US.UTF-8): Buchstaben/Ziffern/Unterstrich inkl. Umlaute zählen als Wortzeichen (JS-\b wäre nur ASCII)
+const WB_L = '(?<![\\p{L}\\p{N}_])', WB_R = '(?![\\p{L}\\p{N}_])';
+const AMOUNT = new RegExp(`(€|${WB_L}(?:eur|chf|usd)${WB_R})`, 'giu');
+const INTERN = new RegExp(`${WB_L}intern(?:e|en|er|es|em)?${WB_R}`, 'iu');
 /** Gleiche Regeln wie customer_view_scan: Lieferantennamen (ab 3 Zeichen) aus dem Stamm, €, EUR, CHF, USD, „Einkaufspreis“, „intern“ */
 export function scanText(text: string, supplierNames: string[]): ScanHit[] {
   const out: ScanHit[] = [];
