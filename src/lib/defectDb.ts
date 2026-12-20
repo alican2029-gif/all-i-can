@@ -22,6 +22,7 @@ export interface DefectRow extends Stamp {
   origin: 'intern' | 'reklamation'; product_group: string; delivery_date: string | null; fehlerbild: string; settlement: '' | 'kulanz' | 'verrechnet'; fehlerbild_proposal: string;
   supplier: string; supplier_id?: string | null;
   direction?: Direction | null; direction_source?: '' | 'altbestand' | 'erfasst' | 'umgestuft'; direction_reason?: string; customer?: string;
+  review_state?: 'erstpruefung' | 'freigegeben' | 'geschlossen' | null; review_dept?: string | null; review_due?: string | null; review_by?: string; review_at?: string | null; review_reason?: string;
 }
 /** Foto einer Meldung: seit 1k im Datei-Speicher (file_key → file_objects); data_url nur noch Altbestand bis zum Umzug */
 export interface DefectPhotoRow extends Stamp { id: string; org_id: string; defect_id: string; data_url: string | null; file_key: string | null; mime: string; size_bytes: number; sha256: string; sort_order: number; active: boolean }
@@ -73,6 +74,7 @@ export const defectFromRow = (r: DefectRow, photos: string[]): Defect => ({
   settlement: r.settlement || undefined, fehlerbildProposal: opt(r.fehlerbild_proposal),
   ...(r.supplier ? { supplier: r.supplier } : {}), ...supplierIdFromRow(r),
   ...(r.direction ? { direction: r.direction, directionSource: r.direction_source ?? '' } : {}), ...(r.direction_reason ? { directionReason: r.direction_reason } : {}), ...(r.customer ? { customer: r.customer } : {}),
+  ...(r.review_state ? { reviewState: r.review_state, reviewDept: opt(r.review_dept), reviewDue: opt(r.review_due), reviewBy: opt(r.review_by), reviewAt: opt(r.review_at), reviewReason: opt(r.review_reason) } : {}),
 });
 const CATS: M7Cat[] = ['Mensch', 'Maschine', 'Methode', 'Material', 'Mitwelt', 'Messung', 'Management'];
 /** Analyse für die App: entfernte Ursachen ausgeblendet (hidden = die entfernten, für das nächste Speichern) */

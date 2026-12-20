@@ -14,7 +14,7 @@ export const LOAD_NOTE_SHORT = 'nur QMS-Aufgaben in ALL I CAN, ohne Tagesgeschä
 /** Bereich, zu dem jede Aufgabenquelle gehört (Menü-Bereich: Rechte-Stufe, Bereichs-Einschränkung und Modul-Schalter der Firma) */
 export const SOURCE_AREA: Record<TaskSource, Area> = {
   Maßnahme: 'capa', Wirksamkeit: 'capa', Shopfloor: 'sfm', Audit: 'audit', Feststellung: 'audit', Termin: 'termine', '8D': '8d',
-  Prüfauftrag: 'pruef', Projekt: 'projekte', Dokument: 'dokumente', Anlage: 'anlagen', Prüfmittel: 'pruefmittel', Schulung: 'schulungen',
+  Prüfauftrag: 'pruef', Projekt: 'projekte', Dokument: 'dokumente', Anlage: 'anlagen', Prüfmittel: 'pruefmittel', Schulung: 'schulungen', Erstprüfung: 'fehler',
 };
 /** Alle Bereiche, aus denen Zählwerte stammen können (Aufgaben, Audit-Tage); Grundlage für „n Bereiche für dich nicht sichtbar“ */
 export const COUNT_AREAS: readonly Area[] = Array.from(new Set<Area>([...Object.values(SOURCE_AREA), 'risiken']));

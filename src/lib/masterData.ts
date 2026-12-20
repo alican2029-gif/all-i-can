@@ -6,6 +6,8 @@ import { DEFAULT_DEPARTMENTS, DEFAULT_LOCATIONS, type AppState, type Department,
 import { background, stammdatenCloud } from './cloudWrite';
 import { commit, getState, isCloudSession, setSlices } from './store';
 import { toast } from './toast';
+import { clampDays } from './firstReviewLogic';
+import { todayISO, uuid } from './util';
 
 type MD = Pick<AppState, 'departments' | 'storageLocations' | 'settings'>;
 const EMPTY: MD = { settings: {} };
@@ -75,6 +77,29 @@ export const actM = {
     const diff = old ? (Object.keys(v) as (keyof StorageLocation)[]).filter((k) => old[k] !== v[k]).map((k) => `${k}: ${String(old[k])} → ${String(v[k])}`).join(', ') : '';
     commit((s) => ({ ...s, storageLocations: next }), { entityType: 'system', entityId: 'locations', ref: 'Stammdaten', text: isNew ? `Lagerort angelegt: ${code} · ${v.name}` : `Lagerort ${code} geändert: ${diff || 'keine Änderung'}` });
     return true;
+  },
+  /** Paket 5.3a: Abteilungs-Erstprüfung je Abteilung ein/aus, Frist 10–14 Tage (Host/Admin; Wirkung nur bei eingeschaltetem Firmenschalter) */
+  setFirstReview(code: string, on: boolean, days: number) {
+    const d = clampDays(days);
+    const cur = allDepartments().find((x) => x.code === code);
+    if (!cur) return;
+    const next = allDepartments().map((x) => (x.code === code ? { ...x, firstReview: on, firstReviewDays: d } : x));
+    const cloud = stammdatenCloud();
+    if (cloud) { setSlices({ departments: next }); background(cloud.setFirstReview(code, on, d)); return; }
+    commit((s) => ({ ...s, departments: next }), { entityType: 'system', entityId: 'departments', ref: 'Stammdaten', text: `Erstprüfung Abteilung ${code}: ${on ? `an (Frist ${d} Tage)` : 'aus'}` });
+  },
+  /** Paket 5.3a: Person einer weiteren Abteilung zuordnen bzw. entziehen (active=false, nie löschen) */
+  setPersonDept(userId: string, dept: string, active: boolean) {
+    const today = todayISO();
+    const list = getState().personDepts ?? [];
+    const cur = list.find((x) => x.userId === userId && x.dept === dept);
+    const next = cur
+      ? list.map((x) => (x === cur ? { ...x, active, validFrom: active && !cur.active ? today : x.validFrom, validTo: active ? null : today } : x))
+      : active ? [...list, { id: uuid(), userId, dept, active: true, validFrom: today, validTo: null }] : list;
+    const cloud = stammdatenCloud();
+    if (cloud) { setSlices({ personDepts: next }); background(cloud.setPersonDept(userId, dept, active)); return; }
+    const who = (getState().users ?? []).find((u) => u.id === userId);
+    commit((s) => ({ ...s, personDepts: next }), { entityType: 'system', entityId: 'departments', ref: 'Stammdaten', text: `Abteilung ${dept} ${active ? 'zugeordnet' : 'entzogen'}: ${who ? `${who.firstName} ${who.lastName}` : userId}` });
   },
   setErpName(name: string) {
     const n = name.trim();

@@ -102,6 +102,13 @@ export interface Defect {
   settlement?: '' | 'kulanz' | 'verrechnet';
   /** Vorschlag für ein neues Fehlerbild (nicht im Katalog) – landet im Eingang der QM */
   fehlerbildProposal?: string;
+  /** Paket 5.3a – Abteilungs-Erstprüfung (nur interne, nicht gesperrte Meldungen; Server setzt die Werte). Leer = nie in der Erstprüfung. */
+  reviewState?: 'erstpruefung' | 'freigegeben' | 'geschlossen';
+  reviewDept?: string;
+  reviewDue?: string;
+  reviewBy?: string;
+  reviewAt?: string;
+  reviewReason?: string;
 }
 
 export type CauseEval = 'moeglich' | 'wahrscheinlich' | 'bestaetigt' | 'ausgeschlossen';
@@ -439,6 +446,7 @@ export interface AppState {
   picklists?: Partial<Record<PickListKey, PickItem[]>>;
   /** Stammdaten je Firma */
   departments?: Department[];
+  personDepts?: PersonDept[];
   storageLocations?: StorageLocation[];
   /** Schichten der Firma (Paket 3d) – fehlt/leer = Standardschichten aus src/lib/shifts.ts */
   shifts?: Shift[];
@@ -770,7 +778,15 @@ export interface FmeaBlock {
 /** Abteilungen ergänzen die 4 festen Rollen (Rolle = was man darf, Abteilung = welche Aufgaben man sieht).
  *  Kürzel und Namen sind Stammdaten je Firma (Verwaltung → Abteilungen). WE und QS sind Systemabteilungen des Prüf-Routings. */
 export type Dept = string;
-export interface Department { code: Dept; name: string; active: boolean; system?: boolean }
+export interface Department {
+  code: Dept; name: string; active: boolean; system?: boolean;
+  /** Paket 5.3a: interne Meldungen dieser Abteilung gehen zuerst in die Erstprüfung (wirkt nur, wenn der Firmenschalter „erstpruefung“ an ist) */
+  firstReview?: boolean;
+  /** Frist der Erstprüfung in Tagen (10–14, Standard 14) */
+  firstReviewDays?: number;
+}
+/** Paket 5.3a: Zuordnung Person ⇄ Abteilung (mehrere möglich); Entziehen über active/validTo, nie Löschen. `memberships.dept_code` bleibt Hauptabteilung. */
+export interface PersonDept { id: string; userId: string; dept: Dept; active: boolean; validFrom: string; validTo: string | null }
 export const DEPT_GOODS_IN: Dept = 'WE';
 export const DEPT_QS: Dept = 'QS';
 export const DEFAULT_DEPARTMENTS: Department[] = [

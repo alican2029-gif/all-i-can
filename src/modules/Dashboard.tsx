@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { countInFirstReview, officialDefects, reviewNote } from '../lib/firstReviewLogic';
+import { useReviewCtx } from '../lib/firstReviewStore';
 import { TeamTeaser } from '../components/TeamTeaser';
 import { useState } from 'react';
 import { LuChartColumn, LuCheck, LuClipboardList, LuFileText, LuListChecks, LuTriangleAlert, LuPackageCheck, LuSparkles, LuX, LuChevronDown } from 'react-icons/lu';
@@ -85,7 +87,11 @@ function ParetoSvg({ data, total }: { data: Bar[]; total: number }) {
 }
 
 export function DashboardPage() {
-  const defects = useStore((s) => s.defects);
+  const allDefects = useStore((s) => s.defects);
+  const rc = useReviewCtx();
+  // Paket 5.3a: Meldungen in der Erstprüfung zählen für alle (auch QM) nicht; Hinweis „zzgl. n in Erstprüfung“
+  const defects = useMemo(() => officialDefects(allDefects, rc.flagOn), [allDefects, rc.flagOn]);
+  const inReviewN = countInFirstReview(allDefects, rc.flagOn, rc.viewer.qm ? undefined : rc.viewer.depts);
   const reports = useStore((s) => s.reports);
   const fmea = useStore((s) => withRule(s.fmea, s.fmeaDocs));
   const measures = useStore(allMeasures);
@@ -138,6 +144,8 @@ export function DashboardPage() {
         <Stat to="/fmea" label="FMEA: AP hoch" value={critical} tone={critical ? 'red' : 'green'} trend={{ delta: tF.delta, text: `${tF.cur} neu in 30 Tagen (davor ${tF.prev})`, short: `${tF.cur} neu in 30 T. (davor ${tF.prev})` }} sub={`${fmea.length} Zeilen`} />
         <Stat to="/capa" label="Überfällige Maßnahmen" value={overdue} tone={overdue ? 'red' : 'green'} trend={{ delta: overdue - overdue30, text: `vor 30 Tagen: ${overdue30}`, short: `vor 30 T.: ${overdue30}` }} sub={`${measures.filter((m) => !m.done).length} offen`} />
       </div>
+
+      {inReviewN > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="review-note"><b>{reviewNote(inReviewN)}</b> – diese Meldungen zählen in den Kennzahlen erst nach der Freigabe durch die Abteilung.</p>}
 
       <TeamTeaser />
 

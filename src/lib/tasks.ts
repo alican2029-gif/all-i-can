@@ -13,6 +13,7 @@ import { assetAmpel, assetBase } from './assetLogic';
 import { allMeasures } from './measureSource';
 import { dueVerifications } from './measureVerifyLogic';
 import { SOURCE_AREA, type OwnerRef } from './loadLogic';
+import { FIRST_REVIEW_FLAG, personDepts, reviewTasks } from './firstReviewLogic';
 
 /** Angemeldete Person (Fallback für Altdaten: aus Rolle/Abteilung) */
 export const defaultMe = (s: AppState) => currentName() ?? (s.role === 'leitung' ? 'QM-Leitung' : PERSON[s.dept ?? 'QS'] ?? 'QS');
@@ -20,7 +21,7 @@ export const defaultMe = (s: AppState) => currentName() ?? (s.role === 'leitung'
 /** Personen werden über den Namen vor der Klammer erkannt („A. Beispiel (QS)“ = „A. Beispiel (QM)“) – eine Definition in dokLogic/people. */
 export { personKey };
 
-export type TaskSource = 'Maßnahme' | 'Shopfloor' | 'Audit' | 'Termin' | '8D' | 'Prüfauftrag' | 'Feststellung' | 'Projekt' | 'Dokument' | 'Anlage' | 'Prüfmittel' | 'Schulung' | 'Wirksamkeit';
+export type TaskSource = 'Maßnahme' | 'Shopfloor' | 'Audit' | 'Termin' | '8D' | 'Prüfauftrag' | 'Feststellung' | 'Projekt' | 'Dokument' | 'Anlage' | 'Prüfmittel' | 'Schulung' | 'Wirksamkeit' | 'Erstprüfung';
 export interface Task {
   id: string; source: TaskSource; origin: string; title: string; sub: string; due: string; to: string; done: boolean; doneAt?: string | null;
   /** Vorgang, zu dem die Aufgabe gehört: gleiche `ref` zählen in den Zählwerten einmal (z. B. Audit als Leitung + Termin mit Audit-Bezug) */
@@ -128,6 +129,15 @@ export function tasksFor(s: AppState, person: string, withDone = false, includeO
   s.reports.filter((r) => mine(r.d1Leader) && r.status !== 'freigegeben').forEach((r) => {
     out.push({ id: 'r' + r.id, source: '8D', origin: r.nr, title: r.title || r.d2Problem.slice(0, 80) || r.nr, sub: r.status === 'in_pruefung' ? 'wartet auf Freigabe' : '8D bearbeiten', due: '', to: `/8d/${r.id}`, done: false });
   });
+  // 5b) Paket 5.3a: Abteilungs-Erstprüfung – offene Fälle der eigenen Abteilung(en); das QM sieht zusätzlich die überfälligen (Eskalation)
+  if (featureOn(s.features, FIRST_REVIEW_FLAG)) {
+    const u = (s.users ?? []).find((x) => x.active && personKey(displayName(x)) === k);
+    if (u) {
+      const today = todayISO();
+      const v = { qm: u.level === 'host' || u.level === 'admin' || u.level === 'freigabe', canEdit: u.level !== 'lesen' && u.level !== 'begrenzt', depts: personDepts(u.id, u.dept || null, s.personDepts, today) };
+      reviewTasks(s.defects, v, true, today).forEach((t) => out.push({ id: 'er' + t.defectId, source: 'Erstprüfung', origin: t.nr, title: `Erstprüfen: ${t.title}`, sub: t.escalated ? 'Eskalation: Frist der Abteilung überschritten' : t.overdue ? 'Frist überschritten' : 'Interne Meldung zur Erstprüfung', due: t.due, to: t.to, done: false }));
+    }
+  }
   // 6) Prüfaufträge, deren nächster Schritt bei der Abteilung dieser Person liegt
   const dept = (s.users ?? []).find((u) => u.active && u.dept && personKey(displayName(u)) === k)?.dept || (Object.entries(PERSON) as [string, string][]).find(([, n]) => personKey(n) === k)?.[0];
   const lager = featureOn(s.features, 'pruef_lager');

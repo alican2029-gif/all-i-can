@@ -27,16 +27,17 @@ select count(*) filter (where text = 'Firmenschalter „Anlagen-KI am Tablet“ 
 
 -- ---------- 1. Katalog und Standardwerte ----------
 select public.t_ok(not exists (select 1 from public.app_areas a where not exists (select 1 from public.feature_catalog() c where c.key = a.key)), 'jeder Bereich (app_areas) steht im Katalog');
-select public.t_ok(not exists (select 1 from public.feature_catalog() c where c.key not like 'ai\_%' and c.key not in ('pruef_lager', 'zeugnis') and not exists (select 1 from public.app_areas a where a.key = c.key)), 'jeder Modul-Schlüssel ist ein Bereich (Teil-Flag pruef_lager ausgenommen)');
-select public.t_ok((select count(*) = 42 from public.feature_catalog() c where c.key not like 'ai\_%') and :n_cat = 44, 'Katalog: 40 Bereiche + Teil-Flags pruef_lager und zeugnis + 2 KI-Schalter');
+select public.t_ok(not exists (select 1 from public.feature_catalog() c where c.key not like 'ai\_%' and c.key not in ('pruef_lager', 'zeugnis', 'erstpruefung') and not exists (select 1 from public.app_areas a where a.key = c.key)), 'jeder Modul-Schlüssel ist ein Bereich (Teil-Flags pruef_lager, zeugnis, erstpruefung ausgenommen)');
+select public.t_ok((select count(*) = 43 from public.feature_catalog() c where c.key not like 'ai\_%') and :n_cat = 45, 'Katalog: 40 Bereiche + Teil-Flags pruef_lager, zeugnis und erstpruefung + 2 KI-Schalter');
 select public.t_ok((select array_agg(key order by key) from public.feature_catalog() where never_off) = array['auswahllisten', 'einstellungen', 'profil', 'start', 'verwaltung'], 'Nie-aus-Liste: Start, Profil, Verwaltung, Einstellungen, Auswahllisten');
-select public.t_ok(not exists (select 1 from public.feature_catalog() c where c.key not like 'ai\_%' and not c.def), 'Standard: alle Module an');
+select public.t_ok(not exists (select 1 from public.feature_catalog() c where c.key not like 'ai\_%' and c.key <> 'erstpruefung' and not c.def), 'Standard: alle Module an (außer dem Teil-Flag Abteilungs-Erstprüfung)');
+select public.t_ok((select not def from public.feature_catalog() where key = 'erstpruefung'), 'Standard: Abteilungs-Erstprüfung aus');
 select public.t_ok((select not def from public.feature_catalog() where key = 'ai_live_content') and (select not def from public.feature_catalog() where key = 'ai_asset_chat'), 'Standard: KI-Schalter aus');
 select public.t_ok(not exists (select 1 from public.feature_catalog() c cross join unnest(c.requires) r where not exists (select 1 from public.feature_catalog() x where x.key = r)), 'Voraussetzungen zeigen auf bekannte Schlüssel');
 select public.t_ok(not exists (select 1 from public.feature_catalog() c cross join unnest(c.requires) r where r = c.key), 'keine Voraussetzung auf sich selbst');
 select public.t_ok(not exists (select 1 from public.feature_catalog() c cross join unnest(c.requires) r join public.feature_catalog() x on x.key = r and x.never_off), 'Voraussetzungen sind keine Nie-aus-Bereiche (sonst sinnlos)');
 select public.t_ok((select feature_flags = '{}'::jsonb from public.org_settings where org_id = :ORG_A), 'bestehende Firma: feature_flags leer, nichts verschwindet (kein Backfill)');
-select public.t_ok((select bool_and(public.feature_value(:ORG_A, c.key)) from public.feature_catalog() c where c.key not like 'ai\_%'), 'bestehende Firma: alle Module an');
+select public.t_ok((select bool_and(public.feature_value(:ORG_A, c.key)) from public.feature_catalog() c where c.key not like 'ai\_%' and c.key <> 'erstpruefung'), 'bestehende Firma: alle Module an (außer Erstprüfung)');
 select public.t_ok(not public.feature_value(:ORG_A, 'ai_live_content') and not public.feature_value(:ORG_A, 'ai_asset_chat'), 'bestehende Firma: KI-Schalter aus');
 select public.t_ok(public.feature_value('00000000-0000-0000-0000-00000000dead', 'kosten') and not public.feature_value('00000000-0000-0000-0000-00000000dead', 'ai_asset_chat'), 'Firma ohne Einstellungszeile: Standardwerte');
 select public.t_ok(public.feature_value(:ORG_A, 'gibt-es-nicht'), 'unbekannter Schlüssel (nicht schaltbar) = offen');
@@ -44,7 +45,7 @@ select public.t_ok(public.feature_value(:ORG_A, 'gibt-es-nicht'), 'unbekannter S
 -- ---------- 2. Lesen ----------
 :AS_HOST
 select public.feature_flags_get(:ORG_A) as fl \gset
-select public.t_ok((select count(*) = 44 from jsonb_object_keys(:'fl'::jsonb)) and (:'fl'::jsonb->>'kosten')::boolean and not (:'fl'::jsonb->>'ai_asset_chat')::boolean, 'Host liest alle Schalter mit Standardwerten');
+select public.t_ok((select count(*) = 45 from jsonb_object_keys(:'fl'::jsonb)) and (:'fl'::jsonb->>'kosten')::boolean and not (:'fl'::jsonb->>'ai_asset_chat')::boolean, 'Host liest alle Schalter mit Standardwerten');
 :AS_LES
 select public.t_ok((public.feature_flags_get(:ORG_A)->>'kosten')::boolean and public.feature_on(:ORG_A, 'kosten'), 'Leser liest die Schalter');
 :AS_TAB
@@ -318,7 +319,7 @@ select public.t_ok((select count(*) from public.audit_log where org_id = :ORG_A 
 select set_config('allican.feature_write', 'on', false);
 update public.org_settings set feature_flags = '{}' where org_id = :ORG_A;
 select set_config('allican.feature_write', '', false);
-select public.t_ok((select bool_and(public.feature_value(:ORG_A, c.key)) from public.feature_catalog() c where c.key not like 'ai\_%'), 'Aufgeräumt: alle Module an');
+select public.t_ok((select bool_and(public.feature_value(:ORG_A, c.key)) from public.feature_catalog() c where c.key not like 'ai\_%' and c.key <> 'erstpruefung'), 'Aufgeräumt: alle Module an (außer Erstprüfung)');
 
 -- ---------- 9. Härtung ----------
 select public.t_ok(not exists (select 1 from pg_proc where proname in ('feature_catalog', 'feature_flags_error', 'feature_value', 'feature_flags_merged', 'feature_on', 'feature_flags_get', 'area_open', 'feature_flag_set', 'org_settings_feature_guard', 'feature_table_guard', 'live_can_moderate', 'asset_ai_context', 'notify_push')

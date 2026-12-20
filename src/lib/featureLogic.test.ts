@@ -8,7 +8,7 @@ import {
 } from './featureLogic.ts';
 
 // Der Katalog wird in der letzten Migration neu definiert, die feature_catalog() anlegt
-const SQL = readFileSync(new URL('../../supabase/migrations/20261219140000_zeugnispruefung.sql', import.meta.url), 'utf8');
+const SQL = readFileSync(new URL('../../supabase/migrations/20261220100000_abteilungs_erstpruefung.sql', import.meta.url), 'utf8');
 const PERM = readFileSync(new URL('./perm.ts', import.meta.url), 'utf8');
 
 /** feature_catalog() aus der Migration lesen: ('key', def, never_off, '{a,b}'::text[]) */
@@ -16,7 +16,7 @@ const sqlCatalog = [...SQL.matchAll(/\('([a-z0-9_]+)', (true|false), (true|false
   .map((m) => ({ key: m[1], def: m[2] === 'true', neverOff: m[3] === 'true', requires: m[4] ? m[4].split(',') : [] }));
 
 test('Katalog in TypeScript == feature_catalog() der Datenbank (Schlüssel, Standard, Nie-aus, Voraussetzungen, Reihenfolge)', () => {
-  assert.equal(sqlCatalog.length, 44);
+  assert.equal(sqlCatalog.length, 45);
   assert.deepEqual(FEATURE_CATALOG.map((f) => ({ ...f })), sqlCatalog);
 });
 
@@ -26,13 +26,13 @@ test('jeder Bereich der App ist im Katalog (schaltbar oder „nie aus“)', () =
   assert.ok(areas.length >= 40);
   const keys = new Set(FEATURE_CATALOG.map((f) => f.key));
   for (const a of areas) assert.ok(keys.has(a), `Bereich ${a} fehlt im Katalog`);
-  for (const f of FEATURE_CATALOG) if (!AI_FEATURES.includes(f.key)) assert.ok(areas.includes(f.key), `Katalogeintrag ${f.key} ist kein Bereich`);
+  for (const f of FEATURE_CATALOG) if (!AI_FEATURES.includes(f.key) && f.key !== 'erstpruefung') assert.ok(areas.includes(f.key), `Katalogeintrag ${f.key} ist kein Bereich`);
 });
 
 test('Standard: alle Module an, KI-Schalter aus; Nie-aus-Bereiche haben eine Begründung', () => {
-  for (const f of FEATURE_CATALOG) assert.equal(featureOn({}, f.key), !AI_FEATURES.includes(f.key), f.key);   // Katalogstandard = bisheriges Verhalten (auch pruef_lager)
+  for (const f of FEATURE_CATALOG) assert.equal(featureOn({}, f.key), !AI_FEATURES.includes(f.key) && f.key !== 'erstpruefung', f.key);   // Abteilungs-Erstprüfung (Paket 5.3a): Standard AUS für alle Firmen   // Katalogstandard = bisheriges Verhalten (auch pruef_lager)
   assert.deepEqual(FEATURE_CATALOG.filter((f) => f.neverOff).map((f) => f.key).sort(), Object.keys(NEVER_OFF_REASON).sort());
-  assert.equal(SWITCHABLE.length, 44 - 5 - 2);
+  assert.equal(SWITCHABLE.length, 45 - 5 - 2);
   assert.equal(featureOn(undefined, 'kosten'), true);
   assert.equal(featureOn(null, 'ai_asset_chat'), false);
 });
@@ -85,6 +85,7 @@ test('Startprofil „QMS-Kern“: genau 6 Bereiche geparkt, KI aus, alles andere
   for (const k of QMS_KERN_OFF) assert.ok(keys.has(k), k);
   for (const f of FEATURE_CATALOG) {
     if (f.neverOff) continue;
+    if (f.key === 'erstpruefung') { assert.equal(featureOn(QMS_KERN_FLAGS, f.key), false, 'Erstprüfung bleibt im Profil aus'); continue; }
     const want = AI_FEATURES.includes(f.key) ? false : !QMS_KERN_OFF.includes(f.key);
     assert.equal(featureOn(QMS_KERN_FLAGS, f.key), AI_FEATURES.includes(f.key) ? false : want, f.key);
   }

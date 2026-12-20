@@ -1,6 +1,8 @@
 import { AI_SHORT, aiMode, remoteAi } from '../lib/aiBackend';
 import { PersonField } from '../components/PersonField';
 import { useMemo, useState } from 'react';
+import { countInFirstReview, officialDefects, reviewNote } from '../lib/firstReviewLogic';
+import { useReviewCtx } from '../lib/firstReviewStore';
 import { LuArrowRight, LuBookOpen, LuChartColumn, LuCheck, LuFileSpreadsheet, LuListChecks, LuLoader, LuPlus, LuRefreshCw, LuSave, LuShieldCheck, LuSparkles, LuTrash2, LuTriangleAlert, LuUpload, LuX } from 'react-icons/lu';
 import { type Defect, type Delivery, type FaultEntry, type Improvement, type ParetoItem, type ParetoRelease, type ParetoSheet, type ParetoSnapRow } from '../types';
 import { act, useStore } from '../lib/store';
@@ -49,7 +51,11 @@ const periodEnd = (y: number, p: Period) => (p === 'J' ? `${y}-12-31` : new Date
 
 function ParetoMain({ param }: { param?: string }) {
   const role = useStore((s) => s.role);
-  const defects = useStore((s) => s.defects);
+  const allDefects = useStore((s) => s.defects);
+  const rc = useReviewCtx();
+  // Paket 5.3a: Meldungen in der Erstprüfung zählen für alle (auch QM) nicht – Hinweis „zzgl. n in Erstprüfung“
+  const defects = useMemo(() => officialDefects(allDefects, rc.flagOn), [allDefects, rc.flagOn]);
+  const inReviewN = countInFirstReview(allDefects, rc.flagOn, rc.viewer.qm ? undefined : rc.viewer.depts);
   const deliveries = useStore((s) => s.deliveries);
   const groups = useStore((s) => s.productGroups);
   const sheets = useStore((s) => s.paretoSheets);
@@ -166,6 +172,7 @@ function ParetoMain({ param }: { param?: string }) {
         </div>
       </div>
 
+      {inReviewN > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="review-note"><b>{reviewNote(inReviewN)}:</b> interne Meldungen warten auf die Erstprüfung ihrer Abteilung und zählen hier, in der Freigabe und in den Kennzahlen erst nach der Freigabe.</p>}
       {group === UNASSIGNED && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="unassigned-note"><b>Nicht zugeordnet:</b> Meldungen ohne (gültige) Produktgruppe. Sie zählen in „Alle Produktgruppen“ mit, aber in keiner einzelnen Gruppe. Nur Ansicht: Bewertung, Liefermengen und Freigabe gibt es je Produktgruppe – die Produktgruppe in der jeweiligen Meldung nachtragen, dann wandert sie in ihre Gruppe.</p>}
       {group === 'alle' && (() => { const n = live.defects.filter((d) => defectGroup(d, known) === UNASSIGNED).length; return n > 0 ? <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="unassigned-hint">Davon <b>{n}</b> {n === 1 ? 'Meldung' : 'Meldungen'} ohne Produktgruppe – einzeln unter „{UNASSIGNED_LABEL}“ auswählbar.</p> : null; })()}
 

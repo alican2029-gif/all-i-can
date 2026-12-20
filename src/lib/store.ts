@@ -3,7 +3,7 @@
 // Alle Zugriffe laufen über `act.*` – damit lässt sich die Persistenzschicht später 1:1 gegen Supabase tauschen.
 import { lessonsForSnapshot, lessonsOfState } from './lessonsLogic';
 import { useSyncExternalStore } from 'react';
-import { EVAL_LABEL, type FmeaRowSource, type FmeaSourceType, type FmeaBlock, type FmeaDoc, type FmeaFunction, type FmeaNode, type FmeaProject, type FmeaType, type Analysis, type AppState, type AuditEntry, type CauseSide, type Defect, type FmeaRow, type IshikawaCause, type M7Cat, type Measure, type Report8D, type Role, type Status } from '../types';
+import { DEFAULT_DEPARTMENTS, EVAL_LABEL, type FmeaRowSource, type FmeaSourceType, type FmeaBlock, type FmeaDoc, type FmeaFunction, type FmeaNode, type FmeaProject, type FmeaType, type Analysis, type AppState, type AuditEntry, type CauseSide, type Defect, type FmeaRow, type IshikawaCause, type M7Cat, type Measure, type Report8D, type Role, type Status } from '../types';
 import { appendAudit, type AuditInput } from './audit';
 import { seedState } from './seed';
 import { emptyIsNot, migrate, reportExtras } from './migrate';
@@ -14,7 +14,8 @@ import { checks, versionLabel } from './fmeaLogic';
 import { failureKindInfo, linkProblem, quellenForSnapshot, sourceInfo, sourceTypeLabel } from './fmeaSourceLogic';
 import { toast } from './toast';
 import { cloudEnabled } from './db/env';
-import { QMS_KERN_FLAGS } from './featureLogic';
+import { QMS_KERN_FLAGS, featureOn } from './featureLogic';
+import { FIRST_REVIEW_FLAG, applyDecision, applyEntry, applyRelease, decideError, enters, leavesOnChange, type ReviewAction } from './firstReviewLogic';
 import { withDefectIds } from './picklists';
 import { auditsCloud, background, dokumenteCloud, fehlerCloud, fmeaCloud, projekteCloud, massnahmenCloud, paretoCloud, pruefenCloud, pruefkartenCloud, risikenCloud, shopfloorCloud, type FehlerWriter, kiCloud } from './cloudWrite';
 import { cloudMeasureOf } from './measureSource';
@@ -278,8 +279,10 @@ function setDirectionLocal(id: string, direction: Direction, reason: string) {
   if (!d || d.direction === direction) return;
   if (d.status === 'freigegeben' && reason.trim().length < DIRECTION_REASON_MIN) { toast('Bei einem abgeschlossenen Fall bitte begründen (mindestens 15 Zeichen).', 'err'); return; }
   if (direction === 'lieferant' && !d.supplierId) { toast('Bei Richtung „Lieferant“ ist der Lieferant Pflicht – bitte zuerst den Lieferanten wählen.', 'err'); return; }
-  commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => ({ ...x, direction, origin: originOf(direction), directionSource: x.direction ? 'umgestuft' : 'erfasst', directionReason: reason.trim() })) }),
-    { entityType: 'defect', entityId: id, ref: d.nr, text: `Richtung: ${directionLabel(d.direction)} → ${directionLabel(direction)}${reason.trim() ? ` – ${show(reason.trim())}` : ''}` });
+  const leave = leavesOnChange(d, { direction });
+  const at = new Date().toISOString();
+  commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => { const y: Defect = { ...x, direction, origin: originOf(direction), directionSource: x.direction ? 'umgestuft' : 'erfasst', directionReason: reason.trim() }; return leave ? applyRelease(y, leave, at) : y; }) }),
+    { entityType: 'defect', entityId: id, ref: d.nr, text: `Richtung: ${directionLabel(d.direction)} → ${directionLabel(direction)}${reason.trim() ? ` – ${show(reason.trim())}` : ''}${leave ? ` · Erstprüfung beendet (${leave})` : ''}` });
 }
 function syncShortPath(analysisId: string) {
   // Supabase: die Meldung folgt am Server den Maßnahmen (Trigger auf measures) – hier nur sofort anzeigen
@@ -340,13 +343,17 @@ export const act = {
     const role = state.role;
     const n = state.counters.defect + 1;
     const direction = d.direction ?? deriveDirection(d);
-    const rec: Defect = {
+    let rec: Defect = {
       ...withDefectIds(d), direction, directionSource: 'erfasst', origin: originOf(direction), customer: (d.customer ?? '').trim(), id: uuid(), nr: `F-${year()}-${pad(n)}`, createdAt: new Date().toISOString(), reporterRole: role,
       reporter: state.me ?? (role === 'melder' ? 'M. Probe (Produktion)' : 'A. Beispiel (QM)'), status: 'offen',
     };
+    // Paket 5.3a: Review-Werte kommen nie vom Aufrufer; Eintritt nur intern, nicht gesperrt, Abteilung und Firmenschalter an (mit Supabase setzt der Server dasselbe)
+    rec = { ...rec, reviewState: undefined, reviewDept: undefined, reviewDue: undefined, reviewBy: undefined, reviewAt: undefined, reviewReason: undefined };
+    const reviewDept = (state.departments?.length || isCloudSession() ? state.departments ?? [] : DEFAULT_DEPARTMENTS).find((x) => x.code === (state.dept ?? ''));
+    if (reviewDept && enters(rec, reviewDept, featureOn(state.features, FIRST_REVIEW_FLAG))) rec = applyEntry(rec, reviewDept, todayISO());
     commit((s) => ({ ...s, defects: [rec, ...s.defects], counters: { ...s.counters, defect: n } }), {
       entityType: 'defect', entityId: rec.id, ref: rec.nr,
-      text: `Fehlermeldung angelegt (${rec.photos.length} Foto${rec.photos.length === 1 ? '' : 's'}, Sofort-Sperre: ${rec.blocked ? 'Ja' : 'Nein'})`,
+      text: `Fehlermeldung angelegt (${rec.photos.length} Foto${rec.photos.length === 1 ? '' : 's'}, Sofort-Sperre: ${rec.blocked ? 'Ja' : 'Nein'})${rec.reviewState === 'erstpruefung' ? ` – zur Erstprüfung der Abteilung ${rec.reviewDept}` : ''}`,
     });
     return rec;
   },
@@ -359,7 +366,10 @@ export const act = {
     if ('supplierId' in patch && (patch.supplierId ?? '') !== (old.supplierId ?? '') && !('supplier' in patch && patch.supplier !== old.supplier)) lines.push(patch.supplierId ? `Lieferantenstamm verknüpft: ${(state.suppliers ?? []).find((x) => x.id === patch.supplierId)?.name ?? ''}` : 'Lieferant als Freitext (nicht im Lieferantenstamm)');
     if (patch.photos && patch.photos.length !== old.photos.length) lines.push(`Fotos: ${old.photos.length} → ${patch.photos.length}`);
     if (!lines.length) return;
-    commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => ({ ...x, ...patch })) }),
+    // Paket 5.3a: eine neue Sofort-Sperre beendet die Erstprüfung sofort
+    const leave = leavesOnChange(old, { blocked: patch.blocked });
+    if (leave) lines.push(`Erstprüfung beendet: ${leave}`);
+    commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => { const y = { ...x, ...patch }; return leave ? applyRelease(y, leave, new Date().toISOString()) : y; }) }),
       lines.map((text) => ({ entityType: 'defect' as const, entityId: id, ref: old.nr, text })));
   },
 
@@ -378,6 +388,17 @@ export const act = {
     if (d.direction === 'kunde' && reason.trim().length < closeReasonMin('kunde')) { toast('Kundenreklamation ohne 8D: bitte begründen (mindestens 15 Zeichen).', 'err'); return; }
     commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => ({ ...x, status: 'freigegeben', closure: { kind: 'sofort', action, reason: reason.trim(), by: userName() ?? '', at: new Date().toISOString() } })) }),
       { entityType: 'defect', entityId: id, ref: d.nr, text: `Einstufung: Sofort erledigt (${action}) – ${show(reason.trim())}. Status: → Freigegeben, keine Ursachenanalyse nötig` });
+  },
+
+  /** Paket 5.3a: Abteilungs-Erstprüfung entscheiden – freigeben oder begründet schließen (ab 15 Zeichen); nichts wird gelöscht */
+  decideReview(id: string, action: ReviewAction, reason: string) {
+    const d = state.defects.find((x) => x.id === id);
+    if (!d || d.reviewState !== 'erstpruefung') return;
+    const err = decideError(action, reason);
+    if (err) { toast(err, 'err'); return; }
+    const by = userName() ?? ''; const at = new Date().toISOString();
+    commit((s) => ({ ...s, defects: setIn(s.defects, id, (x) => applyDecision(x, action, reason, by, at)) }),
+      { entityType: 'defect', entityId: id, ref: d.nr, text: `Erstprüfung ${d.reviewDept ?? ''}: ${action === 'freigeben' ? 'freigegeben' : 'begründet geschlossen'}${reason.trim() ? ` – ${show(reason.trim())}` : ''}` });
   },
 
   reopenDefect(id: string, reason: string) {
@@ -993,6 +1014,7 @@ export const act = {
 type ActFn = (...args: unknown[]) => unknown;
 type RpcAfter = (w: FehlerWriter, args: unknown[], result: unknown) => Promise<void> | void;
 const FEHLER_RPC: Partial<Record<string, RpcAfter>> = {
+  decideReview: (w, a) => w.decideReview(a[0] as string, a[1] as string, (a[2] as string | undefined) ?? ''),
   closeDefectDirect: (w, a) => w.closeDirect(a[0] as string, a[1] as string, a[2] as string),
   reopenDefect: (w, a) => w.reopenDefect(a[0] as string, a[1] as string),
   closeAnalysisShort: (w, a) => w.closeShort(a[0] as string, (a[1] as string | undefined) ?? ''),
@@ -1003,7 +1025,7 @@ const FEHLER_RPC: Partial<Record<string, RpcAfter>> = {
   createReport: (w, a, res) => w.createReport(a[0] as string, res as Report8D),
   setReportStatus: (w, a) => w.setReportStatus(a[0] as string, a[1] as Status, (a[2] as string | undefined) ?? ''),
 };
-for (const k of ['addDefect', 'updateDefect', 'setDefectDirection', 'setDefectDirectionBulk', 'closeDefectDirect', 'reopenDefect', 'closeAnalysisShort', 'reopenAnalysisShort', 'startAnalysis', 'updateAnalysis',
+for (const k of ['addDefect', 'updateDefect', 'setDefectDirection', 'setDefectDirectionBulk', 'closeDefectDirect', 'decideReview', 'reopenDefect', 'closeAnalysisShort', 'reopenAnalysisShort', 'startAnalysis', 'updateAnalysis',
                  'updateCause', 'addCause', 'removeCause', 'toggleLikely', 'createReport', 'updateReport', 'setReportStatus'] as const) {
   const f = act[k] as unknown as ActFn;
   const after = FEHLER_RPC[k];

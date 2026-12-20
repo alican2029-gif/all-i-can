@@ -34,6 +34,9 @@ export interface StammdatenWriter {
   active(): boolean;
   saveDepartment(d: Department, isNew: boolean): Promise<void>;
   saveLocation(l: StorageLocation, isNew: boolean): Promise<void>;
+  /** Paket 5.3a: Erstprüfung einer Abteilung ein/aus (Frist 10–14 Tage) und Zuordnung Person ⇄ Abteilung (Entziehen = active false) */
+  setFirstReview(code: string, on: boolean, days: number): Promise<void>;
+  setPersonDept(userId: string, dept: string, active: boolean): Promise<void>;
   setErpName(name: string): Promise<void>;
   saveShifts(list: Shift[]): Promise<void>;
   saveDokKinds(stored: Partial<Record<DokKind, DokKindCfg>>): Promise<void>;
@@ -248,6 +251,8 @@ export interface FehlerWriter {
   /** AP 5.1a: Richtung setzen/ändern (bei abgeschlossenen Fällen mit Pflichtgrund ab 15 Zeichen) */
   setDirection(defectId: string, direction: string, reason: string): Promise<void>;
   setDirectionBulk(defectIds: string[], direction: string, reason: string): Promise<void>;
+  /** Paket 5.3a: Abteilungs-Erstprüfung entscheiden (freigeben | schliessen, Begründung ab 15 Zeichen beim Schließen) */
+  decideReview(defectId: string, action: string, reason: string): Promise<void>;
   createReport(analysisId: string, r: Report8D): Promise<void>;
   setReportStatus(id: string, to: Status, note: string): Promise<void>;
 }

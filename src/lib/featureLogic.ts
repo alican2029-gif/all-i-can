@@ -24,6 +24,8 @@ export const FEATURE_CATALOG: readonly FeatureDef[] = [
   F('pruef_lager', ['pruef']),
   // Teil-Flag (kein Menüpunkt): Zeugnisprüfung (Paket 3.2) – Zeugnisse prüfen, siegeln, Zeugnispflicht im Prüfauftrag, Lieferanten-Kennzahl.
   F('zeugnis', ['pruef', 'lieferanten']),
+  // Teil-Flag (kein Menüpunkt): Abteilungs-Erstprüfung interner Meldungen (Paket 5.3a). Standard AUS für alle Firmen, auch ohne Profil.
+  F('erstpruefung', ['fehler'], { def: false }),
 ];
 
 /**
@@ -34,7 +36,7 @@ export const FEATURE_CATALOG: readonly FeatureDef[] = [
 export const QMS_KERN_OFF: readonly string[] = ['lehrlinge', 'team', 'live', 'anlagen', 'uebergabe', 'pruef_lager'];
 export const QMS_KERN_FLAGS: Readonly<Record<string, boolean>> = Object.fromEntries(QMS_KERN_OFF.map((k) => [k, false]));
 /** Entspricht der Firma genau dem Profil „QMS-Kern“? (Nie-aus-Bereiche und KI-Schalter zählen nicht) */
-export const isQmsKern = (flags: FeatureFlags | null | undefined) => FEATURE_CATALOG.every((f) => AI_FEATURES.includes(f.key) || f.neverOff || featureOn(flags, f.key) === !QMS_KERN_OFF.includes(f.key));
+export const isQmsKern = (flags: FeatureFlags | null | undefined) => FEATURE_CATALOG.every((f) => AI_FEATURES.includes(f.key) || f.key === 'erstpruefung' || f.neverOff || featureOn(flags, f.key) === !QMS_KERN_OFF.includes(f.key));
 
 /** Sensible KI-Schalter (Standard aus); liegen in der Datenbank als Spalten von org_settings */
 export const AI_FEATURES: readonly string[] = ['ai_live_content', 'ai_asset_chat'];

@@ -1,3 +1,4 @@
+import { FirstReviewSettings } from '../components/FirstReviewSettings';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavPrefsCard } from '../components/NavPrefsCard';
 import { LuPalette, LuBuilding2, LuCheck, LuCopy, LuDatabase, LuDownload, LuKeyRound, LuLock, LuLockOpen, LuPencil, LuPlug, LuPlus, LuShieldCheck, LuTrash2, LuUpload, LuUserCheck, LuUserRound, LuUserX, LuUsers, LuX, LuNetwork, LuHash, LuListChecks, LuToggleRight, LuTabletSmartphone, LuBell, LuUserRoundCheck, LuLayers } from 'react-icons/lu';
@@ -357,6 +358,7 @@ function MasterDataTab() {
           </div>
         )}
       </Card>
+      <FirstReviewSettings />
       <Card title="ERP- / Warenwirtschaftssystem">
         <p className="mb-2 text-xs text-slate-600">Name des Systems, aus dem Bestellungen und Liefermengen importiert werden (erscheint bei Import, Umbuchung und Prüfhaken). Lagerorte und Lagerplätze stehen unter System → Prüfregeln & Lagerplätze.</p>
         <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">

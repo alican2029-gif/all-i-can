@@ -192,6 +192,7 @@ registerFehlerWriter({
   startAnalysis: (defectId, analysisId) => runQueued(AREA, () => rpc('analysis_start', { p_defect: defectId, p_id: analysisId })),
   closeShort: (analysisId, reason) => runQueued(AREA, () => (reason.trim() ? rpc('analysis_close_short', { p_analysis: analysisId, p_reason: reason.trim() }) : rpc('analysis_close_short', { p_analysis: analysisId }))),
   reopenShort: (analysisId, reason) => runQueued(AREA, () => rpc('analysis_reopen_short', { p_analysis: analysisId, p_reason: reason.trim() })),
+  decideReview: (defectId, action, reason) => runQueued(AREA, () => rpc('defect_review_decide', { p_defect: defectId, p_action: action, p_reason: reason.trim() })),
   closeDirect: (defectId, action, reason) => runQueued(AREA, () => rpc('defect_close_direct', { p_defect: defectId, p_action: action, p_reason: reason.trim() })),
   setDirection: (defectId, direction, reason) => runQueued(AREA, () => rpc('defect_set_direction', { p_defect: defectId, p_direction: direction, p_reason: reason.trim() })),
   setDirectionBulk: (ids, direction, reason) => runQueued(AREA, () => rpc('defect_set_direction_bulk', { p_ids: ids, p_direction: direction, p_reason: reason.trim() })),

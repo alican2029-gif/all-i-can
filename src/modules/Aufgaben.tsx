@@ -25,7 +25,7 @@ const STEPS: [string, string, string] = [
   'Nichts – die Liste baut sich selbst aus den anderen Werkzeugen. Du hakst hier direkt ab oder springst mit einem Klick in den Vorgang.',
   'Erledigt-Haken wirken sofort im Ursprung (Maßnahmen-Cockpit, Shopfloor-OPL, Termine) und werden dort im Audit-Trail protokolliert. Überfälliges eskaliert wie im Cockpit. Fristen lassen sich als Kalenderdatei (.ics) in Outlook oder aufs Handy übernehmen.',
 ];
-const SRC_CLS: Record<TaskSource, string> = { Maßnahme: 'bg-brand-50 text-brand-800', Wirksamkeit: 'bg-emerald-50 text-emerald-900', Shopfloor: 'bg-sky-50 text-sky-800', Audit: 'bg-violet-50 text-violet-800', Feststellung: 'bg-violet-50 text-violet-800', Termin: 'bg-amber-50 text-amber-900', '8D': 'bg-slate-100 text-slate-700', Prüfauftrag: 'bg-emerald-50 text-emerald-800', Projekt: 'bg-indigo-50 text-indigo-800', Dokument: 'bg-teal-50 text-teal-800', Anlage: 'bg-orange-50 text-orange-900', Prüfmittel: 'bg-orange-50 text-orange-900', Schulung: 'bg-sky-50 text-sky-900' };
+const SRC_CLS: Record<TaskSource, string> = { Maßnahme: 'bg-brand-50 text-brand-800', Wirksamkeit: 'bg-emerald-50 text-emerald-900', Shopfloor: 'bg-sky-50 text-sky-800', Audit: 'bg-violet-50 text-violet-800', Feststellung: 'bg-violet-50 text-violet-800', Termin: 'bg-amber-50 text-amber-900', '8D': 'bg-slate-100 text-slate-700', Prüfauftrag: 'bg-emerald-50 text-emerald-800', Projekt: 'bg-indigo-50 text-indigo-800', Dokument: 'bg-teal-50 text-teal-800', Anlage: 'bg-orange-50 text-orange-900', Prüfmittel: 'bg-orange-50 text-orange-900', Schulung: 'bg-sky-50 text-sky-900', Erstprüfung: 'bg-amber-50 text-amber-900' };
 const ORDER: Bucket[] = ['ueberfaellig', 'heute', 'woche', 'spaeter', 'ohne'];
 
 export function AufgabenPage() {

@@ -10,6 +10,8 @@ import { activeEmployees, activeSkills, cellOf, skillHints } from './skillLogic'
 import { activeProcs, mapState } from './mapLogic';
 import { ACTION_FROM, activeRisks, bandCounts, currentScore, measuresOf, riskStatus } from './riskLogic';
 import { todayISO } from './util';
+import { featureOn } from './featureLogic';
+import { FIRST_REVIEW_FLAG, officialDefects } from './firstReviewLogic';
 import { allMeasures } from './measureSource';
 import { meanText, pulseOverview, pulseSnapshot, type TrendRound } from './pulseTrendLogic';
 
@@ -77,8 +79,10 @@ export function collectReviewData(s: AppState, period: Period, today = todayISO(
   const last = [...(s.reviews ?? [])].filter((r) => r.status === 'freigegeben' && r.id !== excludeReviewId && r.to < period.to).sort((a, b) => b.to.localeCompare(a.to))[0];
   const lastMs = last ? allMeasures(s).filter((m) => m.refType === 'review' && m.refId === last.id) : [];
   // c) Fehler
-  const complaints = s.defects.filter((d) => d.origin === 'reklamation');
-  const internal = s.defects.filter((d) => d.origin !== 'reklamation');
+  // Paket 5.3a: Meldungen in der Abteilungs-Erstprüfung zählen nicht (gleiche Regel wie Pareto und Kennzahlen)
+  const official = officialDefects(s.defects, featureOn(s.features, FIRST_REVIEW_FLAG));
+  const complaints = official.filter((d) => d.origin === 'reklamation');
+  const internal = official.filter((d) => d.origin !== 'reklamation');
   const internalP = internal.filter((d) => inP(d.createdAt, period));
   const pk = (s.pkRecords ?? []).filter((r) => inP(r.at, period));
   // c4) 8D und Maßnahmen (ohne Risiko-/Review-Maßnahmen – die zählen bei e bzw. a)

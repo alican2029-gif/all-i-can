@@ -29,6 +29,7 @@ import { planSupplierAudit } from './Audit';
 import { AkteTeaser, AkteView } from './Akte';
 import { akteOfSupplier } from '../lib/akteLogic';
 import { featureOn } from '../lib/featureLogic';
+import { FIRST_REVIEW_FLAG, officialDefects } from '../lib/firstReviewLogic';
 import { costsOf } from '../lib/costs';
 import { eur } from '../lib/qualityCost';
 import { canAccess } from '../lib/perm';
@@ -327,7 +328,7 @@ function ranges(): Range[] {
   const d = new Date(`${t}T12:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() - 1); d.setUTCDate(d.getUTCDate() + 1);
   return [yearRange(y), { key: 'r12', label: 'Letzte 12 Monate', from: d.toISOString().slice(0, 10), to: t }, yearRange(y - 1)];
 }
-const kpisFor = (s: AppState, r: Range) => supplierKpis({ suppliers: s.suppliers ?? [], orders: s.orders, defects: s.defects, reports: s.reports, from: r.from, to: r.to, today: todayISO(), rules: s.supplierRules ?? rulesOf() });
+const kpisFor = (s: AppState, r: Range) => supplierKpis({ suppliers: s.suppliers ?? [], orders: s.orders, defects: officialDefects(s.defects, featureOn(s.features, FIRST_REVIEW_FLAG)), reports: s.reports, from: r.from, to: r.to, today: todayISO(), rules: s.supplierRules ?? rulesOf() });
 const fmtPpm = (n: number | null) => (n === null ? '–' : n.toLocaleString('de-AT'));
 const fmtPct = (n: number | null) => (n === null ? '–' : `${Math.round(n * 100)} %`);
 const LEVEL_CLS = ['', 'bg-amber-100 text-amber-900', 'bg-orange-200 text-orange-900', 'bg-red-600 text-white'];

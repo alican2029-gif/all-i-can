@@ -17,6 +17,9 @@ import { fehlerCloud } from '../lib/cloudWrite';
 import { failedPhotos } from '../lib/photoFailLogic';
 import { photoDecodeError, photoFileError } from '../lib/photoCheckLogic';
 import { DefectCosts } from './Kosten';
+import { FirstReviewCard } from '../components/FirstReviewCard';
+import { useReviewCtx } from '../lib/firstReviewStore';
+import { inFirstReview } from '../lib/firstReviewLogic';
 import { canAccess, usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { clip, compressImage, cx, fmtDate, todayISO } from '../lib/util';
@@ -62,6 +65,7 @@ function ReviewDirections({ defects }: { defects: Defect[] }) {
 // ---- Liste ------------------------------------------------------------------------------
 export function FehlerList() {
   const perm = usePerm();
+  const rcl = useReviewCtx();
   const all = useStore((s) => s.defects);
   const analyses = useStore((s) => s.analyses);
   const [q, setQ] = useState('');
@@ -115,6 +119,7 @@ export function FehlerList() {
                         <Ampel status={d.status} label={d.status === 'freigegeben' ? 'Abgeschlossen' : undefined} />
                         {d.blocked && <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white"><LuPackageX /> GESPERRT</span>}
                         <span data-testid="direction-chip" className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', d.direction ? 'bg-brand-50 text-brand-800' : 'bg-amber-100 text-amber-900')}>{directionLabel(d.direction)}</span>
+                        {inFirstReview(d, rcl.flagOn) && <span data-testid="review-chip" className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Zur Erstprüfung</span>}
                         {an && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">Analyse {an.nr}</span>}
                       </div>
                       <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{d.article}</div>
@@ -538,6 +543,9 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
   const t = useMemo(() => triage(defect, all, { fmeaHigh }), [defect, all, fmeaHigh]);
   const minReason = closeReasonMin(defect.direction);
   const c = defect.closure;
+  const rc = useReviewCtx();
+
+  if (inFirstReview(defect, rc.flagOn)) return <FirstReviewCard defect={defect} />;
 
   if (c) return (
     <Card title="Abgeschlossen" icon={<LuCheck />} className="no-print">

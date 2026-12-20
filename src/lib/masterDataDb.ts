@@ -4,9 +4,11 @@
 // das Frontend schickt keinen Namen mehr mit. Startwerte einer neuen Organisation nur über RPC master_data_init –
 // die Werte kommen aus DEFAULT_DEPARTMENTS / DEFAULT_LOCATIONS (src/types.ts), damit es nur eine Quelle gibt.
 // Löschen gibt es nicht (active = false); das Protokoll master_data_log schreibt ausschließlich der Datenbank-Trigger.
-import { DEFAULT_DEPARTMENTS, DEFAULT_LOCATIONS, DOK_KIND_LABEL, LEVEL_ROLE, type AccessLevel, type AppState, type AuditEntry, type Department, type DokKind, type DokKindCfg, type Shift, type StorageLocation } from '../types';
+import { DEFAULT_DEPARTMENTS, DEFAULT_LOCATIONS, DOK_KIND_LABEL, LEVEL_ROLE, type AccessLevel, type AppState, type AuditEntry, type Department, type PersonDept, type DokKind, type DokKindCfg, type Shift, type StorageLocation } from '../types';
 
-export interface DepartmentRow { id: string; org_id: string; code: string; name: string; active: boolean; system: boolean; created_at: string; created_by: string; updated_at: string; updated_by: string }
+export interface DepartmentRow { id: string; org_id: string; code: string; name: string; active: boolean; system: boolean; first_review?: boolean; first_review_days?: number; created_at: string; created_by: string; updated_at: string; updated_by: string }
+/** Paket 5.3a: Zuordnung Person ⇄ Abteilung (Entziehen über active/valid_to, nie Löschen) */
+export interface PersonDeptRow { id: string; org_id: string; user_id: string; dept_code: string; active: boolean; valid_from: string; valid_to: string | null }
 export interface StorageLocationRow {
   id: string; org_id: string; code: string; name: string; kind: StorageLocation['kind']; test_prefix: string; release_place: string; block_place: string;
   dept_code: string; active: boolean; created_at: string; created_by: string; updated_at: string; updated_by: string;
@@ -41,12 +43,15 @@ export interface MasterDataDatabase {
         Update: Partial<Pick<StorageLocationRow, 'name' | 'kind' | 'test_prefix' | 'release_place' | 'block_place' | 'dept_code' | 'active'>>; Relationships: [];
       };
       org_settings: { Row: OrgSettingsRow; Insert: Insert<OrgSettingsRow, 'updated_at' | 'updated_by' | 'erp_name' | 'doc_kinds' | 'industry'>; Update: Partial<Pick<OrgSettingsRow, 'erp_name'>>; Relationships: [] };
+      person_departments: { Row: PersonDeptRow; Insert: never; Update: never; Relationships: [] };
       shifts: { Row: ShiftRow; Insert: never; Update: never; Relationships: [] };
       master_data_log: { Row: MasterDataLogRow; Insert: never; Update: never; Relationships: [] };
     };
     Views: Record<string, never>;
     Functions: {
       // p_by_name: seit AP 1c ohne Wirkung (Name setzt die Datenbank) – null übergeben
+      dept_first_review_set: { Args: { p_org: string; p_dept: string; p_on: boolean; p_days: number }; Returns: unknown };
+      person_dept_set: { Args: { p_org: string; p_user: string; p_dept: string; p_active: boolean }; Returns: unknown };
       shifts_save: { Args: { p_org: string; p_shifts: ShiftPayload[]; p_by_name: null }; Returns: number };
       doc_kinds_save: { Args: { p_org: string; p_kinds: Partial<Record<DokKind, DokKindCfg>>; p_by_name: null }; Returns: Partial<Record<DokKind, DokKindCfg>> };
       master_data_init: { Args: { p_org: string; p_departments: InitDepartment[]; p_locations: InitLocation[]; p_by_name: null }; Returns: { departments: number; locations: number; skipped: boolean } };
@@ -58,7 +63,8 @@ export interface MasterDataDatabase {
 }
 
 // ---------- Umwandlung ----------
-export const departmentFromRow = (r: DepartmentRow): Department => ({ code: r.code, name: r.name, active: r.active, ...(r.system ? { system: true } : {}) });
+export const departmentFromRow = (r: DepartmentRow): Department => ({ code: r.code, name: r.name, active: r.active, ...(r.system ? { system: true } : {}), ...(r.first_review ? { firstReview: true } : {}), ...(r.first_review_days ? { firstReviewDays: r.first_review_days } : {}) });
+export const personDeptFromRow = (r: PersonDeptRow): PersonDept => ({ id: r.id, userId: r.user_id, dept: r.dept_code, active: r.active, validFrom: r.valid_from, validTo: r.valid_to });
 /** Neue Zeile (id/Zeitstempel setzt die Datenbank). system wird nie vom Frontend gesetzt – nur master_data_init legt Systemabteilungen an. */
 export const departmentToInsert = (d: Department, orgId: string): MasterDataDatabase['public']['Tables']['departments']['Insert'] =>
   ({ org_id: orgId, code: d.code, name: d.name.trim(), active: d.active });

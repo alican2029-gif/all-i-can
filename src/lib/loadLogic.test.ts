@@ -20,7 +20,7 @@ const allow = (...a: Area[]): Gate['rights'] => (x) => a.includes(x);
 test('Pflichthinweis und Bereichszuordnung vollständig', () => {
   assert.match(LOAD_NOTE, /Nur QMS-Aufgaben in ALL I CAN/);
   assert.match(LOAD_NOTE, /ohne Tagesgeschäft und ohne Urlaub/);
-  const sources: TaskSource[] = ['Maßnahme', 'Shopfloor', 'Audit', 'Termin', '8D', 'Prüfauftrag', 'Feststellung', 'Projekt', 'Dokument', 'Anlage', 'Prüfmittel', 'Schulung', 'Wirksamkeit'];
+  const sources: TaskSource[] = ['Maßnahme', 'Shopfloor', 'Audit', 'Termin', '8D', 'Prüfauftrag', 'Feststellung', 'Projekt', 'Dokument', 'Anlage', 'Prüfmittel', 'Schulung', 'Wirksamkeit', 'Erstprüfung'];
   for (const s of sources) assert.ok(SOURCE_AREA[s], s);
   assert.equal(Object.keys(SOURCE_AREA).length, sources.length);
   // Quelle der Wahrheit für die Typliste: tasks.ts

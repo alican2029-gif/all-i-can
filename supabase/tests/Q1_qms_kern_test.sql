@@ -33,7 +33,8 @@ select public.org_apply_profile(:ORG_Q) as p1 \gset
 select public.t_ok(not public.feature_value(:ORG_Q, 'lehrlinge') and not public.feature_value(:ORG_Q, 'team') and not public.feature_value(:ORG_Q, 'live')
   and not public.feature_value(:ORG_Q, 'anlagen') and not public.feature_value(:ORG_Q, 'uebergabe') and not public.feature_value(:ORG_Q, 'pruef_lager'), 'Profil: 6 Bereiche geparkt');
 select public.t_ok((select bool_and(public.feature_value(:ORG_Q, c.key)) from public.feature_catalog() c
-  where c.key not like 'ai\_%' and c.key not in ('lehrlinge', 'team', 'live', 'anlagen', 'uebergabe', 'pruef_lager')), 'Profil: alle übrigen Module an (Wareneingangsprüfung, Regeln, Maßprotokoll, Projekte, FMEA, Kosten …)');
+  where c.key not like 'ai\_%' and c.key not in ('lehrlinge', 'team', 'live', 'anlagen', 'uebergabe', 'pruef_lager', 'erstpruefung')), 'Profil: alle übrigen Module an (Wareneingangsprüfung, Regeln, Maßprotokoll, Projekte, FMEA, Kosten …)');
+select public.t_ok(not public.feature_value(:ORG_Q, 'erstpruefung'), 'Profil: Abteilungs-Erstprüfung bleibt aus (Standard AUS)');
 select public.t_ok(not public.feature_value(:ORG_Q, 'ai_live_content') and not public.feature_value(:ORG_Q, 'ai_asset_chat'), 'Profil: KI-Schalter bleiben aus');
 select public.t_ok((select count(*) = 1 from public.audit_log where org_id = :ORG_Q and entity_type = 'settings' and text like 'Startprofil „QMS-Kern“ angewendet%'), 'Audit-Eintrag zum Profil');
 -- idempotent: zweiter Aufruf ändert nichts und schreibt keinen weiteren Eintrag
