@@ -44,7 +44,7 @@ export function CustomerViewCard({ r }: { r: Report8D }) {
               <li key={v.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
                 <span className="font-bold text-slate-900">Stand {v.version} · {KIND_LABEL[v.kind]}</span>
                 <span className="text-xs text-slate-600">{v.releasedAt ? fmtDateTime(v.releasedAt) : ''} · {v.releasedBy}{v.selfReleased ? ' · Selbstfreigabe' : ''} · SHA-256 {shortHash(v.hash)}</span>
-                <button type="button" className="ml-auto min-h-12 px-2 text-sm font-semibold text-brand-700 underline" onClick={() => go(`/8d/${r.id}/kunde/druck/${v.version}`)}>PDF öffnen</button>
+                <button type="button" className="ml-auto min-h-12 px-2 text-sm sm:min-h-9 font-semibold text-brand-700 underline" onClick={() => go(`/8d/${r.id}/kunde/druck/${v.version}`)}>PDF öffnen</button>
               </li>
             ))}
           </ul>
@@ -68,7 +68,7 @@ export function CustomerViewCard({ r }: { r: Report8D }) {
               return (
                 <div key={s.key}>
                   <TextField label={s.label} multiline rows={3} value={draft.sections[s.key]} disabled={!canEdit} maxLength={4000} hint={s.hint} onCommit={(x) => void run(() => saveDraft(draft.id, { sections: { [s.key]: x } }))} />
-                  {canEdit && src.trim() && <button type="button" className="mt-1 min-h-12 text-sm font-semibold text-brand-700 underline" data-testid={`cv-take-${s.key}`} onClick={() => void run(() => takeSource(draft, s.key, src))}>Internen Text zu {s.key.toUpperCase()} übernehmen (danach für den Kunden anpassen)</button>}
+                  {canEdit && src.trim() && <button type="button" className="mt-1 min-h-12 text-sm font-semibold text-brand-700 underline sm:min-h-9" data-testid={`cv-take-${s.key}`} onClick={() => void run(() => takeSource(draft, s.key, src))}>Internen Text zu {s.key.toUpperCase()} übernehmen (danach für den Kunden anpassen)</button>}
                 </div>
               );
             })}
@@ -87,7 +87,7 @@ export function CustomerViewCard({ r }: { r: Report8D }) {
               {perm.approve
                 ? <Btn className="!min-h-12" icon={<LuStamp />} disabled={busy || blockers.length > 0 || (hits.length > 0 && !ack)} data-testid="cv-release" onClick={() => void run(() => releaseView(draft.id, kind, ack), 'Kundenfassung freigegeben.')}>Für Kunden freigeben</Btn>
                 : <p className="text-xs text-slate-700">Freigeben darf nur, wer das Freigabe-Recht hat.</p>}
-              <button type="button" className="inline-flex min-h-12 items-center gap-1 px-2 text-sm font-semibold text-brand-700 underline" data-testid="cv-preview" onClick={() => go(`/8d/${r.id}/kunde/druck`)}>Vorschau (Entwurf) <LuArrowRight /></button>
+              <button type="button" className="inline-flex min-h-12 items-center gap-1 px-2 text-sm sm:min-h-9 font-semibold text-brand-700 underline" data-testid="cv-preview" onClick={() => go(`/8d/${r.id}/kunde/druck`)}>Vorschau (Entwurf) <LuArrowRight /></button>
             </div>
             {cvCloudActive() && <p className="text-[11px] text-slate-500">Kopfdaten, Stand und Siegel setzt der Server.</p>}
           </div>

@@ -61,7 +61,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
     <div className="space-y-3" data-testid="supplier-8d-card">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-bold text-slate-900">Lieferanten-8D</h3>
-        {sup && <Link to={`/lieferanten/${sup.id}`} className="text-xs font-semibold text-brand-700 underline">{sup.name}</Link>}
+        {sup && <Link to={`/lieferanten/${sup.id}`} className="relative text-xs font-semibold text-brand-700 underline before:absolute before:-inset-x-2 before:-inset-y-4 before:content-[''] sm:before:-inset-y-1">{sup.name}</Link>}
         {cur && <Chip r={cur} today={today} />}
       </div>
       {error && <Notice kind="err">{error}</Notice>}
@@ -144,13 +144,13 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
 
       {cur && (
         <details className="rounded-2xl border border-slate-200 bg-white" data-testid="s8d-history">
-          <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-3 text-sm font-semibold text-slate-900"><LuChevronDown aria-hidden />Verlauf ({eventsOf(events, cur.id).length})</summary>
+          <summary className="flex min-h-12 cursor-pointer sm:min-h-10 items-center gap-2 px-3 text-sm font-semibold text-slate-900"><LuChevronDown aria-hidden />Verlauf ({eventsOf(events, cur.id).length})</summary>
           <ul className="divide-y divide-slate-100 px-3 pb-2">
             {eventsOf(events, cur.id).map((e) => (
               <li key={e.id} className="py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2"><b>{EVENT_LABEL[e.kind]}</b><span className="text-xs text-slate-600">Runde {e.round} · {fmtDateTime(e.createdAt)} · {e.byName}{e.channel === 'lieferant_erfasst' ? ' · von Hand erfasst' : ''}</span></div>
                 {e.body && <p className="mt-0.5 whitespace-pre-wrap text-slate-800">{e.body}</p>}
-                {e.fileKey && <button type="button" className="mt-1 inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-brand-700 underline" onClick={() => void openFile(e.fileKey)}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
+                {e.fileKey && <button type="button" className="mt-1 inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-brand-700 underline sm:min-h-9" onClick={() => void openFile(e.fileKey)}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
               </li>
             ))}
           </ul>
