@@ -150,7 +150,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
               <li key={e.id} className="py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2"><b>{EVENT_LABEL[e.kind]}</b><span className="text-xs text-slate-600">Runde {e.round} · {fmtDateTime(e.createdAt)} · {e.byName}{e.channel === 'lieferant_erfasst' ? ' · von Hand erfasst' : ''}</span></div>
                 {e.body && <p className="mt-0.5 whitespace-pre-wrap text-slate-800">{e.body}</p>}
-                {e.fileKey && <button type="button" className="mt-1 inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-brand-700 underline sm:min-h-9" onClick={() => void openFile(e.fileKey)}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
+                {e.fileKey && <button type="button" className="tap mt-1 !min-h-12 gap-1 text-sm font-semibold text-brand-700 underline sm:!min-h-9" onClick={() => void openFile(e.fileKey)}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
               </li>
             ))}
           </ul>
