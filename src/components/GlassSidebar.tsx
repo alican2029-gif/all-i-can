@@ -9,7 +9,7 @@ import { useLive } from '../lib/db/live';
 import { useCurrentUser } from '../lib/auth';
 import { bellList, unreadCount } from '../lib/notifyLogic';
 import { actN } from '../lib/notifyStore';
-import { glassBlur, type NavPrefs } from '../lib/navPrefsLogic';
+import { SIDEBAR_ALPHA, SIDEBAR_BLUR_PX, type NavPrefs } from '../lib/navPrefsLogic';
 import { go } from '../lib/router';
 import { useStore } from '../lib/store';
 import { cx } from '../lib/util';
@@ -89,22 +89,22 @@ export function GlassSidebar({ prefs, setPrefs, pinned }: { prefs: NavPrefs; set
   const togglePin = () => { setTip(null); if (pinned) { setOpen(true); setPrefs({ pinned: false, collapsed: false }); } else setPrefs({ pinned: true, collapsed: false }); };
   const flip = () => { const next = !open; setOpen(next); setView('menu'); setTip(null); setPrefs({ collapsed: !next }); };
 
-  const style = { '--glass-a': String(prefs.opacity / 100), '--glass-blur': `${glassBlur(prefs.opacity)}px` } as CSSProperties;
-  const iconBtn = 'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-xl text-slate-700 transition hover:bg-black/[0.06]';
+  const style = { '--glass-a': String(SIDEBAR_ALPHA), '--glass-blur': `${SIDEBAR_BLUR_PX}px` } as CSSProperties;
+  const iconBtn = 'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-xl text-slate-700 transition hover:bg-black/[0.06]';
   const badgeDot = (n: number, tone: 'red' | 'amber', title: string) => <span className={cx('absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full px-1 text-center text-[10px] font-bold leading-[18px]', BADGE_CLS[tone])} title={title}>{n > 99 ? '99+' : n}</span>;
 
   return (
     <>
       <aside ref={ref} id="glass-sidebar" style={style} data-testid="glass-sidebar" data-open={open ? '1' : '0'} aria-label="Hauptnavigation"
-        className={cx('glass-aside no-print fixed bottom-3 left-3 top-3 z-40 isolate hidden rounded-3xl md:block', open ? 'w-72' : 'w-16')}>
-        <div aria-hidden className="glass-bg absolute inset-0 -z-10 rounded-3xl" />
+        className={cx('glass-aside no-print fixed bottom-3 left-3 top-3 z-40 isolate hidden rounded-xl md:block', open ? 'w-72' : 'w-16')}>
+        <div aria-hidden className="glass-bg absolute inset-0 -z-10 rounded-xl" />
         {!open ? (
           /* ---------- eingeklappt: Icon-Leiste ---------- */
           <div className="flex h-full flex-col items-center py-2" data-testid="glass-rail">
             <div className="flex shrink-0 flex-col items-center gap-1">
               <a href="#/start" aria-label="Start" {...tipFor(startItem ? lbl(startItem) : 'Start')} className={cx(iconBtn, 'h-12 w-12')}>
                 <OrgMark size={30} />
-                {demo && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white" title="Demo-Firma" data-testid="demo-badge" />}
+                {demo && <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-slate-800 ring-2 ring-white" title="Demo-Firma" data-testid="demo-badge" />}
               </a>
               <button type="button" aria-label="Suche öffnen" aria-keyshortcuts="Control+K Meta+K" {...tipFor('Suche (Strg/⌘ K)')} onClick={() => { openPanel('menu'); setFocusSig((n) => n + 1); }} className={iconBtn} data-testid="glass-search-btn"><LuSearch aria-hidden /></button>
               <button ref={toggleRef} type="button" aria-label="Navigation aufklappen" aria-expanded={false} aria-controls="glass-sidebar" {...tipFor('Aufklappen')} onClick={flip} className={iconBtn} data-testid="glass-toggle"><LuPanelLeftOpen aria-hidden /></button>
@@ -114,7 +114,7 @@ export function GlassSidebar({ prefs, setPrefs, pinned }: { prefs: NavPrefs; set
               <ul className="flex flex-col items-center gap-1">
                 {railItems.map((n) => { const b = badgeOf(n.area); const act = isActive(path, n.to); return (
                   <li key={n.to}>
-                    <a href={'#' + n.to} aria-label={lbl(n) + (b ? ` (${b.n} ${b.title})` : '')} aria-current={act ? 'page' : undefined} {...tipFor(lbl(n))} className={cx(iconBtn, act && 'bg-brand-600 text-white shadow-md shadow-brand-600/25 hover:bg-brand-700')}>
+                    <a href={'#' + n.to} aria-label={lbl(n) + (b ? ` (${b.n} ${b.title})` : '')} aria-current={act ? 'page' : undefined} {...tipFor(lbl(n))} className={cx(iconBtn, act && 'nav-active')}>
                       {n.icon}{b && badgeDot(b.n, b.tone, b.title)}
                     </a>
                   </li>
@@ -127,7 +127,7 @@ export function GlassSidebar({ prefs, setPrefs, pinned }: { prefs: NavPrefs; set
               {!tablet && <button type="button" aria-label={unread ? `Benachrichtigungen, ${unread} neu` : 'Benachrichtigungen'} {...tipFor('Benachrichtigungen')} onClick={() => openPanel('bell')} className={iconBtn} data-testid="bell">
                 {unread ? <LuBellRing aria-hidden /> : <LuBell aria-hidden />}{unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white" data-testid="bell-count">{unread > 99 ? '99+' : unread}</span>}
               </button>}
-              <a href="#/profil" aria-label="Einstellungen" {...tipFor('Einstellungen')} className={cx(iconBtn, isActive(path, '/profil') && 'bg-brand-600 text-white hover:bg-brand-700')}><LuSettings aria-hidden /></a>
+              <a href="#/profil" aria-label="Einstellungen" {...tipFor('Einstellungen')} className={cx(iconBtn, isActive(path, '/profil') && 'nav-active')}><LuSettings aria-hidden /></a>
               <UserMenu place="rail" tip={tipFor} />
             </div>
           </div>
@@ -137,11 +137,11 @@ export function GlassSidebar({ prefs, setPrefs, pinned }: { prefs: NavPrefs; set
             <div className="flex shrink-0 items-start gap-2 px-4 pb-2 pt-4">
               <a href="#/start" aria-label="Zur Startseite" className="min-w-0 flex-1"><OrgLogo size={36} /></a>
               <div className="flex shrink-0 items-center gap-0.5">
-                <button type="button" onClick={togglePin} aria-pressed={prefs.pinned} aria-label={prefs.pinned ? 'Navigation lösen' : 'Navigation anpinnen'} title={prefs.pinned ? (pinned ? 'Lösen: Panel wird wieder ein schließbares Overlay' : 'Angepinnt, wirkt ab 1280 px Breite') : 'Anpinnen: Panel bleibt offen, der Inhalt rückt nach rechts (ab 1280 px Breite)'} className={cx(iconBtn, 'hidden h-10 w-10 md:flex', prefs.pinned && 'bg-brand-600 text-white shadow-md shadow-brand-600/25 hover:bg-brand-700')} data-testid="glass-pin">{prefs.pinned ? <LuPinOff aria-hidden /> : <LuPin aria-hidden />}</button>
+                <button type="button" onClick={togglePin} aria-pressed={prefs.pinned} aria-label={prefs.pinned ? 'Navigation lösen' : 'Navigation anpinnen'} title={prefs.pinned ? (pinned ? 'Lösen: Panel wird wieder ein schließbares Overlay' : 'Angepinnt, wirkt ab 1280 px Breite') : 'Anpinnen: Panel bleibt offen, der Inhalt rückt nach rechts (ab 1280 px Breite)'} className={cx(iconBtn, 'hidden h-10 w-10 md:flex', prefs.pinned && 'bg-black/[0.08]')} data-testid="glass-pin">{prefs.pinned ? <LuPinOff aria-hidden /> : <LuPin aria-hidden />}</button>
                 {!pinned && <button ref={toggleRef} type="button" aria-label="Navigation einklappen" aria-expanded aria-controls="glass-sidebar" onClick={flip} className={cx(iconBtn, 'h-10 w-10')} data-testid="glass-toggle"><LuPanelLeftClose aria-hidden /></button>}
               </div>
             </div>
-            {demo && <div className="px-4 pb-1"><span className="inline-block rounded-full bg-orange-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-orange-800" data-testid="demo-badge">Demo-Firma</span></div>}
+            {demo && <div className="px-4 pb-1"><span className="inline-block rounded bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-800 ring-1 ring-slate-300" data-testid="demo-badge">Demo-Firma</span></div>}
             {view === 'menu' ? (
               <>
                 <div className="shrink-0 px-3 pb-2 pt-1"><GlobalSearch tools={tools} side focusSignal={focusSig} onPicked={afterNavigate} /></div>
@@ -162,7 +162,7 @@ export function GlassSidebar({ prefs, setPrefs, pinned }: { prefs: NavPrefs; set
                           <ul className="min-h-0 space-y-0.5 overflow-hidden">
                             {g.items.map((n) => { const b = badgeOf(n.area); const act = isActive(path, n.to); return (
                               <li key={n.to}>
-                                <a href={'#' + n.to} tabIndex={isOpen ? 0 : -1} onClick={afterNavigate} aria-current={act ? 'page' : undefined} className={cx('flex min-h-11 items-center gap-3 rounded-xl px-3 py-1.5 text-[13.5px] font-medium transition', act ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25' : 'text-slate-700 hover:bg-black/[0.06]')}>
+                                <a href={'#' + n.to} tabIndex={isOpen ? 0 : -1} onClick={afterNavigate} aria-current={act ? 'page' : undefined} className={cx('flex min-h-11 items-center gap-3 rounded-lg px-3 py-1.5 text-[13.5px] font-medium transition', act ? 'nav-active' : 'text-slate-700 hover:bg-black/[0.06]')}>
                                   <span className="text-lg">{n.icon}</span>
                                   <span className="min-w-0 flex-1 leading-tight">{lbl(n)}</span>
                                   {b && <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', BADGE_CLS[b.tone])} title={b.title}>{b.n}</span>}
@@ -181,7 +181,7 @@ export function GlassSidebar({ prefs, setPrefs, pinned }: { prefs: NavPrefs; set
                 <div className="flex shrink-0 items-center gap-1 pb-2">
                   <button type="button" onClick={() => setView('menu')} aria-label="Zurück zum Menü" className={cx(iconBtn, 'h-10 w-10')} data-testid="glass-bell-back"><LuArrowLeft aria-hidden /></button>
                   <h2 className="min-w-0 flex-1 text-[13px] font-bold leading-tight text-slate-900">Benachrichtigungen {unread > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white" data-testid="bell-count">{unread}</span>}</h2>
-                  {unread > 0 && <button type="button" onClick={() => void actN.readAll()} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-xs font-semibold text-brand-700 hover:underline" data-testid="bell-read-all"><LuCheckCheck aria-hidden /> Alle gelesen</button>}
+                  {unread > 0 && <button type="button" onClick={() => void actN.readAll()} className="inline-flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg px-1.5 text-xs font-semibold text-brand-600 underline" data-testid="bell-read-all"><LuCheckCheck aria-hidden /> Alle gelesen</button>}
                 </div>
                 <div className="glass-scroll min-h-0 flex-1 overflow-y-auto"><BellList list={list} onPick={pickBell} maxH="max-h-none" /></div>
               </section>
@@ -191,7 +191,7 @@ export function GlassSidebar({ prefs, setPrefs, pinned }: { prefs: NavPrefs; set
                 {!tablet && <button type="button" onClick={() => setView(view === 'bell' ? 'menu' : 'bell')} aria-pressed={view === 'bell'} aria-label={unread ? `Benachrichtigungen, ${unread} neu` : 'Benachrichtigungen'} className={cx(iconBtn, view === 'bell' && 'bg-black/[0.08]')} data-testid="bell">
                   {unread ? <LuBellRing aria-hidden /> : <LuBell aria-hidden />}{unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[18px] rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-[18px] text-white" data-testid="bell-count">{unread > 99 ? '99+' : unread}</span>}
                 </button>}
-                <a href="#/profil" onClick={afterNavigate} aria-label="Einstellungen" title="Einstellungen" className={cx(iconBtn, isActive(path, '/profil') && 'bg-brand-600 text-white hover:bg-brand-700')}><LuSettings aria-hidden /></a>
+                <a href="#/profil" onClick={afterNavigate} aria-label="Einstellungen" title="Einstellungen" className={cx(iconBtn, isActive(path, '/profil') && 'nav-active')}><LuSettings aria-hidden /></a>
                 <span className="flex-1" />
                 {!tablet && <LiveBadge />}
               </div>

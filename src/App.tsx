@@ -55,7 +55,6 @@ import { startCloud, useCloud } from './lib/db/cloudAuth';
 import { BlockedOrgPage, ChooseOrgPage, CloudLoading, CloudLoginPage, NoOrgPage, SetPasswordPage } from './modules/CloudLogin';
 import { BetreiberPage } from './modules/Betreiber';
 import { PairPage, WerkerBar } from './modules/WerkerLogin';
-import { useBrandTheme } from './components/OrgMark';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TeamBoardPage } from './modules/TeamBoard';
 import { LiveSitzungenPage } from './modules/LiveSitzungen';
@@ -107,7 +106,6 @@ function CloudApp() {
 }
 
 function Routed() {
-  useBrandTheme();   // Akzentfarbe der Firma (7b): in der ganzen angemeldeten Oberfläche samt Druckansichten, nie davor
   const role = useStore((s) => s.role);
   useStore((s) => s.userLevel);
   useStore((s) => s.allowedAreas);

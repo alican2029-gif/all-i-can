@@ -1,6 +1,5 @@
 // Verwaltung & Profil mit Supabase (AP 1b): Benutzer per Einladung, Unternehmen, Sicherheit, eigenes Profil.
 // Gleiche Oberfläche wie im lokalen Prototyp; gespeichert wird über cloudAuth.ts in der Datenbank (Audit-Trail serverseitig).
-import { NavPrefsCard } from '../components/NavPrefsCard';
 import { useEffect, useState } from 'react';
 import { LuBuilding2, LuCheck, LuCloud, LuKeyRound, LuLock, LuMail, LuPencil, LuPlus, LuShieldCheck, LuUserCheck, LuUserRound, LuUserX, LuX } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL, LEVEL_ROLE, type AccessLevel, type Dept, type SecurityPolicy, type User } from '../types';
@@ -65,8 +64,8 @@ export function CloudUsers() {
                   <div className="text-[11px] text-slate-500">{u.areas ? `Bereiche: ${u.areas.map((a) => AREA_LABEL[a as Area] ?? a).join(', ')}` : 'Alle Bereiche der Stufe'} · {u.lastLogin ? `zuletzt angemeldet ${fmtDateTime(u.lastLogin)}` : 'noch nie angemeldet'}</div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {canTouch(u) && <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEdit(u)} data-testid="user-edit">Bearbeiten</Btn>}
-                  {canTouch(u) && u.active && <Btn small variant="ghost" icon={<LuMail />} disabled={busy === u.id} title={u.lastLogin ? 'Link zum Festlegen eines neuen Passworts schicken' : 'Einladung erneut schicken (Link zum Passwort-Festlegen)'} onClick={async () => { setBusy(u.id); const r = await sendPasswordLink(u.email); setBusy(''); toast(r ?? `Link an ${u.email} geschickt.`, r ? 'warn' : 'ok'); }}>{u.lastLogin ? 'Passwort-Link' : 'Einladung erneut'}</Btn>}
+                  {canTouch(u) && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEdit(u)} data-testid="user-edit">Bearbeiten</Btn>}
+                  {canTouch(u) && u.active && <Btn small variant="secondary" icon={<LuMail />} disabled={busy === u.id} title={u.lastLogin ? 'Link zum Festlegen eines neuen Passworts schicken' : 'Einladung erneut schicken (Link zum Passwort-Festlegen)'} onClick={async () => { setBusy(u.id); const r = await sendPasswordLink(u.email); setBusy(''); toast(r ?? `Link an ${u.email} geschickt.`, r ? 'warn' : 'ok'); }}>{u.lastLogin ? 'Passwort-Link' : 'Einladung erneut'}</Btn>}
                   {canTouch(u) && <Btn small variant={u.active ? 'danger' : 'success'} icon={u.active ? <LuUserX /> : <LuUserCheck />} disabled={busy === u.id} onClick={() => run(u.id, () => setMemberActive(u.id, !u.active), u.active ? `${fullName(u)} deaktiviert.` : `${fullName(u)} aktiviert.`)} data-testid="user-toggle">{u.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>}
                 </div>
               </li>
@@ -132,7 +131,7 @@ function CloudUserEditor({ u, onDone }: { u: User | null; onDone: () => void }) 
           <p className="mt-1.5 text-[11px] text-slate-500">Begrenzt: Die Person sieht nur die markierten Bereiche (plus „Meine Aufgaben“). Was sie dort darf, bestimmt die Stufe.</p>
         </div>
       </div>
-      <div className="mt-4 flex gap-2"><Btn icon={u ? <LuCheck /> : <LuMail />} onClick={save} disabled={busy} data-testid="user-save">{busy ? 'Speichert …' : u ? 'Speichern' : 'Einladung schicken'}</Btn><Btn variant="ghost" onClick={onDone}>Abbrechen</Btn></div>
+      <div className="mt-4 flex gap-2"><Btn icon={u ? <LuCheck /> : <LuMail />} onClick={save} disabled={busy} data-testid="user-save">{busy ? 'Speichert …' : u ? 'Speichern' : 'Einladung schicken'}</Btn><Btn variant="secondary" onClick={onDone}>Abbrechen</Btn></div>
     </Card>
   );
 }
@@ -228,7 +227,6 @@ export function CloudProfilPage() {
   const preview = { ...u, firstName: p.firstName || u.firstName, lastName: p.lastName || u.lastName, short: p.short.trim().toUpperCase() || undefined, color: p.color };
   return (
     <ToolFrame title="Mein Profil" icon={<LuUserRound />} subtitle={`${fullName(u)}${u.personalNr ? ` · Personalnr. ${u.personalNr}` : ''}`} steps={['Deine Kontodaten und dein Passwort.', 'Vorname, Nachname, Kürzel, Farbe, E-Mail und Passwort pflegst du selbst; Stufe, Bereiche, Personalnummer und Abteilung ändert die Verwaltung.', 'Jede Änderung wird im Audit-Trail protokolliert. Bestehende Datensätze behalten den Namen von damals.']} audit={{ type: 'system', id: u.id }}>
-      <NavPrefsCard />
       <Card title="Konto" icon={<LuUserRound />}>
         <div className="flex flex-wrap items-center gap-4"><Avatar u={preview} size={56} /><div><div className="text-lg font-semibold">{fullName(preview)}</div><div className="text-sm text-slate-500">{u.position}{u.dept ? ` · ${deptLabel(u.dept)}` : ''} · in Formularen als „{displayName(preview)}“</div><div className="mt-1"><LevelBadge l={u.level} /></div></div></div>
         <p className="mt-3 text-sm text-slate-600">{LEVEL_HINT[u.level]}{u.areas ? ` Sichtbare Bereiche: ${u.areas.map((x) => AREA_LABEL[x as Area] ?? x).join(', ')}.` : ''}</p>
@@ -258,7 +256,7 @@ export function CloudProfilPage() {
       <Card title="Datenschutz-Einstellungen" icon={<LuShieldCheck />}>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm" data-testid="speech-consent">
           <p className="text-slate-700"><b>Spracheingabe:</b> {speech ? `erlaubt seit ${fmtDateTime(speech)} (auf diesem Gerät)` : 'nicht erlaubt – vor der ersten Nutzung wird nachgefragt'}. <Link to="/datenschutz" className="font-semibold text-brand-700 underline">Datenschutzerklärung</Link></p>
-          {speech && <Btn variant="ghost" small onClick={() => { setSpeechConsent(false); setSpeech(null); toast('Zustimmung zur Spracheingabe widerrufen.'); }}>Zustimmung widerrufen</Btn>}
+          {speech && <Btn variant="secondary" small onClick={() => { setSpeechConsent(false); setSpeech(null); toast('Zustimmung zur Spracheingabe widerrufen.'); }}>Zustimmung widerrufen</Btn>}
         </div>
       </Card>
       <Card title="Meine letzten Anmeldungen" icon={<LuShieldCheck />}>

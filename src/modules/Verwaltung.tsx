@@ -1,6 +1,5 @@
 import { FirstReviewSettings } from '../components/FirstReviewSettings';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { NavPrefsCard } from '../components/NavPrefsCard';
 import { LuPalette, LuBuilding2, LuCheck, LuCopy, LuDatabase, LuDownload, LuKeyRound, LuLock, LuLockOpen, LuPencil, LuPlug, LuPlus, LuShieldCheck, LuTrash2, LuUpload, LuUserCheck, LuUserRound, LuUserX, LuUsers, LuX, LuNetwork, LuHash, LuListChecks, LuToggleRight, LuTabletSmartphone, LuBell, LuUserRoundCheck, LuLayers } from 'react-icons/lu';
 import { LEVEL_HINT, LEVEL_LABEL, LEVEL_ROLE, type AccessLevel, type Department, type Dept, type SecurityPolicy, type User } from '../types';
 import { actM, allDepartments, deptLabel, departments, erpName } from '../lib/masterData';
@@ -110,9 +109,9 @@ function Users() {
                   <div className="text-[11px] text-slate-500">{u.areas ? `Bereiche: ${u.areas.map((a) => AREA_LABEL[a as Area] ?? a).join(', ')}` : 'Alle Bereiche der Stufe'} · {u.lastLogin ? `zuletzt angemeldet ${fmtDateTime(u.lastLogin)}` : 'noch nie angemeldet'}</div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {(canTouch(u) || u.id === me.id) && <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEdit(u)} data-testid="user-edit">Bearbeiten</Btn>}
-                  {canTouch(u) && <Btn small variant="ghost" icon={<LuKeyRound />} onClick={() => { const pw = actU.resetPassword(u.id); if (pw) setTmp({ name: fullName(u), pw }); }}>Passwort</Btn>}
-                  {canTouch(u) && locked && <Btn small variant="ghost" icon={<LuLockOpen />} onClick={() => actU.unlock(u.id)}>Entsperren</Btn>}
+                  {(canTouch(u) || u.id === me.id) && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEdit(u)} data-testid="user-edit">Bearbeiten</Btn>}
+                  {canTouch(u) && <Btn small variant="secondary" icon={<LuKeyRound />} onClick={() => { const pw = actU.resetPassword(u.id); if (pw) setTmp({ name: fullName(u), pw }); }}>Passwort</Btn>}
+                  {canTouch(u) && locked && <Btn small variant="secondary" icon={<LuLockOpen />} onClick={() => actU.unlock(u.id)}>Entsperren</Btn>}
                   {canTouch(u) && <Btn small variant={u.active ? 'danger' : 'success'} icon={u.active ? <LuUserX /> : <LuUserCheck />} onClick={() => actU.setActive(u.id, !u.active)} data-testid="user-toggle">{u.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>}
                   {canTouch(u) && !u.lastLogin && <button type="button" aria-label="Löschen" title="Löschen (nur nie angemeldete Konten)" onClick={() => { if (confirm(`${fullName(u)} endgültig löschen?`)) actU.remove(u.id); }} className="px-1 text-red-600"><LuTrash2 /></button>}
                 </div>
@@ -171,8 +170,8 @@ function UserEditor({ u, onDone }: { u: User | null; onDone: (r?: { name: string
           </div>
         </div>
       )}
-      {!u && <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"><TextField label="Startpasswort (muss bei erster Anmeldung geändert werden)" value={pw} onChange={setPw} /><Btn variant="ghost" onClick={() => setPw(genPw())}>Neu erzeugen</Btn></div>}
-      <div className="mt-4 flex gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="user-save">{u ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={() => onDone()}>Abbrechen</Btn></div>
+      {!u && <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"><TextField label="Startpasswort (muss bei erster Anmeldung geändert werden)" value={pw} onChange={setPw} /><Btn variant="secondary" onClick={() => setPw(genPw())}>Neu erzeugen</Btn></div>}
+      <div className="mt-4 flex gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="user-save">{u ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="secondary" onClick={() => onDone()}>Abbrechen</Btn></div>
     </Card>
   );
 }
@@ -292,7 +291,7 @@ function DataTab() {
         <div className="mb-3" data-testid="backup-warning"><Notice kind="warn"><b>Vertraulich:</b> Die Sicherung enthält alle Daten dieser Installation – Personendaten aller Benutzer, Passwort-Hashes, Audit-Trail und Anmeldeprotokoll. Nur verschlüsselt und zugriffsgeschützt aufbewahren, nicht per E-Mail versenden, nicht in geteilte Ordner legen. Siehe <Link to="/datenschutz" className="font-semibold underline">Datenschutzerklärung</Link>, Abschnitt 8.</Notice></div>
         <div className="flex flex-wrap gap-2">
           <Btn icon={<LuDownload />} onClick={backup} data-testid="backup">Sicherung herunterladen (.json)</Btn>
-          {!cloudEnabled && <Btn variant="ghost" icon={<LuUpload />} disabled={!perm.isHost} onClick={() => file.current?.click()}>Sicherung einspielen</Btn>}
+          {!cloudEnabled && <Btn variant="secondary" icon={<LuUpload />} disabled={!perm.isHost} onClick={() => file.current?.click()}>Sicherung einspielen</Btn>}
           <input ref={file} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) restore(f); e.target.value = ''; }} />
           {!cloudEnabled && <Btn variant="danger" disabled={!perm.isHost} onClick={() => { if (confirm('Alle Fachdaten zurücksetzen und Beispielfälle neu laden? Benutzer und Einstellungen bleiben erhalten.')) { act.resetDemo(); toast('Beispieldaten neu geladen.'); } }}>Fachdaten auf Beispieldaten zurücksetzen</Btn>}
         </div>
@@ -337,7 +336,7 @@ function MasterDataTab() {
   const save = () => { if (form && actM.saveDepartment(form.v, form.isNew)) { toast('Abteilung gespeichert.'); setForm(null); } };
   return (
     <>
-      <Card title="Abteilungen" icon={<LuNetwork />} right={!form ? <Btn small variant="ghost" icon={<LuPlus />} onClick={() => setForm({ v: { code: '', name: '', active: true }, isNew: true })}>Abteilung</Btn> : undefined}>
+      <Card title="Abteilungen" icon={<LuNetwork />} right={!form ? <Btn small variant="secondary" icon={<LuPlus />} onClick={() => setForm({ v: { code: '', name: '', active: true }, isNew: true })}>Abteilung</Btn> : undefined}>
         <p className="mb-2 text-xs text-slate-600">Abteilungen steuern, wer im Prüf-Routing welche Aufgabe sieht, und dienen als Zielgruppe in der Dokumentensteuerung. Kürzel bleiben fest (Verknüpfungen), Namen sind frei änderbar. Nicht mehr benötigte Abteilungen werden deaktiviert, nie gelöscht. <b>WE</b> und <b>QS</b> sind Systemabteilungen des Prüf-Routings.</p>
         <table className="w-full text-left text-sm" data-testid="departments">
           <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Kürzel</th><th className="pr-2">Name</th><th className="pr-2">Verwendet</th><th className="pr-2">Status</th><th /></tr></thead>
@@ -345,7 +344,7 @@ function MasterDataTab() {
             <tr key={d.code} className={cx('border-b border-slate-100', !d.active && 'text-slate-400')}>
               <td className="py-1.5 pr-2 font-mono font-bold">{d.code}</td><td className="pr-2">{d.name}{d.system && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[10px] font-bold text-slate-600">System</span>}</td>
               <td className="pr-2 text-xs">{uses(d.code)}×</td><td className="pr-2 text-xs">{d.active ? 'aktiv' : 'deaktiviert'}</td>
-              <td className="text-right"><Btn small variant="ghost" icon={<LuPencil />} onClick={() => setForm({ v: { ...d }, isNew: false })}>Bearbeiten</Btn></td>
+              <td className="text-right"><Btn small variant="secondary" icon={<LuPencil />} onClick={() => setForm({ v: { ...d }, isNew: false })}>Bearbeiten</Btn></td>
             </tr>
           ))}</tbody>
         </table>
@@ -354,7 +353,7 @@ function MasterDataTab() {
             <TextField label="Kürzel" required value={form.v.code} onChange={(v) => setForm({ ...form, v: { ...form.v, code: v } })} disabled={!form.isNew} hint="1–6 Zeichen" />
             <TextField label="Name" required value={form.v.name} onChange={(v) => setForm({ ...form, v: { ...form.v, name: v } })} />
             {!form.isNew && !form.v.system ? <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={form.v.active} onChange={(e) => setForm({ ...form, v: { ...form.v, active: e.target.checked } })} /> aktiv</label> : <span />}
-            <div className="flex gap-2 sm:col-span-3"><Btn icon={<LuCheck />} onClick={save}>Speichern</Btn><Btn variant="ghost" onClick={() => setForm(null)}>Abbrechen</Btn></div>
+            <div className="flex gap-2 sm:col-span-3"><Btn icon={<LuCheck />} onClick={save}>Speichern</Btn><Btn variant="secondary" onClick={() => setForm(null)}>Abbrechen</Btn></div>
           </div>
         )}
       </Card>
@@ -402,7 +401,6 @@ function LocalProfilPage() {
   const mine = audit.filter((e) => e.ref === 'Anmeldung' && e.entityId === u.id).slice(-8).reverse();
   return (
     <ToolFrame title="Mein Profil" icon={<LuUserRound />} subtitle={`${fullName(u)} · Personalnr. ${u.personalNr}`} steps={['Deine Kontodaten und dein Passwort.', 'E-Mail und Telefon kannst du selbst pflegen, Name, Personalnummer und Rechte ändert die Verwaltung.', 'Jede Änderung wird im Audit-Trail protokolliert.']} audit={{ type: 'system', id: u.id }}>
-      <NavPrefsCard />
       <Card title="Konto" icon={<LuUserRound />}>
         <div className="flex flex-wrap items-center gap-4"><Avatar u={u} size={56} /><div><div className="text-lg font-semibold">{fullName(u)}</div><div className="text-sm text-slate-500">{u.position}{u.dept ? ` · ${deptLabel(u.dept)}` : ''} · in Formularen als „{displayName(u)}“</div><div className="mt-1"><LevelBadge l={u.level} /></div></div></div>
         <p className="mt-3 text-sm text-slate-600">{LEVEL_HINT[u.level]}{u.areas ? ` Sichtbare Bereiche: ${u.areas.map((x) => AREA_LABEL[x as Area] ?? x).join(', ')}.` : ''}</p>
@@ -423,7 +421,7 @@ function LocalProfilPage() {
       <Card title="Datenschutz-Einstellungen" icon={<LuShieldCheck />}>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm" data-testid="speech-consent">
           <p className="text-slate-700"><b>Spracheingabe:</b> {speech ? `erlaubt seit ${fmtDateTime(speech)} (auf diesem Gerät)` : 'nicht erlaubt – vor der ersten Nutzung wird nachgefragt'}. <Link to="/datenschutz" className="font-semibold text-brand-700 underline">Datenschutzerklärung</Link></p>
-          {speech && <Btn variant="ghost" small onClick={() => { setSpeechConsent(false); setSpeech(null); toast('Zustimmung zur Spracheingabe widerrufen.'); }}>Zustimmung widerrufen</Btn>}
+          {speech && <Btn variant="secondary" small onClick={() => { setSpeechConsent(false); setSpeech(null); toast('Zustimmung zur Spracheingabe widerrufen.'); }}>Zustimmung widerrufen</Btn>}
         </div>
       </Card>
       <Card title="Meine letzten Anmeldungen" icon={<LuShieldCheck />}>

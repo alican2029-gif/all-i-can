@@ -12,9 +12,9 @@ const orgOrThrow = () => {
   return o;
 };
 
-export interface BrandingChange { accent?: string | null; logo?: { mime: LogoMime; data: string } | null }
+export interface BrandingChange { logo?: { mime: LogoMime; data: string } | null }
 
-/** Speichert nur die übergebenen Teile (accent: Farbe oder null = Standard; logo: Bild oder null = entfernen) und lädt „konto“ neu */
+/** Speichert nur die übergebenen Teile (logo: Bild oder null = entfernen) und lädt „konto“ neu */
 export const saveBrandingCloud = (c: BrandingChange): Promise<Branding> => runQueued('konto', async () => {
   const r = await sb().rpc('branding_save', { p_org: orgOrThrow(), p_changes: c });
   if (r.error) throw r.error;

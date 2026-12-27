@@ -1,14 +1,6 @@
-import { useEffect } from 'react';
 import { useStore } from '../lib/store';
 import { logoSrc } from '../lib/brandingLogic';
-import { applyBrandTheme, clearBrandTheme } from '../lib/brandingApply';
 import { Logo, LogoMark, Wordmark } from './Logo';
-
-/** Wendet die Akzentfarbe der Firma an, solange die angemeldete Oberfläche steht; beim Abmelden zurück auf den Standard (7b) */
-export function useBrandTheme() {
-  const accent = useStore((s) => s.branding?.accent ?? null);
-  useEffect(() => { applyBrandTheme(accent); return () => clearBrandTheme(); }, [accent]);
-}
 
 /** Firmenlogo (7b) oder, ohne Logo, die Bildmarke von ALL I CAN */
 export function OrgMark({ size = 36, className }: { size?: number; className?: string }) {
