@@ -21,7 +21,7 @@ const MAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 function Page({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#f5f5f7]">
-      <header className="flex items-center gap-3 border-b border-black/5 bg-white/80 px-5 py-3"><LogoMark size={30} /><Wordmark className="text-base" /><span className="ml-2 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-800">Betreiber</span>
+      <header className="flex items-center gap-3 border-b border-black/5 bg-white/80 px-5 py-3"><LogoMark size={30} /><Wordmark className="text-base" /><span className="ml-2 rounded-full bg-rust-100 px-2.5 py-0.5 text-xs font-bold text-rust-800">Betreiber</span>
         <span className="flex-1" /><span className="hidden text-xs text-slate-500 sm:inline">{cloudState().email}</span>
         <Btn small variant="secondary" icon={<LuArrowLeft />} onClick={async () => { await refreshOrgs().catch(() => undefined); go('/start'); }}>Zur App</Btn><Btn small variant="secondary" onClick={() => void signOut()}>Abmelden</Btn></header>
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">{children}</main>

@@ -34,7 +34,7 @@ export function Field({ label, icon, value, onChange, type = 'text', autoComplet
   return (
     <label htmlFor={id} className="block">
       <span className="mb-1.5 block text-sm font-semibold text-slate-700">{label}</span>
-      <span className={cx('flex items-center gap-2 rounded-md border bg-white px-3.5 py-3 transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-accent', error ? 'border-red-400' : 'border-slate-200')}>
+      <span className={cx('flex items-center gap-2 rounded-md border bg-white px-3.5 py-3 transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-600', error ? 'border-red-400' : 'border-slate-200')}>
         <span className="text-slate-500">{icon}</span>
         <input id={id} type={pw && show ? 'text' : type} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} placeholder={placeholder} className="min-w-0 flex-1 bg-transparent text-[15px] text-slate-900 outline-none placeholder:text-slate-500" />
         {pw && <button type="button" onClick={() => setShow(!show)} className="text-slate-500 hover:text-slate-700" aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'}>{show ? <LuEyeOff /> : <LuEye />}</button>}

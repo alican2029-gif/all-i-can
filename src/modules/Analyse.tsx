@@ -80,7 +80,7 @@ export function AnalyseList() {
 // ---- Ishikawa-Kategorie -------------------------------------------------------------------------
 const CAT_STYLE: Record<M7Cat, string> = {
   Mensch: 'border-sky-300 bg-sky-50 text-sky-900', Maschine: 'border-violet-300 bg-violet-50 text-violet-900', Methode: 'border-teal-300 bg-teal-50 text-teal-900',
-  Material: 'border-orange-300 bg-orange-50 text-orange-900', Mitwelt: 'border-lime-300 bg-lime-50 text-lime-900', Messung: 'border-pink-300 bg-pink-50 text-pink-900', Management: 'border-slate-400 bg-slate-100 text-slate-900',
+  Material: 'border-rust-300 bg-rust-50 text-rust-900', Mitwelt: 'border-lime-300 bg-lime-50 text-lime-900', Messung: 'border-pink-300 bg-pink-50 text-pink-900', Management: 'border-slate-400 bg-slate-100 text-slate-900',
 };
 
 const EVALS: CauseEval[] = ['moeglich', 'wahrscheinlich', 'bestaetigt', 'ausgeschlossen'];

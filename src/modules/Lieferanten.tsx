@@ -331,7 +331,7 @@ function ranges(): Range[] {
 const kpisFor = (s: AppState, r: Range) => supplierKpis({ suppliers: s.suppliers ?? [], orders: s.orders, defects: officialDefects(s.defects, featureOn(s.features, FIRST_REVIEW_FLAG)), reports: s.reports, from: r.from, to: r.to, today: todayISO(), rules: s.supplierRules ?? rulesOf() });
 const fmtPpm = (n: number | null) => (n === null ? '–' : n.toLocaleString('de-AT'));
 const fmtPct = (n: number | null) => (n === null ? '–' : `${Math.round(n * 100)} %`);
-const LEVEL_CLS = ['', 'bg-amber-100 text-amber-900', 'bg-orange-200 text-orange-900', 'bg-red-600 text-white'];
+const LEVEL_CLS = ['', 'bg-amber-100 text-amber-900', 'bg-rust-200 text-rust-900', 'bg-red-600 text-white'];
 const LevelBadge = ({ l }: { l: number }) => (l ? <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-extrabold', LEVEL_CLS[l])}>Stufe {l}</span> : <span className="text-xs text-slate-400">–</span>);
 
 function Controlling({ s, edit }: { s: AppState; edit: boolean }) {

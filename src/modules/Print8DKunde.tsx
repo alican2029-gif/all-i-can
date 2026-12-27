@@ -53,7 +53,7 @@ export function Print8DKunde({ id, version }: { id: string; version?: string }) 
           </div>
         </header>
         <table className="avoid-break mb-4 w-full border-collapse text-[11px]"><tbody>
-          <tr>{[['Reklamation', pv.head.nr], ['Kunde', pv.head.customer || '–'], ['Artikel', pv.head.article || '–'], ['Charge / Auftrag', pv.head.batch || '–'], ['Menge', pv.head.qty ?? '–']].map(([k, v]) => <th key={String(k)} className="border border-slate-300 bg-slate-100 px-2 py-1 text-left text-[10px] font-semibold uppercase text-slate-600">{k}</th>)}</tr>
+          <tr>{[['Reklamation', pv.head.nr], ['Kunde', pv.head.customer || '–'], ['Artikel', pv.head.article || '–'], ['Charge / Auftrag', pv.head.batch || '–'], ['Menge', pv.head.qty ?? '–']].map(([k, v]) => <th key={String(k)} className="border border-slate-300 bg-slate-100 px-2 py-1 text-left text-[11px] font-semibold uppercase text-slate-600">{k}</th>)}</tr>
           <tr>{[pv.head.nr, pv.head.customer || '–', pv.head.article || '–', pv.head.batch || '–', pv.head.qty ?? '–'].map((v, i) => <td key={i} className="border border-slate-300 px-2 py-1 align-top">{v}</td>)}</tr>
         </tbody></table>
         {SECTIONS.map((s) => pv.sections[s.key].trim() ? (

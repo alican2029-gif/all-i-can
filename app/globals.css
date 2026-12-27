@@ -17,18 +17,18 @@
   --color-ink: #18181b;
   --color-accent: #ff7a1a;
   /* Statusfarben bleiben streng: Rot = gesperrt/überfällig, Amber = in Arbeit/Prüfung, Grün = erledigt (immer mit Text oder Icon).
-     Das frühere Tailwind-Orange (z. B. Risikostufe „hoch“) liegt bewusst als Rost-Ton klar neben dem Logo-Orange und neben Amber. */
-  --color-orange-50: #fbf0ec;
-  --color-orange-100: #f7ddd4;
-  --color-orange-200: #efbbaa;
-  --color-orange-300: #e39478;
-  --color-orange-400: #d26a45;
-  --color-orange-500: #b8512c;
-  --color-orange-600: #9c4222;
-  --color-orange-700: #7f351b;
-  --color-orange-800: #652b17;
-  --color-orange-900: #4f2314;
-  --color-orange-950: #3a1a0e;
+     Eigene Palette „rust“ (statt Tailwind-orange) für Risikostufe „hoch“ und Rollen-Badges: klar neben Rot, Amber und dem Logo-Orange; Bedeutung steht immer zusätzlich im Text. */
+  --color-rust-50: #fbf0ec;
+  --color-rust-100: #f7ddd4;
+  --color-rust-200: #efbbaa;
+  --color-rust-300: #e39478;
+  --color-rust-400: #d26a45;
+  --color-rust-500: #b8512c;
+  --color-rust-600: #9c4222;
+  --color-rust-700: #7f351b;
+  --color-rust-800: #652b17;
+  --color-rust-900: #4f2314;
+  --color-rust-950: #3a1a0e;
   /* Eine klare Eckenlinie: 4 px für Bedienelemente, 6–8 px für Flächen (passend zum scharfen Logo-Quadrat) */
   --radius-xs: 2px;
   --radius-sm: 2px;
@@ -62,7 +62,7 @@ body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-i
 /* Touch-Ziele (WCAG 2.5.8 / Alltag mit Handschuhen): unter 1280 px Breite oder bei Touch-Bedienung mindestens 48 px hoch (alle Schaltflächen, Felder, Reiter),
    <Btn> groß 56 px (data-btn="lg") – ein Selektor mit höherer Spezifität statt !important. Breite Desktop-Fenster bleiben kompakt. */
 @media (max-width: 1279px), (pointer: coarse) {
-  main button:not(.tap-off), main a.inline-flex:not(.tap-off), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]) { min-height: 48px; }
+  main button:not(.tap-off), main a.inline-flex:not(.tap-off):not(td a):not(th a):not(li a), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]) { min-height: 48px; }
   main button[data-btn="md"] { min-height: 48px; }
   main button[data-btn="lg"] { min-height: 56px; }
   .tap { min-height: 48px; display: inline-flex; align-items: center; }
@@ -72,10 +72,10 @@ body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-i
   main label:has(> input[type=checkbox]), main label:has(> input[type=radio]) { min-height: 48px; display: inline-flex; align-items: center; }
 }
 
-/* Sichtbarer Tastatur-Fokus (WCAG 2.4.7): Orange – eine der drei erlaubten Stellen. Orange auf Weiß hat nur ~2,6:1; deshalb 3 px stark
-   mit weißem Abstand zur Kante (der Ring bleibt gegen Weiß, Grau und Ink gut sichtbar). */
+/* Sichtbarer Tastatur-Fokus (WCAG 2.4.7 / 1.4.11): Doppelring – innen weiß, außen Fast-Schwarz. Der Ring bleibt damit auf hellen
+   (Ink gegen Weiß > 15:1) und auf dunklen Flächen (weißer Innenring gegen Ink) sichtbar. Orange kommt hier bewusst nicht vor. */
 .focus-ring:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
-  outline: 3px solid #ff7a1a; outline-offset: 2px; border-color: #18181b !important;
+  outline: 2px solid #18181b; outline-offset: 2px; box-shadow: 0 0 0 2px #fff;
 }
 
 /* Startbanner und andere flächige Hero-Elemente: Fast-Schwarz mit weißer Schrift (Kontrast > 15:1), kein Verlauf in Farbe */

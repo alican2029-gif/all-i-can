@@ -34,7 +34,7 @@ const STEPS: [string, string, string] = [
 const res = (r: Res) => { if (r.msg) toast(r.msg, r.ok ? 'ok' : 'warn'); return r.ok; };
 const KIND_ICON: Record<HandoverKind, ReactNode> = { stoerung: <LuCircleAlert />, qualitaet: <LuSearchCheck />, sicherheit: <LuShieldAlert />, material: <LuPackage />, info: <LuInfo />, aufgabe: <LuListTodo /> };
 const KIND_CLS: Record<HandoverKind, string> = {
-  stoerung: 'bg-orange-100 text-orange-900', qualitaet: 'bg-amber-100 text-amber-900', sicherheit: 'bg-red-100 text-red-900',
+  stoerung: 'bg-rust-100 text-rust-900', qualitaet: 'bg-amber-100 text-amber-900', sicherheit: 'bg-red-100 text-red-900',
   material: 'bg-sky-100 text-sky-900', info: 'bg-slate-100 text-slate-800', aufgabe: 'bg-violet-100 text-violet-900',
 };
 const TRAFFIC_CLS: Record<HandoverTraffic, string> = { gruen: 'bg-emerald-500', gelb: 'bg-amber-400', rot: 'bg-red-600' };
@@ -137,7 +137,7 @@ function Tile({ s, scope, refId, name, day, shift }: { s: AppState; scope: Hando
       <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
         <span className={cx('rounded px-1.5 py-0.5 font-semibold', cur ? 'bg-brand-50 text-brand-800' : 'bg-slate-100 text-slate-600')}>{cur ? STATUS_LABEL[cur.status].split(' –')[0] : 'Diese Schicht: noch nichts'}</span>
         {waiting && <span className="rounded bg-amber-200 px-1.5 py-0.5 font-bold text-amber-900">Übernahme offen</span>}
-        {open > 0 && <span className="rounded bg-orange-100 px-1.5 py-0.5 font-bold text-orange-900">{open} offen</span>}
+        {open > 0 && <span className="rounded bg-rust-100 px-1.5 py-0.5 font-bold text-rust-900">{open} offen</span>}
       </div>
     </Link>
   );
@@ -188,7 +188,7 @@ function ScopeView({ scope, refId }: { scope: HandoverScope; refId: string }) {
       ai={<ScopeAssistant cur={cur} items={items} carried={carried} />} audit={cur ? { type: 'uebergabe', id: cur.id } : waiting[0] ? { type: 'uebergabe', id: waiting[0].id } : undefined}>
       {waiting.map((h) => <TakeCard key={h.id} h={h} items={items} />)}
       {carried.length > 0 && (
-        <Card title={`Offen aus früheren Schichten (${carried.length})`} icon={<LuCircleAlert className="text-orange-600" />}>
+        <Card title={`Offen aus früheren Schichten (${carried.length})`} icon={<LuCircleAlert className="text-rust-600" />}>
           <ul className="space-y-2" data-testid="ho-carried">{carried.map((i) => <ItemRow key={i.id} i={i} from={list.find((h) => h.id === i.handoverId)} closable={write} />)}</ul>
         </Card>
       )}
@@ -352,7 +352,7 @@ function ItemRow({ i, from, editable, closable, compact }: { i: HandoverItem; fr
           <div className="whitespace-pre-wrap break-words">{i.text}</div>
           <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
             <span>{i.by} · {fmtDateTime(i.createdAt)}{from ? ` · ${from.shiftName} ${fmtDate(from.day)}` : ''}</span>
-            {i.open && !i.closedAt && <span className="font-bold text-orange-700">offen für die nächste Schicht</span>}
+            {i.open && !i.closedAt && <span className="font-bold text-rust-700">offen für die nächste Schicht</span>}
             {i.closedAt && <span className="font-semibold text-emerald-700"><LuCheck className="inline" /> geschlossen von {i.closedBy} ({fmtDateTime(i.closedAt)}): „{i.closeNote}“</span>}
             {i.link && <Link to={linkTo(i.link)} className="font-semibold text-brand-700 hover:underline"><LuLink className="inline" /> {i.link.label}</Link>}
           </div>

@@ -33,11 +33,11 @@ const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-s
 const lbl = 'mb-1 block text-xs font-semibold text-slate-700';
 /** Zellfarben je Band (Risiken: grün → rot; Chancen: hell → kräftig blaugrün). Weiße Schrift nie auf hellen Tönen. */
 const CELL: Record<RiskKind, Record<Band, string>> = {
-  risiko: { gering: 'bg-emerald-100', mittel: 'bg-yellow-200', hoch: 'bg-orange-300', kritisch: 'bg-red-400' },
+  risiko: { gering: 'bg-emerald-100', mittel: 'bg-yellow-200', hoch: 'bg-rust-300', kritisch: 'bg-red-400' },
   chance: { gering: 'bg-slate-100', mittel: 'bg-cyan-100', hoch: 'bg-teal-200', kritisch: 'bg-teal-300' },
 };
 const BADGE: Record<RiskKind, Record<Band, string>> = {
-  risiko: { gering: 'bg-emerald-100 text-emerald-900 border-emerald-300', mittel: 'bg-yellow-100 text-yellow-900 border-yellow-300', hoch: 'bg-orange-100 text-orange-900 border-orange-300', kritisch: 'bg-red-600 text-white border-red-700' },
+  risiko: { gering: 'bg-emerald-100 text-emerald-900 border-emerald-300', mittel: 'bg-yellow-100 text-yellow-900 border-yellow-300', hoch: 'bg-rust-100 text-rust-900 border-rust-300', kritisch: 'bg-red-600 text-white border-red-700' },
   chance: { gering: 'bg-slate-100 text-slate-800 border-slate-300', mittel: 'bg-cyan-50 text-cyan-900 border-cyan-300', hoch: 'bg-teal-100 text-teal-900 border-teal-300', kritisch: 'bg-teal-700 text-white border-teal-800' },
 };
 const bandText = (k: RiskKind, b: Band) => (k === 'chance' ? CHANCE_BAND_LABEL[b] : BAND_LABEL[b]);

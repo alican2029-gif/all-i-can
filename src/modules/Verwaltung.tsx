@@ -33,7 +33,7 @@ const STEPS: [string, string, string] = [
   'Der Name erscheint automatisch in allen Formularen, Verantwortlichen-Listen und in „Meine Aufgaben“. Jede Änderung an Konten wird mit Name und Zeit im Audit-Trail protokolliert. Konten werden deaktiviert statt gelöscht, damit die Historie erhalten bleibt.',
 ];
 const LEVELS: AccessLevel[] = ['host', 'admin', 'freigabe', 'bearbeiten', 'begrenzt', 'lesen'];
-const LEVEL_CLS: Record<AccessLevel, string> = { host: 'bg-orange-100 text-orange-900', admin: 'bg-violet-100 text-violet-800', freigabe: 'bg-emerald-100 text-emerald-800', bearbeiten: 'bg-brand-50 text-brand-800', begrenzt: 'bg-sky-100 text-sky-800', lesen: 'bg-slate-100 text-slate-700' };
+const LEVEL_CLS: Record<AccessLevel, string> = { host: 'bg-rust-100 text-rust-900', admin: 'bg-violet-100 text-violet-800', freigabe: 'bg-emerald-100 text-emerald-800', bearbeiten: 'bg-brand-50 text-brand-800', begrenzt: 'bg-sky-100 text-sky-800', lesen: 'bg-slate-100 text-slate-700' };
 const TABS: [string, string, ReactNode][] = [['benutzer', 'Benutzer', <LuUsers key="u" />], ['rechte', 'Rechte-Stufen', <LuShieldCheck key="r" />], ['unternehmen', 'Unternehmen', <LuBuilding2 key="c" />], ['erscheinungsbild', 'Erscheinungsbild', <LuPalette key="e" />], ['module', 'Module & Funktionen', <LuToggleRight key="f" />], ['stammdaten', 'Abteilungen & Stammdaten', <LuNetwork key="m" />], ['nummern', 'Nummernkreise', <LuHash key="n" />], ['pflicht', 'Pflichtfelder', <LuListChecks key="p" />], ['vertretung', 'Vertretungen', <LuUserRoundCheck key="v" />], ['massen', 'Massenbearbeitung', <LuLayers key="x" />], ['sicherheit', 'Sicherheit', <LuLock key="s" />], ['tablets', 'Tablets & PIN', <LuTabletSmartphone key="t" />], ['benachrichtigungen', 'Benachrichtigungen', <LuBell key="b" />], ['integrationen', 'Integrationen', <LuPlug key="i" />], ['daten', 'Daten & Sicherung', <LuDatabase key="d" />]];
 export const LevelBadge = ({ l }: { l: AccessLevel }) => <span className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold', LEVEL_CLS[l])}>{LEVEL_LABEL[l]}</span>;
 const Avatar = ({ u, size = 36 }: { u: User; size?: number }) => <span className="flex shrink-0 items-center justify-center rounded-full font-extrabold text-white" style={{ background: u.color, width: size, height: size, fontSize: size * 0.36 }}>{initials(u)}</span>;
@@ -191,7 +191,7 @@ function Rights() {
           <table className="w-full min-w-[720px] text-sm" data-testid="rights">
             <thead><tr className="border-b text-xs text-slate-500"><th className="py-2 text-left">Recht</th>{cols.map((l) => <th key={l} className="px-1 text-center"><LevelBadge l={l} /></th>)}</tr></thead>
             <tbody>
-              {ADMIN_ROWS.map(([r, ls]) => <tr key={r} className="border-b border-slate-100 bg-orange-50/30"><td className="py-1.5 pr-3 font-semibold">{r}</td>{cols.map((l) => <td key={l}><Tick v={ls.includes(l)} /></td>)}</tr>)}
+              {ADMIN_ROWS.map(([r, ls]) => <tr key={r} className="border-b border-slate-100 bg-rust-50/30"><td className="py-1.5 pr-3 font-semibold">{r}</td>{cols.map((l) => <td key={l}><Tick v={ls.includes(l)} /></td>)}</tr>)}
               {MATRIX.map((m) => <tr key={m.recht} className="border-b border-slate-100"><td className="py-1.5 pr-3">{m.recht}</td>{cols.map((l) => <td key={l}><Tick v={!!m[map[role(l)]]} /></td>)}</tr>)}
             </tbody>
           </table>

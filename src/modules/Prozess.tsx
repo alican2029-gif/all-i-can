@@ -21,7 +21,7 @@ const ADDABLE: ProcKind[] = ['step', 'decision', 'doc', 'data', 'sub', 'end'];
 const SHORT_KIND: Record<ProcKind, string> = { start: 'Start', end: 'Ende', step: 'Schritt', decision: 'Entscheidung', doc: 'Dokument', data: 'Daten', sub: 'Teilprozess' };
 const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
 const KindIcon = ({ k }: { k: ProcKind }) => <svg viewBox="-22 -14 44 28" width="40" height="26" aria-hidden>{symbol(k, 38, k === 'decision' ? 24 : 20, { fill: '#fff', stroke: '#1e293b', sw: 1.4 })}</svg>;
-const RACI_TONE: Record<Raci, string> = { R: 'bg-brand-700 text-white border-brand-700', A: 'bg-orange-500 text-orange-950 border-orange-600', RA: 'bg-brand-700 text-white border-orange-500 ring-2 ring-orange-400', C: 'bg-slate-200 text-slate-900 border-slate-400', I: 'bg-white text-slate-700 border-slate-400' };
+const RACI_TONE: Record<Raci, string> = { R: 'bg-brand-700 text-white border-brand-700', A: 'bg-rust-500 text-rust-950 border-rust-600', RA: 'bg-brand-700 text-white border-rust-500 ring-2 ring-rust-400', C: 'bg-slate-200 text-slate-900 border-slate-400', I: 'bg-white text-slate-700 border-slate-400' };
 
 export function ProcEditor({ d, r, edit, sel, setSel }: { d: Dokument; r: DokRevision; edit: boolean; sel: string | null; setSel: (id: string | null) => void }) {
   const s = useStore((x) => x);
@@ -108,8 +108,8 @@ export function ProcEditor({ d, r, edit, sel, setSel }: { d: Dokument; r: DokRev
         {tab === 'editor' && (
           <div className="mt-3">
             {edit && adding && (
-              <div className="no-print mb-3 rounded-2xl border-2 border-orange-300 bg-orange-50 p-3" data-testid="proc-palette">
-                <div className="mb-2 flex items-center justify-between gap-2"><span className="text-sm font-semibold text-orange-950">Was soll {adding.label ? `am ${adding.label}-Ausgang` : 'hier'} eingefügt werden?</span><Btn small variant="secondary" icon={<LuX />} onClick={() => setAdding(null)}>Abbrechen</Btn></div>
+              <div className="no-print mb-3 rounded-2xl border-2 border-rust-300 bg-rust-50 p-3" data-testid="proc-palette">
+                <div className="mb-2 flex items-center justify-between gap-2"><span className="text-sm font-semibold text-rust-950">Was soll {adding.label ? `am ${adding.label}-Ausgang` : 'hier'} eingefügt werden?</span><Btn small variant="secondary" icon={<LuX />} onClick={() => setAdding(null)}>Abbrechen</Btn></div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {ADDABLE.map((k) => (
                     <button key={k} type="button" onClick={() => add(k)} data-testid={`add-${k}`} className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-left text-xs font-semibold text-slate-800 hover:border-brand-600 hover:bg-brand-50">
