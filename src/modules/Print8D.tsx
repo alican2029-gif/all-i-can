@@ -11,13 +11,13 @@ const D6 = { wirksam: 'Wirksam', nicht_wirksam: 'Nicht wirksam', offen: 'Prüfun
 function Sec({ k, t, children }: { k: string; t: string; children: React.ReactNode }) {
   return (
     <section className="mb-4">
-      <h2 className="mb-1.5 flex items-center gap-2 border-b-2 border-slate-800 pb-1 text-sm font-extrabold [break-after:avoid]"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-white">{k}</span>{t}</h2>
-      <div className="text-[13px] leading-snug">{children}</div>
+      <h2 className="mb-1.5 flex items-center gap-2 border-b-2 border-slate-800 pb-1 text-sm font-extrabold [break-after:avoid]"><span className="border border-slate-800 px-1.5 py-0.5 text-xs font-bold">{k}</span>{t}</h2>
+      <div className="text-[12.5px] leading-snug">{children}</div>
     </section>
   );
 }
 const CS = { offen: 'Offen', in_arbeit: 'In Bearbeitung', erledigt: 'Erledigt', nicht_noetig: 'Nicht notwendig' } as const;
-const TH = 'border border-slate-300 bg-brand-700 px-2 py-1 text-left font-semibold text-white';
+const TH = 'border border-slate-300 bg-slate-200 px-2 py-1 text-left font-semibold text-slate-900';
 const TD = 'border border-slate-300 px-2 py-1 align-top';
 const P = ({ children }: { children: React.ReactNode }) => <p className="whitespace-pre-wrap">{children || '–'}</p>;
 
@@ -82,7 +82,7 @@ export function Print8D({ id }: { id: string }) {
         </Sec>
         <Sec k="D4" t="Ursachenanalyse">
           <table className="w-full border-collapse text-xs"><tbody>
-            {[['TUA – Technische Ursache Auftreten', r.d4RootCause], ['TUN – Technische Ursache Nicht-Entdeckung', r.d4Tun], ['SUA – Systemische Ursache Auftreten', r.d4Sua], ['SUN – Systemische Ursache Nicht-Entdeckung', r.d4Sun]].map(([k, v]) => <tr key={k} className="avoid-break"><th className="w-44 border border-slate-300 bg-brand-700 px-2 py-1 text-left font-semibold text-white">{k}</th><td className={TD}>{v || '–'}</td></tr>)}
+            {[['TUA – Technische Ursache Auftreten', r.d4RootCause], ['TUN – Technische Ursache Nicht-Entdeckung', r.d4Tun], ['SUA – Systemische Ursache Auftreten', r.d4Sua], ['SUN – Systemische Ursache Nicht-Entdeckung', r.d4Sun]].map(([k, v]) => <tr key={k} className="avoid-break"><th className="w-44 border border-slate-300 bg-slate-200 px-2 py-1 text-left font-semibold text-slate-900">{k}</th><td className={TD}>{v || '–'}</td></tr>)}
           </tbody></table>
           <ol className="mt-2 list-decimal pl-5">{a.whys.filter((w) => w.trim()).map((w, i) => <li key={i}>{w}</li>)}</ol>
           {M7.some((c) => a.ishikawa[c].some((x) => x.eval || x.likely)) && <p className="mt-1"><b>Ishikawa-Bewertung:</b> {M7.flatMap((c) => a.ishikawa[c].filter((x) => x.eval === 'bestaetigt' || x.eval === 'wahrscheinlich' || (!x.eval && x.likely)).map((x) => `${c}: ${x.text} (${EVAL_LABEL[x.eval ?? 'wahrscheinlich']})`)).join('; ')}</p>}

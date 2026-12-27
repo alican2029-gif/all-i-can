@@ -43,7 +43,7 @@ interface Props {
   children: ReactNode;
 }
 
-const TH = 'border border-slate-300 bg-slate-100 px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-600';
+const TH = 'border border-slate-300 bg-slate-100 px-2 py-1 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-700';
 const TD = 'border border-slate-300 px-2 py-1 align-top';
 
 export function PrintDoc(p: Props) {
@@ -82,14 +82,14 @@ export function PrintDoc(p: Props) {
 
       <article className={cx('paper print-area text-[11.5px] leading-snug text-slate-900', p.landscape && 'paper-wide')} data-testid="print-doc">
         {/* Kopf */}
-        <header className="mb-4 flex items-start justify-between gap-6 border-b-[3px] pb-3" style={{ borderColor: 'var(--pd-accent, #00616d)' }}>
+        <header className="mb-4 flex items-start justify-between gap-6 border-b-[3px] pb-3" style={{ borderColor: '#18181b' }}>
           <div className="flex items-center gap-3">
             <OrgMark size={44} />
-            <div className="leading-tight"><Wordmark className="text-lg" /><div className="text-[10px] font-medium text-slate-500">QM &amp; QS Suite</div>{org && <div className="mt-0.5 text-[10.5px] font-semibold text-slate-700">{org}</div>}</div>
+            <div className="leading-tight"><Wordmark className="text-lg" /><div className="text-[11px] font-medium text-slate-600">QM &amp; QS Suite</div>{org && <div className="mt-0.5 text-[10.5px] font-semibold text-slate-700">{org}</div>}</div>
           </div>
           <div className="text-right">
-            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{p.docType}</div>
-            <h1 className="text-[19px] font-extrabold leading-tight text-[#00343b]" style={{ color: 'var(--pd-ink, #00343b)' }}>{p.title}</h1>
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600">{p.docType}</div>
+            <h1 className="text-[19px] font-extrabold leading-tight text-slate-900" style={{ color: '#18181b' }}>{p.title}</h1>
             {p.subtitle && <div className="text-[11px] text-slate-600">{p.subtitle}</div>}
             <span className={cx('mt-1 inline-block rounded-full border px-3 py-0.5 text-[10.5px] font-extrabold tracking-wide', p.voidLabel ? 'border-red-400 bg-red-50 text-red-800' : draft ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-emerald-400 bg-emerald-50 text-emerald-800')} data-testid="print-status">{statusText}</span>
           </div>
@@ -102,14 +102,14 @@ export function PrintDoc(p: Props) {
             <tr><td className={cx(TD, 'whitespace-nowrap font-mono font-semibold')}>{p.docNo}</td><td className={TD}>{rev}</td><td className={TD}>{statusText}</td><td className={TD}>{p.validFrom ? fmtDate(p.validFrom) : p.released?.at ? fmtDate(p.released.at) : '– (nicht freigegeben)'}</td><td className={TD}>{p.classification ?? 'Intern'}</td></tr>
             <tr><th className={TH}>Erstellt von</th><th className={TH}>Erstellt am</th><th className={TH}>Freigegeben von</th><th className={TH}>Freigegeben am</th><th className={TH}>Integritätsnachweis</th></tr>
             <tr><td className={TD}>{createdBy || '–'}</td><td className={TD}>{p.created.at ? fmtDate(p.created.at) : '–'}</td><td className={TD}>{p.released?.by || '–'}</td><td className={TD}>{p.released?.at ? fmtDateTime(p.released.at) : '–'}</td>
-              <td className={cx(TD, 'break-all font-mono text-[9px]')}>{p.released?.hash ? `SHA-256 ${p.released.hash.slice(0, 32)}…` : last ? `Audit-Trail #${entries.length} · ${last.hash}` : '–'}{p.entity && <div className="font-sans text-[9px] text-slate-500">{chainText}</div>}</td></tr>
+              <td className={cx(TD, 'break-all font-mono text-[10.5px]')}>{p.released?.hash ? `SHA-256 ${p.released.hash.slice(0, 32)}…` : last ? `Audit-Trail #${entries.length} · ${last.hash}` : '–'}{p.entity && <div className="font-sans text-[9px] text-slate-500">{chainText}</div>}</td></tr>
           </tbody>
         </table>
 
         {p.meta && p.meta.length > 0 && (
           <table className="avoid-break mb-4 w-full border-collapse text-[11px]"><tbody>
             {Array.from({ length: Math.ceil(p.meta.length / 2) }, (_, i) => p.meta!.slice(i * 2, i * 2 + 2)).map((pair, i) => (
-              <tr key={i}>{pair.map(([k, v]) => [<th key={k + 'k'} className="w-36 border border-slate-300 px-2 py-1 text-left font-semibold" style={{ background: 'var(--pd-accent, #00616d)', color: 'var(--pd-on, #fff)' }}>{k}</th>, <td key={k + 'v'} className={TD}>{v || '–'}</td>])}{pair.length === 1 && <td colSpan={2} className="border border-slate-300" />}</tr>
+              <tr key={i}>{pair.map(([k, v]) => [<th key={k + 'k'} className="w-36 border border-slate-300 px-2 py-1 text-left font-semibold" style={{ background: '#e4e4e7', color: '#18181b' }}>{k}</th>, <td key={k + 'v'} className={TD}>{v || '–'}</td>])}{pair.length === 1 && <td colSpan={2} className="border border-slate-300" />}</tr>
             ))}
           </tbody></table>
         )}
@@ -131,7 +131,7 @@ export function PrintDoc(p: Props) {
         </section>
 
         {/* Rechtlicher Hinweis */}
-        <section className="avoid-break mt-5 rounded border border-slate-300 bg-slate-50 p-2.5 text-[9.5px] leading-relaxed text-slate-600" data-testid="legal">
+        <section className="avoid-break mt-5 rounded border border-slate-300 bg-slate-50 p-2.5 text-[10.5px] leading-relaxed text-slate-700" data-testid="legal">
           <b className="text-slate-800">Hinweis zur Gültigkeit:</b> Dieses Dokument wurde in {APP} elektronisch erstellt{p.voidLabel ? ' und freigegeben; diese Fassung ist inzwischen UNGÜLTIG (ersetzt oder zurückgezogen) und darf nicht mehr angewendet werden' : draft ? ' und ist noch nicht freigegeben (Entwurf – nicht zur Verwendung bestimmt)' : ' und freigegeben'}.
           {' '}Erstellung, jede Änderung und die Freigabe sind mit Name, Zeitstempel und Prüfsumme im unveränderbaren, verketteten Audit-Trail nachvollziehbar (ISO 9001, Kap. 7.5).
           {!draft && ' Die elektronische Freigabe ist eine einfache elektronische Signatur im Sinne der eIDAS-Verordnung (EU) Nr. 910/2014, Art. 3 Nr. 10; wo vertraglich oder gesetzlich eine handschriftliche oder qualifizierte Signatur verlangt ist, ist diese zusätzlich einzuholen.'}
@@ -144,9 +144,9 @@ export function PrintDoc(p: Props) {
         {p.auditAppendix && entries.length > 0 && (
           <section className="page-break mt-6" data-testid="audit-appendix">
             <h2 className="mb-1.5 border-b-2 border-slate-800 pb-1 text-[12px] font-extrabold">Anhang: Änderungshistorie (Audit-Trail)</h2>
-            <table className="w-full border-collapse text-[10px]">
+            <table className="w-full border-collapse text-[10.5px]">
               <thead><tr><th className={TH}>Zeitpunkt</th><th className={TH}>Person · Stufe</th><th className={TH}>Änderung</th><th className={TH}>Prüfsumme</th></tr></thead>
-              <tbody>{entries.slice().reverse().map((x) => <tr key={x.id} className="avoid-break"><td className={cx(TD, 'whitespace-nowrap')}>{fmtDateTime(x.ts)}</td><td className={TD}>{x.user ?? '–'}<div className="text-slate-500">{ROLE_LABEL[x.role]}</div></td><td className={TD}>{x.text}</td><td className={cx(TD, 'font-mono text-[9px]')}>{x.hash}</td></tr>)}</tbody>
+              <tbody>{entries.slice().reverse().map((x) => <tr key={x.id} className="avoid-break"><td className={cx(TD, 'whitespace-nowrap')}>{fmtDateTime(x.ts)}</td><td className={TD}>{x.user ?? '–'}<div className="text-slate-500">{ROLE_LABEL[x.role]}</div></td><td className={TD}>{x.text}</td><td className={cx(TD, 'font-mono text-[10.5px]')}>{x.hash}</td></tr>)}</tbody>
             </table>
           </section>
         )}
@@ -159,7 +159,7 @@ export function PrintDoc(p: Props) {
 export function DocSection({ k, title, children, breakBefore }: { k?: string; title: string; children: ReactNode; breakBefore?: boolean }) {
   return (
     <section className={cx('mb-4', breakBefore && 'page-break')}>
-      <h2 className="mb-1.5 flex items-center gap-2 border-b-2 border-slate-800 pb-1 text-[12.5px] font-extrabold [break-after:avoid]">{k && <span className="rounded px-1.5 py-0.5 text-[10.5px]" style={{ background: 'var(--pd-accent, #00616d)', color: 'var(--pd-on, #fff)' }}>{k}</span>}{title}</h2>
+      <h2 className="mb-1.5 flex items-center gap-2 border-b-2 border-slate-800 pb-1 text-[12.5px] font-extrabold [break-after:avoid]">{k && <span className="rounded px-1.5 py-0.5 text-[11px]" style={{ background: '#18181b', color: '#fff' }}>{k}</span>}{title}</h2>
       <div className="text-[11.5px] leading-snug">{children}</div>
     </section>
   );

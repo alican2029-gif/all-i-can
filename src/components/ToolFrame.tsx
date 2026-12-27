@@ -62,10 +62,10 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
           <div className="flex flex-wrap items-center gap-2">
             {status && <Ampel status={status} label={statusLabel} big />}
             {headerExtra}
-            {onExport && <Btn variant="ghost" icon={<LuFileDown />} onClick={onExport}>{exportLabel}</Btn>}
+            {onExport && <Btn variant="secondary" icon={<LuFileDown />} onClick={onExport}>{exportLabel}</Btn>}
           </div>
         </div>
-        <div className="print-only border-b-[3px] pb-2" style={{ borderColor: 'var(--pd-accent, #00616d)' }}>
+        <div className="print-only border-b-[3px] pb-2" style={{ borderColor: '#18181b' }}>
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-2.5"><OrgMark size={34} /><div className="leading-tight"><Wordmark className="text-base" /><div className="text-[10px] text-slate-500">QM &amp; QS Suite{orgLine() ? ` · ${orgLine()}` : ''}</div></div></div>
             <div className="text-right text-[10px] text-slate-500">Auszug / Arbeitsstand – kein freigegebenes Dokument<br />Ausdruck {fmtDateTime(new Date().toISOString())} · {currentName() ?? '–'}</div>

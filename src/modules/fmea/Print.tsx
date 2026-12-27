@@ -11,7 +11,7 @@ import { PrintDoc } from '../../components/PrintDoc';
 import { Btn, Empty } from '../../components/ui';
 import { PrintLessons } from '../../components/Lessons';
 
-const TH = 'border border-slate-400 bg-brand-700 px-1 py-1 text-left font-semibold text-[color:var(--brand-on-700,#fff)] break-words';
+const TH = 'border border-slate-400 bg-brand-700 px-1 py-1 text-left font-semibold text-white break-words';
 const TD = 'border border-slate-300 px-1 py-1 align-top break-words';
 const H2 = 'mb-1 border-b-2 border-brand-700 text-xs font-extrabold';
 /** Spaltenbreiten (%) des Formblatts, feste Tabellenbreite: nichts steht über den Rand */
@@ -49,7 +49,7 @@ export function FmeaPrint({ id }: { id: string }) {
     <PrintDoc docType={doc.type === 'pfmea' ? 'PROZESS-FMEA' : 'DESIGN-FMEA'} docNo={doc.nr} title={doc.title} subtitle={<>{project?.name} · {versionLabel(doc.rev)}</>} landscape
       status={doc.status === 'freigegeben' ? 'freigegeben' : doc.status === 'in_pruefung' ? 'in_pruefung' : 'entwurf'} rev={versionLabel(doc.rev)}
       created={{ by: doc.team.find((m) => m.role === 'projektleiter')?.name ?? doc.team.find((m) => m.role === 'moderator')?.name ?? null, at: doc.createdAt }} released={ver ? { by: ver.by, at: ver.ts, hash: ver.hash } : null}
-      back={{ to: `/fmea/${id}/s7`, label: 'Zurück zur FMEA' }} toolbar={<Btn variant="ghost" icon={<LuTable />} onClick={csv}>Als CSV (Excel)</Btn>}
+      back={{ to: `/fmea/${id}/s7`, label: 'Zurück zur FMEA' }} toolbar={<Btn variant="secondary" icon={<LuTable />} onClick={csv}>Als CSV (Excel)</Btn>}
       entity={{ type: ['fmeadoc', 'fmea'], id: [doc.id, ...rows.map((r) => r.id)] }}
       signatures={[{ role: 'Moderation', name: doc.team.find((m) => m.role === 'moderator')?.name ?? null, at: null }, { role: 'Projektleitung', name: doc.team.find((m) => m.role === 'projektleiter')?.name ?? null, at: null }, { role: 'Freigegeben', name: ver?.by, at: ver?.ts, electronic: !!ver }]}>
         <div className="mb-3 grid grid-cols-4 gap-2">

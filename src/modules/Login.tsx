@@ -1,45 +1,27 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { LuArrowRight, LuEye, LuEyeOff, LuKeyRound, LuLock, LuShieldCheck, LuUserRound } from 'react-icons/lu';
 import { useStore } from '../lib/store';
 import { DEMO_PW, actU, currentUser, login, logout, pwProblems, pwStrength, setupHost } from '../lib/auth';
 import { INDUSTRY_TEMPLATES, TEMPLATE_LISTS, planTemplate, templateOf, type IndustryKey } from '../lib/industryTemplates';
 import { getState } from '../lib/store';
-import { LogoMark, Wordmark, BRAND } from '../components/Logo';
+import { Logo } from '../components/Logo';
 import { cx } from '../lib/util';
 import { LegalFooter } from './Legal';
 
-const LINES = ['Alles im Blick.', 'Alles geprüft.', 'Alles verbessert.'];
+export const PRIMARY_BTN = 'group flex min-h-14 w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 text-[15px] font-bold text-white transition hover:bg-brand-700 disabled:opacity-60';
 
-/** Markenfläche links: animierter Sprung-Haken, wechselnde Botschaft */
-function Brand() {
-  const company = useStore((s) => s.company);
-  const [i, setI] = useState(0);
-  useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % LINES.length), 2600); return () => clearInterval(t); }, []);
-  return (
-    <div className="relative hidden overflow-hidden lg:flex lg:w-[46%] lg:flex-col lg:justify-between lg:p-12" style={{ background: `radial-gradient(120% 90% at 0% 0%, ${BRAND.tealLight} 0%, ${BRAND.teal} 45%, #00343b 100%)` }}>
-      <svg className="pointer-events-none absolute -bottom-24 -right-24 h-[34rem] w-[34rem] opacity-[0.07]" viewBox="0 0 64 64" aria-hidden><path d="M16 34 L27.5 45.5 L45 22.5" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="52" cy="13.2" r="5.2" fill="#fff" /></svg>
-      <div className="flex items-center gap-3"><LogoMark size={44} /><Wordmark dark className="text-xl" /></div>
-      <div>
-        <LogoMark size={128} animate className="mb-8 drop-shadow-[0_18px_40px_rgba(0,0,0,.35)]" />
-        <h1 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-white">Ich kann<span style={{ color: BRAND.orange }}>.</span></h1>
-        <p className="mt-4 h-8 text-2xl font-semibold text-teal-100" aria-live="polite"><span key={i} className="inline-block animate-[aicfade_.5s_ease]">{LINES[i]}</span></p>
-        <p className="mt-6 max-w-md text-[15px] leading-relaxed text-teal-50/80">Qualitätsmanagement, das jeder im Betrieb versteht – von der Fehlermeldung in der Halle bis zum Auditbericht.</p>
-      </div>
-      <div className="text-xs text-teal-100/70">{company?.name ? `${company.name}${company.site ? ' · ' + company.site : ''}` : 'ALL I CAN · QM & QS Suite'}</div>
-      <style>{'@keyframes aicfade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}'}</style>
-    </div>
-  );
-}
-
+/** Anmeldeseiten: ruhig und klar – Logo, „Qualitätsmanagement“, Formular mit viel Luft. Kein Slogan, keine Selbstregistrierung (Konten legt die Verwaltung an). */
 export function Frame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen bg-[#f5f5f7]">
-      <Brand />
-      <main className="flex flex-1 items-center justify-center px-4 py-10 sm:px-8">
-        <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden"><LogoMark size={48} animate /><div><Wordmark className="text-2xl" /><div className="text-xs font-medium text-slate-500">Ich kann. Alles geprüft.</div></div></div>
+    <div className="flex min-h-screen flex-col bg-white">
+      <main className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8">
+        <div className="w-full max-w-sm">
+          <div className="mb-12 border-b border-slate-200 pb-8">
+            <Logo size={52} sub={null} />
+            <p className="mt-4 text-sm font-semibold tracking-wide text-slate-600">Qualitätsmanagement</p>
+          </div>
           {children}
-          <LegalFooter className="mt-10 justify-center" />
+          <LegalFooter className="mt-14 justify-start" />
         </div>
       </main>
     </div>
@@ -52,7 +34,7 @@ export function Field({ label, icon, value, onChange, type = 'text', autoComplet
   return (
     <label htmlFor={id} className="block">
       <span className="mb-1.5 block text-sm font-semibold text-slate-700">{label}</span>
-      <span className={cx('flex items-center gap-2 rounded-2xl border bg-white px-3.5 py-3 shadow-sm transition focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-600/40', error ? 'border-red-400' : 'border-slate-200')}>
+      <span className={cx('flex items-center gap-2 rounded-md border bg-white px-3.5 py-3 transition focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-accent', error ? 'border-red-400' : 'border-slate-200')}>
         <span className="text-slate-500">{icon}</span>
         <input id={id} type={pw && show ? 'text' : type} value={value} onChange={(e) => onChange(e.target.value)} autoComplete={autoComplete} placeholder={placeholder} className="min-w-0 flex-1 bg-transparent text-[15px] text-slate-900 outline-none placeholder:text-slate-500" />
         {pw && <button type="button" onClick={() => setShow(!show)} className="text-slate-500 hover:text-slate-700" aria-label={show ? 'Passwort verbergen' : 'Passwort anzeigen'}>{show ? <LuEyeOff /> : <LuEye />}</button>}
@@ -82,17 +64,17 @@ export function LoginPage() {
   };
   return (
     <Frame>
-      <h2 className="text-3xl font-extrabold tracking-tight text-slate-900">Willkommen zurück.</h2>
-      <p className="mt-1.5 text-[15px] text-slate-500">Melde dich mit deiner Personalnummer oder E-Mail an.</p>
+      <h2 className="text-3xl font-extrabold tracking-tight text-slate-900">Anmelden.</h2>
+      <p className="mt-1.5 text-[15px] text-slate-500">Mit Personalnummer oder E-Mail.</p>
       <form onSubmit={submit} className="mt-8 space-y-4" data-testid="login-form" noValidate>
         <Field id="login-id" label="Personalnummer oder E-Mail" icon={<LuUserRound />} value={id} onChange={(v) => { setId(v); setErr(''); }} autoComplete="username" placeholder="z. B. 1001" />
         <Field id="login-pw" label="Passwort" type="password" icon={<LuLock />} value={pw} onChange={(v) => { setPw(v); setErr(''); }} autoComplete="current-password" />
         <div className="flex items-center justify-between text-sm">
-          <label className="flex items-center gap-2 text-slate-600"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-[#00616d]" /> Angemeldet bleiben</label>
+          <label className="flex items-center gap-2 text-slate-600"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-4 w-4 accent-[#18181b]" /> Angemeldet bleiben</label>
           <span className="text-xs text-slate-500" title="Die Verwaltung vergibt ein Einmal-Passwort.">Passwort vergessen? → Verwaltung</span>
         </div>
         {err && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700" data-testid="login-error">{err}</p>}
-        <button type="submit" disabled={busy} data-testid="login-submit" className="group flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-[15px] font-bold text-white shadow-lg shadow-brand-700/25 transition hover:brightness-110 disabled:opacity-70" style={{ background: `linear-gradient(135deg, ${BRAND.tealLight}, ${BRAND.teal})` }}>
+        <button type="submit" disabled={busy} data-testid="login-submit" className={PRIMARY_BTN}>
           {busy ? 'Prüfe …' : <>Anmelden <LuArrowRight className="transition group-hover:translate-x-0.5" /></>}
         </button>
       </form>
@@ -120,7 +102,7 @@ export function SetupPage() {
   };
   return (
     <Frame>
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800"><LuKeyRound /> Ersteinrichtung</span>
+      <span className="inline-flex items-center gap-1.5 rounded bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800 ring-1 ring-slate-300"><LuKeyRound /> Ersteinrichtung</span>
       <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">Dein Host-Konto.</h2>
       <p className="mt-1.5 text-[15px] text-slate-500">Du bist der Inhaber dieser Installation und hast alle Rechte. Weitere Benutzer und Administratoren legst du danach in der Verwaltung an.</p>
       <form onSubmit={go} className="mt-6 space-y-3.5" data-testid="setup-form" noValidate>
@@ -131,8 +113,8 @@ export function SetupPage() {
         <div><Field id="s-pw" label="Passwort" type="password" icon={<LuLock />} value={f.pw} onChange={(v) => set('pw', v)} autoComplete="new-password" error={err.pw} /><Strength pw={f.pw} /></div>
         <Field id="s-pw2" label="Passwort wiederholen" type="password" icon={<LuLock />} value={f.pw2} onChange={(v) => set('pw2', v)} autoComplete="new-password" error={err.pw2} />
         <IndustryPick value={f.industry} onChange={(v) => set('industry', v)} />
-        <label className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-700"><input type="checkbox" checked={f.demo} onChange={(e) => set('demo', e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#00616d]" data-testid="setup-demo" /><span><b>Beispiel-Team zum Testen anlegen</b><span className="block text-xs text-slate-500">7 Benutzer mit allen Rechte-Stufen (Personalnr. 1002–1007, 9001), Passwort <code className="rounded bg-slate-100 px-1">{DEMO_PW}</code>. Später in der Verwaltung deaktivieren.</span></span></label>
-        <button type="submit" data-testid="setup-submit" className="flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-[15px] font-bold text-white shadow-lg shadow-brand-700/25 hover:brightness-110" style={{ background: `linear-gradient(135deg, ${BRAND.tealLight}, ${BRAND.teal})` }}>Konto anlegen &amp; starten <LuArrowRight /></button>
+        <label className="flex items-start gap-2.5 rounded-2xl border border-slate-200 bg-white p-3 text-sm text-slate-700"><input type="checkbox" checked={f.demo} onChange={(e) => set('demo', e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#18181b]" data-testid="setup-demo" /><span><b>Beispiel-Team zum Testen anlegen</b><span className="block text-xs text-slate-500">7 Benutzer mit allen Rechte-Stufen (Personalnr. 1002–1007, 9001), Passwort <code className="rounded bg-slate-100 px-1">{DEMO_PW}</code>. Später in der Verwaltung deaktivieren.</span></span></label>
+        <button type="submit" data-testid="setup-submit" className={PRIMARY_BTN}>Konto anlegen &amp; starten <LuArrowRight /></button>
       </form>
     </Frame>
   );
@@ -153,7 +135,7 @@ export function ForceChangePage() {
         <div><Field id="f-b" label="Neues Passwort" type="password" icon={<LuLock />} value={b} onChange={setB} autoComplete="new-password" /><Strength pw={b} /></div>
         <Field id="f-c" label="Neues Passwort wiederholen" type="password" icon={<LuLock />} value={c} onChange={setC} autoComplete="new-password" />
         {err && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{err}</p>}
-        <button type="submit" className="w-full rounded-2xl px-5 py-3.5 text-[15px] font-bold text-white" style={{ background: `linear-gradient(135deg, ${BRAND.tealLight}, ${BRAND.teal})` }}>Speichern &amp; weiter</button>
+        <button type="submit" className={PRIMARY_BTN}>Speichern &amp; weiter</button>
         <button type="button" onClick={() => logout()} className="w-full text-sm font-semibold text-slate-500 hover:text-slate-800">Abmelden</button>
       </form>
     </Frame>

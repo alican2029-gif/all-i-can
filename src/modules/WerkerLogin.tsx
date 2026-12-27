@@ -6,14 +6,12 @@ import { LiveBadge } from '../components/LiveBadge';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { LuArrowLeft, LuDelete, LuKeyRound, LuLogIn, LuLogOut, LuTabletSmartphone, LuUserRound, LuX } from 'react-icons/lu';
 import { Frame } from './Login';
-import { BRAND } from '../components/Logo';
 import { pairDevice } from '../lib/db/cloudAuth';
 import { changePin, openWorkerLogin, useWorker, workerLogin, workerLogout, workerState } from '../lib/db/worker';
 import { idleLeft, normCode, pinProblems } from '../lib/pinLogic';
 import { cx } from '../lib/util';
 
 const autoTried = new Set<string>();
-const grad = { background: `linear-gradient(135deg, ${BRAND.tealLight}, ${BRAND.teal})` };
 
 // =====================================================================================================
 export function PairPage() {
@@ -44,7 +42,7 @@ export function PairPage() {
         <input id="pair-code" value={code} onChange={(e) => { setCode(e.target.value.toUpperCase()); setErr(''); }} autoComplete="off" autoCapitalize="characters" placeholder="ABCD-EFGH"
           className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-center font-mono text-3xl font-bold tracking-[0.3em]" data-testid="pair-code" />
         {err && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700">{err}</p>}
-        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-[15px] font-bold text-white disabled:opacity-70" style={grad} data-testid="pair-submit">
+        <button type="submit" disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-5 py-3.5 text-[15px] font-bold text-white hover:bg-brand-700 disabled:opacity-60" data-testid="pair-submit">
           {busy ? 'Bitte warten …' : 'Tablet koppeln'}
         </button>
         <a href="#/" className="block text-center text-sm font-semibold text-slate-500 hover:text-slate-800">Zur normalen Anmeldung</a>

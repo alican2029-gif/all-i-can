@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   applicationName: 'ALL I CAN',
   formatDetection: { telephone: false },
 };
-export const viewport: Viewport = { themeColor: '#00616d', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#18181b', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

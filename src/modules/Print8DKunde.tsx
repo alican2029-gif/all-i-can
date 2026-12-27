@@ -44,11 +44,11 @@ export function Print8DKunde({ id, version }: { id: string; version?: string }) 
         </div>
       </div>
       <article className="paper print-area text-[12px] leading-snug text-slate-900" data-testid="print-kunde">
-        <header className="mb-4 flex items-start justify-between gap-6 border-b-[3px] pb-3" style={{ borderColor: 'var(--pd-accent, #00616d)' }}>
+        <header className="mb-4 flex items-start justify-between gap-6 border-b-[3px] pb-3" style={{ borderColor: '#18181b' }}>
           <div className="flex items-center gap-3"><OrgMark size={44} /><div className="text-[11px] font-medium text-slate-700">{orgLine() || company?.name || ''}</div></div>
           <div className="text-right">
-            <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{KIND_LABEL[pv.kind]} zur Reklamation</div>
-            <h1 className="text-[19px] font-extrabold leading-tight text-[#00343b]">{pv.report}</h1>
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600">{KIND_LABEL[pv.kind]} zur Reklamation</div>
+            <h1 className="text-[19px] font-extrabold leading-tight text-slate-900">{pv.report}</h1>
             {pv.status === 'freigegeben' && <div className="text-[11px] text-slate-600">Stand {pv.version} · {pv.releasedAt ? fmtDate(pv.releasedAt) : ''}</div>}
           </div>
         </header>
