@@ -84,7 +84,7 @@ function CertList() {
         </span>
       </div>
       {!loaded ? <Empty>Wird geladen …</Empty> : tab === 'zeugnisse' ? (
-        <Card title="Zeugnisse" right={<Btn small variant="ghost" icon={<LuShieldCheck />} onClick={async () => { const r = await actC.verify(); const bad = r.filter((x) => !x.ok); setVerify(bad.length ? `${bad.length} von ${r.length} Siegeln stimmen NICHT: ${bad.map((x) => x.nr).join(', ')}` : `Alle ${r.length} Siegel stimmen.`); }}>Siegel prüfen</Btn>}>
+        <Card title="Zeugnisse" right={<Btn small variant="secondary" icon={<LuShieldCheck />} onClick={async () => { const r = await actC.verify(); const bad = r.filter((x) => !x.ok); setVerify(bad.length ? `${bad.length} von ${r.length} Siegeln stimmen NICHT: ${bad.map((x) => x.nr).join(', ')}` : `Alle ${r.length} Siegel stimmen.`); }}>Siegel prüfen</Btn>}>
           {verify && <Notice kind={verify.includes('NICHT') ? 'err' : 'ok'}>{verify}</Notice>}
           <div className="mb-3 flex flex-wrap gap-2">
             <div className="min-w-48 flex-1"><TextField label="Suchen" value={q} onChange={setQ} placeholder="Nummer, Lieferant, Zeugnis, Charge" /></div>
@@ -352,7 +352,7 @@ function CheckDetail({ id }: { id: string }) {
             </div>
           )}
           {(c.status === 'entwurf' || c.status === 'geprueft') && perm.submit && (
-            <div className="flex flex-wrap items-end gap-2"><div className="w-72"><TextField label="Grund zum Verwerfen (mind. 5 Zeichen)" value={reason} onChange={setReason} /></div><Btn variant="ghost" icon={<LuTrash2 />} data-testid="cert-discard" onClick={() => run(actC.voidCheck(c.id, reason), 'Verworfen (bleibt im Verlauf).')}>Entwurf verwerfen</Btn></div>
+            <div className="flex flex-wrap items-end gap-2"><div className="w-72"><TextField label="Grund zum Verwerfen (mind. 5 Zeichen)" value={reason} onChange={setReason} /></div><Btn variant="secondary" icon={<LuTrash2 />} data-testid="cert-discard" onClick={() => run(actC.voidCheck(c.id, reason), 'Verworfen (bleibt im Verlauf).')}>Entwurf verwerfen</Btn></div>
           )}
         </div>
       </Card>

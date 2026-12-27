@@ -64,8 +64,8 @@ export function ModelCard({ p, editable }: { p: MassProtokoll; editable: boolean
             <input type="file" accept=".stl,.step,.stp,model/stl,model/step" className="hidden" disabled={busy} data-testid="model-file"
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f, f.name); }} />
           </label>
-          <Btn variant="ghost" icon={<LuBox />} disabled={busy} onClick={() => void upload(new Blob([demoStl()], { type: MODEL_MIME.stl }), DEMO_STL_NAME)} data-testid="demo-model">Demo-3D laden</Btn>
-          {m && <Btn variant="ghost" icon={<LuTrash2 />} disabled={busy} onClick={() => { const r = actP.setModel(p.id, null); toast(r.msg, r.ok ? 'ok' : 'err'); }} data-testid="model-remove">Modell entfernen</Btn>}
+          <Btn variant="secondary" icon={<LuBox />} disabled={busy} onClick={() => void upload(new Blob([demoStl()], { type: MODEL_MIME.stl }), DEMO_STL_NAME)} data-testid="demo-model">Demo-3D laden</Btn>
+          {m && <Btn variant="secondary" icon={<LuTrash2 />} disabled={busy} onClick={() => { const r = actP.setModel(p.id, null); toast(r.msg, r.ok ? 'ok' : 'err'); }} data-testid="model-remove">Modell entfernen</Btn>}
         </div>
       )}
       {!m ? <p className="text-sm text-slate-500">Kein 3D-Modell hinterlegt. STL oder STEP aus dem CAD hochladen – Produktion, Einkauf und Lieferanten können das Teil dann im Browser drehen, schneiden und messen.</p> : (
@@ -223,15 +223,15 @@ export function ModelView({ mesh, height = 460 }: { mesh: Mesh; height?: number 
   const body = (
     <div className={cx(full ? 'fixed inset-0 z-[100] flex flex-col bg-slate-100 p-2' : 'relative')} data-testid="model-view">
       <div className="no-print mb-2 flex flex-wrap items-center gap-1.5">
-        {(Object.keys(VIEW_LABEL) as View[]).map((v) => <Btn key={v} small variant="ghost" onClick={() => setView(v)} data-testid={`model-view-${v}`}>{VIEW_LABEL[v]}</Btn>)}
-        <Btn small variant={wire ? 'primary' : 'ghost'} aria-pressed={wire} onClick={() => setWire(!wire)} data-testid="model-wire">Drahtgitter</Btn>
-        <Btn small variant={cut ? 'primary' : 'ghost'} icon={<LuScissors />} aria-pressed={!!cut} onClick={() => setCut(cut ? null : { axis: 'x', t: 0.5 })} data-testid="model-cut">Schnitt</Btn>
+        {(Object.keys(VIEW_LABEL) as View[]).map((v) => <Btn key={v} small variant="secondary" onClick={() => setView(v)} data-testid={`model-view-${v}`}>{VIEW_LABEL[v]}</Btn>)}
+        <Btn small variant={wire ? 'primary' : 'secondary'} aria-pressed={wire} onClick={() => setWire(!wire)} data-testid="model-wire">Drahtgitter</Btn>
+        <Btn small variant={cut ? 'primary' : 'secondary'} icon={<LuScissors />} aria-pressed={!!cut} onClick={() => setCut(cut ? null : { axis: 'x', t: 0.5 })} data-testid="model-cut">Schnitt</Btn>
         {cut && <span className="flex items-center gap-1.5 rounded-xl bg-white px-2 py-1 text-xs ring-1 ring-slate-200">
           {(['x', 'y', 'z'] as Axis[]).map((a) => <button key={a} type="button" aria-pressed={cut.axis === a} onClick={() => setCut({ ...cut, axis: a })} className={cx('rounded px-1.5 font-bold uppercase', cut.axis === a ? 'bg-brand-600 text-white' : 'text-slate-600')}>{a}</button>)}
           <input type="range" min={0} max={1} step={0.005} value={cut.t} onChange={(e) => setCut({ ...cut, t: Number(e.target.value) })} aria-label="Lage des Schnitts" className="w-36" data-testid="model-cut-pos" />
           <span className="font-mono">{fmtNum(mesh.min[cut.axis === 'x' ? 0 : cut.axis === 'y' ? 1 : 2] + size[cut.axis === 'x' ? 0 : cut.axis === 'y' ? 1 : 2] * cut.t, 2)} mm</span>
         </span>}
-        <Btn small variant={measure ? 'primary' : 'ghost'} icon={<LuRuler />} aria-pressed={measure} onClick={() => { setMeasure(!measure); setPts([]); }} data-testid="model-measure">Messen</Btn>
+        <Btn small variant={measure ? 'primary' : 'secondary'} icon={<LuRuler />} aria-pressed={measure} onClick={() => { setMeasure(!measure); setPts([]); }} data-testid="model-measure">Messen</Btn>
         {measure && <span className="text-[11px] text-slate-600" data-testid="model-measure-info">
           {res ? <b className="text-slate-900">Abstand {fmtNum(res.d, 3)} mm · ΔX {fmtNum(res.dx, 3)} · ΔY {fmtNum(res.dy, 3)} · ΔZ {fmtNum(res.dz, 3)}</b> : `${pts.length ? 'zweiten' : 'ersten'} Punkt anklicken (grün = Eckpunkt gefangen)`}
           {pts.some((q) => !q.vertex) && res && ' · Punkt auf der Fläche (kein Eckpunkt)'}

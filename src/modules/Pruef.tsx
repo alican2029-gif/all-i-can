@@ -90,9 +90,9 @@ function Overview() {
       onExport={() => window.print()}
       headerExtra={<>
         {canCreate && <Btn icon={<LuPlus />} onClick={() => go('/pruef/neu')} data-testid="new-order">Neuer Prüfauftrag</Btn>}
-        {canCreate && <Btn variant="ghost" icon={<LuUpload />} onClick={() => go('/pruef/import')}>Import aus {erpName()}</Btn>}
-        {zeugnis && <Btn variant="ghost" icon={<LuFileBadge />} onClick={() => go('/pruef/zeugnisse')} data-testid="open-certs">Zeugnisse</Btn>}
-        <Btn variant="ghost" icon={<LuTable />} onClick={() => go('/pruefregeln')}>{areaLabelFor('pruefregeln', lager)}</Btn>
+        {canCreate && <Btn variant="secondary" icon={<LuUpload />} onClick={() => go('/pruef/import')}>Import aus {erpName()}</Btn>}
+        {zeugnis && <Btn variant="secondary" icon={<LuFileBadge />} onClick={() => go('/pruef/zeugnisse')} data-testid="open-certs">Zeugnisse</Btn>}
+        <Btn variant="secondary" icon={<LuTable />} onClick={() => go('/pruefregeln')}>{areaLabelFor('pruefregeln', lager)}</Btn>
       </>}
       banner={role === 'leser' ? <LockBanner>Rolle <b>Leser</b>: nur Ansicht.</LockBanner> : undefined}
     >
@@ -135,7 +135,7 @@ function Overview() {
 
       <Card title="Alle Prüfaufträge" right={
         <div className="no-print flex flex-wrap gap-1.5">
-          {lager && <Btn small variant="ghost" icon={<LuFileDown />} onClick={() => download(`Umbuchungsliste_${today}.csv`, toCsv([['Prüfauftrag', 'Bestellnummer', 'Artikelnummer', 'Bezeichnung', 'Von Lagerplatz', 'Nach Lagerplatz', 'Ergebnis', 'Prüfhaken'], ...orders.filter((o) => o.stage === 'abgeschlossen').map((o) => [o.nr, o.orderNo, o.articleNo, o.article, o.bookedPlace, o.finalPlace, o.result === 'nio' ? 'n.i.O.' : 'i.O.', ruleOf(rules, o.cat).keepHook ? 'bleibt' : 'entfernen'])]), 'text/csv')}>Umbuchungsliste für {erpName()}</Btn>}
+          {lager && <Btn small variant="secondary" icon={<LuFileDown />} onClick={() => download(`Umbuchungsliste_${today}.csv`, toCsv([['Prüfauftrag', 'Bestellnummer', 'Artikelnummer', 'Bezeichnung', 'Von Lagerplatz', 'Nach Lagerplatz', 'Ergebnis', 'Prüfhaken'], ...orders.filter((o) => o.stage === 'abgeschlossen').map((o) => [o.nr, o.orderNo, o.articleNo, o.article, o.bookedPlace, o.finalPlace, o.result === 'nio' ? 'n.i.O.' : 'i.O.', ruleOf(rules, o.cat).keepHook ? 'bleibt' : 'entfernen'])]), 'text/csv')}>Umbuchungsliste für {erpName()}</Btn>}
         </div>}>
         <div className="no-print mb-3 flex flex-wrap items-center gap-1.5">
           {(['alle', ...departments().map((d) => d.code).filter((c) => c === 'WE' || rules.some((r) => r.dept === c) || locs.some((l) => l.dept === c))] as ('alle' | Dept)[]).map((k) => (
@@ -195,7 +195,7 @@ function CatAi({ text, onApply, disabled }: { text: string; onApply: (k: PruefKa
           <p className="mt-1.5 text-sm"><b>Kategorie {s.cat}</b> – {s.why}</p>
           <div className="mt-2 flex gap-2">
             <Btn small variant="success" icon={<LuCheck />} onClick={() => { onApply(s.cat); setS(null); toast('Kategorie übernommen – bitte prüfen.'); }}>Prüfen & übernehmen</Btn>
-            <Btn small variant="ghost" icon={<LuX />} onClick={() => setS(null)}>Verwerfen</Btn>
+            <Btn small variant="secondary" icon={<LuX />} onClick={() => setS(null)}>Verwerfen</Btn>
           </div>
         </div>
       )}
@@ -548,8 +548,8 @@ function ImportPage() {
             <LuFileSpreadsheet /> CSV auswählen
             <input type="file" accept=".csv,text/csv,.txt" className="hidden" data-testid="csv-file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) load(await f.text()); }} />
           </label>
-          <Btn variant="ghost" icon={<LuFileDown />} onClick={() => download('Vorlage_ERP_Import.csv', '﻿' + CSV_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
-          <Btn variant="ghost" disabled={!allowed} onClick={() => load(CSV_TEMPLATE)}>Beispiel laden</Btn>
+          <Btn variant="secondary" icon={<LuFileDown />} onClick={() => download('Vorlage_ERP_Import.csv', '﻿' + CSV_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
+          <Btn variant="secondary" disabled={!allowed} onClick={() => load(CSV_TEMPLATE)}>Beispiel laden</Btn>
         </div>
         {info && <p className="mt-2 text-xs text-slate-600" data-testid="csv-info">{info}</p>}
       </Card>
@@ -637,7 +637,7 @@ function LocationsCard({ locs, edit }: { locs: StorageLocation[]; edit: boolean 
   const set = (p: Partial<StorageLocation>) => setForm((f) => (f ? { ...f, v: { ...f.v, ...p } } : f));
   const save = () => { if (form && actM.saveLocation(form.v, form.isNew)) { toast(form.isNew ? 'Lagerort angelegt.' : 'Lagerort gespeichert.'); setForm(null); } };
   return (
-    <Card title="Lagerorte & Lagerplätze" right={edit && !form ? <Btn small variant="ghost" icon={<LuPlus />} onClick={() => setForm({ v: { ...EMPTY_LOC }, isNew: true })}>Lagerort</Btn> : undefined}>
+    <Card title="Lagerorte & Lagerplätze" right={edit && !form ? <Btn small variant="secondary" icon={<LuPlus />} onClick={() => setForm({ v: { ...EMPTY_LOC }, isNew: true })}>Lagerort</Btn> : undefined}>
       <p className="mb-2 text-xs text-slate-600">Prüflagerplatz = Präfix + Kategorie-Suffix (z. B. <span className="font-mono">PRUEF-MP</span>). Nach der Prüfung bucht die zuständige Abteilung auf den Frei- bzw. Sperrplatz um. Lagerorte werden nie gelöscht, nur deaktiviert.</p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm" data-testid="locations">
@@ -647,7 +647,7 @@ function LocationsCard({ locs, edit }: { locs: StorageLocation[]; edit: boolean 
               <tr key={l.code} className={cx('border-b border-slate-100', !l.active && 'text-slate-400 line-through')}>
                 <td className="py-1.5 pr-2 font-mono font-bold">{l.code}</td><td className="pr-2">{l.name}</td><td className="pr-2 text-xs">{l.kind === 'hochregal' ? 'Hochregal' : 'Lager'}</td>
                 <td className="pr-2 font-mono text-xs">{l.testPrefix}…</td><td className="pr-2 font-mono text-xs">{l.releasePlace}</td><td className="pr-2 font-mono text-xs">{l.blockPlace}</td><td className="pr-2 text-xs">{deptLabel(l.dept)}</td>
-                <td className="text-right">{edit && <Btn small variant="ghost" onClick={() => setForm({ v: { ...l }, isNew: false })}>Bearbeiten</Btn>}</td>
+                <td className="text-right">{edit && <Btn small variant="secondary" onClick={() => setForm({ v: { ...l }, isNew: false })}>Bearbeiten</Btn>}</td>
               </tr>
             ))}
           </tbody>
@@ -663,7 +663,7 @@ function LocationsCard({ locs, edit }: { locs: StorageLocation[]; edit: boolean 
           <TextField label="Freigabeplatz" required value={form.v.releasePlace} onChange={(v) => set({ releasePlace: v })} />
           <TextField label="Sperrplatz" required value={form.v.blockPlace} onChange={(v) => set({ blockPlace: v })} />
           {!form.isNew && <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" checked={form.v.active} onChange={(e) => set({ active: e.target.checked })} /> aktiv</label>}
-          <div className="flex gap-2 md:col-span-4"><Btn icon={<LuCheck />} onClick={save}>Speichern</Btn><Btn variant="ghost" onClick={() => setForm(null)}>Abbrechen</Btn></div>
+          <div className="flex gap-2 md:col-span-4"><Btn icon={<LuCheck />} onClick={save}>Speichern</Btn><Btn variant="secondary" onClick={() => setForm(null)}>Abbrechen</Btn></div>
         </div>
       )}
     </Card>

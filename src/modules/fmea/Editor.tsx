@@ -111,8 +111,8 @@ export function FmeaEditor({ id, step }: { id: string; step: string }) {
       {cur === 6 && <Step6 id={id} />}
       {cur === 7 && <Step7 id={id} />}
       <div className="no-print flex justify-between pt-1">
-        <Btn variant="ghost" disabled={cur === 1} onClick={() => go(`/fmea/${id}/s${cur - 1}`)}>← Zurück</Btn>
-        <Btn variant={cur === 7 ? 'ghost' : 'primary'} disabled={cur === 7} onClick={() => go(`/fmea/${id}/s${cur + 1}`)}>Weiter: {STEP_LABEL[Math.min(cur, 6)]} →</Btn>
+        <Btn variant="secondary" disabled={cur === 1} onClick={() => go(`/fmea/${id}/s${cur - 1}`)}>← Zurück</Btn>
+        <Btn variant={cur === 7 ? 'secondary' : 'primary'} disabled={cur === 7} onClick={() => go(`/fmea/${id}/s${cur + 1}`)}>Weiter: {STEP_LABEL[Math.min(cur, 6)]} →</Btn>
       </div>
     </ToolFrame>
   );

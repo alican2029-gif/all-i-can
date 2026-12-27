@@ -92,9 +92,9 @@ export function useMarkup(p: MassProtokoll, src: MassMarkup['src'], page: number
 
   const tools = (editable || all.length > 0) ? (
     <>
-      {editable && <Btn small variant={active ? 'primary' : 'ghost'} icon={<LuHighlighter />} onClick={() => { setOn(!on); setShow(true); }} aria-pressed={active} data-testid="markup-mode">{active ? 'Markieren: an' : 'Markieren'}{all.length ? ` (${all.length})` : ''}</Btn>}
+      {editable && <Btn small variant={active ? 'primary' : 'secondary'} icon={<LuHighlighter />} onClick={() => { setOn(!on); setShow(true); }} aria-pressed={active} data-testid="markup-mode">{active ? 'Markieren: an' : 'Markieren'}{all.length ? ` (${all.length})` : ''}</Btn>}
       {!editable && all.length > 0 && <span className="text-xs font-semibold text-slate-600">{all.length} Markierungen</span>}
-      {all.length > 0 && !active && <Btn small variant="ghost" icon={show ? <LuEye /> : <LuEyeOff />} onClick={() => setShow(!show)} aria-pressed={show} data-testid="markup-show">{show ? 'Markierungen ausblenden' : 'Markierungen zeigen'}</Btn>}
+      {all.length > 0 && !active && <Btn small variant="secondary" icon={show ? <LuEye /> : <LuEyeOff />} onClick={() => setShow(!show)} aria-pressed={show} data-testid="markup-show">{show ? 'Markierungen ausblenden' : 'Markierungen zeigen'}</Btn>}
       {active && (
         <span className="flex flex-wrap items-center gap-1.5 rounded-xl bg-rose-50 px-2 py-1 ring-1 ring-rose-200" data-testid="markup-tools">
           {(Object.keys(MARK_KIND_LABEL) as MarkKind[]).map((k) => (

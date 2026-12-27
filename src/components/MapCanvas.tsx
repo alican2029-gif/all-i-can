@@ -6,9 +6,9 @@ import { LuMaximize2, LuX, LuZoomIn, LuZoomOut } from 'react-icons/lu';
 import type { Graph, OrgNodeData, ProcNodeData, RFNode } from '../lib/mapLogic';
 import { MAP } from '../lib/mapLogic';
 
-const INK = '#0f172a', SUB = '#334155', BRAND = '#00707d', ORANGE = '#ff7a1a';
+const INK = '#0f172a', SUB = '#334155', BRAND = '#3f3f46', ORANGE = '#ff7a1a';
 const LANE: Record<string, { bg: string; head: string; stroke: string }> = {
-  fuehrung: { bg: '#eaf6f7', head: '#00525b', stroke: BRAND },
+  fuehrung: { bg: '#f4f4f5', head: '#27272a', stroke: BRAND },
   kern: { bg: '#fff4ea', head: '#9a3412', stroke: '#c2410c' },
   unterstuetzung: { bg: '#f1f5f9', head: '#334155', stroke: '#64748b' },
 };
@@ -107,7 +107,7 @@ export function MapSvg({ graph, zoom = 1, label, selected, dim, onOpen, onAdd, d
   return (
     <svg viewBox={`0 0 ${graph.width} ${graph.height}`} width={graph.width * zoom} height={graph.height * zoom} role="group" aria-label={label} data-testid="map-svg" className="block print:h-auto print:w-full" style={{ fontFamily: 'inherit' }}>
       <defs>
-        <linearGradient id="map-kern" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#007a87" /><stop offset="1" stopColor="#005a64" /></linearGradient>
+        <linearGradient id="map-kern" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#3f3f46" /><stop offset="1" stopColor="#18181b" /></linearGradient>
         <marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334155" /></marker>
         <marker id="map-arrow-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill={ORANGE} /></marker>
       </defs>
@@ -211,7 +211,7 @@ function ProcShape({ n, sel, dimmed, onOpen, draft }: { n: RFNode<ProcNodeData>;
       {!chev && <rect x={x} y={y + 10} width={5} height={h - 20} rx={2.5} fill={LANE[d.procType].stroke} />}
       {/* Nummer */}
       <rect x={x + left} y={y + 10} width={d.nr.length * 8.5 + 12} height={18} rx={9} fill={chev ? '#ffffff' : LANE[d.procType].bg} />
-      <text x={x + left + 6} y={y + 23.5} fontSize={12} fontWeight={800} fill={chev ? '#005a64' : LANE[d.procType].head}>{d.nr}</text>
+      <text x={x + left + 6} y={y + 23.5} fontSize={12} fontWeight={800} fill={chev ? '#18181b' : LANE[d.procType].head}>{d.nr}</text>
       {draft && <text x={x + left + d.nr.length * 8 + 18} y={y + 22.5} fontSize={10.5} fontWeight={700} fill={chev ? '#f3e8ff' : '#7e22ce'}>KI-Entwurf</text>}
       {name.map((l, i) => <text key={i} x={x + left} y={nameTop + i * 18} fontSize={15} fontWeight={800} fill={ink}>{l}</text>)}
       <line x1={x + left} x2={x + w - right} y1={roleY - 13} y2={roleY - 13} stroke={chev ? '#ffffff55' : '#e2e8f0'} />

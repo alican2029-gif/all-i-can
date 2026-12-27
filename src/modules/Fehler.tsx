@@ -280,14 +280,14 @@ function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locke
           <p className="text-[11px] text-slate-600">{sug.why}</p>
           <div className="mt-1.5 flex gap-2">
             <Btn small variant="success" icon={<LuCheck />} data-testid="classify-accept" onClick={() => { setOther(false); setField('fehlerbild', sug.name); if (v.fehlerbildProposal) setField('fehlerbildProposal', ''); setSug(null); }}>Prüfen & übernehmen</Btn>
-            <Btn small variant="ghost" icon={<LuX />} onClick={() => setSug(null)}>Verwerfen</Btn>
+            <Btn small variant="secondary" icon={<LuX />} onClick={() => setSug(null)}>Verwerfen</Btn>
           </div>
         </div>
       )}
       {other && (
         <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
           <TextField label="Vorschlag für neues Fehlerbild" value={prop} onChange={setProp} disabled={locked} placeholder="z. B. Deckelschraube abgerissen" hint="Die QM prüft und nimmt es in den Katalog auf (oder ordnet es zu). Bis dahin zählt die Meldung unter der Fehlerart." />
-          <Btn variant="ghost" disabled={locked || prop.trim().length < 4} onClick={() => { setField('fehlerbild', ''); setField('fehlerbildProposal', prop.trim()); toast(isNew ? 'Vorschlag wird mit der Meldung gespeichert.' : 'Vorschlag an die QM übermittelt.'); }}>Vorschlag übernehmen</Btn>
+          <Btn variant="secondary" disabled={locked || prop.trim().length < 4} onClick={() => { setField('fehlerbild', ''); setField('fehlerbildProposal', prop.trim()); toast(isNew ? 'Vorschlag wird mit der Meldung gespeichert.' : 'Vorschlag an die QM übermittelt.'); }}>Vorschlag übernehmen</Btn>
         </div>
       )}
       {err && <p className="text-[11px] font-medium text-red-600" role="alert">{err}</p>}
@@ -740,7 +740,7 @@ export function FehlerEditor({ id }: { id?: string }) {
             <Btn icon={send.state === 'sending' ? <LuLoader className="animate-spin" /> : send.state === 'failed' ? <LuSend /> : <LuSave />} onClick={save} disabled={send.state === 'sending'} className="flex-1 sm:flex-none" data-testid={send.state === 'failed' ? 'resend-defect' : 'save-defect'}>
               {send.state === 'sending' ? 'Wird gesendet …' : send.state === 'failed' ? 'Erneut senden' : 'Meldung speichern'}
             </Btn>
-            <Btn variant="ghost" onClick={() => go('/fehler')}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => go('/fehler')}>Abbrechen</Btn>
           </div>
         </div>
       ) : (
@@ -776,7 +776,7 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
         {perm.editAnalysis && c.kind === 'sofort' && (
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <TextField label="Doch nicht erledigt? Grund für das Wiederöffnen" value={reopen} onChange={setReopen} />
-            <Btn variant="ghost" disabled={reopen.trim().length < 5} data-testid="reopen" onClick={() => { act.reopenDefect(defect.id, reopen); setReopen(''); toast('Meldung wieder geöffnet.'); }}>Wieder öffnen</Btn>
+            <Btn variant="secondary" disabled={reopen.trim().length < 5} data-testid="reopen" onClick={() => { act.reopenDefect(defect.id, reopen); setReopen(''); toast('Meldung wieder geöffnet.'); }}>Wieder öffnen</Btn>
           </div>
         )}
       </div>

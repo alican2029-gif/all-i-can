@@ -236,8 +236,8 @@ export function useScanStage(p: MassProtokoll, soll: DxfDoc | null, editable: bo
             <LuUpload /> Ist-Scan (DXF) hochladen
             <input type="file" accept=".dxf,image/vnd.dxf,application/dxf" className="hidden" disabled={busy} data-testid="scan-file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
           </label>
-          <Btn small variant="ghost" icon={<LuFileCode2 />} disabled={busy} onClick={() => void demo(0)} data-testid="demo-scan-1">Demo-Scan Teil 1</Btn>
-          <Btn small variant="ghost" icon={<LuFileCode2 />} disabled={busy} onClick={() => void demo(1)} data-testid="demo-scan-2">Demo-Scan Teil 2</Btn>
+          <Btn small variant="secondary" icon={<LuFileCode2 />} disabled={busy} onClick={() => void demo(0)} data-testid="demo-scan-1">Demo-Scan Teil 1</Btn>
+          <Btn small variant="secondary" icon={<LuFileCode2 />} disabled={busy} onClick={() => void demo(1)} data-testid="demo-scan-2">Demo-Scan Teil 2</Btn>
         </>}
       </div>
       {scans.length === 0 ? <p className="text-xs text-slate-500">Noch kein Ist-Scan. DXF aus der Messmaschine hochladen – er wird rot über die SOLL-Zeichnung gelegt.</p> : (
@@ -258,7 +258,7 @@ export function useScanStage(p: MassProtokoll, soll: DxfDoc | null, editable: bo
                   : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">nicht ausgerichtet</span>}
                 <span className="ml-auto flex gap-1">
                   {editable && typeof d === 'object' && !aligning && <Btn small variant="soft" icon={<LuCrosshair />} onClick={() => { const n = new Set(hidden); n.delete(s.id); setHidden(n); setAl({ scanId: s.id, step: 0, soll: [], ist: [], mirror: !!s.align?.mirror, mode: s.align?.method === 'fit' ? 'fit' : 'two' }); }} data-testid="scan-align">{s.align ? 'Neu ausrichten' : 'Ausrichten'}</Btn>}
-                  {editable && s.align && !aligning && <Btn small variant="ghost" icon={<LuRotateCcw />} onClick={() => actP.updateScan(p.id, s.id, { align: null })}>Zurücksetzen</Btn>}
+                  {editable && s.align && !aligning && <Btn small variant="secondary" icon={<LuRotateCcw />} onClick={() => actP.updateScan(p.id, s.id, { align: null })}>Zurücksetzen</Btn>}
                   {editable && !aligning && <button type="button" aria-label={`Ist-Scan ${s.name} entfernen`} onClick={() => { const r = actP.removeScan(p.id, s.id); toast(r.msg, r.ok ? 'ok' : 'warn'); }} className="rounded-full p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"><LuTrash2 /></button>}
                 </span>
                 {aligning && al && (
@@ -313,9 +313,9 @@ export function useScanStage(p: MassProtokoll, soll: DxfDoc | null, editable: bo
                     ))}
                     <div className="flex flex-wrap gap-2">
                       <Btn small variant="success" icon={<LuCheck />} disabled={!preview || 'error' in preview || (al.mode === 'fit' && al.soll.length !== al.ist.length)} onClick={accept} data-testid="align-accept">Prüfen & Übernehmen</Btn>
-                      {al.mode === 'fit' && <Btn small variant="ghost" icon={<LuRotateCcw />} disabled={!al.soll.length} onClick={undoLast} data-testid="fit-undo">Letzten Punkt zurück</Btn>}
-                      <Btn small variant="ghost" icon={<LuRotateCcw />} onClick={() => setAl({ ...al, step: 0, soll: [], ist: [] })}>Punkte neu</Btn>
-                      <Btn small variant="ghost" icon={<LuX />} onClick={() => { setAl(null); setHover(null); }}>Abbrechen</Btn>
+                      {al.mode === 'fit' && <Btn small variant="secondary" icon={<LuRotateCcw />} disabled={!al.soll.length} onClick={undoLast} data-testid="fit-undo">Letzten Punkt zurück</Btn>}
+                      <Btn small variant="secondary" icon={<LuRotateCcw />} onClick={() => setAl({ ...al, step: 0, soll: [], ist: [] })}>Punkte neu</Btn>
+                      <Btn small variant="secondary" icon={<LuX />} onClick={() => { setAl(null); setHover(null); }}>Abbrechen</Btn>
                     </div>
                   </div>
                 )}

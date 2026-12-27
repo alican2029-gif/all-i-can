@@ -51,7 +51,7 @@ export function QuizFromGuide({ source, onApply, onUnlink }: { source: GuideOrig
             <option value="">{guides.length ? 'Anleitung wählen …' : 'keine freigegebene Bildanleitung'}</option>
             {guides.map((g) => <option key={g.id} value={g.id}>{g.nr} · {g.title} (Rev. {g.rev})</option>)}
           </select></label>
-        <Btn variant="ghost" icon={<LuSparkles />} disabled={busy || !pick} onClick={generate} data-testid="quiz-guide-run">{busy ? 'Entwurf entsteht …' : 'Fragen vorschlagen'}</Btn>
+        <Btn variant="secondary" icon={<LuSparkles />} disabled={busy || !pick} onClick={generate} data-testid="quiz-guide-run">{busy ? 'Entwurf entsteht …' : 'Fragen vorschlagen'}</Btn>
       </div>
       {none && <Notice kind="info">{none}</Notice>}
       {draft && (
@@ -69,14 +69,14 @@ export function QuizFromGuide({ source, onApply, onUnlink }: { source: GuideOrig
           <p className="text-xs text-slate-600">Übernehmen ersetzt die Fragen im Editor. Diese Liste zeigt die Lösungen – vor dem Beamen prüfen.</p>
           <div className="flex flex-wrap gap-2">
             <Btn small variant="success" icon={<LuCheck />} onClick={apply} data-testid="quiz-draft-apply">Prüfen &amp; übernehmen</Btn>
-            <Btn small variant="ghost" onClick={() => setDraft(null)}>Verwerfen</Btn>
+            <Btn small variant="secondary" onClick={() => setDraft(null)}>Verwerfen</Btn>
           </div>
         </div>
       )}
       {source && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-slate-800" data-testid="quiz-source">
           <span>{sourceLine(source)} · {source.origin}</span>
-          <Btn small variant="ghost" icon={<LuUnlink />} onClick={onUnlink} data-testid="quiz-source-unlink">Verknüpfung lösen</Btn>
+          <Btn small variant="secondary" icon={<LuUnlink />} onClick={onUnlink} data-testid="quiz-source-unlink">Verknüpfung lösen</Btn>
         </div>
       )}
     </div>
@@ -94,7 +94,7 @@ export function QuizSourceNote({ sessionId, canUnlink }: { sessionId: string; ca
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-slate-700" data-testid="session-quiz-source">
       <span>{sourceLine(source)}</span>
-      {canUnlink && <Btn small variant="ghost" icon={<LuUnlink />} onClick={async () => {
+      {canUnlink && <Btn small variant="secondary" icon={<LuUnlink />} onClick={async () => {
         try { await unlinkQuizSource(sessionId); setSource(null); toast('Verknüpfung gelöst.'); }
         catch (e) { toast((e as { message?: string }).message ?? 'Nicht gespeichert.', 'warn'); }
       }}>Verknüpfung lösen</Btn>}

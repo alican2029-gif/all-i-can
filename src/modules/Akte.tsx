@@ -101,7 +101,7 @@ function Timeline({ a }: { a: Akte }) {
           </li>
         ))}
       </ol>
-      {a.timeline.length > 12 && <div className="mt-3"><Btn small variant="ghost" onClick={() => setAll(!all)}>{all ? 'Weniger anzeigen' : `Alle ${a.timeline.length} Ereignisse zeigen`}</Btn></div>}
+      {a.timeline.length > 12 && <div className="mt-3"><Btn small variant="secondary" onClick={() => setAll(!all)}>{all ? 'Weniger anzeigen' : `Alle ${a.timeline.length} Ereignisse zeigen`}</Btn></div>}
     </Card>
   );
 }

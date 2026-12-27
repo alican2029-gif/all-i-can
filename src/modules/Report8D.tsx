@@ -112,7 +112,7 @@ function MeasureBlock({ report, phase, locked, draftTitle, setDraftTitle }: { re
                   <PersonField label="Verantwortlich" value={m.owner} disabled={locked || m.done} onCommit={(v) => act.updateMeasure(m.id, { owner: v })} />
                   <TextField label="Frist" type="date" value={m.due} disabled={locked || m.done} onCommit={(v) => v && act.updateMeasure(m.id, { due: v })} />
                   <div className="flex items-end gap-1.5 pb-0.5">
-                    <Btn small variant={m.done ? 'success' : 'ghost'} disabled={locked} onClick={() => act.toggleMeasure(m.id)} icon={<LuCheck />}>{m.done ? 'Erledigt' : 'Erledigen'}</Btn>
+                    <Btn small variant={m.done ? 'success' : 'secondary'} disabled={locked} onClick={() => act.toggleMeasure(m.id)} icon={<LuCheck />}>{m.done ? 'Erledigt' : 'Erledigen'}</Btn>
                     {!locked && !m.done && <button type="button" onClick={() => act.removeMeasure(m.id)} aria-label="Maßnahme entfernen" className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><LuTrash2 /></button>}
                   </div>
                 </div>
@@ -543,7 +543,7 @@ export function ReportEditor({ id }: { id: string }) {
         <div className="flex flex-wrap gap-2">
           {r.status !== 'freigegeben' && r.status !== 'in_pruefung' && <Btn icon={<LuSend />} disabled={!perm.submit || lock.cooling} onClick={submit} data-testid="submit-8d">Zur Prüfung einreichen</Btn>}
           {r.status !== 'freigegeben' && <Btn variant="success" icon={<LuStamp />} disabled={!perm.approve || !complete || lock.cooling} onClick={approve} data-testid="approve-8d" title={!perm.approve ? 'Nur QM-Leitung darf freigeben' : !complete ? `Noch ${missing.length} Pflichtpunkt${missing.length === 1 ? '' : 'e'} offen` : ''}>Freigeben</Btn>}
-          {r.status === 'in_pruefung' && <Btn variant="ghost" icon={<LuUndo2 />} disabled={!perm.submit || lock.cooling} onClick={() => setReasonFor('back')} data-testid="back-8d" className="ml-auto">Zur Überarbeitung zurück</Btn>}
+          {r.status === 'in_pruefung' && <Btn variant="secondary" icon={<LuUndo2 />} disabled={!perm.submit || lock.cooling} onClick={() => setReasonFor('back')} data-testid="back-8d" className="ml-auto">Zur Überarbeitung zurück</Btn>}
           {r.status === 'freigegeben' && <Btn variant="warn" icon={<LuUndo2 />} disabled={!perm.approve || lock.cooling} onClick={() => setReasonFor('unrelease')} data-testid="unrelease-8d">Freigabe aufheben</Btn>}
         </div>
         {!complete && r.status !== 'freigegeben' && <p className="mt-2 text-sm font-semibold text-amber-800" data-testid="missing-hint">Noch {missing.length} Pflichtpunkt{missing.length === 1 ? '' : 'e'} offen: {missing.map((m) => m.k).join(', ')}. Erst danach lässt sich der Report freigeben.</p>}
@@ -613,10 +613,10 @@ function FmeaNudge({ r, errorType, article, hasLink, onCreate, onSkip }: { r: Re
       )}
       <div className="flex flex-wrap items-end gap-2">
         <Btn small icon={<LuPlus />} data-testid="fmea-new" onClick={onCreate}>Als neue Fehlerkette in die FMEA</Btn>
-        <Btn small variant="ghost" onClick={() => setLater(true)}>Später (in D7)</Btn>
+        <Btn small variant="secondary" onClick={() => setLater(true)}>Später (in D7)</Btn>
         <div className="flex min-w-[220px] flex-1 items-end gap-2">
           <div className="flex-1"><TextField label="Nicht relevant, weil …" value={why} onChange={setWhy} placeholder="z. B. Einmaliger Lieferantenfehler, Prozess nicht in FMEA" /></div>
-          <Btn small variant="ghost" disabled={why.trim().length < 10} onClick={() => onSkip(why.trim())}>Begründet ablehnen</Btn>
+          <Btn small variant="secondary" disabled={why.trim().length < 10} onClick={() => onSkip(why.trim())}>Begründet ablehnen</Btn>
         </div>
       </div>
     </div>

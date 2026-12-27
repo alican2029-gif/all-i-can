@@ -140,7 +140,7 @@ function ParetoMain({ param }: { param?: string }) {
     <ToolFrame title="Produkt-Pareto & Quartalsauswertung" icon={<LuChartColumn />} steps={STEPS} subtitle={<>{groupName} · {year} · {PERIOD_LABEL[period]}</>}
       status={status} statusLabel={group === UNASSIGNED ? 'Nur Ansicht – ohne Produktgruppe' : rel ? `Freigegeben V${rel.version}${frozen ? '' : ' · Ansicht: aktueller Stand'}` : !top.length ? 'Keine Reklamationen' : done < top.length ? `Top 5: ${done}/${top.length} bewertet` : allClosed ? 'Bereit zur Freigabe' : 'Top 5 bewertet – Maßnahmen laufen'}
       onExport={() => window.print()}
-      headerExtra={<Btn variant="ghost" icon={<LuFileSpreadsheet />} data-testid="export-pareto" disabled={!res.totalAll} onClick={exportX}>{rel && frozen ? `Excel exportieren (V${rel.version})` : 'Excel als Entwurf exportieren'}</Btn>}
+      headerExtra={<Btn variant="secondary" icon={<LuFileSpreadsheet />} data-testid="export-pareto" disabled={!res.totalAll} onClick={exportX}>{rel && frozen ? `Excel exportieren (V${rel.version})` : 'Excel als Entwurf exportieren'}</Btn>}
       audit={{ type: 'pareto', id: sheetId(year, group) }}
       ai={
         <Card tone="ai" title="ALL I CAN KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', aiMode() !== 'sim' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{AI_SHORT[aiMode()]}</span>}>
@@ -212,7 +212,7 @@ function ParetoMain({ param }: { param?: string }) {
             {rels.map((r) => <li key={r.version} className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">V{r.version}</span>{fmtDate(r.releasedAt)} · {r.by} · {r.snap.defectIds.length} Meldungen · SHA-256 <span className="font-mono text-xs">{r.hash.slice(0, 16)}…</span>{r.reason && <span className="text-xs text-slate-500">– {r.reason}</span>}</li>)}
           </ul>
         )}
-        {rel && <div className="mb-3 flex flex-wrap items-center gap-2"><Btn small variant="ghost" icon={<LuShieldCheck />} data-testid="verify-release" onClick={() => setVerify(releaseHash(rel) === rel.hash)}>Prüfsumme prüfen</Btn>{verify !== null && <span className={cx('text-xs font-semibold', verify ? 'text-emerald-700' : 'text-red-600')}>{verify ? 'Stimmt – Stand unverändert seit Freigabe.' : 'Stimmt NICHT – Stand wurde verändert!'}</span>}</div>}
+        {rel && <div className="mb-3 flex flex-wrap items-center gap-2"><Btn small variant="secondary" icon={<LuShieldCheck />} data-testid="verify-release" onClick={() => setVerify(releaseHash(rel) === rel.hash)}>Prüfsumme prüfen</Btn>{verify !== null && <span className={cx('text-xs font-semibold', verify ? 'text-emerald-700' : 'text-red-600')}>{verify ? 'Stimmt – Stand unverändert seit Freigabe.' : 'Stimmt NICHT – Stand wurde verändert!'}</span>}</div>}
         <ul className="space-y-1 text-sm" data-testid="release-checks">
           {checks.map((c) => <li key={c.t} className={cx('flex items-center gap-2', c.ok ? 'text-emerald-800' : 'text-red-700')}>{c.ok ? <LuCheck /> : <LuX />}{c.t}</li>)}
         </ul>
@@ -274,12 +274,12 @@ function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | nul
     <div className="-mx-2 overflow-x-auto px-2" data-testid="pareto-chart">
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Pareto-Diagramm" className="max-w-none">
         {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e2e8f0" /><text x={L - 6} y={y(t) + 4} fontSize="10" textAnchor="end" fill="#64748b">{t}</text></g>)}
-        {[0, 20, 40, 60, 80, 100].map((p) => <text key={p} x={W - R + 6} y={yp(p) + 4} fontSize="10" fill="#991b1b">{p} %</text>)}
-        <line x1={L} x2={W - R} y1={yp(80)} y2={yp(80)} stroke="#991b1b" strokeDasharray="5 4" strokeOpacity=".5" />
-        <text x={W - R - 4} y={yp(80) - 4} fontSize="10" textAnchor="end" fill="#991b1b">80 %</text>
+        {[0, 20, 40, 60, 80, 100].map((p) => <text key={p} x={W - R + 6} y={yp(p) + 4} fontSize="10" fill="#3f3f46">{p} %</text>)}
+        <line x1={L} x2={W - R} y1={yp(80)} y2={yp(80)} stroke="#52525b" strokeDasharray="5 4" strokeOpacity=".7" />
+        <text x={W - R - 4} y={yp(80) - 4} fontSize="10" textAnchor="end" fill="#3f3f46">80 %</text>
         {bars.map((b, i) => {
           const { x, w } = barBox(i, bars.length, iw, L);
-          const fill = b.top ? '#dc2626' : b === res.rest ? '#94a3b8' : '#0f766e';
+          const fill = b.top ? '#dc2626' : b === res.rest ? '#94a3b8' : '#52525b';
           return (
             <g key={b.key} onClick={() => onSel(b.key)} className="cursor-pointer" data-bar={b.key}>
               <rect x={x} y={y(b.n)} width={w} height={T + ih - y(b.n)} rx="5" fill={fill} opacity={sel && sel !== b.key ? 0.35 : 1} />
@@ -288,8 +288,8 @@ function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | nul
             </g>
           );
         })}
-        <polyline points={pts} fill="none" stroke="#991b1b" strokeWidth="2.5" />
-        {bars.map((b, i) => <circle key={b.key} cx={L + i * bw + bw / 2} cy={yp(b.cumPct)} r="3.5" fill="#fff" stroke="#991b1b" strokeWidth="2" />)}
+        <polyline points={pts} fill="none" stroke="#18181b" strokeWidth="2.5" />
+        {bars.map((b, i) => <circle key={b.key} cx={L + i * bw + bw / 2} cy={yp(b.cumPct)} r="3.5" fill="#fff" stroke="#18181b" strokeWidth="2" />)}
         <line x1={L} x2={L} y1={T} y2={T + ih} stroke="#94a3b8" /><line x1={L} x2={W - R} y1={T + ih} y2={T + ih} stroke="#94a3b8" />
       </svg>
       <p className="mt-1 text-[11px] text-slate-500">Balken antippen = zugehörige Meldungen anzeigen. Graue Säule = Sonstiges / Einzelfehler (wird nicht gerankt). Kulanz und verrechnete Reklamationen sind nicht enthalten.</p>
@@ -346,7 +346,7 @@ function TopRow({ rank, row, year, group, item, sug, onSugDone, canEdit, capa }:
           <p className="text-[11px] text-slate-500">{sug.why}</p>
           <div className="mt-1.5 flex gap-2">
             <Btn small variant="success" icon={<LuCheck />} data-testid={`ai-accept-${rank}`} onClick={() => { setF({ ...f, measure: sug.measure, improvement: sug.imp, cause: sug.cause, status: sug.status }); setFromAi(true); onSugDone(); toast('Übernommen – Verantwortlich und Frist ergänzen, dann speichern.'); }}>Prüfen & übernehmen</Btn>
-            <Btn small variant="ghost" icon={<LuX />} onClick={onSugDone}>Verwerfen</Btn>
+            <Btn small variant="secondary" icon={<LuX />} onClick={onSugDone}>Verwerfen</Btn>
           </div>
         </div>
       )}
@@ -432,7 +432,7 @@ function QuarterBlock({ res, limit }: { res: ParetoResult; limit: number | null 
         </table>
       </div>
       <svg viewBox="0 0 300 170" className="w-full max-w-md" role="img" aria-label="Reklamationsquote je Quartal">
-        {res.quarters.map((q, i) => { const h = ((q.quoteStk ?? 0) / max) * 120; return <g key={q.q}><rect x={30 + i * 66} y={140 - h} width="40" height={h} rx="5" fill={limit != null && (q.quoteStk ?? 0) > limit ? '#dc2626' : '#0f766e'} /><text x={50 + i * 66} y={135 - h} fontSize="10" textAnchor="middle" fontWeight="700">{fmtPct(q.quoteStk, 2)}</text><text x={50 + i * 66} y={156} fontSize="11" textAnchor="middle" fill="#475569">Q{q.q}</text></g>; })}
+        {res.quarters.map((q, i) => { const h = ((q.quoteStk ?? 0) / max) * 120; return <g key={q.q}><rect x={30 + i * 66} y={140 - h} width="40" height={h} rx="5" fill={limit != null && (q.quoteStk ?? 0) > limit ? '#dc2626' : '#52525b'} /><text x={50 + i * 66} y={135 - h} fontSize="10" textAnchor="middle" fontWeight="700">{fmtPct(q.quoteStk, 2)}</text><text x={50 + i * 66} y={156} fontSize="11" textAnchor="middle" fill="#475569">Q{q.q}</text></g>; })}
         {limit != null && <><line x1="20" x2="290" y1={140 - (limit / max) * 120} y2={140 - (limit / max) * 120} stroke="#dc2626" strokeDasharray="4 3" /><text x="290" y={136 - (limit / max) * 120} fontSize="9" textAnchor="end" fill="#dc2626">Soll {fmtPct(limit, 2)}</text></>}
         <line x1="20" x2="290" y1="140" y2="140" stroke="#94a3b8" />
       </svg>
@@ -470,8 +470,8 @@ function DeliveryImport({ year, group, onDone }: { year: number; group: string; 
       <p className="mb-2 text-xs text-slate-600">Spalten werden über die Überschrift erkannt: {DELIVERY_FIELDS.map((f) => f.label).join(', ')}. Wie im Blatt „Liefermenge“: eine Zeile je Auftrag (aufnr, SummeMengeBoard, Artnr).</p>
       <div className="flex flex-wrap gap-2">
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white"><LuFileSpreadsheet /> CSV auswählen<input type="file" accept=".csv,text/csv,.txt" className="hidden" data-testid="del-file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) load(await f.text()); }} /></label>
-        <Btn small variant="ghost" onClick={() => load(DELIVERY_TEMPLATE)}>Beispiel laden</Btn>
-        <Btn small variant="ghost" onClick={() => download('Vorlage_Liefermengen.csv', '﻿' + DELIVERY_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
+        <Btn small variant="secondary" onClick={() => load(DELIVERY_TEMPLATE)}>Beispiel laden</Btn>
+        <Btn small variant="secondary" onClick={() => download('Vorlage_Liefermengen.csv', '﻿' + DELIVERY_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
       </div>
       {rows && (
         <div className="mt-3 space-y-3">
@@ -497,7 +497,7 @@ function DeliveriesCard({ year, group, canEdit }: { year: number; group: string;
   return (
     <Collapsible title={`Liefermengen ${group === 'alle' ? 'alle Gruppen' : group === UNASSIGNED ? UNASSIGNED_LABEL : group} ${year} – ${fmtN(list.length)} Aufträge`}>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{qs.map((q) => <Info key={q.q} k={`${q.q}Q · ${fmtN(q.n)} Aufträge`} v={`${fmtN(q.s)} Stk.`} />)}</div>
-      {canEdit && list.length > 0 && <div className="mt-3"><Btn small variant="ghost" icon={<LuTrash2 />} onClick={() => { if (window.confirm(`${list.length} Liefermengen-Zeilen löschen?`)) actPareto.clearDeliveries(year, group); }}>Diese Liefermengen löschen</Btn></div>}
+      {canEdit && list.length > 0 && <div className="mt-3"><Btn small variant="secondary" icon={<LuTrash2 />} onClick={() => { if (window.confirm(`${list.length} Liefermengen-Zeilen löschen?`)) actPareto.clearDeliveries(year, group); }}>Diese Liefermengen löschen</Btn></div>}
     </Collapsible>
   );
 }
@@ -652,8 +652,8 @@ function VariantRow({ v, cat, canEdit }: { v: ReturnType<typeof variants>[number
       {canEdit && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <select aria-label={`Zuordnen ${v.text}`} value={pick} onChange={(e) => setPick(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm"><option value="">– Katalogeintrag wählen –</option>{opts.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
-          <Btn small variant="ghost" disabled={!pick} onClick={() => { actCatalog.merge(v.text, v.ids, pick, false); toast('Zusammengeführt.'); }}>Zusammenführen</Btn>
-          <Btn small variant="ghost" icon={<LuPlus />} onClick={() => { const r = actCatalog.add({ group: v.group || '*', name: v.text, errorType: restTypeLabel() }); toast(r.ok ? 'Als neues Fehlerbild aufgenommen.' : r.msg, r.ok ? 'ok' : 'warn'); }}>Als neues Fehlerbild</Btn>
+          <Btn small variant="secondary" disabled={!pick} onClick={() => { actCatalog.merge(v.text, v.ids, pick, false); toast('Zusammengeführt.'); }}>Zusammenführen</Btn>
+          <Btn small variant="secondary" icon={<LuPlus />} onClick={() => { const r = actCatalog.add({ group: v.group || '*', name: v.text, errorType: restTypeLabel() }); toast(r.ok ? 'Als neues Fehlerbild aufgenommen.' : r.msg, r.ok ? 'ok' : 'warn'); }}>Als neues Fehlerbild</Btn>
         </div>
       )}
     </li>
@@ -678,7 +678,7 @@ function ProposalRow({ d, cat, canEdit }: { d: Defect; cat: FaultEntry[]; canEdi
       {canEdit && (
         <div className="mt-2 grid gap-2 xl:grid-cols-2">
           <div className="flex min-w-0 items-end gap-2"><div className="min-w-0 flex-1"><TextField label="Als neues Fehlerbild" value={name} onChange={setName} /></div><Btn small icon={<LuPlus />} data-testid={`accept-proposal-${d.nr}`} onClick={() => { const r = actCatalog.resolveProposal(d.id, { newName: name, group: d.productGroup }); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Aufnehmen</Btn></div>
-          <div className="flex min-w-0 items-end gap-2"><select aria-label="bestehendem zuordnen" value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-2 py-2 text-sm"><option value="">– bestehendem zuordnen –</option>{opts.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select><Btn small variant="ghost" disabled={!pick} onClick={() => { const r = actCatalog.resolveProposal(d.id, { entryId: pick }); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Zuordnen</Btn></div>
+          <div className="flex min-w-0 items-end gap-2"><select aria-label="bestehendem zuordnen" value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-slate-200 px-2 py-2 text-sm"><option value="">– bestehendem zuordnen –</option>{opts.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select><Btn small variant="secondary" disabled={!pick} onClick={() => { const r = actCatalog.resolveProposal(d.id, { entryId: pick }); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Zuordnen</Btn></div>
         </div>
       )}
     </li>

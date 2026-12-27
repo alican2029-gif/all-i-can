@@ -149,7 +149,7 @@ export function useMeasureStage(p: MassProtokoll, visible: Visible[], enabled: b
           : <span className="text-violet-700">{picks.length}/{tool === 'dia' || tool === 'rad' ? '1 Kreis oder 3 Punkte' : STEPS[tool]} gewählt</span>}
         <Btn small variant="success" icon={<LuArrowRightToLine />} disabled={!result || !row} onClick={transfer} data-testid="measure-transfer"
           title={row ? undefined : 'Zuerst Maßzeile oder Ballon wählen'}>{row ? `In Zeile ${row.nr} übernehmen` : 'Zeile/Ballon wählen'}</Btn>
-        <Btn small variant="ghost" icon={<LuX />} onClick={() => { setTool(null); setPicks([]); }}>Beenden</Btn>
+        <Btn small variant="secondary" icon={<LuX />} onClick={() => { setTool(null); setPicks([]); }}>Beenden</Btn>
       </span>
       {row && result && <span className="w-full text-[11px] text-violet-800">Zeile {row.nr} „{row.feature || '–'}“ · SOLL {fmtNum(row.nominal)} · Toleranz {fmtNum(row.plus)} / {fmtNum(row.minus)}{(() => { const ev = evalRow({ ...row, ist: result.value }); return ev.verdict ? ` → ${ev.verdict}` : ''; })()}</span>}
     </div>

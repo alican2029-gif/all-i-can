@@ -11,7 +11,7 @@ export function ReasonDialog({ title, hint, confirmLabel, minLength = 5, optiona
       {hint && <p className="mt-1 text-sm text-slate-600">{hint}</p>}
       <div className="mt-3"><TextField label={optional ? 'Begründung (freiwillig)' : 'Grund'} required={!optional} value={reason} onChange={setReason} hint={optional ? 'Steht im Audit-Trail.' : `Mindestens ${minLength} Zeichen – steht im Audit-Trail.`} /></div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
+        <Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
         <Btn variant="warn" disabled={!ok} onClick={() => onConfirm(reason.trim())} data-testid="reason-confirm">{confirmLabel}</Btn>
       </div>
     </Dialog>

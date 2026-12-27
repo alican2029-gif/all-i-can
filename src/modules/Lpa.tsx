@@ -151,7 +151,7 @@ function Run({ r }: { r: LpaRun }) {
           <Btn variant="success" icon={<LuCheck />} disabled={busy || !!blockers.length} onClick={() => run(() => actL.finish(r.id))} className="min-h-[52px] w-full justify-center text-base" data-testid="lpa-finish">Audit abschließen</Btn>
           <div className="no-print mt-4 flex flex-wrap items-end gap-2">
             <div className="min-w-[220px] flex-1"><TextField label="Abbrechen – Begründung" value={reason} onChange={setReason} name="lpa-cancel" /></div>
-            <Btn variant="ghost" disabled={busy || reason.trim().length < 3} onClick={() => run(() => actL.cancel(r.id, reason))}>Abbrechen</Btn>
+            <Btn variant="secondary" disabled={busy || reason.trim().length < 3} onClick={() => run(() => actL.cancel(r.id, reason))}>Abbrechen</Btn>
           </div>
         </Card>
       )}

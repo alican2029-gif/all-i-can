@@ -135,7 +135,7 @@ export function AssetKiCard({ a }: { a: Asset }) {
             <h2 className="text-lg font-bold">Revision {draft.rev} freigeben?</h2>
             <p className="text-sm text-slate-700">Ab sofort beantwortet die KI am Tablet Fragen zu {a.nr} aus diesem Auszug. Der bisherige gültige Auszug wird „ersetzt“ und bleibt als Revision erhalten. Die Freigabe steht im Audit-Trail und ist danach unveränderlich.</p>
             <p className="text-xs text-slate-600">SHA-256: <span className="font-mono">{shaShort(draft.sha256)}</span> · {draft.body.length.toLocaleString('de-DE')} Zeichen</p>
-            <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={() => setConfirm(false)} data-testid="ki-release-cancel">Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={busy} onClick={() => { setConfirm(false); void run(async () => { await excerptRelease(draft.id); setText(''); setFileNote(''); }, `Revision ${draft.rev} freigegeben.`); }} data-testid="ki-release-ok">Jetzt freigeben</Btn></div>
+            <div className="flex justify-end gap-2"><Btn variant="secondary" onClick={() => setConfirm(false)} data-testid="ki-release-cancel">Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={busy} onClick={() => { setConfirm(false); void run(async () => { await excerptRelease(draft.id); setText(''); setFileNote(''); }, `Revision ${draft.rev} freigegeben.`); }} data-testid="ki-release-ok">Jetzt freigeben</Btn></div>
           </div>
         </Dialog>
       )}
@@ -207,7 +207,7 @@ export function KiGapReport({ assetId }: { assetId?: string }) {
             <h2 className="text-lg font-bold">{redact.ids.length > 1 ? `${redact.ids.length} Einträge schwärzen?` : 'Eintrag schwärzen?'}</h2>
             <p className="text-sm text-slate-700">Frage und Antwort werden durch „[geschwärzt]“ ersetzt, zum Beispiel wenn jemand einen Namen eingetippt hat. Das lässt sich nicht rückgängig machen; der Eintrag bleibt als Zähler erhalten. Das Schwärzen steht im Audit-Trail (ohne den Text).</p>
             <p className="rounded-xl bg-slate-50 p-2 text-xs text-slate-700">{redact.question}</p>
-            <div className="flex justify-end gap-2"><Btn variant="ghost" onClick={() => setRedact(null)}>Abbrechen</Btn><Btn variant="warn" disabled={busy} onClick={async () => { setBusy(true); try { for (const id of redact.ids) await logRedact(id); toast('Geschwärzt.'); setRedact(null); await load(); } catch (e) { toast(msg(e), 'warn'); } setBusy(false); }} data-testid="ki-redact-ok">Endgültig schwärzen</Btn></div>
+            <div className="flex justify-end gap-2"><Btn variant="secondary" onClick={() => setRedact(null)}>Abbrechen</Btn><Btn variant="warn" disabled={busy} onClick={async () => { setBusy(true); try { for (const id of redact.ids) await logRedact(id); toast('Geschwärzt.'); setRedact(null); await load(); } catch (e) { toast(msg(e), 'warn'); } setBusy(false); }} data-testid="ki-redact-ok">Endgültig schwärzen</Btn></div>
           </div>
         </Dialog>
       )}

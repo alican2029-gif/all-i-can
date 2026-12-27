@@ -86,15 +86,15 @@ export function TurtleView({ s, id }: { s: AppState; id?: string }) {
           </select>
         </label>
         <Btn variant="soft" icon={<LuArrowLeft />} onClick={() => go(`/struktur/karte/${p.id}`)}>Prozess öffnen</Btn>
-        <Btn variant="ghost" icon={<LuPrinter />} onClick={() => window.print()}>Drucken</Btn>
+        <Btn variant="secondary" icon={<LuPrinter />} onClick={() => window.print()}>Drucken</Btn>
       </div>
       <p className={cx('mb-3 rounded-xl px-3 py-2 text-sm font-semibold', gaps.length === 0 ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900')} data-testid="turtle-status">
         {gaps.length === 0 ? 'Vollständig: alle Felder sind beschrieben.' : `${gaps.length} von ${boxes.length} Feldern unvollständig.`}
       </p>
       <div className="flex flex-col gap-3 lg:grid lg:grid-cols-3 print:grid print:grid-cols-3">
         {boxes.map((b) => <Box key={b.key} b={b} />)}
-        <div className="order-2 flex flex-col items-center justify-center rounded-[2.5rem] bg-[#005a64] p-4 text-center text-white lg:order-none lg:col-start-2 lg:row-start-2 print:order-none print:col-start-2 print:row-start-2" data-testid="turtle-center">
-          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#005a64]">{procNr(s, p)} · {TYPE_LABEL[p.type]}</span>
+        <div className="order-2 flex flex-col items-center justify-center rounded-[2.5rem] bg-[#18181b] p-4 text-center text-white lg:order-none lg:col-start-2 lg:row-start-2 print:order-none print:col-start-2 print:row-start-2" data-testid="turtle-center">
+          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-[#18181b]">{procNr(s, p)} · {TYPE_LABEL[p.type]}</span>
           <h2 className="mt-2 text-xl font-black">{p.name}</h2>
           <p className="mt-1 text-sm text-[#e0f2f4]">{o.role}{o.holder ? ` | ${o.holder}` : ''}</p>
           <LuArrowRight aria-hidden className="mt-2 text-2xl" />

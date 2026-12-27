@@ -143,7 +143,7 @@ export function CapaPage() {
                   </div>
                   <div className="text-sm"><div className="text-[11px] font-semibold uppercase text-slate-500">Verantwortlich</div>{m.owner}</div>
                   <div className="text-sm"><div className="text-[11px] font-semibold uppercase text-slate-500">Frist</div>{fmtDate(m.due)}</div>
-                  <Btn small variant={m.done ? 'ghost' : 'success'} icon={<LuCheck />} disabled={!perm.editCapa || (!m.done && !mayComplete(m)) || (m.done && verifyClosed(m))}
+                  <Btn small variant={m.done ? 'secondary' : 'success'} icon={<LuCheck />} disabled={!perm.editCapa || (!m.done && !mayComplete(m)) || (m.done && verifyClosed(m))}
                     title={!m.done && !mayComplete(m) ? 'Eine Änderung gilt erst nach der Freigabe als erledigt.' : m.done && verifyClosed(m) ? 'Die Wirksamkeit ist geprüft – die Maßnahme bleibt erledigt.' : undefined}
                     onClick={() => act.toggleMeasure(m.id)}>{m.done ? 'Wieder öffnen' : 'Erledigt'}</Btn>
                   <MeasureExtras m={m} canEdit={perm.editCapa} canApprove={perm.approve} />

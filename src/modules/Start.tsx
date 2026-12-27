@@ -20,7 +20,7 @@ import { Link, go } from '../lib/router';
 import { isApHigh, withRule } from '../lib/fmeaLogic';
 import { type AppState } from '../types';
 import { cx, todayISO } from '../lib/util';
-import { LogoMark, BRAND } from '../components/Logo';
+import { LogoMark } from '../components/Logo';
 import { START_TOP_N, pickTop } from '../lib/startLogic';
 
 // =====================================================================================================
@@ -31,7 +31,7 @@ type StageKey = 'erkennen' | 'verstehen' | 'loesen' | 'umsetzen' | 'vorbeugen';
 
 /** Farben je Phase – Text immer in dunklem Ton (Kontrast ≥ 4,5:1), Fläche hell */
 const TONE: Record<StageKey, { ring: string; dot: string; soft: string; text: string; border: string }> = {
-  erkennen: { ring: '#ea580c', dot: 'bg-orange-700', soft: 'bg-orange-50', text: 'text-orange-800', border: 'border-orange-200' },
+  erkennen: { ring: '#be123c', dot: 'bg-rose-700', soft: 'bg-rose-50', text: 'text-rose-800', border: 'border-rose-200' },
   verstehen: { ring: '#0284c7', dot: 'bg-sky-700', soft: 'bg-sky-50', text: 'text-sky-800', border: 'border-sky-200' },
   loesen: { ring: '#0d9488', dot: 'bg-teal-700', soft: 'bg-teal-50', text: 'text-teal-800', border: 'border-teal-200' },
   umsetzen: { ring: '#16a34a', dot: 'bg-emerald-700', soft: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-200' },
@@ -119,7 +119,7 @@ export function StartPage() {
             <h1 id="start-title" className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{greeting()}{user ? `, ${user.firstName}` : ''}<span className="hero-dot">.</span></h1>
             <p className="mt-2 max-w-xl text-[15px] leading-relaxed">Ich kann. Alles im Blick. Alles geprüft. Alles verbessert. – Hier siehst du, was heute ansteht und wie die Werkzeuge zusammenspielen.</p>
             <div className="mt-5 flex flex-wrap gap-2">
-              {can('fehler') && <button type="button" onClick={() => go('/fehler/neu')} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-slate-900 shadow-lg hover:bg-orange-50" data-testid="quick-defect"><span className="flex h-6 w-6 items-center justify-center rounded-full text-white" style={{ background: BRAND.orange }}><LuPlus aria-hidden /></span>Fehler melden</button>}
+              {can('fehler') && <button type="button" onClick={() => go('/fehler/neu')} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100" data-testid="quick-defect"><span className="flex h-6 w-6 items-center justify-center rounded bg-brand-600 text-white"><LuPlus aria-hidden /></span>Fehler melden</button>}
               {can('sfm') && <Link to="/sfm" className="inline-flex items-center gap-2 rounded-full border border-current/40 bg-current/10 px-4 py-2.5 text-sm font-semibold hover:bg-current/20"><LuUsers aria-hidden /> {perm.raiseSfm ? 'Shopfloor-Punkt' : 'Shopfloor-Liste'}</Link>}
               {can('pruef') && <Link to="/pruef" className="inline-flex items-center gap-2 rounded-full border border-current/40 bg-current/10 px-4 py-2.5 text-sm font-semibold hover:bg-current/20"><LuPackageCheck aria-hidden /> Wareneingang</Link>}
             </div>
@@ -346,7 +346,7 @@ function FirstSteps({ uid, can, host }: { uid?: string; can: (a: Area) => boolea
   if (!steps.length) return null;
   const done = new Set(st.done ?? []);
   return (
-    <section className="rounded-[28px] border-2 border-dashed border-orange-300 bg-orange-50/60 p-5 sm:p-6" aria-labelledby="first-title" data-testid="first-steps">
+    <section className="rounded-xl border border-slate-300 bg-white p-5 sm:p-6" aria-labelledby="first-title" data-testid="first-steps">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="first-title" className="text-xl font-extrabold tracking-tight text-slate-900">Neu hier? In {steps.length} Schritten startklar</h2>
@@ -358,7 +358,7 @@ function FirstSteps({ uid, can, host }: { uid?: string; can: (a: Area) => boolea
         {steps.map((x, i) => (
           <li key={x.id}>
             <Link to={x.to} className="flex h-full items-start gap-3 rounded-2xl border border-white bg-white p-3 shadow-card transition hover:-translate-y-0.5" data-first={x.id}>
-              <span onClick={() => save({ ...st, done: [...done, x.id] })} className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold', done.has(x.id) ? 'bg-emerald-700 text-white' : 'bg-orange-700 text-white')}>{done.has(x.id) ? <LuCircleCheck aria-label="erledigt" /> : i + 1}</span>
+              <span onClick={() => save({ ...st, done: [...done, x.id] })} className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold', done.has(x.id) ? 'bg-emerald-700 text-white' : 'bg-brand-600 text-white')}>{done.has(x.id) ? <LuCircleCheck aria-label="erledigt" /> : i + 1}</span>
               <span className="min-w-0" onClick={() => save({ ...st, done: [...done, x.id] })}><span className="block font-bold text-slate-900">{x.t}</span><span className="mt-0.5 block text-xs leading-snug text-slate-700">{x.d}</span></span>
             </Link>
           </li>

@@ -23,7 +23,7 @@ function Page({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-[#f5f5f7]">
       <header className="flex items-center gap-3 border-b border-black/5 bg-white/80 px-5 py-3"><LogoMark size={30} /><Wordmark className="text-base" /><span className="ml-2 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-bold text-orange-800">Betreiber</span>
         <span className="flex-1" /><span className="hidden text-xs text-slate-500 sm:inline">{cloudState().email}</span>
-        <Btn small variant="ghost" icon={<LuArrowLeft />} onClick={async () => { await refreshOrgs().catch(() => undefined); go('/start'); }}>Zur App</Btn><Btn small variant="ghost" onClick={() => void signOut()}>Abmelden</Btn></header>
+        <Btn small variant="secondary" icon={<LuArrowLeft />} onClick={async () => { await refreshOrgs().catch(() => undefined); go('/start'); }}>Zur App</Btn><Btn small variant="secondary" onClick={() => void signOut()}>Abmelden</Btn></header>
       <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">{children}</main>
     </div>
   );
@@ -41,7 +41,7 @@ export function BetreiberPage() {
       <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Firmen verwalten</h1>
       <DemoOrg orgs={orgs ?? []} onDone={load} />
       <NewOrg onDone={load} />
-      <Card title="Firmen" icon={<LuBuilding2 />} right={<Btn small variant="ghost" icon={<LuRefreshCw />} onClick={() => void load()}>Aktualisieren</Btn>}>
+      <Card title="Firmen" icon={<LuBuilding2 />} right={<Btn small variant="secondary" icon={<LuRefreshCw />} onClick={() => void load()}>Aktualisieren</Btn>}>
         {orgs === null ? <p className="flex items-center gap-2 text-sm text-slate-500"><LuLoaderCircle className="animate-spin" /> Lädt …</p> : !orgs.length ? <Empty>Noch keine Firma angelegt.</Empty> : (
           <table className="w-full text-left text-sm" data-testid="operator-orgs">
             <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Firma</th><th className="pr-2">Kürzel</th><th className="pr-2">Host</th><th className="pr-2">Mitglieder</th><th className="pr-2">Branche</th><th className="pr-2">Einrichtung</th><th>Status</th></tr></thead>
@@ -51,7 +51,7 @@ export function BetreiberPage() {
                 <td className="py-1.5 pr-2 font-semibold">{o.name}{!o.active && ' (deaktiviert)'}</td><td className="pr-2 font-mono text-xs">{o.slug}</td><td className="pr-2">{o.host}</td><td className="pr-2">{o.members}</td>
                 <td className="pr-2">{INDUSTRY_TEMPLATES.find((t) => t.key === o.industry)?.label ?? '–'}{o.demoData ? ' · Demo' : ''}</td>
                 <td className="text-xs">{o.setupAt ? <span className="text-emerald-700">✓ {fmtDateTime(o.setupAt)}</span> : <span className="font-semibold text-amber-700">unvollständig – mit gleichem Kürzel erneut anlegen</span>}</td>
-                <td className="py-1 text-xs"><Btn small variant="ghost" onClick={() => setOpenOrg(openOrg === o.id ? null : o.id)} data-testid={`org-status-${o.slug}`}>{o.active ? 'Deaktivieren …' : 'Reaktivieren …'}</Btn></td>
+                <td className="py-1 text-xs"><Btn small variant="secondary" onClick={() => setOpenOrg(openOrg === o.id ? null : o.id)} data-testid={`org-status-${o.slug}`}>{o.active ? 'Deaktivieren …' : 'Reaktivieren …'}</Btn></td>
               </tr>
               {openOrg === o.id && <tr><td colSpan={7} className="pb-3"><OrgStatusForm org={o} onDone={() => { setOpenOrg(null); void load(); }} /></td></tr>}
               </Fragment>
@@ -177,7 +177,7 @@ function OrgStatusForm({ org, onDone }: { org: OperatorOrg; onDone: () => void }
       {err && <div className="mt-2"><Notice kind="err">{err}</Notice></div>}
       <div className="mt-2 flex gap-2">
         <Btn small icon={busy ? <LuLoaderCircle className="animate-spin" /> : <LuCheck />} disabled={busy || !!bad} onClick={() => void run()} data-testid="org-status-confirm">{off ? 'Jetzt stilllegen' : 'Jetzt wieder öffnen'}</Btn>
-        <Btn small variant="ghost" onClick={onDone}>Abbrechen</Btn>
+        <Btn small variant="secondary" onClick={onDone}>Abbrechen</Btn>
       </div>
     </div>
   );

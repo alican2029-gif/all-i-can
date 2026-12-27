@@ -97,8 +97,8 @@ export function TeamBoardPage() {
               {p.body && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">{p.body}</p>}
               <p className="mt-2 text-[11px] text-slate-600">Veröffentlicht von {p.createdBy}{p.hidden ? ` · ausgeblendet: ${p.hiddenReason}` : ''}</p>
               {may && <div className="no-print mt-2">{p.hidden
-                ? <Btn small variant="ghost" icon={<LuEye />} onClick={() => void actT.setHidden(p.id, false).then((r) => r.msg && toast(r.msg))}>Wieder einblenden</Btn>
-                : <Btn small variant="ghost" icon={<LuEyeOff />} onClick={() => { setReason(''); setHide(p.id); }} data-testid="team-hide">Ausblenden</Btn>}</div>}
+                ? <Btn small variant="secondary" icon={<LuEye />} onClick={() => void actT.setHidden(p.id, false).then((r) => r.msg && toast(r.msg))}>Wieder einblenden</Btn>
+                : <Btn small variant="secondary" icon={<LuEyeOff />} onClick={() => { setReason(''); setHide(p.id); }} data-testid="team-hide">Ausblenden</Btn>}</div>}
             </li>
           ))}
         </ul>
@@ -109,7 +109,7 @@ export function TeamBoardPage() {
           <label className="block"><span className={lbl}>Grund *</span><textarea value={reason} rows={2} maxLength={300} onChange={(e) => setReason(e.target.value)} className={inp} data-testid="team-reason" /></label>
           <div className="mt-3 flex gap-2">
             <Btn disabled={reason.trim().length < 3} onClick={() => void actT.setHidden(hide, true, reason).then((r) => { if (r.msg) toast(r.msg); if (r.ok) setHide(null); })} data-testid="team-hide-ok">Ausblenden</Btn>
-            <Btn variant="ghost" onClick={() => setHide(null)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setHide(null)}>Abbrechen</Btn>
           </div>
         </Dialog>
       )}

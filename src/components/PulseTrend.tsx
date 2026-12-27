@@ -20,8 +20,8 @@ function Spark({ s }: { s: PulseSeries }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-11 w-40 shrink-0" role="img" aria-label={`Verlauf von ${s.points.length} Messungen, zuletzt ${s.last.mean}`}>
       <line x1={pad} x2={W - pad} y1={y(3)} y2={y(3)} stroke="#cbd5e1" strokeDasharray="3 3" />
-      {s.points.length > 1 && <polyline points={line} fill="none" stroke="#006b78" strokeWidth="2" />}
-      {s.points.map((p, i) => <circle key={p.sessionId} cx={x(i)} cy={y(p.mean)} r="3.5" fill={i === s.points.length - 1 && s.flags.length ? '#b45309' : '#006b78'}><title>{`${fmtDate(p.closedAt.slice(0, 10))}: ${pointText(p)}`}</title></circle>)}
+      {s.points.length > 1 && <polyline points={line} fill="none" stroke="#27272a" strokeWidth="2" />}
+      {s.points.map((p, i) => <circle key={p.sessionId} cx={x(i)} cy={y(p.mean)} r="3.5" fill={i === s.points.length - 1 && s.flags.length ? '#b45309' : '#27272a'}><title>{`${fmtDate(p.closedAt.slice(0, 10))}: ${pointText(p)}`}</title></circle>)}
     </svg>
   );
 }
@@ -50,7 +50,7 @@ export function PulseTrend({ rounds, period, frozen, onDraft }: {
             </select></label>
           <label><span className={lbl}>Zeitraum von</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inp} data-testid="mr-pulse-from" /></label>
           <label><span className={lbl}>bis</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inp} data-testid="mr-pulse-to" /></label>
-          {(from !== period.from || to !== period.to) && <Btn small variant="ghost" onClick={() => { setFrom(period.from); setTo(period.to); }}>Zeitraum der Bewertung</Btn>}
+          {(from !== period.from || to !== period.to) && <Btn small variant="secondary" onClick={() => { setFrom(period.from); setTo(period.to); }}>Zeitraum der Bewertung</Btn>}
         </div>
         {!o.rounds ? <Empty>Keine ausgewerteten Puls-Check-Runden in diesem Zeitraum{dept !== 'all' ? ' und Bereich' : ''}.</Empty> : (
           <p className="text-sm text-slate-800" data-testid="mr-pulse-summary">{o.rounds} {o.rounds === 1 ? 'Runde' : 'Runden'} im Zeitraum, davon {o.usable} mit mindestens {PULSE_MIN_N} Teilnehmenden{lowRounds.length > 0 && <> · <b className="text-amber-800">{lowRounds.length} mit zu wenig Beteiligung</b></>}.</p>

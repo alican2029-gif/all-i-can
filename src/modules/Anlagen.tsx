@@ -125,7 +125,7 @@ export function AssetListe({ kind }: { kind: AssetKind }) {
   return (
     <ToolFrame title={TITLE[kind]} icon={kind === 'pruefmittel' ? <LuGauge /> : <LuWrench />} subtitle={kind === 'pruefmittel' ? 'Prüfmittel: Kalibrierstatus, Fristen, Zertifikate, Sperren' : 'Maschinen und Anlagen: Status, Wartungsfristen, Defekte, Kontakte'} steps={STEPS_BY[kind]} onExport={() => window.print()}
       status={count('rot') ? 'offen' : count('gelb') ? 'in_pruefung' : 'freigegeben'} statusLabel={count('rot') ? `${count('rot')} gesperrt` : count('gelb') ? `${count('gelb')} fällig` : 'alles freigegeben'}
-      headerExtra={perm.editDok && <><Btn variant="ghost" icon={<LuQrCode />} onClick={() => go(`${assetBase(kind)}/etiketten`)} data-testid="asset-labels">QR-Etiketten</Btn><Btn icon={<LuPlus />} onClick={() => go(`${assetBase(kind)}/neu`)} data-testid="asset-new">Neu anlegen</Btn></>}>
+      headerExtra={perm.editDok && <><Btn variant="secondary" icon={<LuQrCode />} onClick={() => go(`${assetBase(kind)}/etiketten`)} data-testid="asset-labels">QR-Etiketten</Btn><Btn icon={<LuPlus />} onClick={() => go(`${assetBase(kind)}/neu`)} data-testid="asset-new">Neu anlegen</Btn></>}>
       <Card>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); submit(); }} role="search">
           <label className="relative flex-1">
@@ -188,7 +188,7 @@ export function AssetDetails({ a, tab }: { a: Asset; tab: TabKey }) {
   return (
     <ToolFrame title={a.name} icon={KIND_ICON[a.kind]} subtitle={<><span className="font-mono">{a.nr}</span> · {ASSET_KIND_LABEL[a.kind]}{a.serial ? ` · SN ${a.serial}` : ''}</>} steps={STEPS_BY[a.kind]}
       status={AMPEL_STATUS[info.ampel]} statusLabel={info.label} onExport={() => window.print()} back={{ to: assetBase(a.kind), label: ALL_LABEL[a.kind] }}
-      headerExtra={perm.editDok && a.active && <Btn variant="ghost" icon={<LuPencil />} onClick={() => go(`${assetBase(a.kind)}/${a.id}/bearbeiten`)} data-testid="asset-edit">Bearbeiten</Btn>}
+      headerExtra={perm.editDok && a.active && <Btn variant="secondary" icon={<LuPencil />} onClick={() => go(`${assetBase(a.kind)}/${a.id}/bearbeiten`)} data-testid="asset-edit">Bearbeiten</Btn>}
       ai={<AssetAiCard a={a} />} audit={{ type: 'asset', id: a.id }}>
       <StatusAmpel info={info} big />
       {canReport && !a.locked && (
@@ -233,7 +233,7 @@ function LockedBox({ a }: { a: Asset }) {
         <div className="mt-3 space-y-2">
           <label className="block"><span className={lbl}>Was wurde gemacht? <span className="text-red-600">*</span></span><textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} className={inp} placeholder="z. B. Schutzhaube neu eingestellt, Funktionstest i.O." data-testid="asset-repair-text" /></label>
           {a.kind === 'pruefmittel' && <p className="text-xs text-slate-700">Prüfmittel bleibt nach der Reparatur gesperrt, bis eine Prüfung (Kalibrierung) i.O. eingetragen ist.</p>}
-          <div className="flex gap-2"><Btn variant="success" icon={<LuCheck />} disabled={text.trim().length < 10} onClick={() => { if (actA.repaired(a.id, text)) { setOpen(false); setText(''); toast(a.kind === 'pruefmittel' ? 'Reparatur gespeichert – jetzt Prüfung eintragen.' : 'Reparatur gespeichert – freigegeben.', 'ok'); } }} data-testid="asset-repair-save">Speichern</Btn><Btn variant="ghost" onClick={() => setOpen(false)}>Abbrechen</Btn></div>
+          <div className="flex gap-2"><Btn variant="success" icon={<LuCheck />} disabled={text.trim().length < 10} onClick={() => { if (actA.repaired(a.id, text)) { setOpen(false); setText(''); toast(a.kind === 'pruefmittel' ? 'Reparatur gespeichert – jetzt Prüfung eintragen.' : 'Reparatur gespeichert – freigegeben.', 'ok'); } }} data-testid="asset-repair-save">Speichern</Btn><Btn variant="secondary" onClick={() => setOpen(false)}>Abbrechen</Btn></div>
         </div>
       )}
       {a.needsCheck && <p className="mt-2 text-sm text-red-900">Freigabe erst mit einer Prüfung i.O. im Reiter <Link to={`${assetBase(a.kind)}/${a.id}/pruefungen`} className="font-semibold underline">Prüfungen</Link>.</p>}
@@ -287,14 +287,14 @@ function TabStammdaten({ a, onRetire }: { a: Asset; onRetire: () => void }) {
           <QrSvg text={link} className="h-28 w-28 shrink-0 rounded-lg border border-slate-200" />
           <div className="min-w-0 flex-1">
             <p className="text-sm text-slate-700">Das Etikett am Gerät enthält diesen Link. Die Kamera-App am Handy öffnet damit direkt diese Seite; „QR scannen“ in der App findet das Gerät auch über die Nummer <b className="font-mono">{a.nr}</b>.</p>
-            <div className="mt-2 flex flex-wrap items-center gap-2"><code className="max-w-full truncate rounded-lg bg-slate-100 px-2 py-1 text-xs" data-testid="asset-link">{link}</code><Btn small variant="ghost" icon={<LuCopy />} onClick={() => { void navigator.clipboard?.writeText(link).then(() => toast('Link kopiert.', 'ok')).catch(() => toast('Kopieren nicht möglich – Link bitte markieren.', 'warn')); }}>Link kopieren</Btn></div>
+            <div className="mt-2 flex flex-wrap items-center gap-2"><code className="max-w-full truncate rounded-lg bg-slate-100 px-2 py-1 text-xs" data-testid="asset-link">{link}</code><Btn small variant="secondary" icon={<LuCopy />} onClick={() => { void navigator.clipboard?.writeText(link).then(() => toast('Link kopiert.', 'ok')).catch(() => toast('Kopieren nicht möglich – Link bitte markieren.', 'warn')); }}>Link kopieren</Btn></div>
             {perm.editDok && a.active && <Btn className="mt-2" small icon={<LuQrCode />} onClick={() => go(`${assetBase(a.kind)}/etiketten/${a.id}`)} data-testid="asset-label-one">Etikett drucken</Btn>}
             {perm.editDok && a.active && <NfcWrite url={link} label="NFC-Tag am Gerät" />}
             {perm.editDok && a.active && wp && <NfcWrite url={workplaceUrl(link.slice(0, link.indexOf('#')), wp.name)} label={`NFC-Tag für die Prüfkarten an „${wp.name}“`} />}
           </div>
         </div>
       </Card>
-      {perm.editDok && a.active && <div className="no-print flex justify-end"><Btn small variant="ghost" icon={<LuArchive />} onClick={onRetire} data-testid="asset-retire">Ausscheiden</Btn></div>}
+      {perm.editDok && a.active && <div className="no-print flex justify-end"><Btn small variant="secondary" icon={<LuArchive />} onClick={onRetire} data-testid="asset-retire">Ausscheiden</Btn></div>}
     </div>
   );
 }
@@ -385,7 +385,7 @@ function CheckForm({ a, onDone }: { a: Asset; onDone: () => void }) {
       </div>
       <p className="text-sm text-slate-700" data-testid="asset-check-preview">{result === 'io' ? (next ? <>Danach: Status <b className="text-emerald-700">Grün</b>{a.locked && !a.needsCheck ? ' (erst nach Reparatur des Defekts)' : ''} · nächste {a.checkKind || 'Prüfung'} am <b>{fmtDate(next)}</b> ({intervalText(a.intervalMonths)}).</> : 'Kein Intervall hinterlegt – es wird keine neue Fälligkeit berechnet.') : <>Danach: Status <b className="text-red-700">Rot (gesperrt)</b>, bis eine Prüfung i.O. eingetragen ist.</>}</p>
       {missing.length > 0 && <p className="text-xs font-semibold text-amber-900">Noch offen: {missing.join(', ')}</p>}
-      <div className="flex flex-wrap gap-2"><Btn variant={result === 'io' ? 'success' : 'danger'} icon={<LuCheck />} disabled={missing.length > 0 || busy} onClick={() => void save()} data-testid="asset-check-save">Prüfung speichern</Btn><Btn variant="ghost" onClick={onDone}>Abbrechen</Btn></div>
+      <div className="flex flex-wrap gap-2"><Btn variant={result === 'io' ? 'success' : 'danger'} icon={<LuCheck />} disabled={missing.length > 0 || busy} onClick={() => void save()} data-testid="asset-check-save">Prüfung speichern</Btn><Btn variant="secondary" onClick={onDone}>Abbrechen</Btn></div>
     </div>
   );
 }
@@ -438,7 +438,7 @@ function TabDokumente({ a }: { a: Asset }) {
                 <LuFileText className="shrink-0 text-2xl text-brand-700" aria-hidden />
                 <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-900">{d.title}</div><div className="text-xs text-slate-600">{DOC_KIND_LABEL[d.kind]} · {fmtDate(d.at)} · {d.by}</div></div>
                 <FileBtns f={d.file} />
-                {perm.editDok && <Btn small variant="ghost" onClick={() => actA.retireDoc(d.id)} title="Als ungültig markieren (bleibt im Archiv)">Ungültig</Btn>}
+                {perm.editDok && <Btn small variant="secondary" onClick={() => actA.retireDoc(d.id)} title="Als ungültig markieren (bleibt im Archiv)">Ungültig</Btn>}
               </li>
             ))}
           </ul>
@@ -473,8 +473,8 @@ function TabDokumente({ a }: { a: Asset }) {
 function FileBtns({ f }: { f: NonNullable<AssetEvent['file']> }) {
   return (
     <span className="inline-flex gap-1.5">
-      <Btn small variant="ghost" icon={<LuExternalLink />} onClick={() => void openStored(f)} title={`${f.name} öffnen`}>Öffnen</Btn>
-      <Btn small variant="ghost" icon={<LuDownload />} onClick={() => void openStored(f, true)} title={`${f.name} herunterladen · SHA-256 ${f.sha256.slice(0, 16)}…`}>Laden</Btn>
+      <Btn small variant="secondary" icon={<LuExternalLink />} onClick={() => void openStored(f)} title={`${f.name} öffnen`}>Öffnen</Btn>
+      <Btn small variant="secondary" icon={<LuDownload />} onClick={() => void openStored(f, true)} title={`${f.name} herunterladen · SHA-256 ${f.sha256.slice(0, 16)}…`}>Laden</Btn>
     </span>
   );
 }
@@ -512,7 +512,7 @@ function RetireDialog({ a, onClose }: { a: Asset; onClose: () => void }) {
       <h2 className="pr-8 text-lg font-bold">{a.nr} ausscheiden</h2>
       <p className="mt-1 text-sm text-slate-700">Das Gerät verschwindet aus der aktiven Liste, Historie und Dokumente bleiben erhalten (Filter „Ausgeschiedene“).</p>
       <label className="mt-3 block"><span className={lbl}>Grund <span className="text-red-600">*</span></span><textarea value={r} onChange={(e) => setR(e.target.value)} rows={2} className={inp} placeholder="z. B. verschrottet, durch PM-012 ersetzt" /></label>
-      <div className="mt-3 flex gap-2"><Btn variant="danger" disabled={r.trim().length < 10} onClick={() => { if (actA.retire(a.id, r)) onClose(); }}>Ausscheiden</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+      <div className="mt-3 flex gap-2"><Btn variant="danger" disabled={r.trim().length < 10} onClick={() => { if (actA.retire(a.id, r)) onClose(); }}>Ausscheiden</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
     </Dialog>
   );
 }
@@ -640,7 +640,7 @@ function AssetFormPage({ kind, asset }: { kind: AssetKind; asset?: Asset }) {
           {contact('procurement', 'Kontakt für Neubeschaffung', <LuShoppingCart aria-hidden />)}
           <label className="block"><span className={lbl}>Bemerkung</span><textarea value={d.note} onChange={(e) => set({ note: e.target.value })} rows={2} className={inp} /></label>
           {bl.length > 0 && <Notice kind="warn">Noch offen: {bl.join(' · ')}</Notice>}
-          <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} disabled={bl.length > 0} onClick={save} data-testid="asset-save">{asset ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={() => go(asset ? `${assetBase(asset.kind)}/${asset.id}` : assetBase(kind))}>Abbrechen</Btn></div>
+          <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} disabled={bl.length > 0} onClick={save} data-testid="asset-save">{asset ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="secondary" onClick={() => go(asset ? `${assetBase(asset.kind)}/${asset.id}` : assetBase(kind))}>Abbrechen</Btn></div>
         </div>
       </Card>
     </ToolFrame>
@@ -672,7 +672,7 @@ function AssetAiCard({ a }: { a: Asset }) {
               <p className="text-sm text-slate-800">{h.text}</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {h.apply && <Btn small variant="success" icon={<LuCheck />} disabled={!perm.editDok} onClick={() => apply(h)} data-testid="asset-ai-apply">Prüfen &amp; übernehmen</Btn>}
-                <Btn small variant="ghost" icon={<LuX />} onClick={() => setHints((l) => (l ?? []).filter((x) => x.id !== h.id))}>{h.apply ? 'Verwerfen' : 'Ausblenden'}</Btn>
+                <Btn small variant="secondary" icon={<LuX />} onClick={() => setHints((l) => (l ?? []).filter((x) => x.id !== h.id))}>{h.apply ? 'Verwerfen' : 'Ausblenden'}</Btn>
               </div>
             </li>
           ))}
@@ -700,7 +700,7 @@ function AssetVideos({ a }: { a: Asset }) {
             <li key={v.id} className="space-y-1">
               <VideoClip video={v.video} />
               <div className="flex items-center gap-2 text-xs text-slate-600"><span className="min-w-0 flex-1 truncate">{fmtDate(v.at)} · {v.by}</span>
-                {perm.editDok && <Btn small variant="ghost" onClick={() => void actV.retireAssetVideo(v.id)} title="Als ungültig markieren (bleibt im Archiv)">Ungültig</Btn>}</div>
+                {perm.editDok && <Btn small variant="secondary" onClick={() => void actV.retireAssetVideo(v.id)} title="Als ungültig markieren (bleibt im Archiv)">Ungültig</Btn>}</div>
             </li>
           ))}
         </ul>

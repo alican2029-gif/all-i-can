@@ -169,7 +169,7 @@ export function LiveSitzungenPage() {
                 </div>
               ))}
             </div>
-            {columns.length < MAX_COLUMNS && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => setColumns([...columns, ''])}>Spalte</Btn>}
+            {columns.length < MAX_COLUMNS && <Btn small variant="secondary" icon={<LuPlus />} onClick={() => setColumns([...columns, ''])}>Spalte</Btn>}
             {colError && <p className="text-xs font-semibold text-amber-800">{colError}</p>}
           </div>
         )}
@@ -241,9 +241,9 @@ export function LiveSitzungenPage() {
                   ))}
                 </ul>
                 <div className="no-print flex flex-wrap gap-2">
-                  {!started && <><Btn small variant="ghost" icon={<LuRefreshCw />} disabled={busy} onClick={() => run(async () => { const r = await newSessionCode(x.id); codes.set(r.id, r.code); }, 'Neuer Code erzeugt.')} data-testid="live-newcode">Neuer Code</Btn>
-                  <Btn small variant={x.joinLocked ? 'warn' : 'ghost'} icon={x.joinLocked ? <LuLock /> : <LuLockOpen />} disabled={busy} aria-pressed={x.joinLocked} onClick={() => run(() => setJoinLock(x.id, !x.joinLocked), x.joinLocked ? 'Beitritt wieder offen.' : 'Beitritt gesperrt.')} data-testid="live-lock">{x.joinLocked ? 'Beitritt gesperrt' : 'Beitritt sperren'}</Btn></>}
-                  <Btn small variant="ghost" icon={<LuClock />} disabled={busy} onClick={() => run(() => extendSession(x.id, EXTEND_MINUTES), 'Verlängert.')}>+{EXTEND_MINUTES} min</Btn>
+                  {!started && <><Btn small variant="secondary" icon={<LuRefreshCw />} disabled={busy} onClick={() => run(async () => { const r = await newSessionCode(x.id); codes.set(r.id, r.code); }, 'Neuer Code erzeugt.')} data-testid="live-newcode">Neuer Code</Btn>
+                  <Btn small variant={x.joinLocked ? 'warn' : 'secondary'} icon={x.joinLocked ? <LuLock /> : <LuLockOpen />} disabled={busy} aria-pressed={x.joinLocked} onClick={() => run(() => setJoinLock(x.id, !x.joinLocked), x.joinLocked ? 'Beitritt wieder offen.' : 'Beitritt gesperrt.')} data-testid="live-lock">{x.joinLocked ? 'Beitritt gesperrt' : 'Beitritt sperren'}</Btn></>}
+                  <Btn small variant="secondary" icon={<LuClock />} disabled={busy} onClick={() => run(() => extendSession(x.id, EXTEND_MINUTES), 'Verlängert.')}>+{EXTEND_MINUTES} min</Btn>
                   <Btn small variant="danger" icon={<LuSquare />} disabled={busy} onClick={() => setEnd(x)} data-testid="live-end">Beenden</Btn>
                 </div>
                 <p className="text-xs text-slate-500">Gestartet {fmtDateTime(x.createdAt)} von {x.createdBy}. Höchstens {x.maxParticipants} Teilnehmende.</p>
@@ -275,19 +275,19 @@ export function LiveSitzungenPage() {
       <PulseHistory rounds={s.pulseRounds ?? []} />
 
       {past && (
-        <Card title={`${past.session.nr} · ${past.session.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPast(null)}>Schließen</Btn>}>
+        <Card title={`${past.session.nr} · ${past.session.title}`} icon={<LuUsers />} right={<Btn small variant="secondary" onClick={() => setPast(null)}>Schließen</Btn>}>
           <LiveBoard board={past.board} busy={busy} onTakeover={(card) => setTake({ sessionId: past.session.id, nr: past.session.nr, card })} />
         </Card>
       )}
 
       {pastQuiz && (
-        <Card title={`${pastQuiz.session.nr} · ${pastQuiz.session.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPastQuiz(null)}>Schließen</Btn>}>
+        <Card title={`${pastQuiz.session.nr} · ${pastQuiz.session.title}`} icon={<LuUsers />} right={<Btn small variant="secondary" onClick={() => setPastQuiz(null)}>Schließen</Btn>}>
           <QuizPanel quiz={pastQuiz.quiz} />
         </Card>
       )}
 
       {qaOf(pastQa) && (() => { const x = sessions.find((y) => y.id === pastQa); return (
-        <Card title={`${x?.nr} · ${x?.title}`} icon={<LuUsers />} right={<Btn small variant="ghost" onClick={() => setPastQa('')}>Schließen</Btn>}>
+        <Card title={`${x?.nr} · ${x?.title}`} icon={<LuUsers />} right={<Btn small variant="secondary" onClick={() => setPastQa('')}>Schließen</Btn>}>
           <QaPanel key={pastQa} qa={qaOf(pastQa)!} ended busy={busy} run={run} />
         </Card>
       ); })()}
@@ -300,7 +300,7 @@ export function LiveSitzungenPage() {
           <p className="mt-1 text-sm text-slate-700">{phaseInfo(advance.to).hint} Zurück zur vorherigen Phase geht es nicht.</p>
           {advance.to === 'punkte' && !sessions.find((x) => x.id === advance.id)?.joinLocked && <p className="mt-2 text-sm font-semibold text-amber-800">Tipp: „Beitritt sperren“, damit niemand neu beitritt und wieder Punkte bekommt.</p>}
           <div className="mt-4 flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => setAdvance(null)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setAdvance(null)}>Abbrechen</Btn>
             <Btn disabled={busy} data-testid="board-next-confirm" onClick={() => { const a = advance; setAdvance(null); void run(() => advanceBoard(a.id, a.to)); }}>{phaseInfo(advance.to).action}</Btn>
           </div>
         </Dialog>
@@ -313,7 +313,7 @@ export function LiveSitzungenPage() {
           {pulseOf(end.id) && <p className="mt-2 text-sm font-semibold text-amber-800" data-testid="pulse-end-hint">Der Puls-Check wird jetzt ausgewertet ({pulseOf(end.id)!.voted} von {pulseOf(end.id)!.total} haben abgestimmt).{Number(pulseOf(end.id)!.voted) < PULSE_MIN_N ? ` ${LOW_ROUND_TEXT} Es werden keine Zahlenwerte angezeigt.` : ''}</p>}
           {['bereit', 'laeuft'].includes(quizOf(end.id)?.phase ?? '') && <p className="mt-2 text-sm font-semibold text-amber-800">Das Quiz ist noch nicht ausgewertet: Es wird als „abgebrochen“ festgehalten.</p>}
           <div className="mt-4 flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => setEnd(null)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setEnd(null)}>Abbrechen</Btn>
             <Btn variant="danger" disabled={busy} data-testid="live-end-confirm" onClick={() => { const id = end.id; setEnd(null); codes.delete(id); void run(() => endSession(id), 'Sitzung beendet.'); }}>Beenden</Btn>
           </div>
         </Dialog>

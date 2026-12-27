@@ -253,7 +253,7 @@ export function AnalyseEditor({ id }: { id: string }) {
         <div className="mt-2 rounded-lg border-2 border-brand-200 bg-brand-50/50 p-3">
           <TextField label="Grundursache (Ergebnis der Kette)" required multiline rows={2} disabled={locked} value={a.rootCause} onCommit={(v) => act.updateAnalysis(a.id, { rootCause: v })} hint="Die Ursache, die du abstellen kannst – wird nach D4 des 8D-Reports übernommen." />
           {!locked && !a.rootCause.trim() && nFilled > 0 && (
-            <Btn small variant="ghost" className="mt-2" onClick={() => { const last = [...a.whys].reverse().find((w) => w.trim()); if (last) act.updateAnalysis(a.id, { rootCause: last }); }}>Letztes Warum als Grundursache übernehmen</Btn>
+            <Btn small variant="secondary" className="mt-2" onClick={() => { const last = [...a.whys].reverse().find((w) => w.trim()); if (last) act.updateAnalysis(a.id, { rootCause: last }); }}>Letztes Warum als Grundursache übernehmen</Btn>
           )}
         </div>
       </Card>
@@ -384,7 +384,7 @@ function ShortClosedInfo({ a, canEdit }: { a: Analysis; canEdit: boolean }) {
       {canEdit && (
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
           <TextField label="Doch ein 8D nötig oder Ursache falsch? Grund für das Wiederöffnen" value={why} onChange={setWhy} />
-          <Btn variant="ghost" disabled={why.trim().length < 5} data-testid="reopen-short" onClick={() => { act.reopenAnalysisShort(a.id, why); setWhy(''); toast('Analyse wieder geöffnet.'); }}>Wieder öffnen</Btn>
+          <Btn variant="secondary" disabled={why.trim().length < 5} data-testid="reopen-short" onClick={() => { act.reopenAnalysisShort(a.id, why); setWhy(''); toast('Analyse wieder geöffnet.'); }}>Wieder öffnen</Btn>
         </div>
       )}
     </div>

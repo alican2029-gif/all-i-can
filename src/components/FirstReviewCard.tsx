@@ -45,7 +45,7 @@ export function FirstReviewCard({ defect }: { defect: Defect }) {
               hint={mode === 'schliessen' ? `Mindestens ${REASON_MIN} Zeichen. Die Meldung bleibt gespeichert und im Protokoll nachvollziehbar.` : 'Danach läuft die Meldung normal weiter.'} />
             <div className="flex flex-wrap gap-2">
               <Btn icon={<LuCheck />} className={TAP} data-testid="review-confirm" disabled={mode === 'schliessen' && reason.trim().length < REASON_MIN} onClick={run}>{mode === 'freigeben' ? 'Freigeben' : 'Schließen'}</Btn>
-              <Btn variant="ghost" className={TAP} onClick={() => { setMode(null); setReason(''); }}>Abbrechen</Btn>
+              <Btn variant="secondary" className={TAP} onClick={() => { setMode(null); setReason(''); }}>Abbrechen</Btn>
             </div>
           </div>
         )}

@@ -2,70 +2,89 @@
 
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / .04), 0 10px 30px rgb(0 40 50 / .07);
-  --shadow-pop: 0 12px 40px rgb(0 40 50 / .18);
-  --color-brand-50: #eef8f9;
-  --color-brand-100: #d6eef1;
-  --color-brand-200: #b3dde2;
-  --color-brand-500: #1a9aa8;
-  --color-brand-600: #008291;
-  --color-brand-700: #006b78;
-  --color-brand-800: #005561;
-  --color-brand-900: #00404a;
+  /* ALL / I CAN. – Weiß, Fast-Schwarz (Ink) und ein einziges Orange.
+     brand-* ist die Ink-Skala: 600 = Hauptaktion (Fast-Schwarz mit weißer Schrift), 50/100 = ruhige Flächen. Es gibt KEINE Firmenfarbe mehr.
+     Orange (accent) NUR für das quadratische Logo-Zeichen, den schmalen Marker am aktiven Menüpunkt und den Fokus-Ring –
+     nie für Status, Warnungen oder Diagramme, nie als Fläche unter Schrift (Weiß auf Orange hat nur ~2,6:1). */
+  --color-brand-50: #f6f6f7;
+  --color-brand-100: #ececee;
+  --color-brand-200: #d9d9dd;
+  --color-brand-500: #52525b;
+  --color-brand-600: #18181b;
+  --color-brand-700: #0e0e10;
+  --color-brand-800: #09090b;
+  --color-brand-900: #050506;
+  --color-ink: #18181b;
+  --color-accent: #ff7a1a;
+  /* Statusfarben bleiben streng: Rot = gesperrt/überfällig, Amber = in Arbeit/Prüfung, Grün = erledigt (immer mit Text oder Icon).
+     Das frühere Tailwind-Orange (z. B. Risikostufe „hoch“) liegt bewusst als Rost-Ton klar neben dem Logo-Orange und neben Amber. */
+  --color-orange-50: #fbf0ec;
+  --color-orange-100: #f7ddd4;
+  --color-orange-200: #efbbaa;
+  --color-orange-300: #e39478;
+  --color-orange-400: #d26a45;
+  --color-orange-500: #b8512c;
+  --color-orange-600: #9c4222;
+  --color-orange-700: #7f351b;
+  --color-orange-800: #652b17;
+  --color-orange-900: #4f2314;
+  --color-orange-950: #3a1a0e;
+  /* Eine klare Eckenlinie: 4 px für Bedienelemente, 6–8 px für Flächen (passend zum scharfen Logo-Quadrat) */
+  --radius-xs: 2px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+  --radius-2xl: 6px;
+  --radius-3xl: 8px;
+  /* Ruhige Flächen: kaum Schatten */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / .05);
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / .12);
+  --shadow-sm: 0 1px 1px rgb(0 0 0 / .04);
+  --shadow-md: 0 1px 3px rgb(0 0 0 / .06);
+  --shadow-lg: 0 4px 12px rgb(0 0 0 / .08);
+  --shadow-xl: 0 8px 20px rgb(0 0 0 / .10);
+  --shadow-2xl: 0 12px 28px rgb(0 0 0 / .12);
   /* Barrierefreiheit: etwas dunkleres Grau für Nebentexte, damit WCAG 2.1 AA (4,5:1) auch auf grauen Flächen erreicht wird */
   --color-slate-500: #5a687c;
 }
 
-html, body { background: #f5f5f7; color: #1d1d1f; -webkit-font-smoothing: antialiased; letter-spacing: -0.011em; }
-::selection { background: #b3dde2; }
-main > * { animation: rise .38s cubic-bezier(.2,.8,.2,1) both; }
-main section, main article { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+html, body { background: #f7f7f8; color: #18181b; -webkit-font-smoothing: antialiased; letter-spacing: -0.011em; }
+::selection { background: #e4e4e7; }
+/* Keine Einblend-Animationen beim Laden oder Scrollen. Kleine Rückmeldungen (Haken, Konfetti nach Abschluss) bleiben. */
 @keyframes popin { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
 .pop { animation: popin .6s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes fall { 0% { transform: translateY(-20px) rotate(0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translateY(260px) rotate(540deg); opacity: 0; } }
 .confetti { position: absolute; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: fall 3s ease-in infinite; }
-@media (prefers-reduced-motion: reduce) { main > *, main section, main article, .pop, .confetti { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .pop, .confetti { animation: none !important; } }
 body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-inset-bottom); }
 
-/* Touch-Ziele (WCAG 2.5.8 / Alltag mit Handschuhen): unter 1280 px Breite oder bei Touch-Bedienung mindestens 44 px hoch; breite Desktop-Fenster bleiben unverändert. */
+/* Touch-Ziele (WCAG 2.5.8 / Alltag mit Handschuhen): unter 1280 px Breite oder bei Touch-Bedienung mindestens 48 px hoch (alle Schaltflächen, Felder, Reiter),
+   <Btn> groß 56 px (data-btn="lg") – ein Selektor mit höherer Spezifität statt !important. Breite Desktop-Fenster bleiben kompakt. */
 @media (max-width: 1279px), (pointer: coarse) {
-  main button:not(.tap-off), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]) { min-height: 44px; }
-  .tap { min-height: 44px; display: inline-flex; align-items: center; }
-  main [role=tab] { min-height: 44px; }
-  /* Ausnahme (WCAG 2.5.8 „Inline“): Link-Knöpfe mit Unterstreichung in Fließtext, Listen und Tabellenzellen bleiben so hoch wie ihre Zeile – sonst blähen sie Zeilen auf. */
+  main button:not(.tap-off), main a.inline-flex:not(.tap-off), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]) { min-height: 48px; }
+  main button[data-btn="md"] { min-height: 48px; }
+  main button[data-btn="lg"] { min-height: 56px; }
+  .tap { min-height: 48px; display: inline-flex; align-items: center; }
+  main [role=tab] { min-height: 48px; }
+  /* Ausnahme (WCAG 2.5.8 „Inline“): unterstrichene Link-Knöpfe im Fließtext, in Listen und Tabellenzellen bleiben so hoch wie ihre Zeile. */
   main :is(p, li, td, th, span, b) > button[class*="underline"]:not(.tap) { min-height: 0; }
-  main label:has(> input[type=checkbox]), main label:has(> input[type=radio]) { min-height: 44px; display: inline-flex; align-items: center; }
+  main label:has(> input[type=checkbox]), main label:has(> input[type=radio]) { min-height: 48px; display: inline-flex; align-items: center; }
 }
 
-/* Sichtbarer Tastatur-Fokus (WCAG 2.4.7) – kräftig genug für 3:1 gegen den Hintergrund */
+/* Sichtbarer Tastatur-Fokus (WCAG 2.4.7): Orange – eine der drei erlaubten Stellen. Orange auf Weiß hat nur ~2,6:1; deshalb 3 px stark
+   mit weißem Abstand zur Kante (der Ring bleibt gegen Weiß, Grau und Ink gut sichtbar). */
 .focus-ring:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
-  outline: 2px solid #006b78; outline-offset: 2px; border-color: #008291 !important;
+  outline: 3px solid #ff7a1a; outline-offset: 2px; border-color: #18181b !important;
 }
 
-/* Erscheinungsbild der Firma (7b): nur wirksam, wenn die Firma eine Akzentfarbe gesetzt hat (html[data-brand], siehe src/lib/brandingApply.ts).
-   Die Farbfamilie brand-50 … 900 kommt aus den überschriebenen Variablen; hier nur Textfarbe, Schrift und Rahmen: Auf Flächen in der Akzentfarbe
-   steht automatisch Weiß oder Dunkel (Kontrast ≥ 4,5:1), Schrift und Rahmen in der Akzentfarbe auf Weiß werden nötigenfalls abgedunkelt. */
-html[data-brand] .bg-brand-600, html[data-brand] .hover\:bg-brand-600:hover { color: var(--brand-on-600); }
-html[data-brand] .bg-brand-700, html[data-brand] .hover\:bg-brand-700:hover { color: var(--brand-on-700); }
-html[data-brand] .bg-brand-800, html[data-brand] .hover\:bg-brand-800:hover { color: var(--brand-on-800); }
-html[data-brand] .bg-brand-900 { color: var(--brand-on-900); }
-html[data-brand] .text-brand-600, html[data-brand] .text-brand-700, html[data-brand] .hover\:text-brand-700:hover,
-html[data-brand] .group:hover .group-hover\:text-brand-600 { color: var(--brand-ink); }
-html[data-brand] .text-brand-800, html[data-brand] .text-brand-900 { color: var(--brand-ink-strong); }
-html[data-brand] .text-brand-100 { color: var(--brand-on-soft); }
-html[data-brand] .border-brand-600, html[data-brand] .border-brand-700 { border-color: var(--brand-edge); }
-html[data-brand] :is(.focus-ring, input, select, textarea, button, a, summary, [tabindex]):focus-visible { outline-color: var(--brand-edge); border-color: var(--brand-edge) !important; }
+/* Startbanner und andere flächige Hero-Elemente: Fast-Schwarz mit weißer Schrift (Kontrast > 15:1), kein Verlauf in Farbe */
+.brand-hero { background: #18181b; color: #fff; }
+.brand-hero .hero-dot { color: inherit; }
 
-/* Startbanner und andere flächige Hero-Elemente: Verlauf und Schriftfarbe aus der Firmenfarbe (Variablen aus deriveTheme, Kontrast ≥ 4,5:1 auf dem ganzen Verlauf).
-   Ohne Firmenfarbe gelten die Standardwerte (Türkis, Weiß). Ampel-/Statusfarben sind davon nie betroffen. */
-.brand-hero {
-  background: radial-gradient(120% 140% at 0% 0%, var(--brand-hero-from, #14a3b0) 0%, var(--brand-hero-mid, #00616d) 55%, var(--brand-hero-to, #00343b) 100%);
-  color: var(--brand-hero-on, #fff);
-}
-
-.brand-hero .hero-dot { color: #ff7a1a; }
-html[data-brand] .brand-hero .hero-dot { color: inherit; }
+/* Aktiver Menüpunkt: helle Fläche, kräftige Schrift und ein schmaler orangefarbener Marker links (keine gefüllte Orange-Fläche) */
+.nav-active { position: relative; background: rgb(0 0 0 / .06); color: #09090b; font-weight: 700; }
+.nav-active::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 22px; transform: translateY(-50%); background: #ff7a1a; border-radius: 0 2px 2px 0; }
 
 /* Glas-Sidebar (Paket 0.3): Blur nur auf der Hintergrundebene der Leiste, nie auf Inhaltsflächen.
    Deckkraft und Blur kommen als Variablen aus der persönlichen Einstellung (65–100 %). */
@@ -74,7 +93,7 @@ html[data-brand] .brand-hero .hero-dot { color: inherit; }
   -webkit-backdrop-filter: blur(var(--glass-blur, 16px)) saturate(1.5);
   backdrop-filter: blur(var(--glass-blur, 16px)) saturate(1.5);
   border: 1px solid rgb(255 255 255 / .7);
-  box-shadow: 0 0 0 1px rgb(15 23 42 / .08), 0 12px 40px rgb(0 40 50 / .18);
+  box-shadow: 0 0 0 1px rgb(15 23 42 / .08), 0 8px 24px rgb(0 0 0 / .10);
 }
 /* Ohne backdrop-filter-Unterstützung: solider Hintergrund, damit nichts durchscheint und der Kontrast stimmt */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass-bg { background: #fff; } }
@@ -118,7 +137,7 @@ html[data-brand] .brand-hero .hero-dot { color: inherit; }
 }
 
 .paper {
-  background: #fff; max-width: 210mm; margin: 0 auto; padding: 14mm; box-shadow: 0 2px 24px rgba(0, 130, 145, .15);
+  background: #fff; max-width: 210mm; margin: 0 auto; padding: 14mm; box-shadow: 0 2px 16px rgba(0, 0, 0, .12);
 }
 .paper.paper-wide { max-width: 297mm; padding-left: 10mm; padding-right: 10mm; }
 .watermark::before {

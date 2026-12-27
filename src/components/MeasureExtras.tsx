@@ -75,7 +75,7 @@ export function MeasureExtras({ m, canEdit, canApprove }: { m: Measure; canEdit:
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', TONE[st])}>{VERIFY_LABEL[st]}: {fmtDate(m.verifyDue)}</span>
                   <DateField disabled={!canEdit} value={m.verifyDue} onPick={(d) => run(act.setMeasureVerifyDue(m.id, d))} label="Termin ändern" />
-                  <Btn small variant="ghost" disabled={!canEdit} onClick={() => run(act.setMeasureVerifyDue(m.id, null))}>Termin entfernen</Btn>
+                  <Btn small variant="secondary" disabled={!canEdit} onClick={() => run(act.setMeasureVerifyDue(m.id, null))}>Termin entfernen</Btn>
                 </div>
                 {!m.done && <p className="text-xs text-slate-600">Das Ergebnis lässt sich eintragen, sobald die Maßnahme erledigt ist.</p>}
                 {m.done && <CloseVerify m={m} canEdit={canEdit} onErr={run} />}
@@ -138,7 +138,7 @@ function ChangeBlock({ m, canEdit, canApprove, onErr }: { m: Measure; canEdit: b
         <Notice kind="ok">Freigegeben von {c.approvedBy || '–'}{c.approvedAt ? ` am ${fmtDateTime(c.approvedAt)}` : ''}. Der Block ist unveränderlich; die Änderung kann jetzt umgesetzt (erledigt) werden.</Notice>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Btn small variant="ghost" disabled={!canEdit || !dirty} onClick={() => onErr(act.saveMeasureChange(m.id, v))} data-testid="change-save">Block speichern</Btn>
+          <Btn small variant="secondary" disabled={!canEdit || !dirty} onClick={() => onErr(act.saveMeasureChange(m.id, v))} data-testid="change-save">Block speichern</Btn>
           <Btn small variant="success" icon={<LuShieldCheck />} disabled={!canApprove || dirty || !!err} onClick={() => onErr(act.approveMeasureChange(m.id))} data-testid="change-approve"
             title={!canApprove ? 'Freigeben dürfen nur Personen ab der Stufe „Freigeben“.' : dirty ? 'Zuerst den Block speichern.' : err ?? 'Änderung freigeben'}>Änderung freigeben</Btn>
           <span className="text-[11px] text-slate-600">{!canApprove ? 'Freigabe: ab Stufe „Freigeben“. ' : ''}Erledigt wird eine Änderung erst nach der Freigabe.</span>

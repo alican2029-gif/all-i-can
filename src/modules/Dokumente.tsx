@@ -89,7 +89,7 @@ function RowActions({ d, r }: { d: Dokument; r: DokRevision }) {
   return (
     <span className="flex flex-col items-stretch gap-1.5 sm:items-end">
       <Link to={openTo(d, r)} className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50" data-testid="dok-open"><LuEye aria-hidden /> Öffnen</Link>
-      <Btn small variant="ghost" icon={<LuDownload aria-hidden />} onClick={() => void download(d, r)} data-testid="dok-download" aria-label={`${d.nr} Rev. ${r.rev} herunterladen`}>Herunterladen</Btn>
+      <Btn small variant="secondary" icon={<LuDownload aria-hidden />} onClick={() => void download(d, r)} data-testid="dok-download" aria-label={`${d.nr} Rev. ${r.rev} herunterladen`}>Herunterladen</Btn>
     </span>
   );
 }
@@ -102,7 +102,7 @@ function MobileCard({ d, r, to, chips, lines, noActions }: { d: Dokument; r: Dok
       <Link to={to} className="mt-1 block text-sm font-semibold text-slate-900">{d.title || '(ohne Titel)'}</Link>
       <div className="mt-1.5">{chips}</div>
       {lines.filter(Boolean).map((l) => <p key={l} className="mt-1 text-xs text-slate-600">{l}</p>)}
-      {!noActions && <div className="mt-2.5 flex flex-wrap gap-1.5"><Link to={openTo(d, r)} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"><LuEye aria-hidden /> Öffnen</Link><Btn small variant="ghost" icon={<LuDownload aria-hidden />} onClick={() => void download(d, r)}>Herunterladen</Btn></div>}
+      {!noActions && <div className="mt-2.5 flex flex-wrap gap-1.5"><Link to={openTo(d, r)} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"><LuEye aria-hidden /> Öffnen</Link><Btn small variant="secondary" icon={<LuDownload aria-hidden />} onClick={() => void download(d, r)}>Herunterladen</Btn></div>}
     </li>
   );
 }
@@ -116,7 +116,7 @@ function ReasonDialog({ title, intro, label, min, confirm, danger, onOk, onClose
       <div className="mt-1 text-sm text-slate-600">{intro}</div>
       <div className="mt-3"><TextField label={label} required multiline rows={3} value={v} onChange={setV} hint={`Mindestens ${min} Zeichen – steht im Audit-Trail und in der Änderungshistorie.`} /></div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
+        <Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
         <Btn variant={danger ? 'danger' : 'primary'} disabled={!ok} onClick={() => { onOk(v.trim()); onClose(); }} data-testid="reason-ok">{confirm}</Btn>
       </div>
     </Dialog>
@@ -180,7 +180,7 @@ function Register({ tab }: { tab: Tab }) {
         { label: 'Aus Datei importieren', icon: <LuUpload />, onClick: () => go('/dokumente/import'), testId: 'dok-import' },
         { label: 'Prüfkarten an der Maschine', icon: <LuMonitor />, onClick: () => go('/karten/auswahl'), testId: 'dok-werker' },
         { label: 'Als PDF exportieren', icon: <LuDownload />, onClick: () => window.print() },
-      ]} /></> : <Btn variant="ghost" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
+      ]} /></> : <Btn variant="secondary" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
       banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> {toRead.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link to={`/dokumente/${d.id}`} className="font-semibold underline">{d.nr} {d.title}</Link></span>)}</Notice> : undefined}
       ai={perm.editDok ? (<>
         <Card tone="ai" title="KI-Assistent: Steuerungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
@@ -393,7 +393,7 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
           <p className="text-xs text-slate-600">{f.kind ? (nr ? <>Wird angelegt als <b className="font-mono">{nr}</b>, Rev. 1, Status Entwurf.</> : <>Wird angelegt mit Nummer {pv?.text} (vergibt der Server beim Speichern), Rev. 1, Status Entwurf.</>) : 'Wähle zuerst die Dokumentart.'}</p>
-          <div className="flex gap-2"><Btn variant="ghost" onClick={() => go('/dokumente')}>Abbrechen</Btn><Btn icon={<LuCheck />} onClick={save} data-testid="dok-create">Anlegen &amp; Inhalt bearbeiten</Btn></div>
+          <div className="flex gap-2"><Btn variant="secondary" onClick={() => go('/dokumente')}>Abbrechen</Btn><Btn icon={<LuCheck />} onClick={save} data-testid="dok-create">Anlegen &amp; Inhalt bearbeiten</Btn></div>
         </div>
       </Card>
     </ToolFrame>
@@ -497,7 +497,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
                   <p className="whitespace-pre-wrap text-sm text-slate-800">{h.text}</p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {h.apply && <Btn small variant="success" icon={<LuCheck />} disabled={!edit} onClick={() => applyHint(h)} data-testid="ai-apply">Prüfen &amp; übernehmen</Btn>}
-                    <Btn small variant="ghost" icon={<LuX />} onClick={() => setHints((l) => l.filter((x) => x.id !== h.id))}>{h.apply ? 'Verwerfen' : 'Ausblenden'}</Btn>
+                    <Btn small variant="secondary" icon={<LuX />} onClick={() => setHints((l) => l.filter((x) => x.id !== h.id))}>{h.apply ? 'Verwerfen' : 'Ausblenden'}</Btn>
                   </div>
                 </li>
               ))}
@@ -546,7 +546,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
             {r.status === 'entwurf' && <Btn icon={<LuSend />} disabled={blockers.length > 0} onClick={() => { if (actD.submit(d.id)) toast('Zur Prüfung eingereicht – die QM-Leitung kann jetzt freigeben.'); }} data-testid="dok-submit">Zur Prüfung einreichen</Btn>}
             {r.status === 'entwurf' && <Btn variant="danger" icon={<LuTrash2 />} onClick={() => setDlg('discard')} data-testid="dok-discard">Entwurf verwerfen</Btn>}
             {r.status === 'in_pruefung' && perm.approve && <Btn variant="success" icon={<LuCheck />} disabled={blockers.length > 0} onClick={() => { setSelfOk(false); setDlg('approve'); }} data-testid="dok-approve">Freigeben</Btn>}
-            {r.status === 'in_pruefung' && (perm.approve || own) && <Btn variant="ghost" icon={<LuUndo2 />} onClick={() => setDlg('reject')} data-testid="dok-reject">{perm.approve ? 'Zurück an den Ersteller' : 'Einreichung zurückziehen'}</Btn>}
+            {r.status === 'in_pruefung' && (perm.approve || own) && <Btn variant="secondary" icon={<LuUndo2 />} onClick={() => setDlg('reject')} data-testid="dok-reject">{perm.approve ? 'Zurück an den Ersteller' : 'Einreichung zurückziehen'}</Btn>}
             {r.status === 'in_pruefung' && !perm.approve && <p className="self-center text-xs text-slate-600">Die Freigabe erteilt die QM-Leitung.</p>}
           </div>
         </Card>
@@ -564,7 +564,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
             <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
               {!o && <Btn icon={<LuPencil />} onClick={() => setDlg('neu')} data-testid="dok-edit">{d.mode === 'datei' ? 'Auschecken & bearbeiten (neue Revision)' : 'Bearbeiten (neue Revision)'}</Btn>}
               {o && <Btn icon={<LuPencil />} onClick={() => go(`/dokumente/${d.id}/entwurf`)}>Zum Entwurf Rev. {o.rev}</Btn>}
-              <Btn variant="ghost" icon={<LuCalendarCheck />} onClick={() => setDlg('review')} data-testid="dok-review">Überprüft: unverändert gültig</Btn>
+              <Btn variant="secondary" icon={<LuCalendarCheck />} onClick={() => setDlg('review')} data-testid="dok-review">Überprüft: unverändert gültig</Btn>
               {perm.approve && !o && <Btn variant="danger" icon={<LuBan />} onClick={() => setDlg('zurueck')} data-testid="dok-withdraw">Zurückziehen</Btn>}
             </div>
           )}
@@ -622,7 +622,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
         <Dialog label="Entwurf verwerfen" onClose={() => setDlg(null)}>
           <h2 className="pr-8 text-lg font-semibold text-slate-900">Entwurf Rev. {r.rev} verwerfen?</h2>
           <p className="mt-1 text-sm text-slate-600">{d.revisions.length === 1 ? <>Das Dokument wurde noch nie freigegeben. Mit dem Entwurf wird auch <b>{d.nr}</b> entfernt. Das kann nicht rückgängig gemacht werden.</> : <>Alle Änderungen dieses Entwurfs gehen verloren. Rev. {v?.rev} bleibt unverändert gültig. Das kann nicht rückgängig gemacht werden.</>}</p>
-          <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="ghost" onClick={() => setDlg(null)}>Abbrechen</Btn><Btn variant="danger" icon={<LuTrash2 />} data-testid="discard-ok" onClick={() => { const res = actD.discardDraft(d.id); setDlg(null); if (res === 'doc') { toast('Entwurf verworfen.'); go('/dokumente'); } else if (res) { toast('Entwurf verworfen.'); go(`/dokumente/${d.id}`); } }}>Verwerfen</Btn></div>
+          <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="secondary" onClick={() => setDlg(null)}>Abbrechen</Btn><Btn variant="danger" icon={<LuTrash2 />} data-testid="discard-ok" onClick={() => { const res = actD.discardDraft(d.id); setDlg(null); if (res === 'doc') { toast('Entwurf verworfen.'); go('/dokumente'); } else if (res) { toast('Entwurf verworfen.'); go(`/dokumente/${d.id}`); } }}>Verwerfen</Btn></div>
         </Dialog>
       )}
       {dlg === 'approve' && (
@@ -640,7 +640,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
               <span><b>Du hast diese Fassung selbst erstellt.</b> Üblich ist das Vier-Augen-Prinzip. Ich gebe trotzdem frei, weil keine zweite Person zur Verfügung steht – das wird im Audit-Trail vermerkt.</span>
             </label>
           )}
-          <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="ghost" onClick={() => setDlg(null)}>Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={deputyGuard.blocked || (own && !selfOk)} data-testid="approve-ok" onClick={() => { if (actD.approve(d.id, selfOk)) { setDlg(null); toast(`${d.nr} Rev. ${r.rev} ist jetzt gültig.`); go(`/dokumente/${d.id}`); } }}>Freigeben</Btn></div>
+          <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="secondary" onClick={() => setDlg(null)}>Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={deputyGuard.blocked || (own && !selfOk)} data-testid="approve-ok" onClick={() => { if (actD.approve(d.id, selfOk)) { setDlg(null); toast(`${d.nr} Rev. ${r.rev} ist jetzt gültig.`); go(`/dokumente/${d.id}`); } }}>Freigeben</Btn></div>
         </Dialog>
       )}
     </ToolFrame>
@@ -655,7 +655,7 @@ function ReviewDialog({ d, onClose }: { d: Dokument; onClose: () => void }) {
       <h2 className="pr-8 text-lg font-semibold text-slate-900">Ist {d.nr} noch aktuell?</h2>
       <p className="mt-1 text-sm text-slate-600">Bestätige nur, wenn der Inhalt weiterhin stimmt. Sonst abbrechen und eine neue Revision beginnen. Der nächste Termin wird in {d.reviewMonths} Monaten gesetzt.</p>
       <div className="mt-3"><TextField label="Bemerkung (optional)" value={note} onChange={setNote} placeholder="z. B. mit dem Wareneingang durchgesprochen" /></div>
-      <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn><Btn variant="success" icon={<LuCalendarCheck />} data-testid="review-ok" onClick={() => { actD.confirmReview(d.id, note); toast('Überprüfung protokolliert, neuer Termin gesetzt.'); onClose(); }}>Unverändert gültig</Btn></div>
+      <div className="mt-4 flex flex-wrap justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn><Btn variant="success" icon={<LuCalendarCheck />} data-testid="review-ok" onClick={() => { actD.confirmReview(d.id, note); toast('Überprüfung protokolliert, neuer Termin gesetzt.'); onClose(); }}>Unverändert gültig</Btn></div>
     </Dialog>
   );
 }
@@ -747,7 +747,7 @@ function FileCard({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3" data-testid="dok-file">
             <LuPaperclip className="shrink-0 text-xl text-brand-700" aria-hidden />
             <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-900">{r.file.name}</div><div className="break-all text-[11px] text-slate-600">{fmtSize(r.file.size)} · SHA-256 {r.file.sha256.slice(0, 24)}…</div></div>
-            <Btn small variant="ghost" icon={<LuDownload />} onClick={() => void download(d, r)} data-testid="file-download">Herunterladen</Btn>
+            <Btn small variant="secondary" icon={<LuDownload />} onClick={() => void download(d, r)} data-testid="file-download">Herunterladen</Btn>
           </div>
         ) : <Empty>Noch keine Datei hochgeladen.</Empty>}
         {r.file && <TextLayerBlock d={d} r={r} canEdit={perm.editDok} />}
@@ -784,7 +784,7 @@ export function DokPrint({ id, rev }: { id: string; rev?: string }) {
       status={open ? (r.status === 'in_pruefung' ? 'in_pruefung' : 'entwurf') : 'freigegeben'} voidLabel={archived ? (r.status === 'ersetzt' ? 'UNGÜLTIG – ERSETZT' : 'UNGÜLTIG – ZURÜCKGEZOGEN') : undefined}
       created={{ by: r.createdBy, at: r.createdAt }} released={r.approvedAt ? { by: r.approvedBy, at: r.approvedAt, hash: r.hash } : null} validFrom={r.validFrom}
       back={{ to: archived ? '/dokumente/archiv' : `/dokumente/${d.id}${open ? '/entwurf' : ''}`, label: archived ? 'Zurück zum Archiv' : 'Zurück zum Dokument' }}
-      toolbar={r.file ? <Btn variant="ghost" icon={<LuDownload />} onClick={() => void download(d, r)}>Datei herunterladen</Btn> : undefined}
+      toolbar={r.file ? <Btn variant="secondary" icon={<LuDownload />} onClick={() => void download(d, r)}>Datei herunterladen</Btn> : undefined}
       meta={[['Dokumentart', `${d.kind} · ${kindLabel(d.kind)}`], ['Prozess / Bereich', d.process || '–'], ['Verantwortlich', d.owner || '–'], ['Gilt für', audienceLabel(d, getState())],
         archived ? ['Gültig bis', fmtDate(r.validUntil)] : ['Nächste Überprüfung', r.status === 'gueltig' ? fmtDate(d.nextReview) : '–'], ['Überprüfung', `alle ${d.reviewMonths} Monate`],
         ...(d.kind === 'EXT' ? [['Herausgeber', d.issuer || '–'], ['Ausgabe des Herausgebers', r.extVersion || '–']] as [string, ReactNode][] : [])]}
@@ -945,7 +945,7 @@ function ReadCard({ d, r, me }: { d: Dokument; r: DokRevision; me: string }) {
               ); })}
               <TextField label="Notiz (optional)" value={note} onChange={setNote} placeholder="z. B. Unterweisung Frühschicht am Arbeitsplatz" />
               <p className="text-xs text-slate-600">Mit dem Bestätigen erklärst du, dass die ausgewählten Personen die gültige Fassung erklärt bekommen und verstanden haben. Das wird mit deinem Namen unveränderlich protokolliert.</p>
-              <div className="flex flex-wrap justify-end gap-2"><Btn variant="ghost" onClick={() => { setOpen(false); setSel([]); }}>Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={!sel.length} onClick={submit} data-testid="instruct-ok">Unterweisung bestätigen ({sel.length})</Btn></div>
+              <div className="flex flex-wrap justify-end gap-2"><Btn variant="secondary" onClick={() => { setOpen(false); setSel([]); }}>Abbrechen</Btn><Btn variant="success" icon={<LuCheck />} disabled={!sel.length} onClick={submit} data-testid="instruct-ok">Unterweisung bestätigen ({sel.length})</Btn></div>
             </div>
           )}
         </div>

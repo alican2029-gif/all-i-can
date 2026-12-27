@@ -55,9 +55,9 @@ export function QaPanel({ qa, ended, busy, run, onBeamer }: Props) {
           <div className="no-print mt-2 flex flex-wrap gap-2">
             {!ended && (q.status === 'offen'
               ? <Btn small variant="success" icon={<LuCheck />} disabled={busy} onClick={() => act(q.id, 'beantwortet', 'Als beantwortet markiert.')} data-testid="qa-answered">Beantwortet</Btn>
-              : <Btn small variant="ghost" icon={<LuUndo2 />} disabled={busy} onClick={() => act(q.id, 'oeffnen', 'Wieder offen.')} data-testid="qa-reopen">Wieder öffnen</Btn>)}
-            {!q.link && <Btn small variant="ghost" icon={<LuClipboardList />} disabled={busy} onClick={() => setTake(q)} data-testid="qa-take">Als Maßnahme</Btn>}
-            <Btn small variant="ghost" icon={<LuEyeOff />} disabled={busy} onClick={() => act(q.id, 'ausblenden', 'Ausgeblendet.')} data-testid="qa-hide">Ausblenden</Btn>
+              : <Btn small variant="secondary" icon={<LuUndo2 />} disabled={busy} onClick={() => act(q.id, 'oeffnen', 'Wieder offen.')} data-testid="qa-reopen">Wieder öffnen</Btn>)}
+            {!q.link && <Btn small variant="secondary" icon={<LuClipboardList />} disabled={busy} onClick={() => setTake(q)} data-testid="qa-take">Als Maßnahme</Btn>}
+            <Btn small variant="secondary" icon={<LuEyeOff />} disabled={busy} onClick={() => act(q.id, 'ausblenden', 'Ausgeblendet.')} data-testid="qa-hide">Ausblenden</Btn>
           </div>
         </div>
       </div>
@@ -74,8 +74,8 @@ export function QaPanel({ qa, ended, busy, run, onBeamer }: Props) {
           </>
         )}
         {onBeamer && <Btn small icon={<LuPresentation />} onClick={onBeamer} data-testid="qa-beamer">Beamer-Ansicht (neuer Tab)</Btn>}
-        <Btn small variant={qa.waiting ? 'warn' : 'ghost'} icon={<LuListChecks />} aria-pressed={show === 'pruefen'} onClick={() => (show === 'pruefen' ? setShow(null) : setWarn('pruefen'))} data-testid="qa-pending-open">{show === 'pruefen' ? 'Prüfliste schließen' : `Prüfliste (${qa.waiting ?? 0})`}</Btn>
-        <Btn small variant="ghost" icon={<LuEye />} aria-pressed={show === 'aus'} onClick={() => (show === 'aus' ? setShow(null) : setWarn('aus'))} data-testid="qa-hidden-open">{show === 'aus' ? 'Ausgeblendete schließen' : `Ausgeblendete (${qa.hidden ?? 0})`}</Btn>
+        <Btn small variant={qa.waiting ? 'warn' : 'secondary'} icon={<LuListChecks />} aria-pressed={show === 'pruefen'} onClick={() => (show === 'pruefen' ? setShow(null) : setWarn('pruefen'))} data-testid="qa-pending-open">{show === 'pruefen' ? 'Prüfliste schließen' : `Prüfliste (${qa.waiting ?? 0})`}</Btn>
+        <Btn small variant="secondary" icon={<LuEye />} aria-pressed={show === 'aus'} onClick={() => (show === 'aus' ? setShow(null) : setWarn('aus'))} data-testid="qa-hidden-open">{show === 'aus' ? 'Ausgeblendete schließen' : `Ausgeblendete (${qa.hidden ?? 0})`}</Btn>
       </div>
 
       {show === 'pruefen' && (
@@ -106,7 +106,7 @@ export function QaPanel({ qa, ended, busy, run, onBeamer }: Props) {
                 <p className="mt-0.5 text-xs text-slate-600">Frage {q.no} · {REASON[q.reason]}{q.redacted ? ' · geschwärzt' : ''}</p>
                 {!q.redacted && (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {!ended && q.reason !== 'zurueckgezogen' && <Btn small variant="ghost" icon={<LuEye />} disabled={busy} onClick={() => act(q.id, 'einblenden', 'Wieder eingeblendet.')} data-testid="qa-unhide">Einblenden</Btn>}
+                    {!ended && q.reason !== 'zurueckgezogen' && <Btn small variant="secondary" icon={<LuEye />} disabled={busy} onClick={() => act(q.id, 'einblenden', 'Wieder eingeblendet.')} data-testid="qa-unhide">Einblenden</Btn>}
                     <Btn small variant="danger" icon={<LuEraser />} disabled={busy} onClick={() => setRedact(q)} data-testid="qa-redact">Text schwärzen</Btn>
                   </div>
                 )}
@@ -130,7 +130,7 @@ export function QaPanel({ qa, ended, busy, run, onBeamer }: Props) {
           <h2 className="flex items-center gap-2 text-lg font-semibold"><LuTriangleAlert className="text-amber-600" aria-hidden /> {warn === 'pruefen' ? 'Prüfliste öffnen?' : 'Ausgeblendete anzeigen?'}</h2>
           <p className="mt-2 text-sm font-semibold text-slate-800">{PENDING_WARNING}</p>
           <div className="mt-4 flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => setWarn(null)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setWarn(null)}>Abbrechen</Btn>
             <Btn variant="warn" onClick={() => { setShow(warn); setWarn(null); }} data-testid="qa-warn-confirm">Nur für mich sichtbar – öffnen</Btn>
           </div>
         </Dialog>
@@ -142,7 +142,7 @@ export function QaPanel({ qa, ended, busy, run, onBeamer }: Props) {
           <p className="mt-1 text-sm text-slate-700">Der Text wird durch einen festen Platzhalter ersetzt und lässt sich nicht wiederherstellen. Die Frage bleibt gezählt, lässt sich danach aber nicht mehr einblenden.</p>
           <p className="mt-1 text-sm text-slate-700">Eine schon angelegte Maßnahme behält ihren eigenen Text.</p>
           <div className="mt-4 flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => setRedact(null)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setRedact(null)}>Abbrechen</Btn>
             <Btn variant="danger" disabled={busy} onClick={() => { const q = redact; setRedact(null); void run(() => redactQuestion(q.id), 'Text geschwärzt.'); }} data-testid="qa-redact-confirm">Endgültig schwärzen</Btn>
           </div>
         </Dialog>
@@ -170,7 +170,7 @@ function QaTakeover({ q, busy, onClose, onSubmit }: { q: QaQuestion; busy: boole
         </div>
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
+        <Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
         <Btn variant="success" icon={<LuCheck />} disabled={busy || text.trim().length < 2} onClick={() => onSubmit(text.trim(), owner.trim(), due)} data-testid="qa-take-submit">Prüfen &amp; übernehmen</Btn>
       </div>
     </Dialog>

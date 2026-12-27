@@ -127,7 +127,7 @@ function AddPlan({ year, entries, onDone }: { year: number; entries: CalEntry[];
         {isWeekend(f.start) && <Notice kind="info">{WEEKEND_NOTE}.</Notice>}
         {clash.length > 0 && <Notice kind="warn">Zeitkonflikt: {clash[0].person} ist {clash.length === 1 ? 'zeitgleich' : 'in ' + clash.length + ' Einträgen zeitgleich'} bei „{clash[0].entry.title}“ ({termText(clash[0].entry.start, clash[0].entry.end)}) eingeplant.</Notice>}
         <DensityBox p={dens} />
-        <div className="flex gap-2"><Btn onClick={save} data-testid="plan-add-save">Einplanen</Btn><Btn variant="ghost" onClick={() => onDone()}>Abbrechen</Btn></div>
+        <div className="flex gap-2"><Btn onClick={save} data-testid="plan-add-save">Einplanen</Btn><Btn variant="secondary" onClick={() => onDone()}>Abbrechen</Btn></div>
       </div>
     </Card>
   );
@@ -149,7 +149,7 @@ function PlanRow({ p, entries, open, onToggle }: { p: AuditPlanItem; entries: Ca
           {weekend && p.status === 'geplant' && <p className="text-xs text-slate-600">{WEEKEND_NOTE}.</p>}
         </div>
         {p.auditId && <Link to={`/audit/${p.auditId}`} className="text-sm font-semibold text-brand-700 underline" data-testid="plan-audit-link">Zum Audit</Link>}
-        <Btn variant="ghost" small onClick={onToggle} aria-expanded={open} data-testid="plan-open">{open ? 'Schließen' : 'Öffnen'}</Btn>
+        <Btn variant="secondary" small onClick={onToggle} aria-expanded={open} data-testid="plan-open">{open ? 'Schließen' : 'Öffnen'}</Btn>
       </div>
       {open && <PlanDetail p={p} entries={entries} />}
     </li>
@@ -226,7 +226,7 @@ function PlanDetail({ p, entries }: { p: AuditPlanItem; entries: CalEntry[] }) {
       {ed && (
         <div className="flex flex-wrap gap-2" data-testid="plan-actions">
           <Btn icon={<LuPlay />} onClick={() => setMode(mode === 'start' ? '' : 'start')} data-testid="plan-start-open">Als Audit starten</Btn>
-          <Btn variant="ghost" icon={<LuCalendarClock />} onClick={() => setMode(mode === 'move' ? '' : 'move')} data-testid="plan-move-open">Verschieben</Btn>
+          <Btn variant="secondary" icon={<LuCalendarClock />} onClick={() => setMode(mode === 'move' ? '' : 'move')} data-testid="plan-move-open">Verschieben</Btn>
           <Btn variant="danger" icon={<LuUndo2 />} onClick={() => setMode(mode === 'cancel' ? '' : 'cancel')} data-testid="plan-cancel-open">Stornieren</Btn>
         </div>
       )}
@@ -238,14 +238,14 @@ function PlanDetail({ p, entries }: { p: AuditPlanItem; entries: CalEntry[] }) {
           </div>
           <TextField label={`Grund (mindestens ${MIN_REASON} Zeichen)`} value={mv.reason} onChange={(v) => setMv((x) => ({ ...x, reason: v }))} multiline rows={2} />
           {clash.length > 0 && <Notice kind="warn">Zeitkonflikt: {clash[0].person} ist dann zeitgleich bei „{clash[0].entry.title}“ ({termText(clash[0].entry.start, clash[0].entry.end)}) eingeplant.</Notice>}
-          <div className="flex gap-2"><Btn onClick={() => { if (actP.move(p.id, mv.start, mv.end, mv.reason)) setMode(''); }} data-testid="plan-move-save">Verschieben</Btn><Btn variant="ghost" onClick={() => setMode('')}>Abbrechen</Btn></div>
+          <div className="flex gap-2"><Btn onClick={() => { if (actP.move(p.id, mv.start, mv.end, mv.reason)) setMode(''); }} data-testid="plan-move-save">Verschieben</Btn><Btn variant="secondary" onClick={() => setMode('')}>Abbrechen</Btn></div>
         </div>
       )}
       {mode === 'cancel' && ed && (
         <div className="space-y-3 rounded-2xl border border-red-200 p-3" data-testid="plan-cancel">
           <TextField label={`Grund für das Stornieren (mindestens ${MIN_REASON} Zeichen)`} value={cx_} onChange={setCx} multiline rows={2} />
           <p className="text-xs text-slate-600">Der Eintrag bleibt mit Grund erhalten und zählt nicht mehr in den Belastungskalender.</p>
-          <div className="flex gap-2"><Btn variant="danger" onClick={() => { if (actP.cancel(p.id, cx_)) setMode(''); }} data-testid="plan-cancel-save">Stornieren</Btn><Btn variant="ghost" onClick={() => setMode('')}>Abbrechen</Btn></div>
+          <div className="flex gap-2"><Btn variant="danger" onClick={() => { if (actP.cancel(p.id, cx_)) setMode(''); }} data-testid="plan-cancel-save">Stornieren</Btn><Btn variant="secondary" onClick={() => setMode('')}>Abbrechen</Btn></div>
         </div>
       )}
       {mode === 'start' && ed && (
@@ -262,7 +262,7 @@ function PlanDetail({ p, entries }: { p: AuditPlanItem; entries: CalEntry[] }) {
               </li>
             ))}
           </ul>
-          <div className="flex gap-2"><Btn onClick={startAudit} disabled={busy || !p.lead.trim()} data-testid="plan-start-go">Audit anlegen</Btn><Btn variant="ghost" onClick={() => setMode('')}>Abbrechen</Btn></div>
+          <div className="flex gap-2"><Btn onClick={startAudit} disabled={busy || !p.lead.trim()} data-testid="plan-start-go">Audit anlegen</Btn><Btn variant="secondary" onClick={() => setMode('')}>Abbrechen</Btn></div>
         </div>
       )}
 

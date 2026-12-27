@@ -237,7 +237,7 @@ function Akte({ e, s, onClose }: { e: Employee; s: AppState; onClose: () => void
             </div>
           </div>
         </div>
-        {perm.editDok && e.active && <div className="mt-3 flex flex-wrap gap-2"><Btn small variant="soft" icon={<LuPencil />} onClick={() => setEdit(true)} data-testid="sk-emp-edit">Stammdaten</Btn><Btn small variant="ghost" onClick={() => setLeave(true)}>Austritt</Btn></div>}
+        {perm.editDok && e.active && <div className="mt-3 flex flex-wrap gap-2"><Btn small variant="soft" icon={<LuPencil />} onClick={() => setEdit(true)} data-testid="sk-emp-edit">Stammdaten</Btn><Btn small variant="secondary" onClick={() => setLeave(true)}>Austritt</Btn></div>}
       </header>
       <div className="space-y-6 px-6 py-5">
         <PinCard e={e} />
@@ -260,7 +260,7 @@ function Akte({ e, s, onClose }: { e: Employee; s: AppState; onClose: () => void
                 <li key={i.skill.id} className={cx('flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm', i.done ? 'border-emerald-200 bg-emerald-50/50' : i.overdue ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white')} data-testid="sk-onb-item" data-state={i.done ? 'done' : i.overdue ? 'overdue' : 'open'}>
                   {i.done ? <LuCircleCheck className="text-lg text-emerald-600" aria-hidden /> : i.overdue ? <LuTriangleAlert className="text-lg text-red-600" aria-hidden /> : <LuClock className="text-lg text-slate-500" aria-hidden />}
                   <span className="min-w-0 flex-1"><b className="text-slate-900">{i.skill.name}</b><span className="block text-xs text-slate-600">bis Tag {i.skill.onboardingDay} ({fmtD(i.due)}){i.done && i.doneAt ? ` · erledigt ${fmtD(i.doneAt)}` : i.cell.planned ? ` · geplant ${fmtD(i.cell.planned.date)}` : i.overdue ? ' · überfällig' : ''}</span></span>
-                  {!i.done && perm.editDok && e.active && <Btn small variant="ghost" onClick={() => setRec(i.skill.id)}>Eintragen</Btn>}
+                  {!i.done && perm.editDok && e.active && <Btn small variant="secondary" onClick={() => setRec(i.skill.id)}>Eintragen</Btn>}
                 </li>
               ))}
             </ol>
@@ -285,7 +285,7 @@ function Akte({ e, s, onClose }: { e: Employee; s: AppState; onClose: () => void
         {sessions.length > 0 && (
           <section aria-label="Geplante Schulungen">
             <h3 className="mb-2 text-base font-bold text-slate-900">Geplante Termine</h3>
-            <ul className="space-y-1.5">{sessions.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm"><LuCalendarClock className="text-sky-700" aria-hidden /><span className="flex-1"><b>{name(x.skillId)}</b> · {fmtD(x.date)} {x.time} · {x.location}</span><Btn small variant="ghost" icon={<LuDownload />} onClick={() => downloadIcs(`Schulung-${x.date}.ics`, buildIcs([sessionEvent(s, x, false)]))}>.ics</Btn></li>)}</ul>
+            <ul className="space-y-1.5">{sessions.map((x) => <li key={x.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm"><LuCalendarClock className="text-sky-700" aria-hidden /><span className="flex-1"><b>{name(x.skillId)}</b> · {fmtD(x.date)} {x.time} · {x.location}</span><Btn small variant="secondary" icon={<LuDownload />} onClick={() => downloadIcs(`Schulung-${x.date}.ics`, buildIcs([sessionEvent(s, x, false)]))}>.ics</Btn></li>)}</ul>
           </section>
         )}
 
@@ -339,7 +339,7 @@ function EmployeeDialog({ s, e, onClose, onSaved }: { s: AppState; e?: Employee;
             </li>); })}</ul>
         </details>
         {bl.length > 0 && <Notice kind="warn">Noch offen: {bl.join(' · ')}</Notice>}
-        <div className="flex gap-2"><Btn icon={<LuCheck />} disabled={bl.length > 0} onClick={save} data-testid="sk-e-save">{e ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+        <div className="flex gap-2"><Btn icon={<LuCheck />} disabled={bl.length > 0} onClick={save} data-testid="sk-e-save">{e ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
       </div>
     </Dialog>
   );
@@ -367,7 +367,7 @@ function RecordDialog({ s, e, skillId, onClose }: { s: AppState; e: Employee; sk
         {sk && <p className="text-xs text-slate-600">Gültigkeit: {intervalLabel(sk.intervalMonths)}{sk.intervalMonths ? ` → bis ${fmtD(validFrom(date, sk.intervalMonths))}` : ''}</p>}
         <label className="block"><span className={lbl}>Bemerkung</span><input value={note} onChange={(x) => setNote(x.target.value)} className={inp} placeholder="z. B. Inhalte, Vorführung an der Maschine" /></label>
         <label className="flex items-start gap-2 rounded-xl border-2 border-emerald-200 bg-emerald-50 p-3 text-sm"><input type="checkbox" checked={eff} onChange={(x) => setEff(x.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600" data-testid="sk-rec-eff" /><span><b>Wirksamkeit bestätigt</b><span className="block text-xs text-slate-700">Die Person hat die Tätigkeit vorgeführt bzw. Verständnisfragen richtig beantwortet (ISO 9001, 7.2).</span></span></label>
-        <div className="flex gap-2"><Btn variant="success" icon={<LuCheck />} disabled={!k || !eff || trainer.trim().length < 2} onClick={save} data-testid="sk-rec-save">Eintragen</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+        <div className="flex gap-2"><Btn variant="success" icon={<LuCheck />} disabled={!k || !eff || trainer.trim().length < 2} onClick={save} data-testid="sk-rec-save">Eintragen</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
       </div>
     </Dialog>
   );
@@ -381,7 +381,7 @@ function LeaveDialog({ e, onClose }: { e: Employee; onClose: () => void }) {
       <h2 className="pr-8 text-lg font-bold">{empName(e)} – Austritt</h2>
       <p className="mt-1 text-sm text-slate-700">Die Person verschwindet aus Matrix und Planung. Schulungsnachweise bleiben erhalten (Aufbewahrung).</p>
       <label className="mt-3 block"><span className={lbl}>Grund *</span><input value={r} onChange={(x) => setR(x.target.value)} className={inp} placeholder="z. B. Austritt, Wechsel in andere Firma" /></label>
-      <div className="mt-3 flex gap-2"><Btn variant="danger" disabled={r.trim().length < 5} onClick={() => { if (actS.retireEmployee(e.id, r)) { onClose(); go('/schulungen/mitarbeiter'); } }}>Austritt speichern</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+      <div className="mt-3 flex gap-2"><Btn variant="danger" disabled={r.trim().length < 5} onClick={() => { if (actS.retireEmployee(e.id, r)) { onClose(); go('/schulungen/mitarbeiter'); } }}>Austritt speichern</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
     </Dialog>
   );
 }
@@ -469,7 +469,7 @@ function Planer({ s, draft, clearDraft }: { s: AppState; draft: { skillId: strin
           {skills.map((k) => (
             <li key={k.id} className="flex flex-wrap items-center gap-2 py-2">
               <span className="min-w-0 flex-1"><b className="text-slate-900">{k.name}</b><span className="block text-xs text-slate-600">{catLabel('qualiKategorien', k.category, s)} · {intervalLabel(k.intervalMonths)} · Pflicht: {k.teams.includes('*') ? 'alle' : k.teams.join(', ') || 'nur einzeln'}{k.onboardingDay ? ` · Onboarding bis Tag ${k.onboardingDay}` : ''}{k.minQualified ? ` · mind. ${k.minQualified} je Team` : ''}</span></span>
-              {perm.editDok && <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setSkillDlg(k)}>Bearbeiten</Btn>}
+              {perm.editDok && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setSkillDlg(k)}>Bearbeiten</Btn>}
             </li>
           ))}
         </ul>
@@ -514,9 +514,9 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
         <div className="flex flex-wrap gap-1.5">
           <Btn small variant="soft" icon={<LuDownload />} onClick={() => downloadIcs(`Schulung-${k?.name ?? ''}-${x.date}.ics`, buildIcs([sessionEvent(s, x)]))} data-testid="sk-s-ics">.ics</Btn>
           {perm.editDok && past && !done && signAvailable() && <Btn small variant="soft" icon={<LuPenLine />} onClick={() => go(`/schulungen/unterschrift/${x.id}`)} data-testid="sk-s-sign">Unterschriften</Btn>}
-          {past && signAvailable() && !done && <Btn small variant="ghost" onClick={() => go(`/schulungen/protokoll/${x.id}`)} data-testid="sk-s-protocol">Protokoll</Btn>}
+          {past && signAvailable() && !done && <Btn small variant="secondary" onClick={() => go(`/schulungen/protokoll/${x.id}`)} data-testid="sk-s-protocol">Protokoll</Btn>}
           {perm.editDok && past && !done && <Btn small variant="success" icon={<LuCheck />} onClick={() => setDone(true)} data-testid="sk-s-done">Durchgeführt</Btn>}
-          {perm.editDok && !done && <Btn small variant="ghost" onClick={() => setCancel('')}>Absagen</Btn>}
+          {perm.editDok && !done && <Btn small variant="secondary" onClick={() => setCancel('')}>Absagen</Btn>}
         </div>
       </div>
       {done && (
@@ -527,11 +527,11 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
           {quiz.error && <p role="alert" className="text-xs font-semibold text-red-800">Quiz-Ergebnisse konnten nicht geladen werden.</p>}
           {att.size > 0 && <QuizEvidence overview={quiz.data} attended={att.size} chosen={evidence?.sessionId ?? ''} onChoose={setQuizPick} reason={reason} onReason={setReason} />}
           <input value={note} onChange={(ev) => setNote(ev.target.value)} className={inp} placeholder="Bemerkung (optional)" />
-          <div className="flex gap-2"><Btn small variant="success" icon={<LuCheck />} disabled={blocked} onClick={() => { if (actS.completeSession(x.id, [...att], eff, note, evidence && att.size > 0 ? { id: evidence.sessionId, reason: evidence.result.passed ? '' : reason } : undefined)) toast(`${att.size} Teilnahme${att.size === 1 ? '' : 'n'} eingetragen – Matrix aktualisiert.`, 'ok'); }} data-testid="sk-s-save">Speichern</Btn><Btn small variant="ghost" onClick={() => setDone(false)}>Abbrechen</Btn></div>
+          <div className="flex gap-2"><Btn small variant="success" icon={<LuCheck />} disabled={blocked} onClick={() => { if (actS.completeSession(x.id, [...att], eff, note, evidence && att.size > 0 ? { id: evidence.sessionId, reason: evidence.result.passed ? '' : reason } : undefined)) toast(`${att.size} Teilnahme${att.size === 1 ? '' : 'n'} eingetragen – Matrix aktualisiert.`, 'ok'); }} data-testid="sk-s-save">Speichern</Btn><Btn small variant="secondary" onClick={() => setDone(false)}>Abbrechen</Btn></div>
         </div>
       )}
       {cancel !== null && (
-        <div className="mt-3 flex flex-wrap gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200"><input value={cancel} onChange={(ev) => setCancel(ev.target.value)} className={cx(inp, 'flex-1')} placeholder="Grund der Absage" /><Btn small variant="danger" disabled={cancel.trim().length < 5} onClick={() => { if (actS.cancelSession(x.id, cancel)) { setCancel(null); toast('Abgesagt – Teilnehmer per .ics (Absage) informieren.', 'warn'); downloadIcs(`Absage-${x.date}.ics`, buildIcs([sessionEvent(s, { ...x, status: 'abgesagt' })])); } }}>Absagen</Btn><Btn small variant="ghost" onClick={() => setCancel(null)}>Zurück</Btn></div>
+        <div className="mt-3 flex flex-wrap gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200"><input value={cancel} onChange={(ev) => setCancel(ev.target.value)} className={cx(inp, 'flex-1')} placeholder="Grund der Absage" /><Btn small variant="danger" disabled={cancel.trim().length < 5} onClick={() => { if (actS.cancelSession(x.id, cancel)) { setCancel(null); toast('Abgesagt – Teilnehmer per .ics (Absage) informieren.', 'warn'); downloadIcs(`Absage-${x.date}.ics`, buildIcs([sessionEvent(s, { ...x, status: 'abgesagt' })])); } }}>Absagen</Btn><Btn small variant="secondary" onClick={() => setCancel(null)}>Zurück</Btn></div>
       )}
     </li>
   );
@@ -584,7 +584,7 @@ function SkillDialog({ s, k, onClose }: { s: AppState; k?: Skill; onClose: () =>
         <label className="block"><span className={lbl}>Inhalte</span><textarea value={d.description} onChange={(x) => set({ description: x.target.value })} rows={2} className={inp} /></label>
         {k && k.intervalMonths !== d.intervalMonths && <Notice kind="info">Bestehende Nachweise behalten ihr damaliges Ablaufdatum; die neue Gültigkeit gilt ab der nächsten Schulung.</Notice>}
         {bl.length > 0 && <Notice kind="warn">Noch offen: {bl.join(' · ')}</Notice>}
-        <div className="flex gap-2"><Btn icon={<LuCheck />} disabled={bl.length > 0} onClick={save} data-testid="sk-k-save">{k ? 'Speichern' : 'Anlegen'}</Btn>{k && <Btn variant="ghost" onClick={() => { if (actS.updateSkill(k.id, { active: false })) onClose(); }}>Deaktivieren</Btn>}<Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+        <div className="flex gap-2"><Btn icon={<LuCheck />} disabled={bl.length > 0} onClick={save} data-testid="sk-k-save">{k ? 'Speichern' : 'Anlegen'}</Btn>{k && <Btn variant="secondary" onClick={() => { if (actS.updateSkill(k.id, { active: false })) onClose(); }}>Deaktivieren</Btn>}<Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
       </div>
     </Dialog>
   );
@@ -604,7 +604,7 @@ function SkillAi({ hints, onTake }: { hints: SkillHint[]; onTake: (h: SkillHint)
             <li key={h.id} data-suggestion className={cx('rounded-lg border-2 border-dashed p-2.5', h.level === 'kritisch' ? 'border-red-300 bg-red-50/60' : 'border-amber-300 bg-amber-50/60')}>
               <div className="mb-1 flex flex-wrap items-center gap-2"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">{h.skillId ? 'KI-Vorschlag (ungeprüft)' : 'KI-Hinweis'}</span><b className="text-xs text-slate-800">{h.title}</b></div>
               <p className="text-sm text-slate-800">{h.text}</p>
-              {(h.skillId ? perm.editDok : true) && <Btn small className="mt-2" variant={h.skillId ? 'success' : 'ghost'} icon={h.skillId ? <LuCalendarPlus /> : <LuUsers />} onClick={() => onTake(h)} data-testid="sk-hint-take">{h.skillId ? 'Prüfen & übernehmen' : 'Akte öffnen'}</Btn>}
+              {(h.skillId ? perm.editDok : true) && <Btn small className="mt-2" variant={h.skillId ? 'success' : 'secondary'} icon={h.skillId ? <LuCalendarPlus /> : <LuUsers />} onClick={() => onTake(h)} data-testid="sk-hint-take">{h.skillId ? 'Prüfen & übernehmen' : 'Akte öffnen'}</Btn>}
             </li>
           ))}
         </ul>

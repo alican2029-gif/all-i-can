@@ -98,7 +98,7 @@ export function Step7({ id }: { id: string }) {
                   <li key={m.id} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-xs">
                     <span className={cx('flex h-6 w-6 items-center justify-center rounded-full', ok ? 'bg-emerald-700 text-white' : c ? 'bg-amber-400 text-white' : 'bg-slate-200 text-slate-500')}>{ok ? <LuCheck /> : c ? '!' : ''}</span>
                     <span className="min-w-0 flex-1"><b>{m.name}</b> <span className="text-slate-500">· {m.fn}</span>{c && <span className="block text-[10px] text-slate-500">{ok ? fmtDateTime(c.ts) : 'Stand geändert – erneut bestätigen'}</span>}</span>
-                    {!released && perm.submit && <Btn small variant={ok ? 'ghost' : 'soft'} data-testid={`confirm-${m.name}`} onClick={() => act.confirm(id, m.id)}>{ok ? 'Erneut' : 'Bestätigen'}</Btn>}
+                    {!released && perm.submit && <Btn small variant={ok ? 'secondary' : 'soft'} data-testid={`confirm-${m.name}`} onClick={() => act.confirm(id, m.id)}>{ok ? 'Erneut' : 'Bestätigen'}</Btn>}
                   </li>
                 );
               })}
@@ -112,7 +112,7 @@ export function Step7({ id }: { id: string }) {
               <>
                 <div className="min-w-[220px] flex-1"><TextField label="Freigabe-Vermerk (optional)" value={note} onChange={setNote} /></div>
                 <Btn variant="success" data-testid="release-doc" disabled={!perm.approve || lock.cooling} icon={<LuStamp />} onClick={() => lock.run(() => { if (act.releaseDoc(id, note)) { toast(`${versionLabel(doc.rev)} freigegeben und archiviert.`); setNote(''); } })}>3 · Freigeben (Grün)</Btn>
-                <Btn variant="ghost" disabled={!perm.submit || lock.cooling} onClick={() => lock.run(() => act.updateDoc(id, { status: 'in_arbeit' }, 'Status: In Prüfung → In Arbeit (zur Überarbeitung zurückgegeben)'))}>Zurück an Bearbeiter</Btn>
+                <Btn variant="secondary" disabled={!perm.submit || lock.cooling} onClick={() => lock.run(() => act.updateDoc(id, { status: 'in_arbeit' }, 'Status: In Prüfung → In Arbeit (zur Überarbeitung zurückgegeben)'))}>Zurück an Bearbeiter</Btn>
               </>
             )}
             {released && perm.editFmea && (
@@ -135,8 +135,8 @@ export function Step7({ id }: { id: string }) {
                     <li key={v.id} className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-3 text-xs">
                       <div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-emerald-700 px-2.5 py-0.5 font-extrabold text-white">{v.label}</span><span className="text-slate-600">{fmtDateTime(v.ts)} · {v.by}</span>{v.note && <span className="text-slate-700">„{v.note}“</span>}
                         <span className="ml-auto flex gap-1.5">
-                          <Btn small variant="ghost" onClick={() => setVerified({ ...verified, [v.id]: sha256(`${v.snapshot}|${v.confirms.map((c) => c.hash).join(',')}|${v.ts}`) === v.hash })}>Prüfsumme prüfen</Btn>
-                          <Btn small variant="ghost" icon={<LuDownload />} onClick={() => download(v)}>JSON-Archiv</Btn>
+                          <Btn small variant="secondary" onClick={() => setVerified({ ...verified, [v.id]: sha256(`${v.snapshot}|${v.confirms.map((c) => c.hash).join(',')}|${v.ts}`) === v.hash })}>Prüfsumme prüfen</Btn>
+                          <Btn small variant="secondary" icon={<LuDownload />} onClick={() => download(v)}>JSON-Archiv</Btn>
                         </span></div>
                       <div className="mt-1 break-all font-mono text-[10px] text-slate-500">SHA-256: {v.hash}</div>
                       <div className="mt-1 text-slate-600">Team-Bestätigungen: {v.confirms.length ? v.confirms.map((c) => `${c.name} (${fmtDateTime(c.ts)})`).join(' · ') : 'keine'}</div>
@@ -150,7 +150,7 @@ export function Step7({ id }: { id: string }) {
           <Notice kind="info">Revisionssicherheit im Prototyp: freigegebene Stände werden mit SHA-256 versiegelt, jede Änderung läuft über den Audit-Trail (Hash-Kette). Für rechtsverbindliche elektronische Unterschriften (eIDAS) wird beim Wechsel auf Supabase eine serverseitige, personenbezogene Signatur ergänzt.</Notice>
         </div>
       </Card>
-      <div className="no-print"><Btn variant="ghost" icon={<LuPrinter />} onClick={() => go(`/fmea/${id}/bericht`)}>Ergebnisbericht (Formblatt) öffnen</Btn></div>
+      <div className="no-print"><Btn variant="secondary" icon={<LuPrinter />} onClick={() => go(`/fmea/${id}/bericht`)}>Ergebnisbericht (Formblatt) öffnen</Btn></div>
     </>
   );
 }

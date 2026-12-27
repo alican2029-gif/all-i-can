@@ -266,7 +266,7 @@ function PointAi({ draft, all, onApply, disabled }: { draft: Pick<SfmPoint, 'id'
               <div className="mt-1 text-xs"><b>{s.label}:</b> {show(s)}</div>
               <div className="mt-1.5 flex gap-1.5">
                 <Btn small variant="success" icon={<LuCheck />} disabled={disabled} onClick={() => { onApply(s); setHidden((h) => [...h, s.key + s.value]); }} data-testid={`sfm-ai-${s.key}`}>Prüfen &amp; übernehmen</Btn>
-                <Btn small variant="ghost" icon={<LuX />} onClick={() => setHidden((h) => [...h, s.key + s.value])}>Verwerfen</Btn>
+                <Btn small variant="secondary" icon={<LuX />} onClick={() => setHidden((h) => [...h, s.key + s.value])}>Verwerfen</Btn>
               </div>
             </li>
           ))}
@@ -345,7 +345,7 @@ function SfmNew({ defectId }: { defectId?: string }) {
           </div>
         </div>
       </Card>
-      <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="sfm-save">In die Punkteliste aufnehmen</Btn><Btn variant="ghost" onClick={() => go('/sfm')}>Abbrechen</Btn></div>
+      <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="sfm-save">In die Punkteliste aufnehmen</Btn><Btn variant="secondary" onClick={() => go('/sfm')}>Abbrechen</Btn></div>
     </ToolFrame>
   );
 }
@@ -413,7 +413,7 @@ function SfmDetail({ id, from }: { id: string; from?: { days: Parameters<typeof 
           <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <PersonField label="Verantwortlich" required value={p.sofortOwner} disabled={!ed} onCommit={(v) => u({ sofortOwner: v })} error={!!p.sofort.trim() && !p.sofortOwner.trim() && 'Verantwortlichen eintragen'} />
             <TextField label="Frist" type="date" required value={p.sofortDue} disabled={!ed} onCommit={(v) => u({ sofortDue: v })} />
-            <Btn variant={p.sofortDone ? 'ghost' : 'success'} icon={<LuSquareCheck />} disabled={closed || !perm.raiseSfm || !p.sofort.trim()} onClick={() => actS.toggleSofort(p.id)} data-testid="sofort-done">{p.sofortDone ? 'Wieder öffnen' : 'Erledigt'}</Btn>
+            <Btn variant={p.sofortDone ? 'secondary' : 'success'} icon={<LuSquareCheck />} disabled={closed || !perm.raiseSfm || !p.sofort.trim()} onClick={() => actS.toggleSofort(p.id)} data-testid="sofort-done">{p.sofortDone ? 'Wieder öffnen' : 'Erledigt'}</Btn>
           </div>
         </div>
       </Card>
@@ -480,7 +480,7 @@ function EscalateBox({ p, reasons, hasDefect, canEdit }: { p: SfmPoint; reasons:
           <ul className="mt-1 list-disc pl-5 text-amber-900">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         </div>
       ) : <p className="text-sm text-slate-600">Der Shopfloor reicht, solange das Problem einmalig ist und die Maßnahmen wirken. Bei Wiederholern, Kundenbezug oder Stillstand: eskalieren.</p>}
-      {!open ? <Btn variant={reasons.length ? 'warn' : 'ghost'} icon={<LuArrowUpRight />} disabled={!canEdit} onClick={() => setOpen(true)} data-testid="escalate-open">Ursachenanalyse starten …</Btn> : (
+      {!open ? <Btn variant={reasons.length ? 'warn' : 'secondary'} icon={<LuArrowUpRight />} disabled={!canEdit} onClick={() => setOpen(true)} data-testid="escalate-open">Ursachenanalyse starten …</Btn> : (
         <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
           {hasDefect ? <p className="mb-2 text-sm">Die verknüpfte Fehlermeldung wird als Grundlage verwendet.</p> : (
             <>
@@ -493,7 +493,7 @@ function EscalateBox({ p, reasons, hasDefect, canEdit }: { p: SfmPoint; reasons:
               </div>
             </>
           )}
-          <div className="mt-3 flex gap-2"><Btn icon={<LuArrowUpRight />} onClick={run} data-testid="escalate-run">Analyse anlegen &amp; öffnen</Btn><Btn variant="ghost" onClick={() => setOpen(false)}>Abbrechen</Btn></div>
+          <div className="mt-3 flex gap-2"><Btn icon={<LuArrowUpRight />} onClick={run} data-testid="escalate-run">Analyse anlegen &amp; öffnen</Btn><Btn variant="secondary" onClick={() => setOpen(false)}>Abbrechen</Btn></div>
         </div>
       )}
     </div>
@@ -518,7 +518,7 @@ function ReopenBox({ id, canEdit }: { id: string; canEdit: boolean }) {
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
       <TextField label="Wieder öffnen – Grund" value={r} onChange={setR} disabled={!canEdit} placeholder="z. B. Fehler erneut aufgetreten" />
-      <Btn variant="ghost" icon={<LuRepeat />} disabled={!canEdit || r.trim().length < 3} onClick={() => actS.reopen(id, r)}>Wieder öffnen</Btn>
+      <Btn variant="secondary" icon={<LuRepeat />} disabled={!canEdit || r.trim().length < 3} onClick={() => actS.reopen(id, r)}>Wieder öffnen</Btn>
     </div>
   );
 }
@@ -635,8 +635,8 @@ function MeetingItem({ p, m, measures, discussed, canEdit, canTick }: { p: SfmPo
           ) : (canEdit || canTick) && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <input value={dec} onChange={(e) => setDec(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && canEdit) { actS.discuss(m.id, p.id, dec); setDec(''); } }} placeholder="Entscheidung / Stand (optional)" aria-label={`Entscheidung zu ${p.nr}`} disabled={!canEdit} className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
-              {p.sofort.trim() && !p.sofortDone && <Btn small variant="ghost" icon={<LuSquareCheck />} disabled={!canTick} onClick={() => actS.toggleSofort(p.id)}>Sofort erledigt</Btn>}
-              {canEdit && !edit && p.sofort.trim() && p.sofortOwner.trim() && <Btn small variant="ghost" onClick={() => setEdit(true)}>Ändern</Btn>}
+              {p.sofort.trim() && !p.sofortDone && <Btn small variant="secondary" icon={<LuSquareCheck />} disabled={!canTick} onClick={() => actS.toggleSofort(p.id)}>Sofort erledigt</Btn>}
+              {canEdit && !edit && p.sofort.trim() && p.sofortOwner.trim() && <Btn small variant="secondary" onClick={() => setEdit(true)}>Ändern</Btn>}
               <Btn small variant="success" icon={<LuCheck />} disabled={!canEdit} onClick={() => { actS.discuss(m.id, p.id, dec); setDec(''); setEdit(false); }} data-testid="discuss">Besprochen</Btn>
             </div>
           )}

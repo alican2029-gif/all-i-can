@@ -402,7 +402,7 @@ function TeamCard({ a }: { a: QAudit }) {
                 {ed && perm.approve && r.role !== 'betreuer' && (exFor === id ? (
                   <div className="space-y-2 pt-1">
                     <TextField label={`Begründung der Ausnahme (mindestens ${MIN_EXCEPTION} Zeichen; leer = Ausnahme aufheben)`} value={exText} onChange={setExText} multiline rows={2} />
-                    <div className="flex gap-2"><Btn onClick={() => { if (actA.setException(a.id, id, exText)) { setExFor(null); setExText(''); } }} data-testid="exception-save">Ausnahme speichern</Btn><Btn variant="ghost" onClick={() => setExFor(null)}>Abbrechen</Btn></div>
+                    <div className="flex gap-2"><Btn onClick={() => { if (actA.setException(a.id, id, exText)) { setExFor(null); setExText(''); } }} data-testid="exception-save">Ausnahme speichern</Btn><Btn variant="secondary" onClick={() => setExFor(null)}>Abbrechen</Btn></div>
                   </div>
                 ) : (r.conflicts.length > 0 || r.exception) && <button type="button" className="text-xs font-semibold text-brand-700 underline" onClick={() => { setExFor(id); setExText(r.exception?.reason ?? ''); }} data-testid="exception-open">{r.exception ? 'Ausnahme ändern oder aufheben' : 'Ausnahme eintragen'}</button>)}
               </li>
@@ -520,7 +520,7 @@ function NewAudit() {
           )}
         </div>
       </Card>
-      <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="audit-save">Audit planen</Btn><Btn variant="ghost" onClick={() => go('/audit')}>Abbrechen</Btn></div>
+      <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="audit-save">Audit planen</Btn><Btn variant="secondary" onClick={() => go('/audit')}>Abbrechen</Btn></div>
     </ToolFrame>
   );
 }
@@ -615,7 +615,7 @@ function AuditDetail({ id }: { id: string }) {
         <div className="mt-3 flex flex-wrap gap-2">
           {(a.status === 'durchfuehrung' || a.status === 'geplant') && <Btn icon={<LuSend />} disabled={!perm.editAudit || blockers.length > 0 || lock.cooling} onClick={() => lock.run(() => actA.submit(a.id) && toast('Bericht zur Freigabe eingereicht.'))} data-testid="audit-submit">Bericht zur Freigabe einreichen</Btn>}
           {a.status === 'bericht' && <><Btn variant="success" icon={<LuCircleCheck />} disabled={!perm.approve || lock.cooling} onClick={() => lock.run(() => { actA.release(a.id); toast('Auditbericht freigegeben und eingefroren.'); })} data-testid="audit-release">Freigeben (QM-Leitung)</Btn><BackBtn id={a.id} can={perm.approve} /></>}
-          <Btn variant="ghost" icon={<LuPrinter />} onClick={() => go(`/audit/${a.id}/bericht`)} data-testid="audit-report">Bericht ansehen / drucken</Btn>
+          <Btn variant="secondary" icon={<LuPrinter />} onClick={() => go(`/audit/${a.id}/bericht`)} data-testid="audit-report">Bericht ansehen / drucken</Btn>
         </div>
       </Card>
     </ToolFrame>
@@ -659,7 +659,7 @@ function AddQuestion({ id }: { id: string }) {
     <div className="mt-2 grid gap-2 rounded-2xl border border-dashed border-slate-300 p-3 sm:grid-cols-[8rem_1fr_auto] sm:items-end">
       <TextField label="Bezug" value={ref} onChange={setRef} placeholder="z. B. 8.5.1" />
       <TextField label="Zusatzfrage" value={t} onChange={setT} placeholder="Eigene Frage des Auditors" />
-      <Btn small variant="ghost" icon={<LuPlus />} onClick={() => { actA.addQuestion(id, ref, t); setRef(''); setT(''); }}>Aufnehmen</Btn>
+      <Btn small variant="secondary" icon={<LuPlus />} onClick={() => { actA.addQuestion(id, ref, t); setRef(''); setT(''); }}>Aufnehmen</Btn>
     </div>
   );
 }
@@ -729,15 +729,15 @@ function AddFinding({ id, external }: { id: string; external: boolean }) {
       <SelectField label="Art" value={kind} options={(Object.keys(FINDING_LABEL) as FindingKind[]).map((k) => ({ value: k, label: FINDING_LABEL[k] }))} onChange={(v) => setKind((v || 'neben') as FindingKind)} />
       <TextField label="Bezug" value={ref} onChange={setRef} placeholder="z. B. 7.1.5" />
       <TextField label={external ? 'Feststellung laut externem Bericht' : 'Feststellung'} value={t} onChange={setT} hint={DICTATE_TIP} />
-      <Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (t.trim().length < 5) return toast('Feststellung beschreiben.', 'warn'); actA.addFinding(id, kind, ref, t); setT(''); setRef(''); }}>Erfassen</Btn>
+      <Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (t.trim().length < 5) return toast('Feststellung beschreiben.', 'warn'); actA.addFinding(id, kind, ref, t); setT(''); setRef(''); }}>Erfassen</Btn>
     </div>
   );
 }
 
 function BackBtn({ id, can }: { id: string; can: boolean }) {
   const [r, setR] = useState(''); const [o, setO] = useState(false);
-  if (!o) return <Btn variant="ghost" icon={<LuUndo2 />} disabled={!can} onClick={() => setO(true)}>Zurück an Auditor</Btn>;
-  return <span className="flex flex-wrap items-end gap-2"><TextField label="Grund" value={r} onChange={setR} /><Btn small variant="ghost" disabled={r.trim().length < 3} onClick={() => { actA.back(id, r); setO(false); }}>Zurückgeben</Btn></span>;
+  if (!o) return <Btn variant="secondary" icon={<LuUndo2 />} disabled={!can} onClick={() => setO(true)}>Zurück an Auditor</Btn>;
+  return <span className="flex flex-wrap items-end gap-2"><TextField label="Grund" value={r} onChange={setR} /><Btn small variant="secondary" disabled={r.trim().length < 3} onClick={() => { actA.back(id, r); setO(false); }}>Zurückgeben</Btn></span>;
 }
 
 function SummaryHint({ a }: { a: QAudit }) {

@@ -84,7 +84,7 @@ function LayerPicker({ doc, hidden, setHidden }: { doc: DxfDoc; hidden: Set<stri
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
-      <Btn small variant="ghost" icon={<LuLayers />} onClick={() => setOpen(!open)} aria-expanded={open} data-testid="dxf-layers">Ebenen ({doc.layers.length - hidden.size}/{doc.layers.length})</Btn>
+      <Btn small variant="secondary" icon={<LuLayers />} onClick={() => setOpen(!open)} aria-expanded={open} data-testid="dxf-layers">Ebenen ({doc.layers.length - hidden.size}/{doc.layers.length})</Btn>
       {open && (
         <div className="absolute left-0 top-full z-20 mt-1 max-h-72 w-60 overflow-auto rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
           {doc.layers.map((l) => (
@@ -125,8 +125,8 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
   const free = doc ? freeDims(p, doc) : [];
   const balloonTools = !disabled && (
     <>
-      <Btn small variant={ballooning ? 'primary' : 'ghost'} icon={<LuCircleDot />} onClick={() => setBalloonMode(!balloonMode)} aria-pressed={ballooning} data-testid="balloon-mode">{ballooning ? 'Ballon setzen: an' : 'Ballon setzen'}</Btn>
-      {doc && free.length > 0 && <Btn small variant="ghost" icon={<LuListPlus />} onClick={() => addAllDims(p, doc)} data-testid="all-dims">Alle Bemaßungen übernehmen ({free.length})</Btn>}
+      <Btn small variant={ballooning ? 'primary' : 'secondary'} icon={<LuCircleDot />} onClick={() => setBalloonMode(!balloonMode)} aria-pressed={ballooning} data-testid="balloon-mode">{ballooning ? 'Ballon setzen: an' : 'Ballon setzen'}</Btn>
+      {doc && free.length > 0 && <Btn small variant="secondary" icon={<LuListPlus />} onClick={() => addAllDims(p, doc)} data-testid="all-dims">Alle Bemaßungen übernehmen ({free.length})</Btn>}
       {ballooning ? <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : pdf ? 'Maßtext (blau umrandet), anderen Text oder freie Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>
         : p.rows.some((r) => r.balloon) && <span className="text-[11px] text-slate-500">Ballon ziehen = verschieben · ausgewählten Ballon: Spitze ziehen</span>}
     </>
@@ -152,11 +152,11 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
             <input type="file" accept=".dxf,image/vnd.dxf,application/dxf,application/pdf,image/*" className="hidden" data-testid="drawing-file" disabled={busy}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
           </label>
-          <Btn variant="ghost" icon={<LuDraftingCompass />} onClick={() => setSketch([])} data-testid="sketch-open">Skizze zeichnen</Btn>
-          {doc && doc.shapes.length <= 3000 && <Btn variant="ghost" icon={<LuDraftingCompass />} onClick={() => setSketch(sketchFromDoc(doc))} data-testid="sketch-edit" title="Linien, Rechtecke, Kreise, Texte und Längenmaße der DXF in die Skizze übernehmen">Als Skizze bearbeiten</Btn>}
-          <Btn variant="ghost" icon={<LuFileCode2 />} onClick={() => void loadDemoDxf(p)} data-testid="demo-dxf">Demo-DXF laden</Btn>
-          <Btn variant="ghost" icon={<LuFileText />} onClick={() => void loadDemoPdf(p).catch((e: Error) => toast(e.message, 'err'))} data-testid="demo-pdf">Demo-PDF laden</Btn>
-          <Btn variant="ghost" icon={<LuImage />} onClick={() => void loadDemo(p)} data-testid="demo-drawing">Demo-Bild laden</Btn>
+          <Btn variant="secondary" icon={<LuDraftingCompass />} onClick={() => setSketch([])} data-testid="sketch-open">Skizze zeichnen</Btn>
+          {doc && doc.shapes.length <= 3000 && <Btn variant="secondary" icon={<LuDraftingCompass />} onClick={() => setSketch(sketchFromDoc(doc))} data-testid="sketch-edit" title="Linien, Rechtecke, Kreise, Texte und Längenmaße der DXF in die Skizze übernehmen">Als Skizze bearbeiten</Btn>}
+          <Btn variant="secondary" icon={<LuFileCode2 />} onClick={() => void loadDemoDxf(p)} data-testid="demo-dxf">Demo-DXF laden</Btn>
+          <Btn variant="secondary" icon={<LuFileText />} onClick={() => void loadDemoPdf(p).catch((e: Error) => toast(e.message, 'err'))} data-testid="demo-pdf">Demo-PDF laden</Btn>
+          <Btn variant="secondary" icon={<LuImage />} onClick={() => void loadDemo(p)} data-testid="demo-drawing">Demo-Bild laden</Btn>
         </div>
       )}
       {!p.file ? <p className="text-sm text-slate-500">Keine Zeichnung hinterlegt. DXF aus dem CAD und PDF-Zeichnungen zeigen Maße zum Anklicken; auf Bildern Ballons an beliebiger Stelle.</p> : (

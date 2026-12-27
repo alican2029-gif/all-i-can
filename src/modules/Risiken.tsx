@@ -110,7 +110,7 @@ function MatrixTab({ s, onNew }: { s: AppState; onNew: (k: RiskKind) => void }) 
         <div className="mt-3"><StackBar testId="rk-bands" parts={(['kritisch', 'hoch', 'mittel', 'gering'] as Band[]).map((b) => ({ label: `${bandText(kind, b)} (${b === 'kritisch' ? '15–25' : b === 'hoch' ? '10–14' : b === 'mittel' ? '5–9' : '1–4'})`, n: counts[b], color: kind === 'chance' ? ({ kritisch: '#0f766e', hoch: '#14b8a6', mittel: '#67e8f9', gering: '#cbd5e1' } as Record<Band, string>)[b] : BAND_HEX[b] }))} /></div>
         <p className="mt-2 text-xs text-slate-600">{kind === 'risiko' ? <>Risikowert = Auswirkung × Wahrscheinlichkeit (1–25). Ab {ACTION_FROM} ist eine Maßnahme Pflicht – oder eine begründete Akzeptanz durch die QM-Leitung. Nicht verwechseln mit der RPZ <Hint term="rpz" className="align-middle" /> der FMEA (B × A × E).</> : <>Chancen: Nutzen × Wahrscheinlichkeit. Große Chancen sollten mit Maßnahme und Verantwortlichem verfolgt werden.</>}</p>
       </Card>
-      <Card title={cell ? `${sorted.length} Einträge im Feld Auswirkung ${cell.i} × Wahrscheinlichkeit ${cell.l}` : `${kind === 'chance' ? 'Chancen' : 'Risiken'} nach ${view === 'ziel' ? 'Ziel-' : ''}Wert`} icon={<LuClipboardList />} right={cell ? <Btn small variant="ghost" onClick={() => setCell(null)}>Alle zeigen</Btn> : undefined}>
+      <Card title={cell ? `${sorted.length} Einträge im Feld Auswirkung ${cell.i} × Wahrscheinlichkeit ${cell.l}` : `${kind === 'chance' ? 'Chancen' : 'Risiken'} nach ${view === 'ziel' ? 'Ziel-' : ''}Wert`} icon={<LuClipboardList />} right={cell ? <Btn small variant="secondary" onClick={() => setCell(null)}>Alle zeigen</Btn> : undefined}>
         {!sorted.length ? <Empty>Keine Einträge.</Empty> : (
           <ul className="divide-y divide-slate-100" data-testid="rk-list">
             {sorted.map((r) => { const st = riskStatus(s, r); const is = riskIssues(s, r); const p = pos(r); return (
@@ -230,9 +230,9 @@ function RiskDrawer({ s, r, onClose, onEdit }: { s: AppState; r: Risk; onClose: 
         {perm.editDok && r.active && (
           <div className="mt-3 flex flex-wrap gap-2">
             <Btn small variant="soft" icon={<LuPencil />} onClick={onEdit} data-testid="rk-edit">Bearbeiten</Btn>
-            {perm.approve && r.kind === 'risiko' && !r.acceptance && <Btn small variant="ghost" onClick={() => setAcc('accept')} data-testid="rk-accept">Akzeptieren</Btn>}
-            {perm.approve && r.acceptance && <Btn small variant="ghost" onClick={() => actR.revokeAcceptance(r.id)}>Akzeptanz zurücknehmen</Btn>}
-            <Btn small variant="ghost" onClick={() => setAcc('close')}>Schließen</Btn>
+            {perm.approve && r.kind === 'risiko' && !r.acceptance && <Btn small variant="secondary" onClick={() => setAcc('accept')} data-testid="rk-accept">Akzeptieren</Btn>}
+            {perm.approve && r.acceptance && <Btn small variant="secondary" onClick={() => actR.revokeAcceptance(r.id)}>Akzeptanz zurücknehmen</Btn>}
+            <Btn small variant="secondary" onClick={() => setAcc('close')}>Schließen</Btn>
           </div>
         )}
       </div>
@@ -294,7 +294,7 @@ function RiskDrawer({ s, r, onClose, onEdit }: { s: AppState; r: Risk; onClose: 
           <label className="block"><span className={lbl}>Begründung *</span><textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={inp} data-testid="rk-reason" /></label>
           <div className="mt-4 flex gap-2">
             <Btn disabled={reason.trim().length < (acc === 'accept' ? 20 : 10)} onClick={() => { const ok = acc === 'accept' ? actR.accept(r.id, reason) : actR.close(r.id, reason); if (ok) { setAcc(''); setReason(''); if (acc === 'close') onClose(); } }} data-testid="rk-reason-save">{acc === 'accept' ? 'Akzeptieren' : 'Schließen'}</Btn>
-            <Btn variant="ghost" onClick={() => { setAcc(''); setReason(''); }}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => { setAcc(''); setReason(''); }}>Abbrechen</Btn>
           </div>
         </Dialog>
       )}
@@ -348,7 +348,7 @@ function RiskDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
           <div className="sm:col-span-2"><SupplierPicker label="Lieferant" live value={d.supplier} supplierId={d.supplierId} testId="rk-supplier" onChange={(name, supplierId) => setD((x) => ({ ...x, supplier: name, supplierId }))} /></div>
         </div>
         {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
-        <div className="mt-4 flex gap-2"><Btn disabled={bl.length > 0} onClick={save} data-testid="rk-d-save">{init.id ? 'Speichern' : d.source !== 'manuell' ? 'Prüfen & übernehmen' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+        <div className="mt-4 flex gap-2"><Btn disabled={bl.length > 0} onClick={save} data-testid="rk-d-save">{init.id ? 'Speichern' : d.source !== 'manuell' ? 'Prüfen & übernehmen' : 'Anlegen'}</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
       </div>
     </Dialog>
   );

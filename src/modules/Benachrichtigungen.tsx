@@ -59,7 +59,7 @@ export function NotifyTab() {
           </ul>
           <p className="mt-2 text-xs text-slate-600" data-testid="notify-to">Benachrichtigt werden: <b>{to.length ? users.filter((u) => to.includes(u.id)).map(fullName).join(', ') : 'niemand – bitte Empfänger auswählen'}</b></p>
         </div>
-        <div className="mt-3"><Btn small variant="ghost" icon={<LuRefreshCw />} onClick={async () => { await actN.check(); toast('Fällige Erinnerungen geprüft.'); }}>Jetzt prüfen</Btn></div>
+        <div className="mt-3"><Btn small variant="secondary" icon={<LuRefreshCw />} onClick={async () => { await actN.check(); toast('Fällige Erinnerungen geprüft.'); }}>Jetzt prüfen</Btn></div>
       </Card>
 
       <Card title="Mail über n8n (eigener SMTP)" icon={<LuMail />}>

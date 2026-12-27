@@ -190,15 +190,15 @@ function ReviewWork({ s, d, r, ai, setAi, busy, onStart, prefill }: { prefill: {
           <textarea value={ai.edit} onChange={(e) => setAi({ ...ai, edit: e.target.value })} rows={14} className={inp + ' leading-relaxed'} aria-label="KI-Vorschlag bearbeiten" data-testid="mr-ai-text" />
           <div className="flex flex-wrap gap-2">
             <Btn variant="success" icon={<LuCheck />} onClick={() => { if (actR.acceptSummary(r.id, ai.edit, ai.edit === ai.text ? ai.source : `${ai.source}, bearbeitet`, unknown)) { setAi(null); toast('Bewertung übernommen.'); } }} data-testid="mr-ai-take">Prüfen & übernehmen</Btn>
-            <Btn variant="ghost" onClick={() => setAi(null)}>Verwerfen</Btn>
+            <Btn variant="secondary" onClick={() => setAi(null)}>Verwerfen</Btn>
           </div>
         </section>
       )}
-      <Card title="Bewertung" icon={<LuLightbulb />} right={draft && perm.editDok && !ai ? <div className="flex gap-2">{r.aiSummary && <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setOwn(r.aiSummary)}>Bearbeiten</Btn>}<Btn small variant="soft" icon={<LuSparkles />} disabled={busy} onClick={onStart}>Neu analysieren</Btn></div> : undefined}>
+      <Card title="Bewertung" icon={<LuLightbulb />} right={draft && perm.editDok && !ai ? <div className="flex gap-2">{r.aiSummary && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setOwn(r.aiSummary)}>Bearbeiten</Btn>}<Btn small variant="soft" icon={<LuSparkles />} disabled={busy} onClick={onStart}>Neu analysieren</Btn></div> : undefined}>
         {own !== null ? (
           <>
             <textarea value={own} onChange={(e) => setOwn(e.target.value)} rows={12} className={inp} aria-label="Bewertung bearbeiten" />
-            <div className="mt-2 flex gap-2"><Btn onClick={() => { if (actR.acceptSummary(r.id, own, 'Eigener Text')) setOwn(null); }}>Speichern</Btn><Btn variant="ghost" onClick={() => setOwn(null)}>Abbrechen</Btn></div>
+            <div className="mt-2 flex gap-2"><Btn onClick={() => { if (actR.acceptSummary(r.id, own, 'Eigener Text')) setOwn(null); }}>Speichern</Btn><Btn variant="secondary" onClick={() => setOwn(null)}>Abbrechen</Btn></div>
           </>
         ) : r.aiSummary ? (
           <div data-testid="mr-summary">

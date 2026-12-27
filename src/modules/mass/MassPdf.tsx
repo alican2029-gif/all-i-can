@@ -92,16 +92,16 @@ export function PdfDrawing({ p, disabled, sel, onSel, balloonMode, balloonTools,
       toolbar={<>
         {pages > 1 && (
           <span className="flex items-center gap-1 text-xs font-semibold text-slate-700" data-testid="pdf-pages">
-            <Btn small variant="ghost" icon={<LuChevronLeft />} disabled={pg.n <= 1} onClick={() => setPage(pg.n - 1)} aria-label="Vorige Seite" />
+            <Btn small variant="secondary" icon={<LuChevronLeft />} disabled={pg.n <= 1} onClick={() => setPage(pg.n - 1)} aria-label="Vorige Seite" />
             <select aria-label="Seite" value={pg.n} onChange={(e) => setPage(Number(e.target.value))} className="rounded-lg border border-slate-200 px-1.5 py-1 text-xs" data-testid="pdf-page">
               {Array.from({ length: pages }, (_, i) => i + 1).map((n) => <option key={n} value={n}>Seite {n} / {pages}{onPage(n) ? ` · ${onPage(n)} Ballons` : ''}</option>)}
             </select>
-            <Btn small variant="ghost" icon={<LuChevronRight />} disabled={pg.n >= pages} onClick={() => setPage(pg.n + 1)} aria-label="Nächste Seite" />
+            <Btn small variant="secondary" icon={<LuChevronRight />} disabled={pg.n >= pages} onClick={() => setPage(pg.n + 1)} aria-label="Nächste Seite" />
           </span>
         )}
         {balloonTools}
         {mk.tools}
-        {free.length > 0 && <Btn small variant="ghost" icon={<LuListPlus />} onClick={() => addAllPdfDims(p, pg.n, pg.groups, diag)} data-testid="all-pdf-dims">Alle Maßtexte dieser Seite übernehmen ({free.length})</Btn>}
+        {free.length > 0 && <Btn small variant="secondary" icon={<LuListPlus />} onClick={() => addAllPdfDims(p, pg.n, pg.groups, diag)} data-testid="all-pdf-dims">Alle Maßtexte dieser Seite übernehmen ({free.length})</Btn>}
         {pg.groups.length === 0 && <span className="text-[11px] text-amber-800">Seite enthält keinen Text (gescannt?) – Ballons nur an freien Stellen.</span>}
       </>} />
     {mk.panel}

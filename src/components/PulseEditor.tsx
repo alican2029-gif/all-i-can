@@ -25,7 +25,7 @@ export function PulseEditor({ questions, onChange }: { questions: PulseQuestionD
           </div>
         </fieldset>
       ))}
-      {questions.length < PULSE_MAX_QUESTIONS && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => onChange([...questions, emptyPulseQuestion()])} data-testid="pulse-add">Frage</Btn>}
+      {questions.length < PULSE_MAX_QUESTIONS && <Btn small variant="secondary" icon={<LuPlus />} onClick={() => onChange([...questions, emptyPulseQuestion()])} data-testid="pulse-add">Frage</Btn>}
     </div>
   );
 }

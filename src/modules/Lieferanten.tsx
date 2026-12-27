@@ -124,8 +124,8 @@ function Detail({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean }) {
   const row = (l: string, v: string) => <div className="grid grid-cols-[130px_1fr] gap-2 py-1 text-sm"><span className="text-slate-500">{l}</span><span className="text-slate-900">{v || '–'}</span></div>;
   return (
     <Card title={supplierLabel(x)} icon={<LuTruck />} right={<div className="flex gap-2">
-      {edit && <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEditing(true)} data-testid="sup-edit">Bearbeiten</Btn>}
-      {edit && <Btn small variant="ghost" onClick={() => res(actSuppliers.setActive(x.id, !x.active))} data-testid="sup-toggle">{x.active ? 'Deaktivieren' : 'Wieder aktivieren'}</Btn>}
+      {edit && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEditing(true)} data-testid="sup-edit">Bearbeiten</Btn>}
+      {edit && <Btn small variant="secondary" onClick={() => res(actSuppliers.setActive(x.id, !x.active))} data-testid="sup-toggle">{x.active ? 'Deaktivieren' : 'Wieder aktivieren'}</Btn>}
     </div>}>
       {!x.active && <Notice kind="warn">Deaktiviert – nicht mehr wählbar, bleibt in allen Datensätzen und Auswertungen erhalten.</Notice>}
       <div data-testid="sup-detail">
@@ -180,7 +180,7 @@ function SupplierForm({ x, edit, onDone }: { x?: Supplier; edit: boolean; onDone
       </div>
       <div className="mt-3 flex gap-2">
         <Btn icon={<LuCheck />} disabled={!edit} onClick={saveIt} data-testid="sup-save">Speichern</Btn>
-        <Btn variant="ghost" onClick={() => (onDone ? onDone() : go('/lieferanten'))}>Abbrechen</Btn>
+        <Btn variant="secondary" onClick={() => (onDone ? onDone() : go('/lieferanten'))}>Abbrechen</Btn>
       </div>
     </Card>
   );
@@ -229,7 +229,7 @@ function AssignCard({ s, edit }: { s: AppState; edit: boolean }) {
             <p>„<b>{fromS.name}</b>“ wird deaktiviert und in „<b>{act.find((x) => x.id === into)?.name}</b>“ zusammengeführt. Wirklich?</p>
             <div className="mt-2 flex gap-2">
               <Btn small icon={<LuCheck />} data-testid="sup-merge-yes" onClick={() => { if (res(actSuppliers.merge(from, into))) { setFrom(''); setInto(''); } setAsk(false); }}>Ja, zusammenführen</Btn>
-              <Btn small variant="ghost" onClick={() => setAsk(false)}>Abbrechen</Btn>
+              <Btn small variant="secondary" onClick={() => setAsk(false)}>Abbrechen</Btn>
             </div>
           </div>
         )}
@@ -252,8 +252,8 @@ function ImportCard({ edit }: { edit: boolean }) {
       <p className="text-xs text-slate-600">Spalten werden über die Überschrift erkannt: {SUPPLIER_FIELDS.map((f) => f.label).join(', ')}. Mehrere Aliase mit „|“ trennen. Abgleich über die Nummer, sonst über Name/Alias. Ändert sich bei gleicher Nummer der Name, wird der alte Name zum Alias. Lieferanten, die in der Datei fehlen, werden <b>nicht</b> deaktiviert. Übernommen wird nur ganz oder gar nicht.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <label className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white', edit ? 'cursor-pointer bg-brand-600' : 'bg-slate-300')}><LuFileSpreadsheet /> CSV auswählen<input type="file" accept=".csv,text/csv,.txt" className="hidden" disabled={!edit} data-testid="sup-file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) load(f.name, await f.text()); e.target.value = ''; }} /></label>
-        <Btn small variant="ghost" disabled={!edit} onClick={() => load('Beispiel.csv', SUPPLIER_TEMPLATE)} data-testid="sup-sample">Beispiel laden</Btn>
-        <Btn small variant="ghost" onClick={() => download('Vorlage_Lieferanten.csv', '﻿' + SUPPLIER_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
+        <Btn small variant="secondary" disabled={!edit} onClick={() => load('Beispiel.csv', SUPPLIER_TEMPLATE)} data-testid="sup-sample">Beispiel laden</Btn>
+        <Btn small variant="secondary" onClick={() => download('Vorlage_Lieferanten.csv', '﻿' + SUPPLIER_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
       </div>
       {!edit && <div className="mt-2"><Notice kind="info">Importieren dürfen Host, Administrator und QM-Leitung.</Notice></div>}
       {file && plan && (
@@ -283,7 +283,7 @@ function ImportCard({ edit }: { edit: boolean }) {
           <div className="flex flex-wrap items-center gap-2">
             <Btn icon={<LuUpload />} disabled={!edit || ok === 0 || plan.count.fehler > 0} data-testid="sup-import" onClick={() => { if (res(actSuppliers.applyImport(plan))) setFile(null); }}>{ok} Zeilen übernehmen</Btn>
             {plan.count.fehler > 0 && <span className="text-xs font-semibold text-red-700">Bitte erst die {plan.count.fehler} fehlerhaften Zeilen in der Datei korrigieren.</span>}
-            <Btn small variant="ghost" onClick={() => setFile(null)}>Verwerfen</Btn>
+            <Btn small variant="secondary" onClick={() => setFile(null)}>Verwerfen</Btn>
           </div>
         </div>
       )}
@@ -570,7 +570,7 @@ function SupplierActions({ x }: { x: Supplier }) {
   return (
     <Card title="Aktionen am Lieferanten" icon={<LuSiren />}>
       <div className="space-y-3">
-        {perm.editAudit && <div><Btn small variant="ghost" icon={<LuShieldCheck />} onClick={() => planSupplierAudit(x.id, x.name)} data-testid="sup-plan-audit">Lieferantenaudit planen</Btn></div>}
+        {perm.editAudit && <div><Btn small variant="secondary" icon={<LuShieldCheck />} onClick={() => planSupplierAudit(x.id, x.name)} data-testid="sup-plan-audit">Lieferantenaudit planen</Btn></div>}
         {perm.editCapa && (
           <div className="grid items-end gap-2 rounded-xl bg-slate-50 p-2.5 sm:grid-cols-[1fr_180px_150px_auto]" data-testid="sup-measure-new">
             <TextField label="Neue Maßnahme am Lieferanten" value={m.title} onChange={(v) => setM({ ...m, title: v })} placeholder="z. B. 8D-Report anfordern, Eskalationsgespräch" />
@@ -634,9 +634,9 @@ function ChecklistCard({ edit, s }: { edit: boolean; s: AppState }) {
         <datalist id="sup-check-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        {edit && <Btn small variant="ghost" icon={<LuPlus />} onClick={add} data-testid="sup-check-add">Frage hinzufügen</Btn>}
+        {edit && <Btn small variant="secondary" icon={<LuPlus />} onClick={add} data-testid="sup-check-add">Frage hinzufügen</Btn>}
         <Btn icon={<LuCheck />} disabled={!edit || !dirty} onClick={() => { if (res(actSuppliers.saveChecklist(rows))) setRows(checklistOf().map((x) => ({ ...x }))); }} data-testid="sup-check-save">Checkliste speichern</Btn>
-        {edit && dirty && <Btn small variant="ghost" onClick={() => setRows(saved.map((x) => ({ ...x })))}>Verwerfen</Btn>}
+        {edit && dirty && <Btn small variant="secondary" onClick={() => setRows(saved.map((x) => ({ ...x })))}>Verwerfen</Btn>}
         <span className="text-xs text-slate-500">{rows.filter((x) => x.active).length} aktive Fragen in {new Set(rows.filter((x) => x.active).map((x) => x.group)).size} Gruppen</span>
         {!edit && <span className="text-xs text-slate-500">Ändern dürfen Host, Administrator und QM-Leitung.</span>}
       </div>

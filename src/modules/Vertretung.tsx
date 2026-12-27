@@ -118,7 +118,7 @@ function DeputyTable({ rows, me, admin, onRevoke, busy }: { rows: DeputyRow[]; m
                 <td className="pr-3">{r.deputyName}{r.deputyUser === me && <span className="ml-1 text-xs text-slate-500">(du)</span>}{r.note && <div className="text-xs text-slate-500">{r.note}</div>}{r.state !== 'geplant' && <ActsToggle id={r.id} />}</td>
                 <td className="pr-3 whitespace-nowrap">{rangeLabel(r.from, r.to)}</td>
                 <td className="pr-3"><span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', STATE_CLS[r.state])}>{DEPUTY_STATE_LABEL[r.state]}</span>{r.revokedBy && <div className="text-[11px] text-slate-500">beendet von {r.revokedBy}</div>}</td>
-                <td className="text-right">{canEnd && <Btn small variant="ghost" icon={<LuX />} disabled={busy} onClick={() => onRevoke(r)} data-testid="deputy-revoke">Beenden</Btn>}</td>
+                <td className="text-right">{canEnd && <Btn small variant="secondary" icon={<LuX />} disabled={busy} onClick={() => onRevoke(r)} data-testid="deputy-revoke">Beenden</Btn>}</td>
               </tr>
             );
           })}
@@ -195,7 +195,7 @@ export function AbsenceCard() {
   const mineNow = myDeputy(list);
   const device = list.device;
   return (
-    <Card title="Abwesenheit & Vertretung" icon={<LuCalendarOff />} right={!device && <Btn small variant={open ? 'ghost' : 'primary'} onClick={() => setOpen(!open)} data-testid="absence-toggle">{open ? 'Schließen' : 'Ich bin abwesend'}</Btn>}>
+    <Card title="Abwesenheit & Vertretung" icon={<LuCalendarOff />} right={!device && <Btn small variant={open ? 'secondary' : 'primary'} onClick={() => setOpen(!open)} data-testid="absence-toggle">{open ? 'Schließen' : 'Ich bin abwesend'}</Btn>}>
       <div className="space-y-3" data-testid="absence-card">
         {mineNow && <Notice kind="info">Du wirst bis {rangeLabel(mineNow.to, mineNow.to)} von <b>{mineNow.deputyName}</b> vertreten. Deine Aufgaben erscheinen dort zusätzlich, deine Benachrichtigungen kommen als Kopie dorthin.</Notice>}
         {cover.map((r) => <Notice key={r.id} kind="info">Du vertrittst <b>{r.absentName}</b> bis {rangeLabel(r.to, r.to)}: Aufgaben siehst du unten in der Gruppe „In Vertretung“.</Notice>)}
@@ -204,7 +204,7 @@ export function AbsenceCard() {
             <div className="flex flex-wrap items-center gap-2">
               <b className="text-sm text-slate-900">Während deiner Abwesenheit ({rangeLabel(r.from, r.to)})</b>
               <span className="text-xs text-slate-600">vertreten von {r.deputyName}</span>
-              {!device && <Btn small variant="ghost" icon={<LuCheck />} disabled={seenBusy} onClick={() => void seen(r.id)} className="ml-auto" data-testid="return-seen">Gesehen</Btn>}
+              {!device && <Btn small variant="secondary" icon={<LuCheck />} disabled={seenBusy} onClick={() => void seen(r.id)} className="ml-auto" data-testid="return-seen">Gesehen</Btn>}
             </div>
             <div className="mt-1.5"><ActsList rows={r.acts} /></div>
           </div>

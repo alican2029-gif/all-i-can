@@ -42,7 +42,7 @@ export function TakeoverDialog({ card, nr, busy, onClose, onSubmit }: { card: Li
         )}
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
+        <Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
         <Btn variant="success" icon={<LuCheck />} disabled={busy || !ready} onClick={() => onSubmit({ target, text: text.trim(), owner: owner.trim(), due, reportId })} data-testid="take-submit">Prüfen &amp; übernehmen</Btn>
       </div>
     </Dialog>

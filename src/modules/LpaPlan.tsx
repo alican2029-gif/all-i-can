@@ -109,7 +109,7 @@ function PlanRow({ p, s, report }: { p: LpaPlan; s: PlanState; report: LpaReport
           })}
         </ol>
       )}
-      {canPlanLpa() && <div className="no-print mt-2"><Btn small variant="ghost" disabled={busy} onClick={toggle}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn></div>}
+      {canPlanLpa() && <div className="no-print mt-2"><Btn small variant="secondary" disabled={busy} onClick={toggle}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn></div>}
     </li>
   );
 }

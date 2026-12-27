@@ -58,8 +58,8 @@ function Pad({ name, needsPin, busy, error, onCancel, onConfirm }: { name: strin
       {error && <p className="mt-2 text-sm font-semibold text-red-800" role="alert" data-testid="sign-error">{error}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         <Btn type="submit" variant="success" icon={<LuCheck />} disabled={!ready} data-testid="sign-confirm">{needsPin ? 'Mit PIN bestätigen' : 'Als Schulungsleitung bezeugen'}</Btn>
-        <Btn variant="ghost" icon={<LuEraser />} onClick={clear}>Neu zeichnen</Btn>
-        <Btn variant="ghost" onClick={onCancel}>Abbrechen</Btn>
+        <Btn variant="secondary" icon={<LuEraser />} onClick={clear}>Neu zeichnen</Btn>
+        <Btn variant="secondary" onClick={onCancel}>Abbrechen</Btn>
       </div>
     </form>
   );

@@ -131,8 +131,8 @@ export function AssetLabels({ kind = 'maschine', preset }: { kind?: AssetKind; p
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2">
               <div className="mb-2 flex items-center gap-2">
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Geräte filtern …" className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" aria-label="Geräte filtern" />
-                <Btn small variant="ghost" onClick={() => setSel(new Set([...sel, ...list.map((a) => a.id)]))} data-testid="label-all">Alle</Btn>
-                <Btn small variant="ghost" onClick={() => setSel(new Set())}>Keine</Btn>
+                <Btn small variant="secondary" onClick={() => setSel(new Set([...sel, ...list.map((a) => a.id)]))} data-testid="label-all">Alle</Btn>
+                <Btn small variant="secondary" onClick={() => setSel(new Set())}>Keine</Btn>
               </div>
               <ul className="max-h-48 space-y-0.5 overflow-auto" aria-label="Geräte">
                 {list.map((a) => (

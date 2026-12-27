@@ -151,8 +151,8 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
             <select value={state} onChange={(e) => { setState(e.target.value as StateFilter); setSel([]); invalidate(); }} className={input} aria-label="Zustand" data-testid="bulk-state">
               <option value="aktiv">Nur aktive</option><option value="inaktiv">Nur inaktive</option><option value="alle">Alle</option>
             </select>
-            <Btn small variant="ghost" onClick={all} disabled={!rows.length || allChosen} data-testid="bulk-all">Alle Treffer wählen</Btn>
-            <Btn small variant="ghost" onClick={none} disabled={!sel.length} data-testid="bulk-none">Auswahl leeren</Btn>
+            <Btn small variant="secondary" onClick={all} disabled={!rows.length || allChosen} data-testid="bulk-all">Alle Treffer wählen</Btn>
+            <Btn small variant="secondary" onClick={none} disabled={!sel.length} data-testid="bulk-none">Auswahl leeren</Btn>
           </div>
           {notice && <p className="mb-2 text-xs font-semibold text-amber-800" data-testid="bulk-notice">{notice}</p>}
           {!list ? <p className="text-sm text-slate-500">Lädt …</p> : rows.length === 0 ? <p className="text-sm text-slate-500" data-testid="bulk-empty">Keine Datensätze in dieser Ansicht.</p> : (
@@ -205,7 +205,7 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
             {preview.blocked > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-900" data-testid="bulk-blocked">
                 <LuTriangleAlert /> <span>{preview.blocked} Datensatz/Datensätze blockiert. Ausführen geht erst, wenn sie abgewählt sind (alles oder nichts).</span>
-                <Btn small variant="ghost" onClick={dropBlocked} data-testid="bulk-drop-blocked">Blockierte abwählen</Btn>
+                <Btn small variant="secondary" onClick={dropBlocked} data-testid="bulk-drop-blocked">Blockierte abwählen</Btn>
               </div>
             )}
             {preview.warn > 0 && preview.blocked === 0 && (

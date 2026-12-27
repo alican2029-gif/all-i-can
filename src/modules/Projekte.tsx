@@ -212,7 +212,7 @@ function NewProject() {
           <TextField label="Budget (€)" type="number" min="0" value={f.budget} onChange={(v) => set('budget', v)} />
         </div>
       </Card>
-      <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="pj-save">Projekt anlegen</Btn><Btn variant="ghost" onClick={() => go('/projekte')}>Abbrechen</Btn></div>
+      <div className="flex flex-wrap gap-2"><Btn icon={<LuCheck />} onClick={save} data-testid="pj-save">Projekt anlegen</Btn><Btn variant="secondary" onClick={() => go('/projekte')}>Abbrechen</Btn></div>
     </ToolFrame>
   );
 }
@@ -349,8 +349,8 @@ function Analyse({ p, ed }: { p: Project; ed: boolean }) {
           </table>
         </div>
         {ed && <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <div className="flex gap-2"><Cell label="Neues Kriterium" value={nc} onCommit={setNc} placeholder="Neues Kriterium" /><Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (nc.trim()) { actP.upsert(p.id, 'criteria', { name: nc.trim(), weight: 3, unit: '' }); setNc(''); } }}>Kriterium</Btn></div>
-          <div className="flex gap-2"><Cell label="Neues Vergleichsprodukt" value={ncp} onCommit={setNcp} placeholder="Wettbewerber / Produkt" /><Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (ncp.trim()) { actP.upsert(p.id, 'competitors', { name: ncp.trim(), product: '', own: false, note: '' }); setNcp(''); } }} data-testid="add-comp">Vergleich</Btn></div>
+          <div className="flex gap-2"><Cell label="Neues Kriterium" value={nc} onCommit={setNc} placeholder="Neues Kriterium" /><Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (nc.trim()) { actP.upsert(p.id, 'criteria', { name: nc.trim(), weight: 3, unit: '' }); setNc(''); } }}>Kriterium</Btn></div>
+          <div className="flex gap-2"><Cell label="Neues Vergleichsprodukt" value={ncp} onCommit={setNcp} placeholder="Wettbewerber / Produkt" /><Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (ncp.trim()) { actP.upsert(p.id, 'competitors', { name: ncp.trim(), product: '', own: false, note: '' }); setNcp(''); } }} data-testid="add-comp">Vergleich</Btn></div>
         </div>}
         {ed && missingCrit.length > 0 && p.criteria.length < 8 && <div className="mt-3"><AiBox><AiTag /> <span className="ml-1">Typische Kriterien für {PROJ_TYPE_LABEL[p.type]}: {missingCrit.map((c) => c.name).join(', ')}</span><Btn small variant="success" className="ml-2" icon={<LuCheck />} onClick={() => missingCrit.slice(0, 3).forEach((c) => actP.upsert(p.id, 'criteria', c))}>Prüfen &amp; 3 übernehmen</Btn></AiBox></div>}
         {gaps.length > 0 && (
@@ -375,7 +375,7 @@ function Analyse({ p, ed }: { p: Project; ed: boolean }) {
           <SelectField label="Art" value={ns.kind} options={['Norm / Richtlinie', 'Fachliteratur', 'Wettbewerb', 'Messe / Markt', 'Lieferant', 'Forschung', 'Intern / Erfahrung']} onChange={(v) => setNs({ ...ns, kind: (v || 'Fachliteratur') as SotaKind })} />
           <TextField label="Quelle" value={ns.source} onChange={(v) => setNs({ ...ns, source: v })} />
           <TextField label="Erkenntnis" value={ns.finding} onChange={(v) => setNs({ ...ns, finding: v })} />
-          <Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (ns.source.trim()) { actP.upsert(p.id, 'sota', { ...ns, consequence: '', relevance: 2 }); setNs({ ...ns, source: '', finding: '' }); } }}>Aufnehmen</Btn>
+          <Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (ns.source.trim()) { actP.upsert(p.id, 'sota', { ...ns, consequence: '', relevance: 2 }); setNs({ ...ns, source: '', finding: '' }); } }}>Aufnehmen</Btn>
         </div>}
         {ed && sotaS.length > 0 && <div className="mt-3 space-y-1.5" data-testid="sota-ai">{sotaS.map((x) => <AiBox key={x.source}><AiTag /> <b className="ml-1">{x.kind}:</b> {x.source} – <span className="text-slate-600">{x.finding}</span><Btn small variant="success" className="ml-2" icon={<LuCheck />} onClick={() => actP.upsert(p.id, 'sota', { ...x, consequence: '', relevance: 2 })}>Prüfen &amp; übernehmen</Btn></AiBox>)}<p className="text-[11px] text-slate-500">Normen-Vorschläge: Ausgabestand und Anwendbarkeit bitte prüfen.</p></div>}
         <div className="mt-3"><TextField label="Fazit Stand der Technik" multiline rows={2} value={p.sotaSummary} disabled={!ed} onCommit={(v) => actP.update(p.id, { sotaSummary: v })} /></div>
@@ -412,7 +412,7 @@ function Analyse({ p, ed }: { p: Project; ed: boolean }) {
             ))}</tbody>
           </table>
         </div>
-        {ed && <div className="mt-2 grid gap-2 sm:grid-cols-[10rem_1fr_12rem_auto] sm:items-end"><TextField label="Nummer" value={np.number} onChange={(v) => setNp({ ...np, number: v })} /><TextField label="Titel" value={np.title} onChange={(v) => setNp({ ...np, title: v })} /><TextField label="Inhaber" value={np.owner} onChange={(v) => setNp({ ...np, owner: v })} /><Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (np.number.trim()) { actP.upsert(p.id, 'patents', { ...np, date: '', status: 'erteilt', risk: 'pruefen', note: '', link: '' }); setNp({ number: '', title: '', owner: '' }); } }}>Treffer</Btn></div>}
+        {ed && <div className="mt-2 grid gap-2 sm:grid-cols-[10rem_1fr_12rem_auto] sm:items-end"><TextField label="Nummer" value={np.number} onChange={(v) => setNp({ ...np, number: v })} /><TextField label="Titel" value={np.title} onChange={(v) => setNp({ ...np, title: v })} /><TextField label="Inhaber" value={np.owner} onChange={(v) => setNp({ ...np, owner: v })} /><Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (np.number.trim()) { actP.upsert(p.id, 'patents', { ...np, date: '', status: 'erteilt', risk: 'pruefen', note: '', link: '' }); setNp({ number: '', title: '', owner: '' }); } }}>Treffer</Btn></div>}
         <div className="mt-3 grid gap-3 sm:grid-cols-[14rem_1fr]">
           <SelectField label="Ergebnis der Recherche" required value={p.patentSearch.conclusion} disabled={!ed} options={[{ value: 'frei', label: 'Kein Konflikt erkennbar' }, { value: 'pruefen', label: 'Einzelne Schutzrechte prüfen' }, { value: 'konflikt', label: 'Konflikt – Patentanwalt' }]} onCommit={(v) => actP.setPatentSearch(p.id, { conclusion: v as Project['patentSearch']['conclusion'] })} />
           <TextField label="Begründung / weiteres Vorgehen" value={p.patentSearch.conclusionNote} disabled={!ed} onCommit={(v) => actP.setPatentSearch(p.id, { conclusionNote: v })} />
@@ -456,13 +456,13 @@ function Lastenheft({ p, ed }: { p: Project; ed: boolean }) {
         <TextField label="Anforderung" value={n.text} onChange={(v) => setN({ ...n, text: v })} />
         <TextField label="Zielwert" value={n.value} onChange={(v) => setN({ ...n, value: v })} />
         <TextField label="Abnahmekriterium" value={n.acceptance} onChange={(v) => setN({ ...n, acceptance: v })} />
-        <Btn small variant="ghost" icon={<LuPlus />} onClick={add}>Aufnehmen</Btn>
+        <Btn small variant="secondary" icon={<LuPlus />} onClick={add}>Aufnehmen</Btn>
       </div>}
       {ed && !lock && sug.length > 0 && <div className="mt-3 space-y-1.5" data-testid="lh-ai"><p className="text-xs font-semibold text-slate-600">KI-Vorschläge aus Benchmark-Lücken, Normen im Stand der Technik und Projektauftrag:</p>{sug.map((r) => <AiBox key={r.text}><AiTag /> <b className="ml-1">{REQ_KIND_LABEL[r.kind]} · {r.cat}:</b> {r.text} <span className="text-slate-600">– Ziel {r.value}, Abnahme: {r.acceptance} ({r.source})</span><Btn small variant="success" className="ml-2" icon={<LuCheck />} onClick={() => actP.upsert(p.id, 'reqs', r)}>Prüfen &amp; übernehmen</Btn></AiBox>)}</div>}
       <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
         {!p.lh ? <Btn variant="success" icon={<LuCircleCheck />} disabled={!perm.approve || p.reqs.length === 0 || p.reqs.some((r) => r.kind === 'muss' && (!r.value.trim() || !r.acceptance.trim()))} onClick={() => { actP.release(p.id, 'lh'); toast('Lastenheft freigegeben und eingefroren.'); }} data-testid="lh-release">Lastenheft freigeben (QM-Leitung)</Btn>
-          : <><span className="font-mono text-[11px] text-slate-500">SHA-256 {p.lh.hash.slice(0, 20)}… · {p.lh.by}</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund für neue Revision" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="ghost" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'lh', why); setWhy(''); }}>Neue Revision</Btn></div></>}
-        <Btn variant="ghost" icon={<LuPrinter />} onClick={() => go(`/projekte/${p.id}/druck/lastenheft`)}>Lastenheft drucken</Btn>
+          : <><span className="font-mono text-[11px] text-slate-500">SHA-256 {p.lh.hash.slice(0, 20)}… · {p.lh.by}</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund für neue Revision" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="secondary" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'lh', why); setWhy(''); }}>Neue Revision</Btn></div></>}
+        <Btn variant="secondary" icon={<LuPrinter />} onClick={() => go(`/projekte/${p.id}/druck/lastenheft`)}>Lastenheft drucken</Btn>
       </div>
       {!perm.approve && !p.lh && <p className="mt-1 text-xs text-slate-500">Freigabe durch QM-Leitung. Muss-Anforderungen brauchen Zielwert und Abnahmekriterium.</p>}
     </Card>
@@ -501,8 +501,8 @@ function Pflichtenheft({ p, ed }: { p: Project; ed: boolean }) {
       </ul>
       <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
         {!p.ph ? <Btn variant="success" icon={<LuCircleCheck />} disabled={!perm.approve || missing.length > 0} onClick={() => { actP.release(p.id, 'ph'); toast('Pflichtenheft freigegeben.'); }} data-testid="ph-release">Pflichtenheft freigeben (QM-Leitung)</Btn>
-          : <><span className="font-mono text-[11px] text-slate-500">SHA-256 {p.ph.hash.slice(0, 20)}…</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="ghost" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'ph', why); setWhy(''); }}>Neue Revision</Btn></div></>}
-        <Btn variant="ghost" icon={<LuPrinter />} onClick={() => go(`/projekte/${p.id}/druck/pflichtenheft`)}>Pflichtenheft drucken</Btn>
+          : <><span className="font-mono text-[11px] text-slate-500">SHA-256 {p.ph.hash.slice(0, 20)}…</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="secondary" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'ph', why); setWhy(''); }}>Neue Revision</Btn></div></>}
+        <Btn variant="secondary" icon={<LuPrinter />} onClick={() => go(`/projekte/${p.id}/druck/pflichtenheft`)}>Pflichtenheft drucken</Btn>
       </div>
       {!p.ph && missing.length > 0 && <p className="mt-1 text-xs text-amber-800">Noch ohne Lösung/Nachweis: {missing.map((r) => r.nr).join(', ')}</p>}
     </Card>
@@ -542,11 +542,11 @@ function Plan({ p, ed }: { p: Project; ed: boolean }) {
               <Cell label="Termin" type="date" value={m.due} disabled={!ed} onCommit={(v) => actP.upsert(p.id, 'milestones', { id: m.id, due: v })} />
               <Cell label="Verantwortlich" list="pj-people" value={m.owner} disabled={!ed} onCommit={(v) => actP.upsert(p.id, 'milestones', { id: m.id, owner: v })} />
               <select aria-label="Phase" value={m.gate ?? ''} disabled={!ed} onChange={(e) => actP.upsert(p.id, 'milestones', { id: m.id, gate: e.target.value === '' ? null : Number(e.target.value) })} className="rounded-lg border border-slate-200 px-1 py-1 text-xs"><option value="">ohne Phase</option>{PHASES[p.cls].map((ph, i) => <option key={i} value={i}>{i + 1} {ph.short}</option>)}</select>
-              <div className="flex items-center gap-1.5">{open > 0 && !m.doneAt && <span className="text-[10.5px] text-slate-500">{open} offen</span>}<Btn small variant={m.doneAt ? 'ghost' : 'success'} icon={<LuCheck />} disabled={!ed} onClick={() => actP.toggleMilestone(p.id, m.id)}>{m.doneAt ? 'Offen' : 'Erreicht'}</Btn>{ed && <button type="button" onClick={() => actP.remove(p.id, 'milestones', m.id)} aria-label="Entfernen" className="text-red-600"><LuTrash2 /></button>}</div>
+              <div className="flex items-center gap-1.5">{open > 0 && !m.doneAt && <span className="text-[10.5px] text-slate-500">{open} offen</span>}<Btn small variant={m.doneAt ? 'secondary' : 'success'} icon={<LuCheck />} disabled={!ed} onClick={() => actP.toggleMilestone(p.id, m.id)}>{m.doneAt ? 'Offen' : 'Erreicht'}</Btn>{ed && <button type="button" onClick={() => actP.remove(p.id, 'milestones', m.id)} aria-label="Entfernen" className="text-red-600"><LuTrash2 /></button>}</div>
             </li>
           ); })}
         </ul>
-        {ed && <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_10rem_12rem_auto] sm:items-end"><TextField label="Neuer Meilenstein" value={nm.name} onChange={(v) => setNm({ ...nm, name: v })} /><TextField label="Termin" type="date" value={nm.due} onChange={(v) => setNm({ ...nm, due: v })} /><PersonField label="Verantwortlich" value={nm.owner} onChange={(v) => setNm({ ...nm, owner: v })} /><Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (nm.name.trim()) { actP.upsert(p.id, 'milestones', { ...nm, owner: nm.owner || p.lead, gate: p.phase, criteria: '', doneAt: null }); setNm({ ...nm, name: '' }); } }}>Meilenstein</Btn></div>}
+        {ed && <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_10rem_12rem_auto] sm:items-end"><TextField label="Neuer Meilenstein" value={nm.name} onChange={(v) => setNm({ ...nm, name: v })} /><TextField label="Termin" type="date" value={nm.due} onChange={(v) => setNm({ ...nm, due: v })} /><PersonField label="Verantwortlich" value={nm.owner} onChange={(v) => setNm({ ...nm, owner: v })} /><Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (nm.name.trim()) { actP.upsert(p.id, 'milestones', { ...nm, owner: nm.owner || p.lead, gate: p.phase, criteria: '', doneAt: null }); setNm({ ...nm, name: '' }); } }}>Meilenstein</Btn></div>}
       </Card>
       <Card title={`${p.cls === 'A' ? 'Arbeitspakete' : 'Maßnahmen'} (${p.tasks.length})`} icon={<LuCheck />}>
         <div className="overflow-x-auto">
@@ -555,7 +555,7 @@ function Plan({ p, ed }: { p: Project; ed: boolean }) {
             <tbody className="divide-y divide-slate-100">{[...p.tasks].sort((a, b) => a.start.localeCompare(b.start)).map((t) => <TaskRow key={t.id} p={p} t={t} ed={ed} />)}</tbody>
           </table>
         </div>
-        {ed && <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_12rem_9rem_9rem_auto] sm:items-end" data-testid="task-add"><TextField label={p.cls === 'A' ? 'Neues Arbeitspaket' : 'Neue Maßnahme'} value={nt.title} onChange={(v) => setNt({ ...nt, title: v })} /><PersonField label="Verantwortlich" value={nt.owner} onChange={(v) => setNt({ ...nt, owner: v })} /><TextField label="Start" type="date" value={nt.start} onChange={(v) => setNt({ ...nt, start: v })} /><TextField label="Ende" type="date" value={nt.end} onChange={(v) => setNt({ ...nt, end: v })} /><Btn small variant="ghost" icon={<LuPlus />} onClick={() => { if (nt.title.trim().length < 3 || !nt.owner.trim() || nt.end < nt.start) return toast('Titel, Verantwortlichen und gültige Termine angeben.', 'warn'); actP.upsert(p.id, 'tasks', { ...nt, progress: 0, dependsOn: [], milestoneId: null, phase: p.phase, doneAt: null, note: '' }); setNt({ ...nt, title: '' }); }}>Aufnehmen</Btn></div>}
+        {ed && <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_12rem_9rem_9rem_auto] sm:items-end" data-testid="task-add"><TextField label={p.cls === 'A' ? 'Neues Arbeitspaket' : 'Neue Maßnahme'} value={nt.title} onChange={(v) => setNt({ ...nt, title: v })} /><PersonField label="Verantwortlich" value={nt.owner} onChange={(v) => setNt({ ...nt, owner: v })} /><TextField label="Start" type="date" value={nt.start} onChange={(v) => setNt({ ...nt, start: v })} /><TextField label="Ende" type="date" value={nt.end} onChange={(v) => setNt({ ...nt, end: v })} /><Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (nt.title.trim().length < 3 || !nt.owner.trim() || nt.end < nt.start) return toast('Titel, Verantwortlichen und gültige Termine angeben.', 'warn'); actP.upsert(p.id, 'tasks', { ...nt, progress: 0, dependsOn: [], milestoneId: null, phase: p.phase, doneAt: null, note: '' }); setNt({ ...nt, title: '' }); }}>Aufnehmen</Btn></div>}
       </Card>
     </>
   );
@@ -574,7 +574,7 @@ function TaskRow({ p, t, ed }: { p: Project; t: ProjTask; ed: boolean }) {
       <td className="w-32 pr-2"><div className="flex items-center gap-1.5"><input type="range" min={0} max={100} step={10} aria-label={`Fortschritt ${t.nr}`} value={t.doneAt ? 100 : t.progress} disabled={!ed || !!t.doneAt} onChange={() => {}} onMouseUp={(e) => actP.upsert(p.id, 'tasks', { id: t.id, progress: Number((e.target as HTMLInputElement).value) })} onTouchEnd={(e) => actP.upsert(p.id, 'tasks', { id: t.id, progress: Number((e.target as HTMLInputElement).value) })} onKeyUp={(e) => actP.upsert(p.id, 'tasks', { id: t.id, progress: Number((e.target as HTMLInputElement).value) })} className="w-16" /><span className={cx('text-xs font-bold', behind ? 'text-amber-700' : 'text-slate-700')} title={`Soll heute: ${plannedPct(t)} %`}>{t.doneAt ? 100 : t.progress} %</span></div></td>
       <td className="w-32 pr-2"><select aria-label="Vorgänger" value={t.dependsOn[0] ?? ''} disabled={!ed} onChange={(e) => actP.upsert(p.id, 'tasks', { id: t.id, dependsOn: e.target.value ? [e.target.value] : [] })} className={cx('w-28 rounded-lg border px-1 py-1 text-xs', conf.length ? 'border-amber-400' : 'border-slate-200')}><option value="">–</option>{p.tasks.filter((x) => x.id !== t.id).map((x) => <option key={x.id} value={x.id}>{x.nr}</option>)}</select></td>
       <td className="w-36 pr-2"><select aria-label="Meilenstein" value={t.milestoneId ?? ''} disabled={!ed} onChange={(e) => actP.upsert(p.id, 'tasks', { id: t.id, milestoneId: e.target.value || null })} className="w-32 rounded-lg border border-slate-200 px-1 py-1 text-xs"><option value="">–</option>{p.milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></td>
-      <td className="whitespace-nowrap"><Btn small variant={t.doneAt ? 'ghost' : 'success'} icon={<LuCheck />} disabled={!ed} onClick={() => actP.toggleTask(p.id, t.id)} data-testid="task-done">{t.doneAt ? 'Offen' : 'Erledigt'}</Btn>{ed && <button type="button" onClick={() => actP.remove(p.id, 'tasks', t.id)} aria-label="Entfernen" className="ml-1 text-red-600"><LuTrash2 /></button>}</td>
+      <td className="whitespace-nowrap"><Btn small variant={t.doneAt ? 'secondary' : 'success'} icon={<LuCheck />} disabled={!ed} onClick={() => actP.toggleTask(p.id, t.id)} data-testid="task-done">{t.doneAt ? 'Offen' : 'Erledigt'}</Btn>{ed && <button type="button" onClick={() => actP.remove(p.id, 'tasks', t.id)} aria-label="Entfernen" className="ml-1 text-red-600"><LuTrash2 /></button>}</td>
     </tr>
   );
 }
@@ -598,7 +598,7 @@ function FmeaTab({ p, ed }: { p: Project; ed: boolean }) {
         {ed && <div className="mt-3 flex flex-wrap items-end gap-2">
           <Btn icon={<LuPlus />} onClick={() => { const id = actP.createFmea(p.id); if (id) toast('FMEA angelegt und mit dem Projekt verknüpft.'); }} data-testid="fmea-create">{p.type === 'produkt' || p.type === 'kunde' ? 'Design-FMEA anlegen' : 'Prozess-FMEA anlegen'}</Btn>
           <div className="w-64"><SelectField label="… oder vorhandene FMEA verknüpfen" value={link} options={s.fmeaDocs.filter((d) => !p.fmeaDocIds.includes(d.id)).map((d) => ({ value: d.id, label: `${d.nr} · ${d.title}` }))} onChange={setLink} /></div>
-          <Btn variant="ghost" icon={<LuLink />} disabled={!link} onClick={() => { actP.linkFmea(p.id, link); setLink(''); }}>Verknüpfen</Btn>
+          <Btn variant="secondary" icon={<LuLink />} disabled={!link} onClick={() => { actP.linkFmea(p.id, link); setLink(''); }}>Verknüpfen</Btn>
         </div>}
       </Card>
       {p.reqs.length > 0 && (

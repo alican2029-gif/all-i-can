@@ -118,7 +118,7 @@ function AiProviderCard() {
                 <select value={model} onChange={(e) => setModel(e.target.value)} disabled={!perm.editSettings} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">{models.map((m) => <option key={m}>{m}</option>)}</select>
               </label>
             ) : <TextField label="Modell" value={model} onChange={setModel} disabled={!perm.editSettings} hint="Nach „Verbindung testen“ zur Auswahl" />}
-            <Btn variant="ghost" disabled={testing} onClick={test} data-testid="ollama-test">{testing ? 'Teste …' : 'Verbindung testen'}</Btn>
+            <Btn variant="secondary" disabled={testing} onClick={test} data-testid="ollama-test">{testing ? 'Teste …' : 'Verbindung testen'}</Btn>
           </div>
         )}
         {res && prov === 'ollama' && <Notice kind={res.ok ? 'ok' : 'err'}>{res.msg}</Notice>}
@@ -146,7 +146,7 @@ export function IntegrationCards() {
       <Card title="n8n für die KI (optional)">
         <div className="space-y-3" data-testid="n8n-server">
           <p className="text-sm text-slate-600">Die Adresse des n8n-Workflows und das Geheimnis stehen nur auf dem App-Server (<code>.env.local</code>: <code>N8N_AI_WEBHOOK_URL</code>, <code>N8N_AI_WEBHOOK_SECRET</code>). Der Browser kennt beides nicht. Workflow-Vorlage: Ordner n8n im Projekt.</p>
-          <Btn variant="ghost" disabled={!perm.editSettings || busy} onClick={async () => { setBusy(true); setTest(await pingN8n()); setBusy(false); }} data-testid="n8n-test">Verbindung testen</Btn>
+          <Btn variant="secondary" disabled={!perm.editSettings || busy} onClick={async () => { setBusy(true); setTest(await pingN8n()); setBusy(false); }} data-testid="n8n-test">Verbindung testen</Btn>
           {test && <Notice kind={test.ok ? 'ok' : 'err'}>{test.msg}</Notice>}
         </div>
       </Card>

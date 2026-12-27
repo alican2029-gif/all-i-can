@@ -91,18 +91,18 @@ export function AufgabenPage() {
       steps={STEPS} status={cnt.late ? 'offen' : cnt.open ? 'in_arbeit' : 'freigegeben'} statusLabel={cnt.late ? `${cnt.late} überfällig` : cnt.open ? `${cnt.open} offen` : 'Alles erledigt'}
       onExport={() => window.print()}
       headerExtra={<>
-        {perm.editCapa && !mine && <Btn variant="ghost" onClick={() => actA.setMe(defaultMe(s))}>Zu meiner Liste</Btn>}
+        {perm.editCapa && !mine && <Btn variant="secondary" onClick={() => actA.setMe(defaultMe(s))}>Zu meiner Liste</Btn>}
         {perm.editCapa && <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
           <span className="hidden sm:inline">Person:</span>
           <select data-testid="me-switch" value={people.find((p) => personKey(p) === personKey(person)) ?? person} onChange={(e) => actA.setMe(e.target.value)} className="max-w-[14rem] rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 shadow-sm">
             {people.map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
         </label>}
-        <Btn variant="ghost" icon={<LuCalendarDays />} onClick={ics} disabled={!open.some((t) => t.due)} data-testid="ics">In Kalender (.ics)</Btn>
+        <Btn variant="secondary" icon={<LuCalendarDays />} onClick={ics} disabled={!open.some((t) => t.due)} data-testid="ics">In Kalender (.ics)</Btn>
       </>}
       ai={<FocusCard tasks={open} />}
     >
-      {mine && unseenBack > 0 && <Notice kind="info"><span className="flex flex-wrap items-center gap-2">Es gibt eine Übersicht zu deiner Abwesenheit. <Btn small variant="ghost" onClick={() => document.getElementById('abwesenheit')?.scrollIntoView({ behavior: 'smooth' })}>Ansehen</Btn></span></Notice>}
+      {mine && unseenBack > 0 && <Notice kind="info"><span className="flex flex-wrap items-center gap-2">Es gibt eine Übersicht zu deiner Abwesenheit. <Btn small variant="secondary" onClick={() => document.getElementById('abwesenheit')?.scrollIntoView({ behavior: 'smooth' })}>Ansehen</Btn></span></Notice>}
       {offModule > 0 && <Notice kind="info"><span data-testid="off-module-note">{offModule} {offModule === 1 ? 'offene Aufgabe gehört' : 'offene Aufgaben gehören'} zu Modulen, die deine Firma ausgeschaltet hat – sie werden hier nicht angezeigt.</span></Notice>}
       {noRights > 0 && <Notice kind="info"><span data-testid="no-rights-note">{noRights} {noRights === 1 ? 'Aufgabe stammt' : 'Aufgaben stammen'} aus Bereichen, für die dir die Ansicht fehlt. {noRights === 1 ? 'Sie bleibt' : 'Sie bleiben'} hier sichtbar; bearbeiten kannst du sie nur mit dem passenden Recht.</span></Notice>}
       {hiddenText && <Notice kind="info"><span data-testid="hidden-note">{hiddenText}</span></Notice>}
@@ -165,11 +165,11 @@ function TaskRow({ t, canTick, onTick }: { t: Task; canTick: boolean; onTick: ()
           <Link to={t.to} className="font-semibold text-brand-700 hover:underline">{t.origin}</Link>
           {late > 0 && <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold text-white">{late} T ÜBERFÄLLIG{late > 14 ? ' · ESKALATION' : ''}</span>}
         </div>
-        <Link to={t.to} className={cx('mt-0.5 block text-sm font-semibold hover:underline', t.done ? 'text-slate-500 line-through' : 'text-slate-900')}>{t.title}</Link>
+        <Link to={t.to} className={cx('mt-0.5 block break-words text-sm font-semibold hover:underline', t.done ? 'text-slate-500 line-through' : 'text-slate-900')}>{t.title}</Link>
         {t.sub && <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{t.sub}</div>}
       </div>
       <div className="text-right text-xs"><div className="font-semibold uppercase text-slate-500">Frist</div><div className={cx('font-semibold', late ? 'text-red-700' : 'text-slate-800')}>{t.due ? fmtDate(t.due) : '–'}</div></div>
-      {t.action && <Btn small variant={t.done ? 'ghost' : 'success'} icon={<LuCheck />} disabled={!canTick} onClick={onTick} title={canTick ? '' : 'Für deine Rolle nicht freigegeben'}>{t.done ? 'Wieder öffnen' : 'Als erledigt markieren'}</Btn>}
+      {t.action && <Btn small variant={t.done ? 'secondary' : 'success'} icon={<LuCheck />} disabled={!canTick} onClick={onTick} title={canTick ? '' : 'Für deine Rolle nicht freigegeben'}>{t.done ? 'Wieder öffnen' : 'Als erledigt markieren'}</Btn>}
     </li>
   );
 }

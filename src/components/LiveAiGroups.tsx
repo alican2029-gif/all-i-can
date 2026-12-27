@@ -64,7 +64,7 @@ export function LiveAiGroups({ sessionId, nr, board }: { sessionId: string; nr: 
               <ul className="my-1 list-disc pl-4 text-sm text-slate-900">{g.cards.map((id) => <li key={id} className="break-words">{byId.get(id)!.text} <span className="text-xs text-slate-600">({board.columns[byId.get(id)!.column - 1]})</span></li>)}</ul>
               <div className="flex flex-wrap gap-2">
                 <Btn small variant="success" icon={<LuCheck />} disabled={running} onClick={() => void apply(g)} data-testid="ai-groups-accept">Prüfen &amp; übernehmen</Btn>
-                <Btn small variant="ghost" icon={<LuX />} disabled={running} onClick={() => drop(g)} data-testid="ai-groups-reject">Verwerfen</Btn>
+                <Btn small variant="secondary" icon={<LuX />} disabled={running} onClick={() => drop(g)} data-testid="ai-groups-reject">Verwerfen</Btn>
               </div>
             </li>
           ))}
@@ -80,7 +80,7 @@ export function LiveAiGroups({ sessionId, nr, board }: { sessionId: string; nr: 
             {cards.map((c) => <li key={c.id} className="break-words">{redactPersonal(c.text)}</li>)}
           </ul>
           <div className="mt-4 flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => setAsk(false)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setAsk(false)}>Abbrechen</Btn>
             <Btn onClick={() => void send()} data-testid="ai-groups-confirm">Senden</Btn>
           </div>
         </Dialog>

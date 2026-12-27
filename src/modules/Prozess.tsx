@@ -109,7 +109,7 @@ export function ProcEditor({ d, r, edit, sel, setSel }: { d: Dokument; r: DokRev
           <div className="mt-3">
             {edit && adding && (
               <div className="no-print mb-3 rounded-2xl border-2 border-orange-300 bg-orange-50 p-3" data-testid="proc-palette">
-                <div className="mb-2 flex items-center justify-between gap-2"><span className="text-sm font-semibold text-orange-950">Was soll {adding.label ? `am ${adding.label}-Ausgang` : 'hier'} eingefügt werden?</span><Btn small variant="ghost" icon={<LuX />} onClick={() => setAdding(null)}>Abbrechen</Btn></div>
+                <div className="mb-2 flex items-center justify-between gap-2"><span className="text-sm font-semibold text-orange-950">Was soll {adding.label ? `am ${adding.label}-Ausgang` : 'hier'} eingefügt werden?</span><Btn small variant="secondary" icon={<LuX />} onClick={() => setAdding(null)}>Abbrechen</Btn></div>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {ADDABLE.map((k) => (
                     <button key={k} type="button" onClick={() => add(k)} data-testid={`add-${k}`} className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-left text-xs font-semibold text-slate-800 hover:border-brand-600 hover:bg-brand-50">
@@ -281,7 +281,7 @@ function Inspector({ d, flow, node, nr, edit, save, onClose, onCell, issues }: {
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {nr && <span className="rounded-full bg-brand-700 px-2.5 py-0.5 font-mono text-xs font-bold text-white">{nr}</span>}
         <h3 className="min-w-0 flex-1 text-sm font-bold text-slate-900">Details: {node.title || '(ohne Titel)'}</h3>
-        <Btn small variant="ghost" icon={<LuX />} onClick={onClose}>Schließen</Btn>
+        <Btn small variant="secondary" icon={<LuX />} onClick={onClose}>Schließen</Btn>
       </div>
       {issues.length > 0 && <div className="mb-3 space-y-1">{issues.map((i, k) => <p key={k} className={cx('rounded-lg px-2.5 py-1.5 text-xs font-medium', i.level === 'err' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-900')}>{i.text}</p>)}</div>}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -299,7 +299,7 @@ function Inspector({ d, flow, node, nr, edit, save, onClose, onCell, issues }: {
                 <p className="whitespace-pre-wrap text-sm text-slate-800">{draft.text}</p>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   <Btn small variant="success" icon={<LuCheck />} data-testid="ai-node-apply" onClick={() => { save(patchNode(flow, node.id, { text: draft.text }), `${label}: Arbeitsanweisung aus KI-Vorschlag übernommen`); act.logAI('dok', d.id, d.nr, `Arbeitsanweisung zu ${label} übernommen`); setDraft(null); toast('Übernommen – bitte fachlich prüfen und Lücken („__“) ausfüllen.'); }}>Prüfen &amp; übernehmen</Btn>
-                  <Btn small variant="ghost" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn>
+                  <Btn small variant="secondary" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn>
                 </div>
               </div>
             )}
@@ -397,7 +397,7 @@ export function ProcAiCard({ d, r, edit, onPick }: { d: Dokument; r: DokRevision
           {hasWork && <p className="mt-2 text-[11px] font-semibold text-amber-900">Achtung: Übernehmen ersetzt den bisherigen Ablauf dieses Entwurfs.</p>}
           <div className="mt-2.5 flex flex-wrap gap-2">
             <Btn small variant="success" icon={<LuCheck />} data-testid="ai-build-apply" onClick={() => { actD.setFlow(d.id, draft.flow, `Prozess-Gerüst aus KI-Vorschlag übernommen (${steps} Schritte)`); act.logAI('dok', d.id, d.nr, `Prozess-Gerüst übernommen (${steps} Schritte)`); setDraft(null); setKw(''); toast('Gerüst übernommen – jetzt Verantwortliche und Arbeitsanweisungen ergänzen.'); }}>Prüfen &amp; übernehmen</Btn>
-            <Btn small variant="ghost" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn>
+            <Btn small variant="secondary" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn>
           </div>
         </div>
       )}

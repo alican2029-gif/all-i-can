@@ -51,8 +51,8 @@ export function DevicesTab() {
                 </div>
                 {d.active && <>
                   <Btn small variant="soft" icon={<LuQrCode />} onClick={() => void newCode(d)} data-testid="device-code">{d.paired_at ? 'Neu koppeln' : 'Koppel-Code'}</Btn>
-                  <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEdit(d)}>Ändern</Btn>
-                  <Btn small variant="ghost" icon={<LuPower />} onClick={() => setOff(d)} data-testid="device-off">Deaktivieren</Btn>
+                  <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEdit(d)}>Ändern</Btn>
+                  <Btn small variant="secondary" icon={<LuPower />} onClick={() => setOff(d)} data-testid="device-off">Deaktivieren</Btn>
                 </>}
                 {!d.active && <Btn small variant="soft" icon={<LuPower />} onClick={async () => { try { await setDeviceActive(d.id, true); toast('Tablet wieder aktiv.'); void load(); } catch (e) { toast((e as Error).message, 'warn'); } }}>Aktivieren</Btn>}
               </li>
@@ -99,7 +99,7 @@ function DeviceDialog({ d, onClose, onCode, onSaved }: { d: DeviceRow | null; on
         {scope === 'bereich' && <SelectField label="Shopfloor-Bereich" value={area} onChange={setArea} options={areas.map((a) => ({ value: a.id, label: a.label }))} />}
         <p className="text-xs text-slate-500">Das Tablet startet nach dem Koppeln direkt in der Werker-Ansicht dieses Ortes.</p>
       </div>
-      <div className="mt-4 flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn><Btn icon={<LuCheck />} disabled={!ok || busy} onClick={() => void save()} data-testid="device-save">{d ? 'Speichern' : 'Anlegen und Code zeigen'}</Btn></div>
+      <div className="mt-4 flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn><Btn icon={<LuCheck />} disabled={!ok || busy} onClick={() => void save()} data-testid="device-save">{d ? 'Speichern' : 'Anlegen und Code zeigen'}</Btn></div>
     </Dialog>
   );
 }
@@ -129,7 +129,7 @@ function OffDialog({ d, onClose, onDone }: { d: DeviceRow; onClose: () => void; 
       <h2 className="text-lg font-bold">Tablet „{d.name}“ deaktivieren</h2>
       <p className="mt-1 text-sm text-slate-600">Das Tablet verliert sofort den Zugriff; eine laufende Werker-Sitzung endet. Nichts wird gelöscht – du kannst es später wieder aktivieren und neu koppeln.</p>
       <div className="mt-3"><TextField label="Grund (z. B. „Tablet defekt“, „verloren“)" value={reason} onChange={setReason} required /></div>
-      <div className="mt-4 flex justify-end gap-2"><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
+      <div className="mt-4 flex justify-end gap-2"><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
         <Btn variant="warn" disabled={reason.trim().length < 5 || busy} onClick={async () => { setBusy(true); try { await setDeviceActive(d.id, false, reason.trim()); toast('Tablet deaktiviert.'); onDone(); onClose(); } catch (e) { toast((e as Error).message, 'warn'); } setBusy(false); }} data-testid="device-off-confirm">Deaktivieren</Btn></div>
     </Dialog>
   );

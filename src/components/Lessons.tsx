@@ -111,7 +111,7 @@ export function LessonsCard({ id, doc, canEdit }: { id: string; doc: FmeaDoc; ca
 
         {!frozen && canEdit && (
           <div>
-            <Btn small variant={upToDate ? 'ghost' : 'soft'} icon={<LuRefreshCw />} disabled={!live || upToDate} data-testid="lessons-refresh" onClick={refresh}>
+            <Btn small variant={upToDate ? 'secondary' : 'soft'} icon={<LuRefreshCw />} disabled={!live || upToDate} data-testid="lessons-refresh" onClick={refresh}>
               {view.mode === 'stored' ? 'Ableitung aktualisieren' : 'Ableitung übernehmen'}
             </Btn>
           </div>

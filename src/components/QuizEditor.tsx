@@ -34,11 +34,11 @@ export function QuizEditor({ questions, onChange }: { questions: QuizQuestionDra
                 </div>
               ))}
             </fieldset>
-            {q.options.length < MAX_OPTIONS && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => set(i, { options: [...q.options, ''] })}>Antwort</Btn>}
+            {q.options.length < MAX_OPTIONS && <Btn small variant="secondary" icon={<LuPlus />} onClick={() => set(i, { options: [...q.options, ''] })}>Antwort</Btn>}
           </li>
         ))}
       </ol>
-      {questions.length < MAX_QUESTIONS && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => onChange([...questions, emptyQuestion()])} data-testid="quiz-add-question">Frage</Btn>}
+      {questions.length < MAX_QUESTIONS && <Btn small variant="secondary" icon={<LuPlus />} onClick={() => onChange([...questions, emptyQuestion()])} data-testid="quiz-add-question">Frage</Btn>}
     </div>
   );
 }

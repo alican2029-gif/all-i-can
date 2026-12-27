@@ -26,25 +26,39 @@ export function Ampel({ status, label, big }: { status: Status; label?: string; 
 }
 
 // ---- Buttons ---------------------------------------------------------------------------
-type Variant = 'primary' | 'ghost' | 'danger' | 'success' | 'warn' | 'soft';
+// Zentrale Quelle für Schaltflächen. Varianten: primary (Hauptaktion: Fast-Schwarz, weiße Schrift – höchstens eine je Ansicht),
+// secondary (umrandet), ghost (nur Text), danger (rote Schrift, nur Rand), plus die Sonderfälle warn und soft.
+// Größen: md (Standard, ≥ 48 px unter 1280 px bzw. bei Touch, ab 1280 px kompakt 40 px), sm (≥ 44 px bzw. 32 px), lg (56 px, z. B. Anmelden).
+// Die Mindesthöhe kommt über data-btn aus app/globals.css (kein !important); die alten Varianten success/ghost-outlined bleiben als Alias:
+// „success“ ist jetzt ebenfalls Hauptaktion (Ink), das frühere umrandete „ghost“ heißt seit Stufe B1 „secondary“.
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'warn' | 'soft' | 'success';
+type Size = 'sm' | 'md' | 'lg';
+const INK = 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-slate-300 disabled:text-slate-600';
 const VAR: Record<Variant, string> = {
-  primary: 'bg-brand-600 text-white shadow-sm shadow-brand-600/25 hover:bg-brand-700 disabled:bg-slate-300 disabled:shadow-none',
-  success: 'bg-emerald-700 text-white hover:bg-emerald-700 disabled:bg-slate-300',
+  primary: INK,
+  success: INK,
+  secondary: 'bg-white text-slate-900 ring-1 ring-slate-300 hover:bg-slate-50 disabled:text-slate-500 disabled:ring-slate-200',
+  ghost: 'bg-transparent text-slate-800 hover:bg-black/[0.05] disabled:text-slate-500',
+  danger: 'bg-white text-red-700 ring-1 ring-red-300 hover:bg-red-50 disabled:text-slate-500 disabled:ring-slate-200',
   warn: 'bg-amber-500 text-amber-950 hover:bg-amber-600 disabled:bg-slate-300',
-  danger: 'bg-white text-red-700 ring-1 ring-red-200 hover:bg-red-50 disabled:text-slate-500 disabled:ring-slate-200',
-  ghost: 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:text-slate-500',
-  soft: 'bg-brand-50 text-brand-700 hover:bg-brand-100 disabled:text-slate-500',
+  soft: 'bg-slate-100 text-slate-900 hover:bg-slate-200 disabled:text-slate-500',
+};
+const SIZE: Record<Size, string> = {
+  sm: 'px-3 text-xs xl:min-h-8',
+  md: 'px-4 text-sm xl:min-h-10',
+  lg: 'px-5 text-[15px] min-h-14',
 };
 
-export function Btn({ variant = 'primary', icon, small, className, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; icon?: ReactNode; small?: boolean }) {
+export function Btn({ variant = 'primary', size, icon, small, className, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; icon?: ReactNode; small?: boolean }) {
+  const sz: Size = size ?? (small ? 'sm' : 'md');
   return (
     <button
       type="button"
+      data-btn={sz}
       {...p}
       className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition active:scale-[.98] disabled:cursor-not-allowed',
-        small ? 'px-2.5 py-1.5 text-xs' : 'px-4 py-2.5 text-sm min-h-[40px]',
-        VAR[variant], className,
+        'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition disabled:cursor-not-allowed',
+        SIZE[sz], VAR[variant], className,
       )}
     >
       {icon}
@@ -56,7 +70,7 @@ export function Btn({ variant = 'primary', icon, small, className, children, ...
 // ---- Card ------------------------------------------------------------------------------
 export function Card({ title, icon, right, children, className, id, tone }: { title?: ReactNode; icon?: ReactNode; right?: ReactNode; children: ReactNode; className?: string; id?: string; tone?: 'plain' | 'ai' }) {
   return (
-    <section id={id} className={cx('avoid-break scroll-mt-28 rounded-3xl border bg-white shadow-card', tone === 'ai' ? 'border-amber-200' : 'border-black/[0.04]', className)}>
+    <section id={id} className={cx('avoid-break scroll-mt-28 rounded-xl border bg-white shadow-card', tone === 'ai' ? 'border-amber-200' : 'border-black/[0.04]', className)}>
       {(title || right) && (
         <header className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
           <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900"><span className="text-brand-700">{icon}</span>{title}</h2>
@@ -341,7 +355,7 @@ export function MoreMenu({ items, label = 'Mehr' }: { items: { label: string; ic
   }, [open]);
   return (
     <div className="relative" ref={ref}>
-      <Btn variant="ghost" icon={<LuEllipsis />} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" data-testid="more-menu">{label}</Btn>
+      <Btn variant="secondary" icon={<LuEllipsis />} onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" data-testid="more-menu">{label}</Btn>
       {open && (
         <div role="menu" className="absolute left-0 top-full z-40 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl sm:left-auto sm:right-0">
           {items.map((it) => (

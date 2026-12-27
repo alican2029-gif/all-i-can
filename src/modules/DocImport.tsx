@@ -241,7 +241,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           <p className="mt-2 text-[11px] text-slate-600" data-testid="shot-size">{scanChars(chosen) * 0.75 < 1048576 ? `${Math.max(1, Math.round(scanChars(chosen) * 0.75 / 1024)).toLocaleString('de-DE')} KB` : `${(scanChars(chosen) * 0.75 / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`} gesamt{scanTooBig(chosen) ? ' – zu groß, bitte Seiten abwählen' : ''}.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Btn variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={busy || mode === 'sim' || !chosen.length || scanTooBig(chosen)} onClick={() => setShotAsk(true)} data-testid="shot-read">{busy ? 'Text wird gelesen …' : 'Text aus den Bildern lesen'}</Btn>
-            <Btn variant="ghost" icon={<LuX />} disabled={busy} onClick={() => { setShots(null); setShotsOff([]); }}>Verwerfen</Btn>
+            <Btn variant="secondary" icon={<LuX />} disabled={busy} onClick={() => { setShots(null); setShotsOff([]); }}>Verwerfen</Btn>
           </div>
         </Card>
       )}
@@ -282,7 +282,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           <div className="mt-3 max-w-md"><TextField label="Titel des neuen Entwurfs" required value={title} onChange={setTitle} name="import-title" placeholder="z. B. Wareneingang prüfen" hint="Ohne Personennamen – der Titel steht im Audit-Trail." /></div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Btn variant="success" icon={<LuCheck />} disabled={busy || !count || !titleOk} onClick={() => void apply()} data-testid="import-apply">Prüfen &amp; übernehmen ({count})</Btn>
-            <Btn variant="ghost" icon={<LuX />} disabled={busy} onClick={reset}>Verwerfen</Btn>
+            <Btn variant="secondary" icon={<LuX />} disabled={busy} onClick={reset}>Verwerfen</Btn>
           </div>
         </Card>
       )}
@@ -294,7 +294,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           <div className="mt-2"><Notice kind="warn">Auf Bildern lassen sich Namen, Unterschriften, Kennzeichen oder Personen <b>nicht automatisch</b> herausfiltern. Die KI soll sie weglassen, das ist keine Garantie. Nur Bilder senden, die so weitergegeben werden dürfen.</Notice></div>
           <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm text-slate-900"><input type="checkbox" checked={shotOk} onChange={(e) => setShotOk(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid="shot-confirm-check" />Ich habe die Bilder geprüft: Sie zeigen keine Personen und keine Namen oder Unterschriften, die nicht weitergegeben werden dürfen.</label>
           <div className="mt-4 flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => { setShotAsk(false); setShotOk(false); }}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => { setShotAsk(false); setShotOk(false); }}>Abbrechen</Btn>
             <Btn disabled={!shotOk} onClick={() => void readShots()} data-testid="shot-confirm">Senden</Btn>
           </div>
         </Dialog>
@@ -306,7 +306,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           <p className="mt-1 text-sm text-slate-700">Ziel: {mode === 'ollama' ? 'lokale KI auf dem App-Rechner' : 'n8n-Workflow und der dort eingestellte KI-Anbieter (außerhalb der App)'}. Gesendet werden {num(text.length)} Zeichen aus der Vorschau – nicht die Datei, ihr Name oder ihre Metadaten.</p>
           <div className="mt-2"><Notice kind="warn">Dokumente enthalten oft Namen und andere Personendaten. Bitte vor dem Senden in der Vorschau prüfen und löschen.</Notice></div>
           <div className="mt-4 flex justify-end gap-2">
-            <Btn variant="ghost" onClick={() => setAsk(false)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setAsk(false)}>Abbrechen</Btn>
             <Btn onClick={() => void build()} data-testid="import-confirm">Senden</Btn>
           </div>
         </Dialog>

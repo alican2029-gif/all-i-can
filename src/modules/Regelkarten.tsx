@@ -11,7 +11,7 @@ import type { PkRecord } from '../types';
 
 const inp = 'w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
 const lbl = 'mb-1 block text-xs font-semibold text-slate-700';
-const LINE = '#006b78';
+const LINE = '#27272a';
 const BAD = '#b91c1c';
 const W = 720;
 const PAD = { l: 56, r: 56, t: 10, b: 20 };

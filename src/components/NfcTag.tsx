@@ -19,7 +19,7 @@ export function NfcWrite({ url, label }: { url: string; label: string }) {
       <p className="text-sm font-semibold text-slate-900">{label}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <code className="max-w-full truncate rounded-lg bg-slate-100 px-2 py-1 text-xs">{url}</code>
-        <Btn small variant="ghost" icon={<LuCopy />} onClick={() => { void navigator.clipboard?.writeText(url).then(() => toast('Link kopiert.', 'ok')).catch(() => toast('Kopieren nicht möglich – Link bitte markieren.', 'warn')); }}>Link kopieren</Btn>
+        <Btn small variant="secondary" icon={<LuCopy />} onClick={() => { void navigator.clipboard?.writeText(url).then(() => toast('Link kopiert.', 'ok')).catch(() => toast('Kopieren nicht möglich – Link bitte markieren.', 'warn')); }}>Link kopieren</Btn>
         {nfcSupported() && !local && <Btn small icon={<LuNfc />} onClick={() => void write(url)} data-testid="nfc-write-btn">NFC-Tag beschreiben</Btn>}
       </div>
       <p className="mt-1 text-xs text-slate-600">{local

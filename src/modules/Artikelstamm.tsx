@@ -107,7 +107,7 @@ function NewGroup() {
     <div className="mt-2 space-y-2 rounded-xl border border-dashed border-slate-300 p-2.5">
       <TextField label="Kürzel (fest)" value={g.code} onChange={(v) => setG({ ...g, code: v.toUpperCase() })} placeholder="z. B. BG" />
       <TextField label="Bezeichnung" value={g.name} onChange={(v) => setG({ ...g, name: v })} />
-      <div className="flex gap-1.5"><Btn small icon={<LuPlus />} data-testid="art-group-add" onClick={() => { if (res(actArticles.addGroup(g))) { setG({ code: '', name: '' }); setOpen(false); } }}>Anlegen</Btn><Btn small variant="ghost" onClick={() => setOpen(false)}>Abbrechen</Btn></div>
+      <div className="flex gap-1.5"><Btn small icon={<LuPlus />} data-testid="art-group-add" onClick={() => { if (res(actArticles.addGroup(g))) { setG({ code: '', name: '' }); setOpen(false); } }}>Anlegen</Btn><Btn small variant="secondary" onClick={() => setOpen(false)}>Abbrechen</Btn></div>
     </div>
   );
 }
@@ -129,12 +129,12 @@ function GroupPanel({ code, products, variants, used, edit }: { code: string; pr
             <>
               <div className="min-w-[220px] flex-1"><TextField label="Neue Bezeichnung der Produktgruppe" value={renaming} onChange={setRenaming} /></div>
               <Btn small icon={<LuCheck />} onClick={() => { if (res(actArticles.renameGroup(code, renaming))) setRenaming(null); }}>Speichern</Btn>
-              <Btn small variant="ghost" onClick={() => setRenaming(null)}>Abbrechen</Btn>
+              <Btn small variant="secondary" onClick={() => setRenaming(null)}>Abbrechen</Btn>
             </>
           ) : (
             <>
-              <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setRenaming(g.name)}>Gruppe umbenennen</Btn>
-              <Btn small variant="ghost" data-testid="art-group-toggle" onClick={() => res(actArticles.setGroupActive(code, off))}>{off ? 'Gruppe aktivieren' : 'Gruppe deaktivieren'}</Btn>
+              <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setRenaming(g.name)}>Gruppe umbenennen</Btn>
+              <Btn small variant="secondary" data-testid="art-group-toggle" onClick={() => res(actArticles.setGroupActive(code, off))}>{off ? 'Gruppe aktivieren' : 'Gruppe deaktivieren'}</Btn>
               <span className="text-[11px] text-slate-500">Das Kürzel bleibt fest – Meldungen, Liefermengen und Pareto bleiben zugeordnet.</span>
             </>
           )}
@@ -153,7 +153,7 @@ function GroupPanel({ code, products, variants, used, edit }: { code: string; pr
             <p className="mt-1 text-[11px] text-slate-500">Artikelnummer leer lassen, wenn das Produkt Varianten mit eigenen Nummern bekommt.</p>
             <div className="mt-2 flex gap-1.5">
               <Btn small icon={<LuPlus />} data-testid="art-product-add" onClick={() => { const r = actArticles.addProduct(np); if (res(r)) setNp(null); }}>Produkt anlegen</Btn>
-              <Btn small variant="ghost" onClick={() => setNp(null)}>Abbrechen</Btn>
+              <Btn small variant="secondary" onClick={() => setNp(null)}>Abbrechen</Btn>
             </div>
           </div>
         ))}
@@ -185,7 +185,7 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
         <div className="space-y-2">
           <ArticleForm kind="produkt" value={ed} onChange={(v) => setEd({ ...ed, ...v })} />
           <div className="max-w-xs"><SelectField label="Produktgruppe" value={ed.groupCode} placeholder="" options={groups.filter((g) => g.active !== false || g.code === p.groupCode).map((g) => ({ value: g.code, label: `${g.name} (${g.code})` }))} onChange={(v) => setEd({ ...ed, groupCode: v })} /></div>
-          <div className="flex gap-1.5"><Btn small icon={<LuCheck />} onClick={() => { if (res(actArticles.updateProduct(p.id, ed))) setEd(null); }}>Speichern</Btn><Btn small variant="ghost" onClick={() => setEd(null)}>Abbrechen</Btn></div>
+          <div className="flex gap-1.5"><Btn small icon={<LuCheck />} onClick={() => { if (res(actArticles.updateProduct(p.id, ed))) setEd(null); }}>Speichern</Btn><Btn small variant="secondary" onClick={() => setEd(null)}>Abbrechen</Btn></div>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
@@ -203,9 +203,9 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
           <Link to={`/artikel/${p.id}/akte`} className="text-xs font-semibold text-brand-700 hover:underline" data-testid={`art-akte-${p.id}`}>Akte</Link>
           {edit && (
             <span className="flex flex-wrap gap-1">
-              <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEd({ groupCode: p.groupCode, name: p.name, articleNo: p.articleNo, drawingNo: p.drawingNo, drawingRev: p.drawingRev })}>Bearbeiten</Btn>
-              {p.active && !groupOff && <Btn small variant="ghost" icon={<LuPlus />} data-testid={`art-variant-new-${p.id}`} onClick={() => setNv({ name: '', articleNo: '', drawingNo: '', drawingRev: '' })}>Variante</Btn>}
-              <Btn small variant="ghost" onClick={() => res(actArticles.setProductActive(p.id, !p.active))}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
+              <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEd({ groupCode: p.groupCode, name: p.name, articleNo: p.articleNo, drawingNo: p.drawingNo, drawingRev: p.drawingRev })}>Bearbeiten</Btn>
+              {p.active && !groupOff && <Btn small variant="secondary" icon={<LuPlus />} data-testid={`art-variant-new-${p.id}`} onClick={() => setNv({ name: '', articleNo: '', drawingNo: '', drawingRev: '' })}>Variante</Btn>}
+              <Btn small variant="secondary" onClick={() => res(actArticles.setProductActive(p.id, !p.active))}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
               {zeugnisOn
                 ? <label className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700" title="Prüfaufträge zu diesem Artikel verlangen vor dem Abschluss ein freigegebenes Zeugnis"><input type="checkbox" checked={!!p.certRequired} onChange={(e) => res(actArticles.setCertRequired(p.id, e.target.checked))} data-testid={`art-cert-${p.id}`} /> Zeugnis verlangt</label>
                 : p.certRequired && <span className="inline-flex items-center rounded-lg px-2 py-1 text-xs text-slate-500" title="Der Wert bleibt gespeichert und gilt wieder, sobald die Zeugnisprüfung eingeschaltet ist" data-testid={`art-cert-off-${p.id}`}>Zeugnis verlangt: aktuell inaktiv (Zeugnisprüfung aus)</span>}
@@ -222,7 +222,7 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
       {nv && (
         <div className="mt-2 rounded-lg border border-dashed border-slate-300 p-2.5" data-testid="art-variant-form">
           <ArticleForm kind="variante" value={nv} onChange={(v) => setNv({ ...nv, ...v })} />
-          <div className="mt-2 flex gap-1.5"><Btn small icon={<LuPlus />} data-testid="art-variant-add" onClick={() => { if (res(actArticles.addVariant(p.id, nv))) setNv(null); }}>Variante anlegen</Btn><Btn small variant="ghost" onClick={() => setNv(null)}>Abbrechen</Btn></div>
+          <div className="mt-2 flex gap-1.5"><Btn small icon={<LuPlus />} data-testid="art-variant-add" onClick={() => { if (res(actArticles.addVariant(p.id, nv))) setNv(null); }}>Variante anlegen</Btn><Btn small variant="secondary" onClick={() => setNv(null)}>Abbrechen</Btn></div>
         </div>
       )}
     </li>
@@ -234,7 +234,7 @@ function VariantRow({ v, p, used, edit }: { v: ProductVariant; p: Product; used:
   if (ed) return (
     <li className="p-2">
       <ArticleForm kind="variante" value={ed} onChange={(x) => setEd({ ...ed, ...x })} />
-      <div className="mt-2 flex gap-1.5"><Btn small icon={<LuCheck />} onClick={() => { if (res(actArticles.updateVariant(v.id, ed))) setEd(null); }}>Speichern</Btn><Btn small variant="ghost" onClick={() => setEd(null)}>Abbrechen</Btn></div>
+      <div className="mt-2 flex gap-1.5"><Btn small icon={<LuCheck />} onClick={() => { if (res(actArticles.updateVariant(v.id, ed))) setEd(null); }}>Speichern</Btn><Btn small variant="secondary" onClick={() => setEd(null)}>Abbrechen</Btn></div>
     </li>
   );
   const own = !!v.drawingNo;
@@ -246,8 +246,8 @@ function VariantRow({ v, p, used, edit }: { v: ProductVariant; p: Product; used:
       <span className="w-20 text-right text-[11px] text-slate-500">{used ? `${used}× verwendet` : 'unbenutzt'}</span>
       <Link to={`/artikel/${v.id}/akte`} className="text-xs font-semibold text-brand-700 hover:underline" data-testid={`art-akte-${v.id}`}>Akte</Link>
       {edit && <span className="flex gap-1">
-        <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEd({ name: v.name, articleNo: v.articleNo, drawingNo: v.drawingNo, drawingRev: v.drawingRev })}>Bearbeiten</Btn>
-        <Btn small variant="ghost" onClick={() => res(actArticles.setVariantActive(v.id, !v.active))}>{v.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
+        <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEd({ name: v.name, articleNo: v.articleNo, drawingNo: v.drawingNo, drawingRev: v.drawingRev })}>Bearbeiten</Btn>
+        <Btn small variant="secondary" onClick={() => res(actArticles.setVariantActive(v.id, !v.active))}>{v.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
       </span>}
     </li>
   );
@@ -300,8 +300,8 @@ function ImportCard() {
       <p className="text-xs text-slate-600">Spalten werden über die Überschrift erkannt: {ARTICLE_FIELDS.map((f) => f.label).join(', ')}. Eine Zeile je Artikelnummer; Varianten mit gleichem Produktnamen landen unter einem Produkt. Abgleich über die Artikelnummer – Artikel, die in der Datei fehlen, werden <b>nicht</b> deaktiviert.</p>
       <div className="mt-2 flex flex-wrap gap-2">
         <label className={cx('inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white', edit ? 'cursor-pointer bg-brand-600' : 'bg-slate-300')}><LuFileSpreadsheet /> CSV auswählen<input type="file" accept=".csv,text/csv,.txt" className="hidden" disabled={!edit} data-testid="art-file" onChange={async (e) => { const f = e.target.files?.[0]; if (f) load(f.name, await f.text()); e.target.value = ''; }} /></label>
-        <Btn small variant="ghost" disabled={!edit} onClick={() => load('Beispiel.csv', ARTICLE_TEMPLATE)} data-testid="art-sample">Beispiel laden</Btn>
-        <Btn small variant="ghost" onClick={() => download('Vorlage_Artikelstamm.csv', '﻿' + ARTICLE_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
+        <Btn small variant="secondary" disabled={!edit} onClick={() => load('Beispiel.csv', ARTICLE_TEMPLATE)} data-testid="art-sample">Beispiel laden</Btn>
+        <Btn small variant="secondary" onClick={() => download('Vorlage_Artikelstamm.csv', '﻿' + ARTICLE_TEMPLATE, 'text/csv')}>Vorlage herunterladen</Btn>
       </div>
       {!edit && <div className="mt-2"><Notice kind="info">Importieren dürfen Host, Administrator und QM-Leitung.</Notice></div>}
       {file && plan && (
@@ -331,7 +331,7 @@ function ImportCard() {
           <div className="flex flex-wrap items-center gap-2">
             <Btn icon={<LuUpload />} disabled={!edit || ok === 0} data-testid="art-import" onClick={() => { if (res(actArticles.applyImport(plan))) setFile(null); }}>{ok} Zeilen übernehmen</Btn>
             {plan.count.fehler > 0 && <span className="text-xs font-semibold text-red-700">{plan.count.fehler} fehlerhafte Zeilen werden übersprungen.</span>}
-            <Btn small variant="ghost" onClick={() => setFile(null)}>Verwerfen</Btn>
+            <Btn small variant="secondary" onClick={() => setFile(null)}>Verwerfen</Btn>
           </div>
         </div>
       )}

@@ -22,7 +22,7 @@ export type Band = 'gering' | 'mittel' | 'hoch' | 'kritisch';
 export const bandOf = (score: number): Band => (score >= 15 ? 'kritisch' : score >= 10 ? 'hoch' : score >= 5 ? 'mittel' : 'gering');
 export const BAND_LABEL: Record<Band, string> = { gering: 'gering', mittel: 'mittel', hoch: 'hoch', kritisch: 'kritisch' };
 /** Ampelfarben je Band (Risikomatrix und Managementbewertung) */
-export const BAND_HEX: Record<Band, string> = { gering: '#10b981', mittel: '#eab308', hoch: '#f97316', kritisch: '#dc2626' };
+export const BAND_HEX: Record<Band, string> = { gering: '#10b981', mittel: '#eab308', hoch: '#d26a45', kritisch: '#dc2626' };
 export const CHANCE_BAND_LABEL: Record<Band, string> = { gering: 'klein', mittel: 'mittel', hoch: 'groß', kritisch: 'sehr groß' };
 /** Ab diesem Risikowert ist eine Maßnahme Pflicht (oder eine begründete Akzeptanz durch die QM-Leitung) */
 export const ACTION_FROM = 10;

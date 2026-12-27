@@ -1,7 +1,7 @@
 import { LuPartyPopper } from 'react-icons/lu';
 import { fmtDate } from '../lib/util';
 
-const COLORS = ['#008291', '#1a9aa8', '#f59e0b', '#22c55e', '#6366f1', '#ec4899'];
+const COLORS = ['#3f3f46', '#71717a', '#f59e0b', '#22c55e', '#6366f1', '#ec4899'];
 
 /** Abschluss-Moment für freigegebene 8D-Reports: Würdigung des Teams (D8). Reines CSS, ohne Bibliothek. */
 export function Celebrate({ nr, team, date, score }: { nr: string; team: string; date: string | null; score: string }) {

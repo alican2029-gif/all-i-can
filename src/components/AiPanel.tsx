@@ -89,7 +89,7 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
               <p className="whitespace-pre-wrap text-sm text-slate-800">{s.text}</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 <Btn small variant="success" icon={<LuCheck />} onClick={() => apply(s)} disabled={disabled}>Prüfen & in Formular übernehmen</Btn>
-                <Btn small variant="ghost" icon={<LuX />} onClick={() => setList((l) => l.filter((x) => x.id !== s.id))}>Verwerfen</Btn>
+                <Btn small variant="secondary" icon={<LuX />} onClick={() => setList((l) => l.filter((x) => x.id !== s.id))}>Verwerfen</Btn>
               </div>
             </li>
           ))}

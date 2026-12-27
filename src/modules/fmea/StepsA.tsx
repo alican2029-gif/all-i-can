@@ -156,7 +156,7 @@ export function Step2({ id }: { id: string }) {
             <TextField label="Name des Bausteins" value={save.name} onChange={(v) => setSave({ ...save, name: v })} />
             <TextField label="Kategorie" value={save.cat} placeholder="z. B. Montage" onChange={(v) => setSave({ ...save, cat: v })} />
             <Btn icon={<LuSave />} onClick={() => { act.saveAsBlock(id, save.node, save.name, save.cat); toast('Baustein in der Bibliothek gespeichert.'); setSave(null); }}>Speichern</Btn>
-            <Btn variant="ghost" onClick={() => setSave(null)}>Abbrechen</Btn>
+            <Btn variant="secondary" onClick={() => setSave(null)}>Abbrechen</Btn>
           </div>
         )}
         {!locked && (
@@ -187,7 +187,7 @@ export function Step2({ id }: { id: string }) {
               <div className="text-xs font-bold text-slate-700">Aus einer anderen FMEA übernehmen</div>
               <SelectField label="Quell-FMEA" value={imp.doc} options={otherDocs.map((d) => ({ value: d.id, label: `${d.nr} · ${d.title}` }))} onChange={(v) => setImp({ doc: v, node: '', parent: '' })} />
               <SelectField label="Strukturelement" value={imp.node} options={(impDoc?.nodes ?? []).map((n) => ({ value: n.id, label: n.name }))} onChange={(v) => setImp({ ...imp, node: v })} />
-              <Btn variant="ghost" disabled={!imp.node} icon={<LuPlus />} onClick={() => { act.importNode(imp.doc, imp.node, id); toast('Element samt Fehlerketten übernommen.'); setImp({ doc: '', node: '', parent: '' }); }}>Übernehmen</Btn>
+              <Btn variant="secondary" disabled={!imp.node} icon={<LuPlus />} onClick={() => { act.importNode(imp.doc, imp.node, id); toast('Element samt Fehlerketten übernommen.'); setImp({ doc: '', node: '', parent: '' }); }}>Übernehmen</Btn>
             </div>
           </div>
         </Card>

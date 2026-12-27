@@ -50,7 +50,7 @@ function List() {
     <ToolFrame title="Maßprotokoll" icon={<LuRuler />} steps={STEPS} subtitle="KI-Zeichnungsanalyse · Toleranz-Fallback aus den Toleranztabellen"
       headerExtra={<>
         {canEdit && <Btn icon={<LuPlus />} data-testid="new-protocol" onClick={() => { const p = actP.addProtocol(null); go(`/mass/${p.id}`); }}>Neues Maßprotokoll</Btn>}
-        <Btn variant="ghost" icon={<LuBookOpen />} onClick={() => go('/normen')}>Toleranztabellen</Btn>
+        <Btn variant="secondary" icon={<LuBookOpen />} onClick={() => go('/normen')}>Toleranztabellen</Btn>
       </>}
       banner={role === 'leser' ? <LockBanner>Rolle <b>Leser</b>: nur abgeschlossene Protokolle im Lese-Modus.</LockBanner> : undefined}>
       <Card>
@@ -130,7 +130,7 @@ function Editor({ id }: { id: string }) {
     <ToolFrame title={`${p.nr} · ${p.artBez || 'Maßprotokoll'}`} icon={<LuRuler />} steps={STEPS} back={{ to: '/mass', label: 'Maßprotokolle' }}
       subtitle={<>{p.artNr && `Art.-Nr. ${p.artNr} · `}{p.lieferant}{order && <> · Prüfauftrag <Link to={`/pruef/${order.id}`} className="font-semibold text-brand-700 underline">{order.nr}</Link></>}</>}
       status={p.status} statusLabel={STATUS_LABEL[p.status]} onExport={() => window.print()}
-      headerExtra={<Btn variant="ghost" icon={<LuFileSpreadsheet />} onClick={exportX} disabled={!p.rows.length} data-testid="export-xlsx">Excel-Export</Btn>}
+      headerExtra={<Btn variant="secondary" icon={<LuFileSpreadsheet />} onClick={exportX} disabled={!p.rows.length} data-testid="export-xlsx">Excel-Export</Btn>}
       audit={{ type: 'mass', id: p.id }}
       ai={<DrawingAi p={p} disabled={!vorgabe} />}
       banner={sealed ? <Notice kind="ok"><b>Abgeschlossen und versiegelt</b> von {p.signedBy} am {fmtDateTime(p.signedAt)} · SHA-256 <span className="font-mono">{p.hash.slice(0, 24)}…</span></Notice> : !canEdit ? <LockBanner>Nur Bearbeiter (QS/TE) oder QM-Leitung bearbeiten Maßprotokolle.</LockBanner> : undefined}>
@@ -167,9 +167,9 @@ function Editor({ id }: { id: string }) {
 
       <Card title={<>Prüfmaße <span className="ml-1 text-xs font-normal text-slate-500">{sm.total} Maße · {sm.measured} gemessen</span></>} icon={<LuListOrdered />}
         right={<div className="no-print flex flex-wrap gap-1.5">
-          {vorgabe && <Btn small variant="ghost" icon={<LuPlus />} onClick={() => actP.addRow(p.id)} data-testid="add-row">Maß</Btn>}
-          {vorgabe && <Btn small variant="ghost" icon={<LuListOrdered />} onClick={() => actP.renumber(p.id)}>1…n</Btn>}
-          {vorgabe && <Btn small variant="ghost" icon={<LuRefreshCw />} onClick={() => { actP.recalcAll(p.id); toast('Toleranzen neu nachgeschlagen.'); }}>Toleranzen neu</Btn>}
+          {vorgabe && <Btn small variant="secondary" icon={<LuPlus />} onClick={() => actP.addRow(p.id)} data-testid="add-row">Maß</Btn>}
+          {vorgabe && <Btn small variant="secondary" icon={<LuListOrdered />} onClick={() => actP.renumber(p.id)}>1…n</Btn>}
+          {vorgabe && <Btn small variant="secondary" icon={<LuRefreshCw />} onClick={() => { actP.recalcAll(p.id); toast('Toleranzen neu nachgeschlagen.'); }}>Toleranzen neu</Btn>}
         </div>}>
         {drafts.length > 0 && (
           <div className="mb-3 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="draft-box">
@@ -199,14 +199,14 @@ function Editor({ id }: { id: string }) {
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {p.status === 'offen' && <Btn icon={<LuFileCheck />} disabled={!canEdit} data-testid="generate" onClick={() => { const r = actP.generate(p.id); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Protokoll generieren</Btn>}
           {p.status === 'in_arbeit' && <Btn variant="success" icon={<LuShieldCheck />} disabled={!canEdit} data-testid="sign" onClick={() => { const r = actP.sign(p.id); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Abschließen & unterschreiben</Btn>}
-          {sealed && <Btn variant="ghost" icon={<LuShieldCheck />} data-testid="verify" onClick={() => { const w = pruefenCloud(); if (w) void w.verify(p.id).then((ok) => setVerify(ok === true)).catch(() => setVerify(false)); else setVerify(protocolHash(p, p.signedBy, p.signedAt) === p.hash); }}>Prüfsumme prüfen</Btn>}
+          {sealed && <Btn variant="secondary" icon={<LuShieldCheck />} data-testid="verify" onClick={() => { const w = pruefenCloud(); if (w) void w.verify(p.id).then((ok) => setVerify(ok === true)).catch(() => setVerify(false)); else setVerify(protocolHash(p, p.signedBy, p.signedAt) === p.hash); }}>Prüfsumme prüfen</Btn>}
           {order && order.stage === 'in_pruefung' && <Btn variant="soft" onClick={() => go(`/pruef/${order.id}`)}>Zum Prüfauftrag – Ergebnis festhalten</Btn>}
         </div>
         {verify !== null && <div className="mt-2"><Notice kind={verify ? 'ok' : 'err'}>{verify ? 'Prüfsumme stimmt – Inhalt seit der Unterschrift unverändert.' : 'Prüfsumme stimmt NICHT – Inhalt wurde verändert!'}</Notice></div>}
         {sealed && role === 'leitung' && (
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <div className="min-w-[240px] flex-1"><TextField label="Grund für Wiedereröffnung (Pflicht)" value={reason} onChange={setReason} /></div>
-            <Btn variant="ghost" icon={<LuRotateCcw />} disabled={!reason.trim()} onClick={() => { actP.reopen(p.id, reason); setReason(''); toast('Wieder geöffnet – altes Siegel bleibt im Audit-Trail.'); }}>Wieder öffnen</Btn>
+            <Btn variant="secondary" icon={<LuRotateCcw />} disabled={!reason.trim()} onClick={() => { actP.reopen(p.id, reason); setReason(''); toast('Wieder geöffnet – altes Siegel bleibt im Audit-Trail.'); }}>Wieder öffnen</Btn>
           </div>
         )}
       </Card>
@@ -415,7 +415,7 @@ function NormTableCard({ t, edit }: { t: NormTable; edit: boolean }) {
           </table>
         </div>
       )}
-      {edit && <div className="mt-3"><Btn small variant="ghost" icon={<LuPlus />} onClick={() => actP.addNormRow(t.id)}>Bereich hinzufügen</Btn></div>}
+      {edit && <div className="mt-3"><Btn small variant="secondary" icon={<LuPlus />} onClick={() => actP.addNormRow(t.id)}>Bereich hinzufügen</Btn></div>}
       {edit && <div className="mt-3"><TextField label="Quelle / Normausgabe" value={t.source} onCommit={(v) => actP.updateNorm(t.id, { source: v }, `Quelle geändert: „${v}“`)} /></div>}
     </Card>
   );

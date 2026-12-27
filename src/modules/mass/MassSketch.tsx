@@ -148,11 +148,11 @@ export function SketchEditor({ p, start, editable, onClose }: { p: MassProtokoll
         <span className="text-sm font-bold text-slate-900">2D-Skizze (mm)</span>
         <input aria-label="Dateiname der Skizze" value={name} onChange={(e) => setName(e.target.value)} className="w-56 rounded-lg border border-slate-300 px-2 py-1.5 text-xs" data-testid="sketch-name" />
         <span className="ml-auto flex flex-wrap gap-2">
-          <Btn small variant="ghost" icon={<LuDownload />} disabled={!ents.length} onClick={() => download(`${safeName(name)}.dxf`, new Blob([dxf], { type: DXF_MIME }))} data-testid="sketch-dxf">DXF</Btn>
-          <Btn small variant="ghost" icon={<LuDownload />} disabled={!ents.length} onClick={() => download(`${safeName(name)}.svg`, new Blob([docToSvg(doc, name)], { type: 'image/svg+xml' }))} data-testid="sketch-svg">SVG</Btn>
+          <Btn small variant="secondary" icon={<LuDownload />} disabled={!ents.length} onClick={() => download(`${safeName(name)}.dxf`, new Blob([dxf], { type: DXF_MIME }))} data-testid="sketch-dxf">DXF</Btn>
+          <Btn small variant="secondary" icon={<LuDownload />} disabled={!ents.length} onClick={() => download(`${safeName(name)}.svg`, new Blob([docToSvg(doc, name)], { type: 'image/svg+xml' }))} data-testid="sketch-svg">SVG</Btn>
           {editable && <Btn small variant={confirmReplace ? 'danger' : 'success'} icon={<LuSave />} disabled={busy || !ents.length} onClick={() => void save()} data-testid="sketch-save">
             {confirmReplace ? `Ersetzt „${p.file?.name.slice(0, 30)}“ – nochmal klicken` : 'Als Zeichnung übernehmen'}</Btn>}
-          <Btn small variant="ghost" icon={<LuX />} onClick={onClose} data-testid="sketch-close">Schließen</Btn>
+          <Btn small variant="secondary" icon={<LuX />} onClick={onClose} data-testid="sketch-close">Schließen</Btn>
         </span>
       </div>
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -170,8 +170,8 @@ export function SketchEditor({ p, start, editable, onClose }: { p: MassProtokoll
           <label className="flex items-center gap-1 text-xs">Höhe<select value={textSize} onChange={(e) => setTextSize(Number(e.target.value))} className="rounded-lg border border-slate-200 px-1 py-1 text-xs">{[2.5, 3.5, 5, 7].map((s) => <option key={s} value={s}>{fmtNum(s, 1)} mm</option>)}</select></label>
         </>}
         {tool === 'dim' && <input aria-label="Maßtext" placeholder="Maßtext optional, z. B. <> ±0,1 oder Ø<> H7" value={dimText} onChange={(e) => setDimText(e.target.value)} className="w-64 rounded-lg border border-slate-200 px-2 py-1.5 text-xs" data-testid="sketch-dimtext" />}
-        {tool === 'select' && <Btn small variant="ghost" icon={<LuTrash2 />} disabled={selIdx < 0} onClick={() => { push(ents.filter((_, i) => i !== selIdx)); setSelIdx(-1); }} data-testid="sketch-delete">Entfernen</Btn>}
-        <Btn small variant="ghost" icon={<LuUndo2 />} disabled={!hist.length} onClick={undo} data-testid="sketch-undo">Rückgängig</Btn>
+        {tool === 'select' && <Btn small variant="secondary" icon={<LuTrash2 />} disabled={selIdx < 0} onClick={() => { push(ents.filter((_, i) => i !== selIdx)); setSelIdx(-1); }} data-testid="sketch-delete">Entfernen</Btn>}
+        <Btn small variant="secondary" icon={<LuUndo2 />} disabled={!hist.length} onClick={undo} data-testid="sketch-undo">Rückgängig</Btn>
         <span className="text-[11px] text-slate-600" data-testid="sketch-step">{tool === 'select' ? STEP.select[0] : `${STEP[tool][pend.length]} anklicken`} · Esc bricht ab · Ziehen verschiebt, Mausrad/zwei Finger zoomen</span>
       </div>
       <DxfViewer layers={layers} under={under} extraBox={START_BOX} fitKey="sketch" fill testId="sketch-view"

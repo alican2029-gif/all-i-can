@@ -159,7 +159,7 @@ function Editor({ c }: { c: Checklist }) {
           <Card title={c.active ? 'Checkliste deaktivieren' : 'Checkliste wieder aktivieren'}>
             <div className="flex flex-wrap items-end gap-3">
               {c.active && <div className="min-w-[240px] flex-1"><TextField label="Begründung" value={reason} onChange={setReason} /></div>}
-              <Btn variant="ghost" disabled={busy || (c.active && reason.trim().length < 3)} onClick={() => run(() => actC.setActive(c.id, !c.active, reason))}>{c.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
+              <Btn variant="secondary" disabled={busy || (c.active && reason.trim().length < 3)} onClick={() => run(() => actC.setActive(c.id, !c.active, reason))}>{c.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
             </div>
           </Card>
         </div>

@@ -49,7 +49,7 @@ export function FirstReviewSettings() {
               {rows.map((a) => (
                 <li key={a.id} className="flex flex-wrap items-center gap-2 py-1.5">
                   <span className="min-w-[10rem] flex-1"><b>{nameOf(a.userId)}</b> · {deptLabel(a.dept)} <span className="text-xs text-slate-600">{a.active ? `seit ${fmtDate(a.validFrom)}` : `entzogen${a.validTo ? ` am ${fmtDate(a.validTo)}` : ''}`}</span></span>
-                  <Btn small variant="ghost" className={TAP} data-testid={`fr-toggle-${a.dept}`} onClick={() => actM.setPersonDept(a.userId, a.dept, !a.active)}>{a.active ? 'Entziehen' : 'Wieder zuordnen'}</Btn>
+                  <Btn small variant="secondary" className={TAP} data-testid={`fr-toggle-${a.dept}`} onClick={() => actM.setPersonDept(a.userId, a.dept, !a.active)}>{a.active ? 'Entziehen' : 'Wieder zuordnen'}</Btn>
                 </li>
               ))}
             </ul>

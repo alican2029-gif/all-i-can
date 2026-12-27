@@ -97,7 +97,7 @@ export function NumberTab() {
                       <td className="pr-2 tabular-nums">{r.records}</td>
                       <td><div className="flex items-center gap-1">
                         <input className="w-24 rounded-lg border border-slate-300 px-2 py-1 tabular-nums" inputMode="numeric" placeholder={String(r.next)} value={next[r.key] ?? ''} disabled={!edit || busy} aria-label={`Nächste Nummer ${r.label}`} data-testid={`number-next-${r.key}`} onChange={(e) => setNext((x) => ({ ...x, [r.key]: e.target.value.replace(/\D/g, '') }))} />
-                        <Btn small variant="ghost" disabled={!edit || busy || !next[r.key]} onClick={() => void raise(r)} data-testid={`number-raise-${r.key}`}>Setzen</Btn></div>
+                        <Btn small variant="secondary" disabled={!edit || busy || !next[r.key]} onClick={() => void raise(r)} data-testid={`number-raise-${r.key}`}>Setzen</Btn></div>
                         <span className="block text-[11px] text-slate-500">nur erhöhen{r.records === 0 ? ' (ohne Datensatz auch senken)' : ''}</span></td>
                     </tr>
                   );
@@ -109,7 +109,7 @@ export function NumberTab() {
         {rows !== null && shown.length < rows.length && <p className="mt-2 text-xs text-slate-500">Vorgangsarten ausgeschalteter Module sind ausgeblendet; ihre Einstellung bleibt gespeichert.</p>}
         {edit && <div className="mt-3 flex flex-wrap items-center gap-2">
           <Btn icon={<LuCheck />} variant="success" disabled={busy || changed.length === 0 || bad} onClick={() => void save()} data-testid="number-save">Prüfen &amp; Speichern{changed.length ? ` (${changed.length})` : ''}</Btn>
-          {changed.length > 0 && <Btn variant="ghost" disabled={busy} onClick={() => setDraft({})}>Verwerfen</Btn>}
+          {changed.length > 0 && <Btn variant="secondary" disabled={busy} onClick={() => setDraft({})}>Verwerfen</Btn>}
         </div>}
         <p className="mt-3 text-xs text-slate-500">Wechselt eine Art zwischen „Jahr mit Neubeginn“ und fortlaufend, startet der neue Zähler mindestens beim höchsten bisherigen Stand – es gibt weder Doppelte noch Rücksprünge. Dokumentnummern stellst du unter Auswahllisten → Dokumentarten ein. Jede Änderung steht mit altem und neuem Stand im Audit-Trail.</p>
       </Card>

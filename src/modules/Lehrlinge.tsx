@@ -83,7 +83,7 @@ function NewForm({ s }: { s: AppState }) {
       {!people.length && <p className="mt-2 text-xs font-semibold text-amber-900">Zuerst die Person unter „Schulungen“ im Mitarbeiterstamm anlegen.</p>}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Btn icon={<LuSave />} disabled={!!error} onClick={() => void actL.create(d).then((r) => { if (say(r)) { setD(empty); setOpen(false); } })} data-testid="lehr-save">Anlegen</Btn>
-        <Btn variant="ghost" onClick={() => setOpen(false)}>Abbrechen</Btn>
+        <Btn variant="secondary" onClick={() => setOpen(false)}>Abbrechen</Btn>
         {d.employeeId && error && <span className="text-xs font-semibold text-red-700">{error}</span>}
       </div>
     </Card>
@@ -162,9 +162,9 @@ function Plan({ a, s }: { a: Apprenticeship; s: AppState }) {
               <>
                 <label className="min-w-60 flex-1"><span className={lbl}>{ask === 'abgebrochen' ? 'Grund *' : 'Bemerkung'}</span><input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className={inp} /></label>
                 <Btn variant="danger" onClick={() => void actL.update(a.id, { status: ask as 'abgeschlossen' | 'abgebrochen', reason }).then((r) => { if (say(r)) setAsk(null); })}>Endgültig {ask}</Btn>
-                <Btn variant="ghost" onClick={() => setAsk(null)}>Abbrechen</Btn>
+                <Btn variant="secondary" onClick={() => setAsk(null)}>Abbrechen</Btn>
               </>
-            ) : <><Btn variant="ghost" onClick={() => setAsk('abgeschlossen')}>Abschließen</Btn><Btn variant="ghost" onClick={() => setAsk('abgebrochen')}>Abbrechen (Lehre)</Btn></>}
+            ) : <><Btn variant="secondary" onClick={() => setAsk('abgeschlossen')}>Abschließen</Btn><Btn variant="secondary" onClick={() => setAsk('abgebrochen')}>Abbrechen (Lehre)</Btn></>}
           </div>
         </Card>
       )}
@@ -185,12 +185,12 @@ function MilestoneRow({ m, today, write, skill }: { m: ApprenticeMilestone; toda
         <span className="no-print flex items-center gap-1">
           <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Grund" aria-label="Grund" className={cx(inp, 'w-44')} />
           <Btn small variant="danger" disabled={why.trim().length < 3} onClick={() => void actL.setMilestone(m.id, 'gestrichen', why).then(say)}>Streichen</Btn>
-          <Btn small variant="ghost" onClick={() => setDrop(false)}>Zurück</Btn>
+          <Btn small variant="secondary" onClick={() => setDrop(false)}>Zurück</Btn>
         </span>
       ) : (
         <span className="no-print flex gap-1">
           <Btn small variant="success" icon={<LuCheck />} onClick={() => void actL.setMilestone(m.id, 'erfuellt').then(say)} data-testid="lehr-m-done">Erfüllt</Btn>
-          <Btn small variant="ghost" icon={<LuX />} onClick={() => setDrop(true)}>Streichen</Btn>
+          <Btn small variant="secondary" icon={<LuX />} onClick={() => setDrop(true)}>Streichen</Btn>
         </span>
       ))}
     </li>

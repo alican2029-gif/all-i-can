@@ -4,7 +4,7 @@ import type { ProcEdge, ProcFlow, ProcKind } from '../types';
 import { NODE_W, RACI_ROWS, RACI_ROW_LABEL, inRow, isActivity, layoutFlow, outEdges, routeEdge, sopRows, type Layout, type RaciRow } from '../lib/procLogic';
 import { cx } from '../lib/util';
 
-const INK = '#1e293b', LINE = '#475569', BRAND = '#00707d', TINT = '#e6f4f5', BAD = '#dc2626';
+const INK = '#1e293b', LINE = '#475569', BRAND = '#3f3f46', TINT = '#f4f4f5', BAD = '#dc2626';
 
 /** Normiertes Symbol je Elementart, um (0,0) zentriert */
 export function symbol(kind: ProcKind, w: number, h: number, p: { fill: string; stroke: string; sw: number; dash?: string }): ReactNode {
@@ -47,7 +47,7 @@ export function FlowDiagram({ flow, layout, selected, marked, pending, handlers,
   const plus = (x: number, y: number, id: string, title: string, fn: () => void) => (
     <g key={'p' + id} className="no-print cursor-pointer" role="button" tabIndex={0} aria-label={title} onClick={fn} onKeyDown={key(fn)} data-testid="flow-plus" data-plus={id}>
       <title>{title}</title>
-      <circle cx={x} cy={y} r={11} fill={pending === id ? '#ff7a1a' : '#fff'} stroke={pending === id ? '#c2410c' : BRAND} strokeWidth={1.6} />
+      <circle cx={x} cy={y} r={11} fill={pending === id ? '#18181b' : '#fff'} stroke={pending === id ? '#18181b' : BRAND} strokeWidth={1.6} />
       <path d={`M${x - 5} ${y}H${x + 5}M${x} ${y - 5}V${y + 5}`} stroke={pending === id ? '#fff' : BRAND} strokeWidth={2} strokeLinecap="round" />
     </g>
   );

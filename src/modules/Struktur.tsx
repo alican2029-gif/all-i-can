@@ -169,7 +169,7 @@ function ReleaseDialog({ onClose }: { onClose: () => void }) {
       <p className="mt-2 font-mono text-[11px] text-slate-600">SHA-256: {hash || 'wird nach dem Speichern vom Server berechnet'}</p>
       <div className="mt-4 flex gap-2">
         <Btn variant="success" icon={<LuBadgeCheck />} disabled={bl.length > 0 || note.trim().length < 10} onClick={() => { if (actM.release(note)) { toast('Stand freigegeben.'); onClose(); } }} data-testid="map-release-save">Freigeben</Btn>
-        <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
+        <Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
       </div>
     </Dialog>
   );
@@ -194,8 +194,8 @@ function ProcDrawer({ s, id, onClose, onEdit }: { s: AppState; id: string; onClo
   );
   return (
     <Drawer label={`Prozess ${procNr(s, p)} ${p.name}`} onClose={onClose} testId="st-proc-drawer">
-      <div className={cx('px-5 pb-4 pt-5', p.type === 'kern' ? 'bg-[#005a64] text-white' : p.type === 'fuehrung' ? 'bg-brand-50' : 'bg-slate-100')}>
-        <div className="flex items-center gap-2 pr-10 text-xs font-bold uppercase tracking-wide"><span className={cx('rounded-full px-2 py-0.5', p.type === 'kern' ? 'bg-white text-[#005a64]' : 'bg-white text-slate-800')}>{procNr(s, p)}</span>{TYPE_LABEL[p.type]}</div>
+      <div className={cx('px-5 pb-4 pt-5', p.type === 'kern' ? 'bg-[#18181b] text-white' : p.type === 'fuehrung' ? 'bg-brand-50' : 'bg-slate-100')}>
+        <div className="flex items-center gap-2 pr-10 text-xs font-bold uppercase tracking-wide"><span className={cx('rounded-full px-2 py-0.5', p.type === 'kern' ? 'bg-white text-[#18181b]' : 'bg-white text-slate-800')}>{procNr(s, p)}</span>{TYPE_LABEL[p.type]}</div>
         <h2 className="mt-1 text-2xl font-black" data-testid="st-proc-name">{p.name}</h2>
         <div className={cx('mt-1 text-sm', p.type === 'kern' ? 'text-[#e0f2f4]' : 'text-slate-700')}>
           Prozessverantwortung: {r ? <Link to={`/struktur/organigramm/${r.id}`} className="font-bold underline">{o.role}</Link> : <b className="text-red-700">fehlt</b>}{r && <> | <b>{o.holder}</b>{r.deputy && <> · Vertretung {r.deputy}</>}</>}
@@ -205,7 +205,7 @@ function ProcDrawer({ s, id, onClose, onEdit }: { s: AppState; id: string; onClo
             <Btn small variant="soft" icon={<LuPencil />} onClick={onEdit} data-testid="st-proc-edit">Bearbeiten</Btn>
             <Btn small variant="soft" icon={<LuArrowLeft />} disabled={idx <= 0} onClick={() => actM.moveProcess(id, -1)} aria-label="Nach links" data-testid="st-proc-left">links</Btn>
             <Btn small variant="soft" icon={<LuArrowRight />} disabled={idx >= list.length - 1} onClick={() => actM.moveProcess(id, 1)} aria-label="Nach rechts" data-testid="st-proc-right">rechts</Btn>
-            <Btn small variant="ghost" onClick={() => setRetire(true)}>Stilllegen</Btn>
+            <Btn small variant="secondary" onClick={() => setRetire(true)}>Stilllegen</Btn>
           </div>
         )}
       </div>
@@ -275,7 +275,7 @@ function RetireDialog({ name, onClose, onSave }: { name: string; onClose: () => 
       <h2 className="mb-1 text-lg font-bold">„{name}“ stilllegen</h2>
       <p className="mb-3 text-sm text-slate-700">Der Prozess verschwindet aus der Landkarte, bleibt aber mit Historie im Audit-Trail.</p>
       <label className="block"><span className={lbl}>Grund *</span><textarea value={r} onChange={(e) => setR(e.target.value)} rows={2} className={inp} /></label>
-      <div className="mt-4 flex gap-2"><Btn variant="danger" disabled={r.trim().length < 10} onClick={() => onSave(r)}>Stilllegen</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+      <div className="mt-4 flex gap-2"><Btn variant="danger" disabled={r.trim().length < 10} onClick={() => onSave(r)}>Stilllegen</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
     </Dialog>
   );
 }
@@ -329,7 +329,7 @@ function ProcDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
           </div>
         </fieldset>
         {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
-        <div className="mt-4 flex gap-2"><Btn icon={<LuBadgeCheck />} disabled={bl.length > 0} onClick={save} data-testid="st-p-save">{init.id ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+        <div className="mt-4 flex gap-2"><Btn icon={<LuBadgeCheck />} disabled={bl.length > 0} onClick={save} data-testid="st-p-save">{init.id ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
       </div>
     </Dialog>
   );
@@ -427,7 +427,7 @@ function RoleDrawer({ s, r, onClose }: { s: AppState; r: OrgRole; onClose: () =>
           <div className="mt-3 flex flex-wrap gap-2">
             <Btn small variant="soft" icon={<LuPencil />} onClick={() => setDlg({ id: r.id, draft: { title: r.title, unitId: r.unitId, reportsTo: r.reportsTo, holder: r.holder, deputy: r.deputy, staff: r.staff } })} data-testid="st-role-edit">Bearbeiten</Btn>
             <Btn small variant="soft" icon={<LuPlus />} onClick={() => setDlg({ draft: { ...emptyRole(r.id), unitId: r.unitId } })} data-testid="st-role-child">Unterstellte Rolle</Btn>
-            <Btn small variant="ghost" onClick={() => { if (actM.retireRole(r.id)) { toast('Rolle aufgelöst.'); onClose(); } }}>Auflösen</Btn>
+            <Btn small variant="secondary" onClick={() => { if (actM.retireRole(r.id)) { toast('Rolle aufgelöst.'); onClose(); } }}>Auflösen</Btn>
           </div>
         )}
       </div>
@@ -471,7 +471,7 @@ function RoleDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={d.staff} onChange={(e) => set('staff', e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-700" data-testid="st-r-staff" /><span><b>Stabsstelle</b> – berät die vorgesetzte Stelle ohne eigene Linienverantwortung (z. B. QM-Beauftragte, Sicherheitsfachkraft); wird seitlich gezeichnet.</span></label>
         </div>
         {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
-        <div className="mt-4 flex gap-2"><Btn icon={<LuBadgeCheck />} disabled={bl.length > 0} onClick={save} data-testid="st-r-save">{init.id ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="ghost" onClick={onClose}>Abbrechen</Btn></div>
+        <div className="mt-4 flex gap-2"><Btn icon={<LuBadgeCheck />} disabled={bl.length > 0} onClick={save} data-testid="st-r-save">{init.id ? 'Speichern' : 'Anlegen'}</Btn><Btn variant="secondary" onClick={onClose}>Abbrechen</Btn></div>
       </div>
     </Dialog>
   );
@@ -499,8 +499,8 @@ function UnitDialog({ s, init, onClose }: { s: AppState; init: { id?: string; dr
       {bl.length > 0 && <p className="mt-3 text-sm text-red-700">Noch offen: {bl.join(' · ')}</p>}
       <div className="mt-4 flex gap-2">
         <Btn disabled={bl.length > 0} onClick={save} data-testid="st-u-save">Speichern</Btn>
-        {init.id && <Btn variant="ghost" onClick={() => { if (actM.retireUnit(init.id!)) { toast('Abteilung aufgelöst.'); onClose(); } }}>Auflösen</Btn>}
-        <Btn variant="ghost" onClick={onClose}>Abbrechen</Btn>
+        {init.id && <Btn variant="secondary" onClick={() => { if (actM.retireUnit(init.id!)) { toast('Abteilung aufgelöst.'); onClose(); } }}>Auflösen</Btn>}
+        <Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
       </div>
     </Dialog>
   );
@@ -581,7 +581,7 @@ function TemplatePreview({ res, mode, setMode, has, canTake, onTake, onDiscard }
       </fieldset>
       <div className="flex flex-wrap gap-2">
         {canTake ? <Btn variant="success" icon={<LuBadgeCheck />} onClick={onTake} data-testid="tpl-take">Prüfen & übernehmen</Btn> : <p className="text-sm text-slate-700">Übernehmen dürfen Bearbeiter und QM-Leitung.</p>}
-        <Btn variant="ghost" onClick={onDiscard}>Verwerfen</Btn>
+        <Btn variant="secondary" onClick={onDiscard}>Verwerfen</Btn>
       </div>
     </section>
   );
@@ -604,7 +604,7 @@ function MapAi({ hints, onTake, onTemplate }: { hints: MapHint[]; onTake: (h: Ma
               <div className="flex flex-wrap items-center gap-1.5"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', LEVEL_TAG[h.level])}>{h.level}</span><b className="text-slate-900">{h.title}</b></div>
               <p className="mt-0.5 text-xs text-slate-700">{h.text}</p>
               {h.add && perm.editDok && <Btn small variant="success" className="mt-1.5" icon={<LuPlus />} onClick={() => onTake(h)} data-testid="st-hint-take">Prüfen & übernehmen</Btn>}
-              {!h.add && (h.procId || h.roleId || h.id === 'leer') && <Btn small variant="ghost" className="mt-1.5" onClick={() => onTake(h)}>{h.procId ? 'Prozess öffnen' : h.roleId ? 'Rolle öffnen' : 'Zum Generator'}</Btn>}
+              {!h.add && (h.procId || h.roleId || h.id === 'leer') && <Btn small variant="secondary" className="mt-1.5" onClick={() => onTake(h)}>{h.procId ? 'Prozess öffnen' : h.roleId ? 'Rolle öffnen' : 'Zum Generator'}</Btn>}
             </li>
           ))}
         </ul>

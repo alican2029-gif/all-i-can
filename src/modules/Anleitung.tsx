@@ -135,7 +135,7 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
   const blockers = r.status === 'entwurf' ? guideBlockers(g) : [];
   return (
     <div className="space-y-4" data-testid="guide-editor">
-      <Card title="Arbeitsplatz & Ausrüstung" icon={<LuBookImage />} right={<span className="flex flex-wrap gap-1.5">{r.status === 'gueltig' && g.machine && <Link to={`/karten/${encodeURIComponent(g.machine)}/anleitung/${d.id}`} className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white" data-testid="guide-open-tablet"><LuFactory aria-hidden /> Am Tablet ansehen</Link>}<Btn small variant="ghost" icon={<LuEye />} onClick={() => setPreview(!preview)} data-testid="guide-preview-toggle">{preview ? 'Bearbeiten' : 'Vorschau'}</Btn></span>}>
+      <Card title="Arbeitsplatz & Ausrüstung" icon={<LuBookImage />} right={<span className="flex flex-wrap gap-1.5">{r.status === 'gueltig' && g.machine && <Link to={`/karten/${encodeURIComponent(g.machine)}/anleitung/${d.id}`} className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white" data-testid="guide-open-tablet"><LuFactory aria-hidden /> Am Tablet ansehen</Link>}<Btn small variant="secondary" icon={<LuEye />} onClick={() => setPreview(!preview)} data-testid="guide-preview-toggle">{preview ? 'Bearbeiten' : 'Vorschau'}</Btn></span>}>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Arbeitsplatz / Maschine" value={g.workplaceId ?? ''} disabled={!edit} placeholder="– keiner (nicht in der Werker-Ansicht) –"
             options={wps.map((w) => ({ value: w.id, label: `${w.name} · ${w.team}` }))}
@@ -188,9 +188,9 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
                       onCommit={(v) => actD.setGuideStep(d.id, st.id, { title: v.trim().slice(0, GUIDE_MAX.title) })} name="guide-title" /></div>
                     {edit && (
                       <div className="flex gap-1">
-                        <Btn small variant="ghost" icon={<LuArrowUp />} aria-label="nach oben" disabled={i === 0} onClick={() => setG((c) => ({ ...c, steps: moveStep(c.steps, st.id, -1) }), `Schritt ${i + 1} nach oben verschoben`)}> </Btn>
-                        <Btn small variant="ghost" icon={<LuArrowDown />} aria-label="nach unten" disabled={i === g.steps.length - 1} onClick={() => setG((c) => ({ ...c, steps: moveStep(c.steps, st.id, 1) }), `Schritt ${i + 1} nach unten verschoben`)}> </Btn>
-                        <Btn small variant="ghost" icon={<LuCopy />} aria-label="kopieren" onClick={() => addStep(st)}> </Btn>
+                        <Btn small variant="secondary" icon={<LuArrowUp />} aria-label="nach oben" disabled={i === 0} onClick={() => setG((c) => ({ ...c, steps: moveStep(c.steps, st.id, -1) }), `Schritt ${i + 1} nach oben verschoben`)}> </Btn>
+                        <Btn small variant="secondary" icon={<LuArrowDown />} aria-label="nach unten" disabled={i === g.steps.length - 1} onClick={() => setG((c) => ({ ...c, steps: moveStep(c.steps, st.id, 1) }), `Schritt ${i + 1} nach unten verschoben`)}> </Btn>
+                        <Btn small variant="secondary" icon={<LuCopy />} aria-label="kopieren" onClick={() => addStep(st)}> </Btn>
                         <Btn small variant="danger" icon={<LuTrash2 />} aria-label="Schritt löschen" onClick={() => setG((c) => ({ ...c, steps: c.steps.filter((x) => x.id !== st.id) }), `Schritt ${i + 1} entfernt („${st.title || 'ohne Titel'}“)`)}> </Btn>
                       </div>
                     )}
@@ -203,8 +203,8 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
                           {edit && (
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                               <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-1 font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"><LuImagePlus aria-hidden />{busy === st.id ? 'Wird gespeichert …' : 'Anderes Foto'}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void pick(st.id, e.target.files?.[0]); e.target.value = ''; }} /></label>
-                              <Btn small variant="ghost" icon={<LuUndo2 />} disabled={!st.marks.length} onClick={() => actD.setGuideStep(d.id, st.id, { marks: st.marks.slice(0, -1) }, `${TYP_LABEL[st.marks[st.marks.length - 1].typ]} entfernt`)}>Rückgängig</Btn>
-                              {st.marks.length > 0 && <Btn small variant="ghost" icon={<LuX />} onClick={() => actD.setGuideStep(d.id, st.id, { marks: [] }, `Alle ${st.marks.length} Markierungen entfernt`)}>Markierungen löschen</Btn>}
+                              <Btn small variant="secondary" icon={<LuUndo2 />} disabled={!st.marks.length} onClick={() => actD.setGuideStep(d.id, st.id, { marks: st.marks.slice(0, -1) }, `${TYP_LABEL[st.marks[st.marks.length - 1].typ]} entfernt`)}>Rückgängig</Btn>
+                              {st.marks.length > 0 && <Btn small variant="secondary" icon={<LuX />} onClick={() => actD.setGuideStep(d.id, st.id, { marks: [] }, `Alle ${st.marks.length} Markierungen entfernt`)}>Markierungen löschen</Btn>}
                               <span className="text-slate-500">Im Foto ziehen = {TYP_LABEL[tool]}</span>
                             </div>
                           )}
@@ -221,7 +221,7 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
                         <div className="flex flex-wrap items-center gap-1.5" data-testid="guide-video">
                           <VideoPick small busy={vbusy === st.id} label={st.video ? 'Anderes Video' : 'Video anhängen (kurz, ≤ 60 s)'}
                             onPick={async (f) => { setVbusy(st.id); if (await actV.attachToStep(d.id, st.id, f)) toast('Video gespeichert – die Prüfsumme kommt bei der Freigabe ins Siegel.'); setVbusy(null); }} />
-                          {st.video && <Btn small variant="ghost" icon={<LuX />} onClick={() => actV.detachFromStep(d.id, st.id)}>Video entfernen</Btn>}
+                          {st.video && <Btn small variant="secondary" icon={<LuX />} onClick={() => actV.detachFromStep(d.id, st.id)}>Video entfernen</Btn>}
                         </div>
                       )}
                     </div>
@@ -302,7 +302,7 @@ export function GuideSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: b
                   </span>
                 </label>
               ))}
-              {draft.steps.length > 0 && <div className="flex flex-wrap gap-2"><Btn small variant="ghost" onClick={() => setPick(draft.steps.map((_, i) => i))}>Alle wählen</Btn><Btn small variant="success" icon={<LuCheck />} disabled={!pick.length} onClick={apply} data-testid="guide-ai-apply">Prüfen &amp; Übernehmen ({pick.length})</Btn><Btn small variant="ghost" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn></div>}
+              {draft.steps.length > 0 && <div className="flex flex-wrap gap-2"><Btn small variant="secondary" onClick={() => setPick(draft.steps.map((_, i) => i))}>Alle wählen</Btn><Btn small variant="success" icon={<LuCheck />} disabled={!pick.length} onClick={apply} data-testid="guide-ai-apply">Prüfen &amp; Übernehmen ({pick.length})</Btn><Btn small variant="secondary" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn></div>}
             </div>
           )}
         </Card>

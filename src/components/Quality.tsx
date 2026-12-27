@@ -18,7 +18,7 @@ export function scoreOf(steps: StepCrit[]) {
 
 export function Ring({ pct, size = 64, label }: { pct: number; size?: number; label?: string }) {
   const r = (size - 10) / 2, c = 2 * Math.PI * r;
-  const col = pct >= 90 ? '#16a34a' : pct >= 60 ? 'var(--color-brand-600, #008291)' : pct >= 30 ? '#f59e0b' : '#ef4444';
+  const col = pct >= 90 ? '#16a34a' : pct >= 60 ? 'var(--color-brand-600, #3f3f46)' : pct >= 30 ? '#f59e0b' : '#ef4444';
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${pct} Prozent`}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e5e9ee" strokeWidth="7" /><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} style={{ stroke: col, transition: 'stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)' }} /></svg>

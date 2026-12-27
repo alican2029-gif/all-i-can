@@ -151,7 +151,7 @@ function ChatPanel({ a, onClose }: { a: Asset; onClose: () => void }) {
             <div className="mt-1 flex items-center justify-between gap-3">
               <span className="text-xs text-slate-600" data-testid="asset-chat-count">{question.length}/{CHAT_MAX}</span>
               <div className="flex gap-2">
-                {busy && <Btn variant="ghost" className="min-h-[56px] px-5 text-base" onClick={cancel} data-testid="asset-chat-cancel">{ui(lang, 'cancel')}</Btn>}
+                {busy && <Btn variant="secondary" className="min-h-[56px] px-5 text-base" onClick={cancel} data-testid="asset-chat-cancel">{ui(lang, 'cancel')}</Btn>}
                 <Btn icon={<LuSend />} className="min-h-[56px] px-6 text-lg" disabled={gate.mode === 'blocked' || busy || !question.trim()} onClick={() => void ask()} data-testid="asset-chat-send">{ui(lang, 'askButton')}</Btn>
               </div>
             </div>

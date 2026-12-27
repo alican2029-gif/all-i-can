@@ -79,8 +79,8 @@ export function RequiredTab() {
             </table>
             {edit && <div className="mt-3 flex flex-wrap items-center gap-2">
               <Btn icon={<LuCheck />} variant="success" disabled={busy || (f.active && !dirty(f))} onClick={() => void save(f, f.active ? `„${f.label}“: Pflichtfelder gespeichert.` : `„${f.label}“: Server-Prüfung ist an.`)} data-testid={`required-save-${f.form}`}>{f.active ? 'Prüfen & Speichern' : 'Server-Prüfung einschalten'}</Btn>
-              {f.active && <Btn variant="ghost" disabled={busy} onClick={() => void off(f)} data-testid={`required-off-${f.form}`}>Server-Prüfung ausschalten</Btn>}
-              {dirty(f) && <Btn variant="ghost" disabled={busy} onClick={() => setDraft((d) => ({ ...d, [f.form]: {} }))}>Verwerfen</Btn>}
+              {f.active && <Btn variant="secondary" disabled={busy} onClick={() => void off(f)} data-testid={`required-off-${f.form}`}>Server-Prüfung ausschalten</Btn>}
+              {dirty(f) && <Btn variant="secondary" disabled={busy} onClick={() => setDraft((d) => ({ ...d, [f.form]: {} }))}>Verwerfen</Btn>}
             </div>}
           </div>
         </Card>

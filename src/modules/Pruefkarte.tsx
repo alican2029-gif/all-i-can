@@ -343,7 +343,7 @@ export function PkEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bo
               onCommit={(v) => set({ machine: v })} error={edit && !c.machine && !!c.team && 'Pflichtfeld'} />
             {edit && perm.editDok && c.team && (newWp === null
               ? <button type="button" onClick={() => setNewWp('')} className="mt-1 text-xs font-semibold text-brand-700 hover:underline" data-testid="pk-wp-new">+ Neuer Arbeitsplatz im Team {c.team}</button>
-              : <div className="mt-1.5 flex gap-1.5"><input autoFocus value={newWp} onChange={(e) => setNewWp(e.target.value)} placeholder="z. B. Montageplatz 3" aria-label="Neuer Arbeitsplatz" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" data-testid="pk-wp-name" onKeyDown={(e) => { if (e.key === 'Escape') setNewWp(null); }} /><Btn small onClick={() => { const w = actD.addWorkplace(c.team, newWp); if (w) { set({ machine: w.name }); setNewWp(null); } }} data-testid="pk-wp-add">Anlegen</Btn><Btn small variant="ghost" onClick={() => setNewWp(null)}>Abbrechen</Btn></div>)}
+              : <div className="mt-1.5 flex gap-1.5"><input autoFocus value={newWp} onChange={(e) => setNewWp(e.target.value)} placeholder="z. B. Montageplatz 3" aria-label="Neuer Arbeitsplatz" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" data-testid="pk-wp-name" onKeyDown={(e) => { if (e.key === 'Escape') setNewWp(null); }} /><Btn small onClick={() => { const w = actD.addWorkplace(c.team, newWp); if (w) { set({ machine: w.name }); setNewWp(null); } }} data-testid="pk-wp-add">Anlegen</Btn><Btn small variant="secondary" onClick={() => setNewWp(null)}>Abbrechen</Btn></div>)}
           </div>
           <ArticlePicker label="Artikelnummer" required show="nr" value={c.article} articleRef={c.articleRef} disabled={!edit} error={edit && !c.article.trim() && 'Pflichtfeld'} testId="pk-article"
             onPick={(h) => { const old = resolveArticle(c.article, c.articleRef); set({ article: h.articleNo, articleRef: h.ref, ...(!c.part.trim() || c.part === old?.name ? { part: h.name } : {}) }); }}
@@ -507,7 +507,7 @@ function PhotoMarker({ d, c, edit, active }: { d: Dokument; c: Pruefkarte; edit:
                 </label>
               )}
               <div className="ml-auto flex gap-1.5">
-                <Btn small variant="ghost" icon={<LuUndo2 />} disabled={!c.marks.length} onClick={() => { const last = c.marks[c.marks.length - 1]; actD.setMarks(d.id, c.marks.slice(0, -1), `${TYP_LABEL[last.typ]} entfernt`); }}>Rückgängig</Btn>
+                <Btn small variant="secondary" icon={<LuUndo2 />} disabled={!c.marks.length} onClick={() => { const last = c.marks[c.marks.length - 1]; actD.setMarks(d.id, c.marks.slice(0, -1), `${TYP_LABEL[last.typ]} entfernt`); }}>Rückgängig</Btn>
                 <Btn small variant="danger" icon={<LuTrash2 />} disabled={!c.marks.length} onClick={() => actD.setMarks(d.id, [], `Alle ${c.marks.length} Markierungen entfernt`)}>Alle löschen</Btn>
               </div>
             </div>
@@ -595,7 +595,7 @@ export function PkSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bool
                   <p className="text-sm text-slate-800">{h.text}</p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {h.apply && <Btn small variant="success" icon={<LuCheck />} disabled={!edit} onClick={() => apply(h)} data-testid="pk-ai-apply">Prüfen &amp; übernehmen</Btn>}
-                    <Btn small variant="ghost" icon={<LuX />} onClick={() => setHints((l) => l.filter((x) => x.id !== h.id))}>{h.apply ? 'Verwerfen' : 'Ausblenden'}</Btn>
+                    <Btn small variant="secondary" icon={<LuX />} onClick={() => setHints((l) => l.filter((x) => x.id !== h.id))}>{h.apply ? 'Verwerfen' : 'Ausblenden'}</Btn>
                   </div>
                 </li>
               ))}
@@ -648,8 +648,8 @@ function RunChart({ recs, m }: { recs: PkRecord[]; m: PkMerkmal }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Verlauf ${m.merkmal}: ${pts.length} Messwerte`} data-testid="pk-runchart">
       <rect x={L0} y={Y(g.osg)} width={W - L0 - R0} height={Y(g.usg) - Y(g.osg)} fill="#00A651" opacity={0.08} />
       {line(g.osg, 'OSG', '#C8102E', '5 4')}{line(m.soll, 'Soll', '#475569')}{line(g.usg, 'USG', '#C8102E', '5 4')}
-      <polyline points={pts.map((r, i) => `${X(i)},${Y(r.value as number)}`).join(' ')} fill="none" stroke="#006b78" strokeWidth={1.6} />
-      {pts.map((r, i) => <circle key={r.id} cx={X(i)} cy={Y(r.value as number)} r={r.ok ? 3.2 : 5} fill={r.ok ? '#006b78' : '#C8102E'} stroke="#fff" strokeWidth={1}><title>{`${fmtDate(r.at)} · ${fmtVal(r.value as number)} ${r.einheit} · ${r.ok ? 'i.O.' : 'n.i.O.'} · ${r.by}`}</title></circle>)}
+      <polyline points={pts.map((r, i) => `${X(i)},${Y(r.value as number)}`).join(' ')} fill="none" stroke="#27272a" strokeWidth={1.6} />
+      {pts.map((r, i) => <circle key={r.id} cx={X(i)} cy={Y(r.value as number)} r={r.ok ? 3.2 : 5} fill={r.ok ? '#27272a' : '#C8102E'} stroke="#fff" strokeWidth={1}><title>{`${fmtDate(r.at)} · ${fmtVal(r.value as number)} ${r.einheit} · ${r.ok ? 'i.O.' : 'n.i.O.'} · ${r.by}`}</title></circle>)}
       <text x={L0} y={H - 5} fontSize={10} fill="#475569">{fmtDate(pts[0].at)}</text><text x={W - R0} y={H - 5} textAnchor="end" fontSize={10} fill="#475569">{fmtDate(pts[pts.length - 1].at)}</text>
     </svg>
   );
@@ -669,7 +669,7 @@ export function PkResults({ d, r }: { d: Dokument; r: DokRevision }) {
     act.logExport('dok', d.id, d.nr, `Prüfergebnisse als CSV exportiert (${all.length} Einträge)`);
   };
   return (
-    <Card title="Prüfergebnisse an der Maschine (Nachweise)" icon={<LuClipboardPen />} right={all.length ? <Btn small variant="ghost" icon={<LuDownload />} onClick={csv} data-testid="pk-csv">CSV</Btn> : undefined}>
+    <Card title="Prüfergebnisse an der Maschine (Nachweise)" icon={<LuClipboardPen />} right={all.length ? <Btn small variant="secondary" icon={<LuDownload />} onClick={csv} data-testid="pk-csv">CSV</Btn> : undefined}>
       {all.length === 0 ? <Empty>Noch keine Prüfergebnisse. Werker erfassen sie in der Werker-Ansicht mit „Prüfung erfassen“.</Empty> : (
         <div className="space-y-4" data-testid="pk-results">
           {c.merkmale.map((m, i) => {
@@ -1065,7 +1065,7 @@ export function PkRegister({ q }: { q: string }) {
         <label><span className="mb-1 block text-xs font-semibold text-slate-700">Arbeitsplatz / Montageplatz</span><select value={f.machine} onChange={(e) => upd({ machine: e.target.value })} className={sel} data-testid="pk-f-machine"><option value="">Alle Arbeitsplätze</option>{machines.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
         <label><span className="mb-1 block text-xs font-semibold text-slate-700">Status</span><select value={f.status} onChange={(e) => upd({ status: e.target.value })} className={sel} data-testid="pk-f-status"><option value="">Alle</option><option value="gueltig">Gültig (an der Maschine)</option>{perm.editDok && <option value="offen">Entwurf / In Prüfung</option>}<option value="nok">n.i.O. in den letzten 30 Tagen</option></select></label>
         <div className="flex items-end gap-2">
-          {(f.team || f.machine || f.status) && <Btn small variant="ghost" icon={<LuX />} onClick={() => upd({ team: '', machine: '', status: '' })}>Filter löschen</Btn>}
+          {(f.team || f.machine || f.status) && <Btn small variant="secondary" icon={<LuX />} onClick={() => upd({ team: '', machine: '', status: '' })}>Filter löschen</Btn>}
           {perm.editDok && <Btn small variant="soft" icon={<LuFactory />} onClick={() => setWpDlg(true)} data-testid="pk-wp-manage">Arbeitsplätze</Btn>}
           {perm.editDok && <Btn small variant="soft" icon={<LuGauge />} onClick={() => setPmDlg(true)} data-testid="pk-pm-manage">Prüfmittel</Btn>}
         </div>
@@ -1141,7 +1141,7 @@ function WorkplaceDialog({ onClose }: { onClose: () => void }) {
               <select value={w.team} onChange={(e) => actD.updateWorkplace(w.id, { team: e.target.value })} aria-label={`Team von ${w.name}`} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs">{Array.from(new Set([...teams, w.team])).map((t) => <option key={t} value={t}>{t}</option>)}</select>
               <input defaultValue={w.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== w.name) actD.updateWorkplace(w.id, { name: v }); else e.target.value = w.name; }} aria-label="Bezeichnung" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
               <span className="text-[11px] text-slate-600">{n ? `${n} Karte${n > 1 ? 'n' : ''}` : 'unbenutzt'}</span>
-              <Btn small variant="ghost" onClick={() => actD.updateWorkplace(w.id, { active: !w.active })}>{w.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
+              <Btn small variant="secondary" onClick={() => actD.updateWorkplace(w.id, { active: !w.active })}>{w.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
             </li>
           ); })}
         </ul>
@@ -1173,7 +1173,7 @@ function PmImageBtn({ p, locked }: { p: PkPruefmittel; locked: boolean }) {
     <>
       <input ref={ref} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void actD.setPruefmittelImage(p.id, f); }} data-testid="pm-file" />
       <Btn small variant="soft" icon={<LuImage />} disabled={locked} onClick={() => ref.current?.click()}>{p.image ? 'Bild ersetzen' : 'Eigenes Bild'}</Btn>
-      {p.image && <Btn small variant="ghost" disabled={locked} onClick={() => void actD.setPruefmittelImage(p.id, null)}>Bild entfernen</Btn>}
+      {p.image && <Btn small variant="secondary" disabled={locked} onClick={() => void actD.setPruefmittelImage(p.id, null)}>Bild entfernen</Btn>}
     </>
   );
 }
@@ -1225,8 +1225,8 @@ export function PruefmittelDialog({ onClose, onCreated, startNew }: { onClose: (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-800"><MittelGlyph id={p.id} size={24} /></span>
                 <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-900">{p.name}</div><div className="text-[11px] text-slate-600">{ART_LBL[p.art]}{p.resolutionMm ? ` · Ablesewert ${String(p.resolutionMm).replace('.', ',')} mm` : ''} · {u.cards ? `${u.cards} Karte${u.cards > 1 ? 'n' : ''}` : 'unbenutzt'}{locked && ' · freigegeben, eingefroren'}</div></div>
-                {!locked && <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setEdit(open ? null : p.id)} aria-expanded={open}>Bearbeiten</Btn>}
-                <Btn small variant="ghost" onClick={() => actD.updatePruefmittel(p.id, { active: !p.active })}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
+                {!locked && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEdit(open ? null : p.id)} aria-expanded={open}>Bearbeiten</Btn>}
+                <Btn small variant="secondary" onClick={() => actD.updatePruefmittel(p.id, { active: !p.active })}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
               </div>
               {open && !locked && (
                 <div className="mt-2 rounded-xl bg-slate-50 p-2.5" data-testid="pm-edit">

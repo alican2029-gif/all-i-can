@@ -365,7 +365,7 @@ function ItemRow({ i, from, editable, closable, compact }: { i: HandoverItem; fr
           <input autoFocus className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2.5" placeholder="Was wurde erledigt?" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} data-testid="ho-close-note" />
           <Btn icon={<LuCheck />} onClick={close} disabled={busy} data-testid="ho-close-ok">Schließen</Btn>
         </div>
-      ) : <Btn variant="ghost" small icon={<LuCheck />} className="mt-2" onClick={() => setClosing(true)} data-testid="ho-close">Erledigt – schließen</Btn>)}
+      ) : <Btn variant="secondary" small icon={<LuCheck />} className="mt-2" onClick={() => setClosing(true)} data-testid="ho-close">Erledigt – schließen</Btn>)}
     </li>
   );
 }

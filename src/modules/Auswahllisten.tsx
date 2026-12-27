@@ -140,7 +140,7 @@ function ListEditor({ def, items, used, edit }: { def: PickListDef; items: PickI
                   <div className="flex flex-wrap items-end gap-2">
                     <div className="min-w-[220px] flex-1"><TextField label="Neuer Name" value={renaming.label} onChange={(v) => setRenaming({ id: it.id, label: v })} /></div>
                     <Btn small icon={<LuCheck />} onClick={() => { if (actPL.rename(def.key, it.id, renaming.label)) { toast('Umbenannt – bestehende Datensätze bleiben zugeordnet.'); setRenaming(null); } }}>Speichern</Btn>
-                    <Btn small variant="ghost" icon={<LuX />} onClick={() => setRenaming(null)}>Abbrechen</Btn>
+                    <Btn small variant="secondary" icon={<LuX />} onClick={() => setRenaming(null)}>Abbrechen</Btn>
                   </div>
                 ) : (
                   <>
@@ -158,8 +158,8 @@ function ListEditor({ def, items, used, edit }: { def: PickListDef; items: PickI
               <span className="w-20 text-right text-[11px] text-slate-500" title="Verwendung in bestehenden Datensätzen">{n ? `${n}× verwendet` : 'unbenutzt'}</span>
               {edit && renaming?.id !== it.id && (
                 <span className="flex gap-1">
-                  <Btn small variant="ghost" icon={<LuPencil />} onClick={() => setRenaming({ id: it.id, label: it.label })}>Umbenennen</Btn>
-                  {!def.fixed && <Btn small variant="ghost" onClick={() => actPL.setActive(def.key, it.id, !it.active)}>{it.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>}
+                  <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setRenaming({ id: it.id, label: it.label })}>Umbenennen</Btn>
+                  {!def.fixed && <Btn small variant="secondary" onClick={() => actPL.setActive(def.key, it.id, !it.active)}>{it.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>}
                 </span>
               )}
             </li>
@@ -200,7 +200,7 @@ function Assistant({ def, items, used, edit }: { def: PickListDef; items: PickIt
               <p className="mt-1 text-xs">„{a.label}“ und „{b.label}“ klingen ähnlich. Doppelte Einträge verteilen gleiche Fehler auf zwei Zeilen. Vorschlag: „{drop.label}“ deaktivieren ({used.get(drop.id) ?? 0}× verwendet – bestehende Datensätze bleiben).</p>
               <div className="mt-1.5 flex gap-1.5">
                 <Btn small variant="success" icon={<LuCheck />} disabled={!edit || !!def.fixed} onClick={() => actPL.setActive(def.key, drop.id, false) && toast(`„${drop.label}“ deaktiviert.`)}>Prüfen & übernehmen</Btn>
-                <Btn small variant="ghost" onClick={() => setHidden([...hidden, a.id + b.id])}>Verwerfen</Btn>
+                <Btn small variant="secondary" onClick={() => setHidden([...hidden, a.id + b.id])}>Verwerfen</Btn>
               </div>
             </div>
           );
@@ -276,10 +276,10 @@ function ShiftEditor({ s, edit }: { s: AppState; edit: boolean }) {
           </tbody>
         </table>
       </div>
-      {edit && <Btn small variant="ghost" icon={<LuPlus />} className="mt-2" onClick={add} data-testid="shift-add">Schicht hinzufügen</Btn>}
+      {edit && <Btn small variant="secondary" icon={<LuPlus />} className="mt-2" onClick={add} data-testid="shift-add">Schicht hinzufügen</Btn>}
       {problems.length > 0 && <ul className="mt-3 space-y-0.5 rounded-xl border border-red-200 bg-red-50 p-2.5 text-sm text-red-800" data-testid="shift-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {dirty && timesChanged && !problems.length && <Notice kind="warn">Die Schicht wird immer aus der Erfassungszeit berechnet: Neue Zeiten gelten auch für bereits erfasste Meldungen. {moved ? <b>{moved} Meldung{moved === 1 ? '' : 'en'} der letzten 30 Tage wechseln dadurch Schicht oder Tag.</b> : 'In den letzten 30 Tagen ändert sich dadurch keine Zuordnung.'}</Notice>}
-      {edit && <div className="mt-3 flex gap-2"><Btn icon={<LuCheck />} disabled={!dirty || problems.length > 0} onClick={save} data-testid="shift-save">Speichern</Btn>{dirty && <Btn variant="ghost" icon={<LuUndo2 />} onClick={() => setD(saved)}>Verwerfen</Btn>}</div>}
+      {edit && <div className="mt-3 flex gap-2"><Btn icon={<LuCheck />} disabled={!dirty || problems.length > 0} onClick={save} data-testid="shift-save">Speichern</Btn>{dirty && <Btn variant="secondary" icon={<LuUndo2 />} onClick={() => setD(saved)}>Verwerfen</Btn>}</div>}
       <p className="mt-3 text-xs text-slate-500">Nichts wird gelöscht – nicht mehr genutzte Schichten deaktivieren. Uhrzeiten in Ortszeit (Europe/Vienna), Raster 15 Minuten.</p>
     </Card>
   );
@@ -338,7 +338,7 @@ function KindEditor({ s, edit }: { s: AppState; edit: boolean }) {
         </table>
       </div>
       {problems.length > 0 && <ul className="mt-3 space-y-0.5 rounded-xl border border-red-200 bg-red-50 p-2.5 text-sm text-red-800" data-testid="kind-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-      {edit && <div className="mt-3 flex gap-2"><Btn icon={<LuCheck />} disabled={!dirty || problems.length > 0} onClick={save} data-testid="kind-save">Speichern</Btn>{dirty && <Btn variant="ghost" icon={<LuUndo2 />} onClick={() => setD(saved)}>Verwerfen</Btn>}</div>}
+      {edit && <div className="mt-3 flex gap-2"><Btn icon={<LuCheck />} disabled={!dirty || problems.length > 0} onClick={save} data-testid="kind-save">Speichern</Btn>{dirty && <Btn variant="secondary" icon={<LuUndo2 />} onClick={() => setD(saved)}>Verwerfen</Btn>}</div>}
     </Card>
   );
 }
