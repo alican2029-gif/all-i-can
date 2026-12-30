@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { LuCopy, LuHistory, LuLock } from 'react-icons/lu';
 import { ROLE_LABEL, type AuditEntry } from '../types';
 import { auditForDoc, useStore } from '../lib/store';
 import { fmtDateTime } from '../lib/util';
-import { Card } from './ui';
+import { Btn } from './ui';
+import { Drawer } from './Drawer';
 import { toast } from '../lib/toast';
+import { formatAuditText } from '../lib/auditFormatLogic';
+import { AREA_LABEL, type Area } from '../lib/perm';
 
 /** Prüfsumme gekürzt (erste 8 + letzte 4 Zeichen) mit Kopierknopf für den vollen Wert. */
 function HashCell({ hash }: { hash: string }) {
@@ -32,7 +36,7 @@ const EMPTY: AuditEntry[] = [];
 const match = (type: AuditEntry['entityType'], id: string) => (a: AuditEntry) => a.entityType === type && (id === '*' || a.entityId === id);
 
 /** Lokale Einträge + vom Server geladene (Supabase-Bereiche, AP 1c), neueste zuerst */
-function useEntries(type: AuditEntry['entityType'], id: string) {
+export function useEntries(type: AuditEntry['entityType'], id: string) {
   return useStore((s) => {
     // FMEA-Dokument: zum Dokument gehören auch die Einträge seiner Fehlerketten
     const rowIds = type === 'fmeadoc' ? new Set(s.fmea.filter((r) => r.docId === id).map((r) => r.id)) : null;
@@ -80,28 +84,49 @@ export function AuditTable({ type, id }: { type: AuditEntry['entityType']; id: s
   );
 }
 
-/** Kompakte Historie in der rechten Spalte. */
-export function AuditCompact({ type, id }: { type: AuditEntry['entityType']; id: string }) {
+/** Anzeigename eines Schalters (Modul oder Teilfunktion) für den lesbaren Verlauf; unbekannte Schlüssel bleiben mit Rohnamen stehen */
+const EXTRA_FLAG: Record<string, string> = { pruef_lager: 'Prüflager', zeugnis: 'Zeugnisprüfung', erstpruefung: 'Erstprüfung interner Meldungen', ai_live_content: 'KI darf Live-Inhalte auswerten', ai_asset_chat: 'Anlagen-KI am Tablet' };
+const flagLabel = (k: string) => AREA_LABEL[k as Area] ?? EXTRA_FLAG[k];
+
+/** Ein Eintrag im Verlauf: Zeit, Person, Rolle, lesbare Zeilen, Prüfsumme (die gespeicherten Daten bleiben unverändert) */
+function VerlaufEntry({ a }: { a: AuditEntry }) {
+  const lines = formatAuditText(a.text, flagLabel);
+  return (
+    <li className="border-l-2 border-brand-200 pl-3" data-testid="verlauf-entry">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">{fmtDateTime(a.ts)} {a.user && <b className="text-slate-800">{a.user}</b>} <RoleChip role={a.role} /></div>
+      <div className="mt-1 space-y-0.5 text-sm text-slate-900 [overflow-wrap:anywhere]">{lines.map((l, i) => <p key={i}>{l}</p>)}</div>
+      {a.hash && <div className="mt-1 font-mono text-[11px] text-slate-500"><HashCell hash={a.hash} /></div>}
+    </li>
+  );
+}
+
+/** Verlauf als ruhiges Seitenpanel: am Handy vollbreit, ab Tablet schmal rechts ohne die Seite abzudunkeln */
+export function VerlaufDrawer({ type, id, onClose }: { type: AuditEntry['entityType']; id: string; onClose: () => void }) {
   const rows = useEntries(type, id);
   return (
-    <Card title="Audit-Trail" icon={<LuHistory />} right={<span className="flex items-center gap-1 text-[11px] text-slate-500"><LuLock /> unveränderbar</span>}>
-      {rows.length === 0 ? (
-        <p className="text-xs text-slate-500">Noch keine Änderungen.</p>
-      ) : (
-        <ol className="max-h-72 space-y-2.5 overflow-y-auto pr-1">
-          {rows.slice(0, 6).map((a) => (
-            <li key={a.id} className="border-l-2 border-brand-200 pl-3 text-xs">
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">{fmtDateTime(a.ts)} {a.user && <b className="text-slate-700">{a.user}</b>} <RoleChip role={a.role} /></div>
-              <div className="mt-0.5 text-slate-800">{a.text}</div>
-            </li>
-          ))}
-        </ol>
-      )}
-      {rows.length > 6 && (
-        <button type="button" className="mt-2 text-xs font-semibold text-brand-700 underline" onClick={() => document.getElementById('audit-full')?.scrollIntoView({ behavior: 'smooth' })}>
-          Alle {rows.length} Einträge unten ansehen
-        </button>
-      )}
-    </Card>
+    <Drawer label="Verlauf" onClose={onClose} panel testId="verlauf-drawer">
+      <div className="px-5 pb-8 pt-4">
+        <h2 className="flex items-center gap-2 pr-12 text-lg font-semibold text-slate-900"><LuHistory aria-hidden /> Verlauf</h2>
+        <p className="mt-1 flex items-center gap-1 text-xs text-slate-600"><LuLock aria-hidden /> Unveränderbar protokolliert · {rows.length} {rows.length === 1 ? 'Eintrag' : 'Einträge'}</p>
+        {rows.length === 0 ? <p className="mt-6 text-sm text-slate-600">Noch keine Änderungen protokolliert.</p> : <ol className="mt-5 space-y-4">{rows.map((a) => <VerlaufEntry key={a.id} a={a} />)}</ol>}
+      </div>
+    </Drawer>
   );
+}
+
+/** Der einzige Einstieg in den Verlauf einer Ansicht (Seitenkopf bzw. Karte) */
+export function VerlaufButton({ type, id, className }: { type: AuditEntry['entityType']; id: string; className?: string }) {
+  const rows = useEntries(type, id);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Btn variant="secondary" icon={<LuHistory />} onClick={() => setOpen(true)} className={className} data-testid="verlauf-open" aria-haspopup="dialog">Verlauf{rows.length > 0 ? ` (${rows.length})` : ''}</Btn>
+      {open && <VerlaufDrawer type={type} id={id} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** Für Ansichten, die den Verlauf in der Seitenleiste führen: ein ruhiger Knopf statt einer zweiten Liste */
+export function AuditCompact({ type, id }: { type: AuditEntry['entityType']; id: string }) {
+  return <div className="no-print"><VerlaufButton type={type} id={id} className="w-full justify-center" /></div>;
 }

@@ -8,7 +8,7 @@ import { LuArrowLeft, LuFileDown, LuInfo, LuSparkles } from 'react-icons/lu';
 import type { AuditEntry, Status } from '../types';
 import { Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime } from '../lib/util';
-import { AuditCompact, AuditTable } from './AuditTrail';
+import { AuditTable, VerlaufButton } from './AuditTrail';
 import { Ampel, Btn, Collapsible } from './ui';
 
 interface Props {
@@ -35,7 +35,7 @@ interface Props {
 /** Das feste ALL-I-CAN-Layout: Kopfzeile + 3-Punkte-Kurzanleitung + Ampel + PDF | Arbeitsbereich 65 % | KI & Audit 35 % */
 export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit, stepsLast }: Props) {
   const [asideOpen, setAsideOpen] = useState(false);
-  const hasAside = !!(ai || audit);
+  const hasAside = !!ai;
   usePrintRunning(`${title}`, `ALL I CAN · Arbeitsstand · Ausdruck ${fmtDateTime(new Date().toISOString())} · ${currentName() ?? '–'}`);
 
   const guide = (
@@ -62,6 +62,7 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
           <div className="flex flex-wrap items-center gap-2">
             {status && <Ampel status={status} label={statusLabel} big />}
             {headerExtra}
+            {audit && <VerlaufButton type={audit.type} id={audit.id} />}
             {onExport && <Btn variant="secondary" icon={<LuFileDown />} onClick={onExport}>{exportLabel}</Btn>}
           </div>
         </div>
@@ -79,18 +80,17 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
       <div className={hasAside ? 'grid gap-4 xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]' : 'grid gap-4'}>
         <div className="min-w-0 space-y-4" data-zone="arbeitsbereich">
           {children}
-          {audit && <AuditTable type={audit.type} id={audit.id} />}
+          {audit && <div className="hidden print:block"><AuditTable type={audit.type} id={audit.id} /></div>}
         </div>
 
         {hasAside && (
-          <aside className="no-print min-w-0" data-zone="ki-audit" aria-label="KI-Assistent und Historie">
+          <aside className="no-print min-w-0" data-zone="ki-audit" aria-label="KI-Assistent">
             <button type="button" className="mb-2 flex w-full items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900 xl:hidden" onClick={() => setAsideOpen(!asideOpen)} aria-expanded={asideOpen}>
-              <span className="flex items-center gap-2"><LuSparkles /> KI-Assistent &amp; Historie</span>
+              <span className="flex items-center gap-2"><LuSparkles /> KI-Assistent</span>
               <span className="text-xs">{asideOpen ? 'einklappen' : 'ausklappen'}</span>
             </button>
             <div className={(asideOpen ? 'block' : 'hidden') + ' space-y-4 xl:sticky xl:top-4 xl:block xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pr-1'}>
               {ai}
-              {audit && <AuditCompact type={audit.type} id={audit.id} />}
             </div>
           </aside>
         )}
