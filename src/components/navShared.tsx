@@ -32,7 +32,7 @@ export const NAV: { area: Area; to: string; label: string; icon: ReactNode; grou
   { group: 'Überblick', area: 'pareto', to: '/pareto', label: 'Produkt-Pareto', icon: <LuChartColumn /> },
   { group: 'Tagesgeschäft', area: 'fehler', to: '/fehler', label: 'Fehleraufnahme', icon: <LuClipboardList /> },
   { group: 'Tagesgeschäft', area: 'sfm', to: '/sfm', label: 'Shopfloor-Meeting (OPL)', icon: <LuUsers /> },
-  { group: 'Tagesgeschäft', area: 'pruef', to: '/pruef', label: 'Prüf-Routing (WE)', icon: <LuPackageCheck /> },
+  { group: 'Tagesgeschäft', area: 'pruef', to: '/pruef', label: 'Wareneingangsprüfung', icon: <LuPackageCheck /> },
   { group: 'Tagesgeschäft', area: 'lpa', to: '/lpa', label: 'LPA-Audits', icon: <LuFootprints /> },
   { group: 'Tagesgeschäft', area: 'lehrlinge', to: '/lehrlinge', label: 'Lehrlingsplan', icon: <LuSprout /> },
   { group: 'Tagesgeschäft', area: 'uebergabe', to: '/uebergabe', label: 'Schichtübergabe', icon: <LuNotebookPen /> },

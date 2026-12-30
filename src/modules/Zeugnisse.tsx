@@ -69,7 +69,7 @@ function CertList() {
   const latest = useMemo(() => { const m = new Map<string, CertSpec>(); for (const s of specs) { const o = m.get(s.specKey); if (!o || s.rev > o.rev) m.set(s.specKey, s); } return [...m.values()]; }, [specs]);
   const open = checks.filter((c) => c.status === 'entwurf' || c.status === 'geprueft').length;
   return (
-    <ToolFrame title="Zeugnisprüfung" icon={<LuFileBadge />} steps={STEPS} back={{ to: '/pruef', label: 'Prüf-Routing' }} stepsLast
+    <ToolFrame title="Zeugnisprüfung" icon={<LuFileBadge />} steps={STEPS} back={{ to: '/pruef', label: 'Wareneingangsprüfung' }} stepsLast
       subtitle="Zeugnisse der Lieferanten prüfen, siegeln und für die Lieferantenbewertung nutzen" onExport={() => window.print()}>
       {error && <Notice kind="err">{error}</Notice>}
       <div className="grid gap-3 sm:grid-cols-3">

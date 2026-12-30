@@ -112,9 +112,9 @@ export const AI_ACTION_FEATURES: Record<string, readonly string[]> = {
 export const AI_ACTIONS_EXEMPT: readonly string[] = ['import_scan', 'ping'];
 export const aiActionFeatures = (action: string): readonly string[] => AI_ACTION_FEATURES[action] ?? [];
 
-/** Anzeigename: Prüf-Routing heißt ohne Lagerteil (pruef_lager aus) „Wareneingangsprüfung“, die Regelseite „Prüfregeln“; sonst der Ausgangsname */
+/** Anzeigename: das Werkzeug heißt überall „Wareneingangsprüfung“ (mit und ohne Lagerteil); die Regelseite heißt ohne Lagerteil „Prüfregeln“ */
 export const lagerAreaLabel = (area: string, lager: boolean, fallback: string): string =>
-  !lager && area === 'pruef' ? 'Wareneingangsprüfung' : !lager && area === 'pruefregeln' ? 'Prüfregeln' : fallback;
+  area === 'pruef' ? 'Wareneingangsprüfung' : !lager && area === 'pruefregeln' ? 'Prüfregeln' : fallback;
 
 /** Antwort von feature_flags_get → nur echte Schalter (boolean); alles andere fällt auf den Standard zurück */
 export function flagsFromRpc(d: unknown): FeatureFlags | undefined {

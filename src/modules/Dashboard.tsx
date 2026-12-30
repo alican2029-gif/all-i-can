@@ -69,8 +69,8 @@ function ParetoSvg({ data, total }: { data: Bar[]; total: number }) {
           <text x={W - R + 6} y={T + ih - ih * t + 4} fontSize="10" fill="#64748b">{Math.round(t * 100)}%</text>
         </g>
       ))}
-      <line x1={L} x2={W - R} y1={yp(80)} y2={yp(80)} stroke="#dc2626" strokeDasharray="4 4" />
-      <text x={W - R - 2} y={yp(80) - 4} textAnchor="end" fontSize="10" fill="#dc2626">80 %</text>
+      <line x1={L} x2={W - R} y1={yp(80)} y2={yp(80)} stroke="#71717a" strokeDasharray="4 4" />
+      <text x={W - R - 2} y={yp(80) - 4} textAnchor="end" fontSize="10" fill="#52525b">80 %</text>
       {data.map((d, i) => (
         <g key={d.label}>
           <title>{`${d.label}: ${d.n} (kumuliert ${Math.round(d.pct)} %)`}</title>
@@ -79,8 +79,9 @@ function ParetoSvg({ data, total }: { data: Bar[]; total: number }) {
           <text transform={`translate(${L + bw * i + bw / 2 + 4},${T + ih + 12}) rotate(-40)`} textAnchor="end" fontSize="10" fill="#334155">{d.label.length > 22 ? d.label.slice(0, 21) + '…' : d.label}</text>
         </g>
       ))}
-      <polyline points={line} fill="none" stroke="#f59e0b" strokeWidth="2.5" />
-      {data.map((d, i) => <circle key={i} cx={L + bw * i + bw / 2} cy={yp(d.pct)} r="3.5" fill="#f59e0b" />)}
+      <polyline points={line} fill="none" stroke="#fff" strokeWidth="5.5" strokeLinejoin="round" />
+      <polyline points={line} fill="none" stroke="#3f3f46" strokeWidth="2.5" strokeLinejoin="round" />
+      {data.map((d, i) => <circle key={i} cx={L + bw * i + bw / 2} cy={yp(d.pct)} r="4" fill="#fff" stroke="#18181b" strokeWidth="2" />)}
       <title>{`Gesamt ${total} Meldungen`}</title>
     </svg>
   );
@@ -125,7 +126,7 @@ export function DashboardPage() {
   const preview: { label: string; alert?: boolean; warn?: boolean }[] = [
     { label: `${critical} kritische Risiken (Aufgabenpriorität hoch)`, alert: critical > 0 },
     { label: `${defects.filter((d) => d.status === 'offen').length} Meldungen ohne Analyse`, warn: defects.some((d) => d.status === 'offen') },
-    ...(pruefOn ? [{ label: `${orders.filter(isOpen).length} offene Prüfaufträge` }] : []),
+    ...(pruefOn ? [{ label: `${orders.filter(isOpen).length} offene Wareneingangsprüfungen` }] : []),
     { label: `${sfmLate} OPL überfällig`, alert: sfmLate > 0 },
     { label: `Datenqualität: ${fd.length ? Math.round(restPct) : 0} % „${restTypeLabel()}“`, warn: restPct > 10 },
   ];
@@ -226,7 +227,7 @@ function WareneingangCard({ orders, protocols }: { orders: PruefAuftrag[]; proto
   const bySup = Object.values(done.reduce<Record<string, { s: string; n: number; nio: number }>>((a, o) => { const k = o.supplier || '–'; a[k] = a[k] ?? { s: k, n: 0, nio: 0 }; a[k].n++; if (o.result === 'nio') a[k].nio++; return a; }, {})).sort((a, b) => b.nio / b.n - a.nio / a.n || b.n - a.n).slice(0, 5);
   const nokDims = protocols.reduce((n, p) => n + protocolSummary(p).nok, 0);
   return (
-    <Card title="Wareneingang & Prüfung" icon={<LuPackageCheck />} right={<Link to="/pruef" className="text-xs font-semibold text-brand-700 hover:underline">Zu: {areaLabel('pruef', 'Prüf-Routing')}</Link>}>
+    <Card title="Wareneingangsprüfung" icon={<LuPackageCheck />} right={<Link to="/pruef" className="text-xs font-semibold text-brand-700 hover:underline">Zu: {areaLabel('pruef')}</Link>}>
       <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
         <div className="grid grid-cols-2 gap-2 text-sm">
           <div className="rounded-2xl bg-slate-50 p-3"><div className="text-xs font-semibold uppercase text-slate-500">Offene Prüfaufträge</div><div className="text-2xl font-extrabold">{open.length}</div></div>

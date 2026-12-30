@@ -85,7 +85,7 @@ function Overview() {
 
   return (
     <ToolFrame
-      title={lager ? 'Prüf-Routing (Wareneingang)' : 'Wareneingangsprüfung'} icon={<LuPackageCheck />} steps={STEPS}
+      title="Wareneingangsprüfung" icon={<LuPackageCheck />} steps={STEPS}
       subtitle={lager ? 'Wareneingang → Prüfplatz → Prüfstelle → Umbuchung · Verantwortungsmatrix A–S' : 'Wareneingang → Prüfstelle → Prüfergebnis · Verantwortungsmatrix A–S'}
       onExport={() => window.print()}
       headerExtra={<>
@@ -263,7 +263,7 @@ function NewOrderPage() {
   const e = (k: keyof typeof err) => (tried ? err[k] : false);
 
   return (
-    <ToolFrame title="Neuer Prüfauftrag" icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: lager ? 'Prüf-Routing' : 'Wareneingangsprüfung' }}
+    <ToolFrame title="Neuer Prüfauftrag" icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: 'Wareneingangsprüfung' }}
       ai={<CatAi text={`${f.article} ${f.note}`} disabled={!allowed} onApply={(k) => setF({ ...f, cat: k })} />}>
       {!allowed && <LockBanner>Prüfaufträge legen Einkauf, QS oder TE (Rolle Bearbeiter) an.</LockBanner>}
       <Card title="Bestellung">
@@ -328,7 +328,7 @@ function OrderDetail({ id }: { id: string }) {
   const editable = o.stage === 'bestellt' && (role === 'bearbeiter' || role === 'leitung');
 
   return (
-    <ToolFrame title={`${o.nr} · ${o.article}`} icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: lager ? 'Prüf-Routing' : 'Wareneingangsprüfung' }}
+    <ToolFrame title={`${o.nr} · ${o.article}`} icon={<LuPackageCheck />} steps={STEPS} back={{ to: '/pruef', label: 'Wareneingangsprüfung' }}
       subtitle={<>{o.supplier} · Bestellung {o.orderNo} · Art.-Nr. {o.articleNo} · {o.qty ?? '–'} {o.unit}</>}
       status={ampelOf(o)} statusLabel={STAGE_LABEL[o.stage]} onExport={() => window.print()}
       banner={o.cat === 'S' ? <Notice kind="err"><b>Sonderfall – laufender 8D.</b> {report ? <>Verknüpft mit <Link to={`/8d/${report.id}`} className="font-semibold underline">{report.nr}</Link> – {report.title || report.d2Problem.slice(0, 80)}</> : 'Kein 8D verknüpft!'}</Notice> : undefined}
@@ -539,7 +539,7 @@ function ImportPage() {
     go('/pruef');
   };
   return (
-    <ToolFrame title={`Import aus ${erpName()} (CSV)`} icon={<LuUpload />} steps={STEPS} back={{ to: '/pruef', label: lager ? 'Prüf-Routing' : 'Wareneingangsprüfung' }}>
+    <ToolFrame title={`Import aus ${erpName()} (CSV)`} icon={<LuUpload />} steps={STEPS} back={{ to: '/pruef', label: 'Wareneingangsprüfung' }}>
       {!allowed && <LockBanner>Import nur für Bearbeiter / QM-Leitung.</LockBanner>}
       <Card title="1. Datei wählen">
         <p className="mb-3 text-sm text-slate-600">CSV-Export der prüfpflichtigen Bestellungen aus {erpName()} (Trennzeichen ; oder ,). Spalten werden über ihre Überschrift erkannt: {CSV_FIELDS.map((f) => f.label).join(', ')}.</p>

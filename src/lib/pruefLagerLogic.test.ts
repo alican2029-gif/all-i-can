@@ -31,10 +31,10 @@ test('ohne Lagerteil: kein Lagerplatz, kein Scan, keine Umbuchung in den Schritt
   assert.doesNotMatch(nextStep(order('eingegangen', 'L'), l, loc, false).label, /Prüflager/);
 });
 
-test('Namen: „Wareneingangsprüfung“ und „Prüfregeln“ ohne Lagerteil, sonst die bisherigen Namen', () => {
+test('Namen: „Wareneingangsprüfung“ immer, „Prüfregeln“ ohne Lagerteil, sonst die bisherigen Namen', () => {
   assert.equal(lagerAreaLabel('pruef', false, 'Prüf-Routing (WE)'), 'Wareneingangsprüfung');
   assert.equal(lagerAreaLabel('pruefregeln', false, 'Prüfregeln & Lagerplätze'), 'Prüfregeln');
-  assert.equal(lagerAreaLabel('pruef', true, 'Prüf-Routing (WE)'), 'Prüf-Routing (WE)');
+  assert.equal(lagerAreaLabel('pruef', true, 'Prüf-Routing (WE)'), 'Wareneingangsprüfung');
   assert.equal(lagerAreaLabel('pruefregeln', true, 'Prüfregeln & Lagerplätze'), 'Prüfregeln & Lagerplätze');
   assert.equal(lagerAreaLabel('mass', false, 'Maßprotokoll'), 'Maßprotokoll');
 });

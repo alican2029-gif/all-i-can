@@ -372,7 +372,7 @@ export const Stat = ({ label, value, tone = 'plain', sub, to, trend, unit, title
         <div className="min-w-0 text-xs font-semibold uppercase tracking-wide text-slate-500 [hyphens:auto] [overflow-wrap:anywhere]" lang="de">{label}</div>
         {to && <span aria-hidden className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600">→</span>}
       </div>
-      <div className={cx('mt-1 whitespace-nowrap text-3xl font-extrabold tabular-nums', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-600' : tone === 'green' ? 'text-emerald-600' : 'text-slate-900')} style={valueStyle}>{value}{unit && <span className="ml-1 text-xs font-semibold text-slate-500">{unit}</span>}</div>
+      <div className={cx('mt-1 whitespace-nowrap text-3xl font-extrabold tabular-nums', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-700' : tone === 'green' ? 'text-emerald-600' : 'text-slate-900')} style={valueStyle}>{value}{unit && <span className="ml-1 text-xs font-semibold text-slate-500">{unit}</span>}</div>
       {trend && (
         <div className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold', trend.delta === 0 || trend.neutral ? 'bg-slate-100 text-slate-700' : good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')} data-trend={trend.delta}>
           {trend.delta === 0 ? '→' : trend.delta > 0 ? '▲' : '▼'} {trend.short ? <><span className="sm:hidden">{trend.short}</span><span className="hidden sm:inline">{trend.text}</span></> : trend.text}
