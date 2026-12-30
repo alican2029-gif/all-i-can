@@ -38,7 +38,7 @@ export function ClosureCard({ refType, id, nr, closed }: { refType: ClosureRef; 
           <ul className="mb-3 grid gap-2 sm:grid-cols-4" data-testid="closure-avg">
             {CLOSURE_QUESTIONS.map((q) => (
               <li key={q.key} className={cx('rounded-xl p-2.5', TONE[levelOf(avg[q.key])])}>
-                <span className="block text-[11px] font-semibold">{q.label}</span>
+                <span className="block text-xs font-semibold">{q.label}</span>
                 <span className="text-2xl font-black tabular-nums">{avg[q.key].toLocaleString('de-DE')}</span>
                 <span className="ml-1 text-xs">von 5 · {WORD[levelOf(avg[q.key])]}</span>
               </li>

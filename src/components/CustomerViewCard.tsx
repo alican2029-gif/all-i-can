@@ -32,7 +32,7 @@ export function CustomerViewCard({ r }: { r: Report8D }) {
     if (!res.ok) toast(res.msg, 'warn'); else if (okMsg) toast(okMsg);
   };
   return (
-    <Collapsible title={<>Kundenfassung (Außen-PDF){released.length ? <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">{released.length} freigegeben</span> : null}</>} icon={<LuFileText />} defaultOpen={!!draft}>
+    <Collapsible title={<>Kundenfassung (Außen-PDF){released.length ? <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">{released.length} freigegeben</span> : null}</>} icon={<LuFileText />} defaultOpen={!!draft}>
       <div className="space-y-4 p-3" data-testid="customer-view">
         <p className="text-sm text-slate-700">Das Kunden-PDF zeigt <b>nur</b> diesen eigenen Text – nie die internen D1–D8-Felder, Kosten, Lieferanten oder die Teamliste. Freigaben sind nummeriert und unveränderlich.</p>
         {error && <Notice kind="err">{error}</Notice>}
@@ -89,7 +89,7 @@ export function CustomerViewCard({ r }: { r: Report8D }) {
                 : <p className="text-xs text-slate-700">Freigeben darf nur, wer das Freigabe-Recht hat.</p>}
               <button type="button" className="tap gap-1 px-2 text-sm font-semibold text-brand-700 underline" data-testid="cv-preview" onClick={() => go(`/8d/${r.id}/kunde/druck`)}>Vorschau (Entwurf) <LuArrowRight /></button>
             </div>
-            {cvCloudActive() && <p className="text-[11px] text-slate-500">Kopfdaten, Stand und Siegel setzt der Server.</p>}
+            {cvCloudActive() && <p className="text-xs text-slate-500">Kopfdaten, Stand und Siegel setzt der Server.</p>}
           </div>
         )}
       </div>

@@ -49,8 +49,8 @@ export function LessonGroups({ items, print }: { items: FmeaLessonItem[]; print?
         if (!list.length) return null;
         return (
           <section key={g.key} data-lesson-group={g.key} className={print ? 'avoid-break' : undefined}>
-            <h4 className={cx('font-bold', print ? 'text-[10px]' : 'text-xs uppercase tracking-wide text-slate-600')} title={print ? undefined : g.hint}>{g.title}</h4>
-            <ul className={cx('list-disc', print ? 'ml-4 text-[10px]' : 'mt-1.5 ml-5 space-y-1.5 text-sm text-slate-800')}>
+            <h4 className={cx('font-bold', print ? 'text-xs' : 'text-xs uppercase tracking-wide text-slate-600')} title={print ? undefined : g.hint}>{g.title}</h4>
+            <ul className={cx('list-disc', print ? 'ml-4 text-xs' : 'mt-1.5 ml-5 space-y-1.5 text-sm text-slate-800')}>
               {list.map((i) => <li key={i.id} data-testid="lesson-item">{i.text}</li>)}
             </ul>
           </section>
@@ -63,7 +63,7 @@ export function LessonGroups({ items, print }: { items: FmeaLessonItem[]; print?
 export function LessonNotesList({ notes, print }: { notes: string[]; print?: boolean }) {
   if (!notes.length) return null;
   return (
-    <ul className={cx('list-disc', print ? 'ml-4 text-[10px]' : 'ml-5 space-y-1.5 text-sm text-slate-800')}>
+    <ul className={cx('list-disc', print ? 'ml-4 text-xs' : 'ml-5 space-y-1.5 text-sm text-slate-800')}>
       {notes.map((n, i) => <li key={`${i}-${n}`} data-testid="lesson-note">{n}</li>)}
     </ul>
   );

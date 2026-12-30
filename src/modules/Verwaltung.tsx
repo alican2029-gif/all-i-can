@@ -35,7 +35,7 @@ const STEPS: [string, string, string] = [
 const LEVELS: AccessLevel[] = ['host', 'admin', 'freigabe', 'bearbeiten', 'begrenzt', 'lesen'];
 const LEVEL_CLS: Record<AccessLevel, string> = { host: 'bg-rust-100 text-rust-900', admin: 'bg-violet-100 text-violet-800', freigabe: 'bg-emerald-100 text-emerald-800', bearbeiten: 'bg-brand-50 text-brand-800', begrenzt: 'bg-sky-100 text-sky-800', lesen: 'bg-slate-100 text-slate-700' };
 const TABS: [string, string, ReactNode][] = [['benutzer', 'Benutzer', <LuUsers key="u" />], ['rechte', 'Rechte-Stufen', <LuShieldCheck key="r" />], ['unternehmen', 'Unternehmen', <LuBuilding2 key="c" />], ['erscheinungsbild', 'Erscheinungsbild', <LuPalette key="e" />], ['module', 'Module & Funktionen', <LuToggleRight key="f" />], ['stammdaten', 'Abteilungen & Stammdaten', <LuNetwork key="m" />], ['nummern', 'Nummernkreise', <LuHash key="n" />], ['pflicht', 'Pflichtfelder', <LuListChecks key="p" />], ['vertretung', 'Vertretungen', <LuUserRoundCheck key="v" />], ['massen', 'Massenbearbeitung', <LuLayers key="x" />], ['sicherheit', 'Sicherheit', <LuLock key="s" />], ['tablets', 'Tablets & PIN', <LuTabletSmartphone key="t" />], ['benachrichtigungen', 'Benachrichtigungen', <LuBell key="b" />], ['integrationen', 'Integrationen', <LuPlug key="i" />], ['daten', 'Daten & Sicherung', <LuDatabase key="d" />]];
-export const LevelBadge = ({ l }: { l: AccessLevel }) => <span className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold', LEVEL_CLS[l])}>{LEVEL_LABEL[l]}</span>;
+export const LevelBadge = ({ l }: { l: AccessLevel }) => <span className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold', LEVEL_CLS[l])}>{LEVEL_LABEL[l]}</span>;
 const Avatar = ({ u, size = 36 }: { u: User; size?: number }) => <span className="flex shrink-0 items-center justify-center rounded-full font-extrabold text-white" style={{ background: u.color, width: size, height: size, fontSize: size * 0.36 }}>{initials(u)}</span>;
 const genPw = () => `Start-${Math.random().toString(36).slice(2, 6).toUpperCase()}${Math.floor(10 + Math.random() * 89)}`;
 
@@ -104,9 +104,9 @@ function Users() {
               <li key={u.id} data-user={u.personalNr} className={cx('flex flex-wrap items-center gap-3 rounded-2xl border p-3', !u.active ? 'border-slate-200 bg-slate-50 opacity-70' : locked ? 'border-red-300 bg-red-50/40' : 'border-slate-200 bg-white')}>
                 <Avatar u={u} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-900">{fullName(u)}</span><LevelBadge l={u.level} />{u.id === me.id && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">DU</span>}{!u.active && <span className="rounded-full bg-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">DEAKTIVIERT</span>}{locked && <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">GESPERRT</span>}{u.mustChange && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Startpasswort</span>}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-900">{fullName(u)}</span><LevelBadge l={u.level} />{u.id === me.id && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">DU</span>}{!u.active && <span className="rounded-full bg-slate-300 px-2 py-0.5 text-xs font-bold text-slate-700">DEAKTIVIERT</span>}{locked && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">GESPERRT</span>}{u.mustChange && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Startpasswort</span>}</div>
                   <div className="text-xs text-slate-500">Personalnr. {u.personalNr}{u.position ? ` · ${u.position}` : ''}{u.dept && deptLabel(u.dept) !== u.position ? ` · ${deptLabel(u.dept)}` : ''}{u.email ? ` · ${u.email}` : ''}</div>
-                  <div className="text-[11px] text-slate-500">{u.areas ? `Bereiche: ${u.areas.map((a) => AREA_LABEL[a as Area] ?? a).join(', ')}` : 'Alle Bereiche der Stufe'} · {u.lastLogin ? `zuletzt angemeldet ${fmtDateTime(u.lastLogin)}` : 'noch nie angemeldet'}</div>
+                  <div className="text-xs text-slate-500">{u.areas ? `Bereiche: ${u.areas.map((a) => AREA_LABEL[a as Area] ?? a).join(', ')}` : 'Alle Bereiche der Stufe'} · {u.lastLogin ? `zuletzt angemeldet ${fmtDateTime(u.lastLogin)}` : 'noch nie angemeldet'}</div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {(canTouch(u) || u.id === me.id) && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEdit(u)} data-testid="user-edit">Bearbeiten</Btn>}
@@ -161,12 +161,12 @@ function UserEditor({ u, onDone }: { u: User | null; onDone: (r?: { name: string
         <div className="mt-4">
           <div className="mb-1.5 text-sm font-semibold text-slate-700">Rechte-Stufe</div>
           <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" data-testid="level-pick">
-            {levels.map((l) => <button key={l} type="button" role="radio" aria-checked={f.level === l} onClick={() => setF((x) => ({ ...x, level: l, areas: null }))} className={cx('rounded-2xl border-2 p-2.5 text-left', f.level === l ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}><LevelBadge l={l} /><div className="mt-1 text-[11.5px] leading-snug text-slate-600">{LEVEL_HINT[l]}</div></button>)}
+            {levels.map((l) => <button key={l} type="button" role="radio" aria-checked={f.level === l} onClick={() => setF((x) => ({ ...x, level: l, areas: null }))} className={cx('rounded-2xl border-2 p-2.5 text-left', f.level === l ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}><LevelBadge l={l} /><div className="mt-1 text-xs leading-snug text-slate-600">{LEVEL_HINT[l]}</div></button>)}
           </div>
           <div className="mt-3 rounded-2xl border border-slate-200 p-3">
             <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.areas === null} onChange={(e) => set('areas', e.target.checked ? null : [...avail])} data-testid="areas-all" /> Alle Bereiche dieser Stufe</label>
             {f.areas !== null && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="areas">{avail.map((a) => { const on = f.areas!.includes(a); return <button key={a} type="button" aria-pressed={on} onClick={() => set('areas', on ? f.areas!.filter((x) => x !== a) : [...f.areas!, a])} className={cx('rounded-full border px-2.5 py-1 text-xs font-semibold', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-500')}>{on ? '✓ ' : ''}{AREA_LABEL[a]}</button>; })}</div>}
-            <p className="mt-1.5 text-[11px] text-slate-500">Begrenzt: Die Person sieht nur die markierten Bereiche (plus „Meine Aufgaben“). Was sie dort darf, bestimmt die Stufe.</p>
+            <p className="mt-1.5 text-xs text-slate-500">Begrenzt: Die Person sieht nur die markierten Bereiche (plus „Meine Aufgaben“). Was sie dort darf, bestimmt die Stufe.</p>
           </div>
         </div>
       )}
@@ -339,10 +339,10 @@ function MasterDataTab() {
       <Card title="Abteilungen" icon={<LuNetwork />} right={!form ? <Btn small variant="secondary" icon={<LuPlus />} onClick={() => setForm({ v: { code: '', name: '', active: true }, isNew: true })}>Abteilung</Btn> : undefined}>
         <p className="mb-2 text-xs text-slate-600">Abteilungen steuern, wer im Prüf-Routing welche Aufgabe sieht, und dienen als Zielgruppe in der Dokumentensteuerung. Kürzel bleiben fest (Verknüpfungen), Namen sind frei änderbar. Nicht mehr benötigte Abteilungen werden deaktiviert, nie gelöscht. <b>WE</b> und <b>QS</b> sind Systemabteilungen des Prüf-Routings.</p>
         <table className="w-full text-left text-sm" data-testid="departments">
-          <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Kürzel</th><th className="pr-2">Name</th><th className="pr-2">Verwendet</th><th className="pr-2">Status</th><th /></tr></thead>
+          <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-1.5 pr-2">Kürzel</th><th className="pr-2">Name</th><th className="pr-2">Verwendet</th><th className="pr-2">Status</th><th /></tr></thead>
           <tbody>{list.map((d) => (
             <tr key={d.code} className={cx('border-b border-slate-100', !d.active && 'text-slate-400')}>
-              <td className="py-1.5 pr-2 font-mono font-bold">{d.code}</td><td className="pr-2">{d.name}{d.system && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-[10px] font-bold text-slate-600">System</span>}</td>
+              <td className="py-1.5 pr-2 font-mono font-bold">{d.code}</td><td className="pr-2">{d.name}{d.system && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs font-bold text-slate-600">System</span>}</td>
               <td className="pr-2 text-xs">{uses(d.code)}×</td><td className="pr-2 text-xs">{d.active ? 'aktiv' : 'deaktiviert'}</td>
               <td className="text-right"><Btn small variant="secondary" icon={<LuPencil />} onClick={() => setForm({ v: { ...d }, isNew: false })}>Bearbeiten</Btn></td>
             </tr>

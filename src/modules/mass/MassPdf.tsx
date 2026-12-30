@@ -102,7 +102,7 @@ export function PdfDrawing({ p, disabled, sel, onSel, balloonMode, balloonTools,
         {balloonTools}
         {mk.tools}
         {free.length > 0 && <Btn small variant="secondary" icon={<LuListPlus />} onClick={() => addAllPdfDims(p, pg.n, pg.groups, diag)} data-testid="all-pdf-dims">Alle Maßtexte dieser Seite übernehmen ({free.length})</Btn>}
-        {pg.groups.length === 0 && <span className="text-[11px] text-amber-800">Seite enthält keinen Text (gescannt?) – Ballons nur an freien Stellen.</span>}
+        {pg.groups.length === 0 && <span className="text-xs text-amber-800">Seite enthält keinen Text (gescannt?) – Ballons nur an freien Stellen.</span>}
       </>} />
     {mk.panel}
     </>

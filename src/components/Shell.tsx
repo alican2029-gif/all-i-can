@@ -29,7 +29,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const pinned = side && prefs.pinned && isXl;
   const badge = (area: Area) => {
     const b = badgeOf(area);
-    return b ? <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', BADGE_CLS[b.tone])} title={b.title}>{b.n}</span> : null;
+    return b ? <span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', BADGE_CLS[b.tone])} title={b.title}>{b.n}</span> : null;
   };
   // Handy: vier feste Haupt-Tabs (je nach Rechten) + „Mehr“ mit allen Werkzeugen
   const tabs = MOBILE_TABS.map((t) => allowed.find((n) => n.area === t.area)).filter((n): n is (typeof NAV)[number] => !!n).slice(0, 4);
@@ -60,14 +60,14 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Untere Navigationsleiste (Handy): vier Haupt-Tabs + „Mehr“ */}
       <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/5 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" aria-label="Hauptnavigation mobil">
         {tabs.map((n) => (
-          <Link key={n.to} to={n.to} className={cx('relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-bold', isActive(path, n.to) ? 'text-brand-600' : 'text-slate-600')}>
+          <Link key={n.to} to={n.to} className={cx('relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-bold', isActive(path, n.to) ? 'text-brand-600' : 'text-slate-600')}>
             {isActive(path, n.to) && <span aria-hidden className="absolute left-1/2 top-0 h-[3px] w-9 -translate-x-1/2 bg-accent" />}
             <span className="text-xl">{n.icon}</span>
             <span className="max-w-full truncate">{MOBILE_TABS.find((t) => t.area === n.area)?.label}</span>
             {(n.area === 'aufgaben' && myLate > 0) && <span className="absolute right-[22%] top-1.5 h-2.5 w-2.5 rounded-full bg-red-500" aria-label="Überfällig" />}
           </Link>
         ))}
-        <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="mobile-all-tools" data-testid="mobile-more" className={cx('relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-bold', moreOpen || !tabs.some((n) => isActive(path, n.to)) ? 'text-brand-600' : 'text-slate-600')}>
+        <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen} aria-controls="mobile-all-tools" data-testid="mobile-more" className={cx('relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-bold', moreOpen || !tabs.some((n) => isActive(path, n.to)) ? 'text-brand-600' : 'text-slate-600')}>
           {(moreOpen || !tabs.some((n) => isActive(path, n.to))) && <span aria-hidden className="absolute left-1/2 top-0 h-[3px] w-9 -translate-x-1/2 bg-accent" />}
           <span className="text-xl"><LuMenu /></span>
           <span>Mehr</span>
@@ -82,7 +82,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <div className="px-4 pt-2">
             {allowed.map((n, i) => [
-              (i === 0 || allowed[i - 1].group !== n.group) && <div key={'g' + n.group} className="px-1 pb-1 pt-4 text-[11px] font-bold uppercase tracking-wider text-slate-600">{n.group}</div>,
+              (i === 0 || allowed[i - 1].group !== n.group) && <div key={'g' + n.group} className="px-1 pb-1 pt-4 text-xs font-bold uppercase tracking-wider text-slate-600">{n.group}</div>,
               <Link key={n.to} to={n.to} className={cx('flex min-h-[48px] items-center gap-3 rounded-xl px-3 text-[15px] font-medium', isActive(path, n.to) ? 'nav-active' : 'text-slate-800 active:bg-slate-100')}>
                 <span className="text-xl">{n.icon}</span>
                 <span className="flex-1">{lbl(n)}</span>

@@ -143,10 +143,10 @@ function ParetoMain({ param }: { param?: string }) {
       headerExtra={<Btn variant="secondary" icon={<LuFileSpreadsheet />} data-testid="export-pareto" disabled={!res.totalAll} onClick={exportX}>{rel && frozen ? `Excel exportieren (V${rel.version})` : 'Excel als Entwurf exportieren'}</Btn>}
       audit={{ type: 'pareto', id: sheetId(year, group) }}
       ai={
-        <Card tone="ai" title="ALL I CAN KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', aiMode() !== 'sim' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{AI_SHORT[aiMode()]}</span>}>
+        <Card tone="ai" title="ALL I CAN KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', aiMode() !== 'sim' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{AI_SHORT[aiMode()]}</span>}>
           <p className="mb-3 text-xs text-slate-600">Liest die Fehlerbeschreibungen der noch nicht bewerteten Top-5-Fehler und schlägt je Fehlerbild eine Maßnahme, die Verbesserungsstufe und den Verursacher vor. Vorschläge erscheinen als <b>Entwurf</b> in der Tabelle.</p>
           <Btn variant="soft" data-testid="ai-top5" disabled={!canEdit || busy || !top.length} onClick={runAi} icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} className="!justify-start">Top 5 Fehler analysieren & Maßnahmen vorschlagen</Btn>
-          {Object.keys(sugs).length > 0 && <p className="mt-2 text-[11px] text-amber-800">{Object.keys(sugs).length} Vorschläge offen – je Zeile „Prüfen & übernehmen“, dann Verantwortlich/Frist ergänzen und speichern.</p>}
+          {Object.keys(sugs).length > 0 && <p className="mt-2 text-xs text-amber-800">{Object.keys(sugs).length} Vorschläge offen – je Zeile „Prüfen & übernehmen“, dann Verantwortlich/Frist ergänzen und speichern.</p>}
         </Card>
       }
       banner={role === 'leser' ? <LockBanner>Rolle <b>Leser</b>: Auswertung im Lese-Modus.</LockBanner> : undefined}>
@@ -169,7 +169,7 @@ function ParetoMain({ param }: { param?: string }) {
               <button type="button" onClick={() => setView('aktuell')} data-testid="view-aktuell" className={cx('rounded-full px-3 py-1', !frozen ? 'bg-white shadow' : 'text-slate-500')}>Aktueller Stand{added.length ? ` (+${added.length})` : ''}</button>
             </span>
           )}
-          {sheet && <span className="self-center text-[11px] text-slate-500">Folgetermin {sheet.followUp ? fmtDate(sheet.followUp) : '–'}</span>}
+          {sheet && <span className="self-center text-xs text-slate-500">Folgetermin {sheet.followUp ? fmtDate(sheet.followUp) : '–'}</span>}
         </div>
       </div>
 
@@ -209,7 +209,7 @@ function ParetoMain({ param }: { param?: string }) {
       <Card title="Abschluss & Freigabe (revisionssicher)" icon={<LuShieldCheck />}>
         {rels.length > 0 && (
           <ul className="mb-3 space-y-1 text-sm" data-testid="releases">
-            {rels.map((r) => <li key={r.version} className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800">V{r.version}</span>{fmtDate(r.releasedAt)} · {r.by} · {r.snap.defectIds.length} Meldungen · SHA-256 <span className="font-mono text-xs">{r.hash.slice(0, 16)}…</span>{r.reason && <span className="text-xs text-slate-500">– {r.reason}</span>}</li>)}
+            {rels.map((r) => <li key={r.version} className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">V{r.version}</span>{fmtDate(r.releasedAt)} · {r.by} · {r.snap.defectIds.length} Meldungen · SHA-256 <span className="font-mono text-xs">{r.hash.slice(0, 16)}…</span>{r.reason && <span className="text-xs text-slate-500">– {r.reason}</span>}</li>)}
           </ul>
         )}
         {rel && <div className="mb-3 flex flex-wrap items-center gap-2"><Btn small variant="secondary" icon={<LuShieldCheck />} data-testid="verify-release" onClick={() => setVerify(releaseHash(rel) === rel.hash)}>Prüfsumme prüfen</Btn>{verify !== null && <span className={cx('text-xs font-semibold', verify ? 'text-emerald-700' : 'text-red-600')}>{verify ? 'Stimmt – Stand unverändert seit Freigabe.' : 'Stimmt NICHT – Stand wurde verändert!'}</span>}</div>}
@@ -223,7 +223,7 @@ function ParetoMain({ param }: { param?: string }) {
             {rel ? 'Neue Version freigeben' : `${PERIOD_LABEL[period]} abschließen & freigeben`}
           </Btn>
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">Nur die QM-Leitung gibt frei. Der Stand wird mit Prüfsumme eingefroren; der Excel-Export kommt dann aus dieser Version. Nachmeldungen verändern ihn nicht, sondern erscheinen als Differenz.</p>
+        <p className="mt-2 text-xs text-slate-500">Nur die QM-Leitung gibt frei. Der Stand wird mit Prüfsumme eingefroren; der Excel-Export kommt dann aus dieser Version. Nachmeldungen verändern ihn nicht, sondern erscheinen als Differenz.</p>
       </Card>
 
       <Card title="Pareto-Tabelle">
@@ -244,7 +244,7 @@ function ParetoMain({ param }: { param?: string }) {
           <TextField label="Folgetermin" type="date" value={sheet?.followUp ?? ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { followUp: v })} />
           <div className="sm:col-span-3"><TextField label="Kommentar" multiline rows={2} value={sheet?.comment ?? ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { comment: v })} /></div>
         </div>
-        {isAggregateGroup(group) && <p className="mt-2 text-[11px] text-slate-500">Bewertung, Limit und Folgetermin werden je Produktgruppe geführt (eine Auswertung je Produktgruppe). Wähle oben eine Produktgruppe.</p>}
+        {isAggregateGroup(group) && <p className="mt-2 text-xs text-slate-500">Bewertung, Limit und Folgetermin werden je Produktgruppe geführt (eine Auswertung je Produktgruppe). Wähle oben eine Produktgruppe.</p>}
       </Card>
 
       <DeliveriesCard year={year} group={group} canEdit={canEdit} />
@@ -254,11 +254,11 @@ function ParetoMain({ param }: { param?: string }) {
 }
 
 const Sel = ({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) => (
-  <label className="block text-[11px] font-semibold text-slate-500">{label}
+  <label className="block text-xs font-semibold text-slate-500">{label}
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="mt-0.5 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm font-semibold text-slate-900">{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
   </label>
 );
-const Info = ({ k, v }: { k: string; v: string }) => <div className="rounded-2xl bg-slate-50 p-3"><div className="text-[11px] font-semibold text-slate-500">{k}</div><div className="text-lg font-bold text-slate-900">{v}</div></div>;
+const Info = ({ k, v }: { k: string; v: string }) => <div className="rounded-2xl bg-slate-50 p-3"><div className="text-xs font-semibold text-slate-500">{k}</div><div className="text-lg font-bold text-slate-900">{v}</div></div>;
 
 // ---- Diagramm (SVG) -------------------------------------------------------------------------
 function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | null; onSel: (k: string) => void }) {
@@ -292,7 +292,7 @@ function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | nul
         {bars.map((b, i) => <circle key={b.key} cx={L + i * bw + bw / 2} cy={yp(b.cumPct)} r="3.5" fill="#fff" stroke="#18181b" strokeWidth="2" />)}
         <line x1={L} x2={L} y1={T} y2={T + ih} stroke="#94a3b8" /><line x1={L} x2={W - R} y1={T + ih} y2={T + ih} stroke="#94a3b8" />
       </svg>
-      <p className="mt-1 text-[11px] text-slate-500">Balken antippen = zugehörige Meldungen anzeigen. Graue Säule = Sonstiges / Einzelfehler (wird nicht gerankt). Kulanz und verrechnete Reklamationen sind nicht enthalten.</p>
+      <p className="mt-1 text-xs text-slate-500">Balken antippen = zugehörige Meldungen anzeigen. Graue Säule = Sonstiges / Einzelfehler (wird nicht gerankt). Kulanz und verrechnete Reklamationen sind nicht enthalten.</p>
     </div>
   );
 }
@@ -336,14 +336,14 @@ function TopRow({ rank, row, year, group, item, sug, onSugDone, canEdit, capa }:
         <b className="text-sm text-slate-900">{row.key}</b>
         <span className="text-xs text-slate-600">{fmtN(row.n)} · {fmtPct(row.pct)} · kumuliert {fmtPct(row.cumPct)}</span>
         <span className="ml-auto text-xs text-slate-600">Vorrausschau: <b>{fmtN(forecastOf(row.n, f.improvement), 2)}</b></span>
-        {capa && <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', capa.done ? 'bg-emerald-100 text-emerald-800' : capa.due < todayISO() ? 'bg-red-600 text-white' : 'bg-brand-50 text-brand-800')}>CAPA {capa.done ? 'erledigt' : capa.due < todayISO() ? 'überfällig' : 'offen'}</span>}
+        {capa && <span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', capa.done ? 'bg-emerald-100 text-emerald-800' : capa.due < todayISO() ? 'bg-red-600 text-white' : 'bg-brand-50 text-brand-800')}>CAPA {capa.done ? 'erledigt' : capa.due < todayISO() ? 'überfällig' : 'offen'}</span>}
       </div>
       {sug && !locked && (
         <div data-suggestion className="mb-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2.5 text-sm">
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
           <p className="mt-1">{sug.measure}</p>
           <p className="text-xs text-slate-600">Verbesserung {sug.imp} % ({impLabel(sug.imp)}) · Verursacher: {sug.cause} · Status: {sug.status}</p>
-          <p className="text-[11px] text-slate-500">{sug.why}</p>
+          <p className="text-xs text-slate-500">{sug.why}</p>
           <div className="mt-1.5 flex gap-2">
             <Btn small variant="success" icon={<LuCheck />} data-testid={`ai-accept-${rank}`} onClick={() => { setF({ ...f, measure: sug.measure, improvement: sug.imp, cause: sug.cause, status: sug.status }); setFromAi(true); onSugDone(); toast('Übernommen – Verantwortlich und Frist ergänzen, dann speichern.'); }}>Prüfen & übernehmen</Btn>
             <Btn small variant="secondary" icon={<LuX />} onClick={onSugDone}>Verwerfen</Btn>
@@ -380,7 +380,7 @@ function ParetoTable({ res, sheet, year, group, canEdit }: { res: ParetoResult; 
   return (
     <div className="-mx-2 overflow-x-auto px-2">
       <table className="w-full min-w-[860px] text-left text-sm [&_td.font-mono]:whitespace-nowrap" data-testid="pareto-table">
-        <thead><tr className="border-b text-[10px] uppercase tracking-wide text-slate-500"><th className="py-2 pr-2">lfd. Nr.</th><th className="pr-2">Fehler</th><th className="pr-2 text-right">Anzahl</th><th className="pr-2 text-right">kumuliert</th><th className="pr-2 text-right">kum. %</th><th className="pr-2">Maßnahme eingeleitet</th><th className="pr-2">Verbesserung</th><th className="pr-2">Verursacher</th><th className="pr-2">Status</th><th className="pr-2 text-right">Vorrausschau</th></tr></thead>
+        <thead><tr className="border-b text-xs uppercase tracking-wide text-slate-500"><th className="py-2 pr-2">lfd. Nr.</th><th className="pr-2">Fehler</th><th className="pr-2 text-right">Anzahl</th><th className="pr-2 text-right">kumuliert</th><th className="pr-2 text-right">kum. %</th><th className="pr-2">Maßnahme eingeleitet</th><th className="pr-2">Verbesserung</th><th className="pr-2">Verursacher</th><th className="pr-2">Status</th><th className="pr-2 text-right">Vorrausschau</th></tr></thead>
         <tbody>
           {all.map((r, i) => {
             const it = sheet?.items[r.key];
@@ -389,12 +389,12 @@ function ParetoTable({ res, sheet, year, group, canEdit }: { res: ParetoResult; 
               <tr key={r.key} className={cx('border-b border-slate-100', r.top && 'bg-red-50/50')}>
                 <td className="py-1.5 pr-2 font-semibold">{r.rest ? 'X' : i + 1}</td>
                 <td className="pr-2"><span className={r.top ? 'font-semibold text-red-800' : ''}>{r.key}</span>
-                  {!r.top && !r.rest && canEdit && !isAggregateGroup(group) && <button type="button" className="ml-2 text-[11px] font-semibold text-brand-700 underline" onClick={() => setOpen(open === r.key ? null : r.key)}>{open === r.key ? 'schließen' : 'bewerten'}</button>}</td>
+                  {!r.top && !r.rest && canEdit && !isAggregateGroup(group) && <button type="button" className="ml-2 text-xs font-semibold text-brand-700 underline" onClick={() => setOpen(open === r.key ? null : r.key)}>{open === r.key ? 'schließen' : 'bewerten'}</button>}</td>
                 <td className="pr-2 text-right font-mono">{fmtN(r.n)}</td>
                 <td className="pr-2 text-right font-mono">{fmtN(r.cum)}</td>
                 <td className="pr-2 text-right font-mono">{fmtPct(r.cumPct)}</td>
                 <td className="max-w-[240px] truncate pr-2 text-xs" title={it?.measure}>{it?.measure || (r.top ? <span className="font-semibold text-red-600">fehlt</span> : '')}</td>
-                <td className="pr-2">{it?.improvement != null && <span className={cx('rounded-full border px-2 py-0.5 text-[10px] font-bold', TONE[t!])}>{it.improvement} %</span>}</td>
+                <td className="pr-2">{it?.improvement != null && <span className={cx('rounded-full border px-2 py-0.5 text-xs font-bold', TONE[t!])}>{it.improvement} %</span>}</td>
                 <td className="pr-2 text-xs">{it?.cause}</td>
                 <td className="pr-2 text-xs">{it?.status}</td>
                 <td className="pr-2 text-right font-mono">{fmtN(forecastOf(r.n, it?.improvement), 2)}</td>
@@ -409,7 +409,7 @@ function ParetoTable({ res, sheet, year, group, canEdit }: { res: ParetoResult; 
           <tr className="font-bold"><td /><td className="py-2">SUMME (bewertet)</td><td className="text-right font-mono">{fmtN(res.total)}</td><td colSpan={6} /><td className="text-right font-mono">{fmtN(forecast(res, sheet).expected, 2)}</td></tr>
         </tbody>
       </table>
-      <p className="mt-1 text-[11px] text-slate-500">Vorrausschau = (100 − Verbesserung) × Anzahl / 100 (Spalte O der Vorlage). Ohne Bewertung bleibt die volle Fehlerzahl stehen.</p>
+      <p className="mt-1 text-xs text-slate-500">Vorrausschau = (100 − Verbesserung) × Anzahl / 100 (Spalte O der Vorlage). Ohne Bewertung bleibt die volle Fehlerzahl stehen.</p>
     </div>
   );
 }
@@ -421,7 +421,7 @@ function QuarterBlock({ res, limit }: { res: ParetoResult; limit: number | null 
     <div className="grid gap-4">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-sm [&_td+td]:pl-3 [&_td]:whitespace-nowrap" data-testid="quarters">
-          <thead><tr className="border-b text-[10px] uppercase text-slate-500"><th className="py-1.5 text-left" />{cols.map((c) => <th key={c.k} className="text-right">{c.k}</th>)}</tr></thead>
+          <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-1.5 text-left" />{cols.map((c) => <th key={c.k} className="text-right">{c.k}</th>)}</tr></thead>
           <tbody>
             {([['Gelieferte Kommissionen', 'delKom'], ['Gelieferte Elemente [Stk.]', 'delStk'], ['Reklamationen [Kommissionen]', 'kom'], ['Reklamationen [Stk. Elemente]', 'stk']] as const).map(([l, k]) => (
               <tr key={k} className="border-b border-slate-100"><td className="py-1.5 pr-2 text-xs">{l}</td>{cols.map((c) => <td key={c.k} className="text-right font-mono">{fmtN(c[k])}</td>)}</tr>
@@ -526,19 +526,19 @@ function EffectCard({ eff, year, group, canEdit }: { eff: Effect[]; year: number
       {eff.length === 0 ? <Empty>Noch keine bewerteten Fehlerbilder für {group} {year}.</Empty> : (
         <div className="-mx-2 overflow-x-auto px-2">
           <table className="w-full min-w-[720px] text-left text-sm" data-testid="effects">
-            <thead><tr className="border-b text-[10px] uppercase text-slate-500"><th className="py-2 pr-2">Fehlerbild</th><th className="pr-2">Umgesetzt</th><th className="pr-2 text-right">Vorher</th><th className="pr-2 text-right">Soll</th><th className="pr-2 text-right">Nachher</th><th className="pr-2">Ergebnis</th><th /></tr></thead>
+            <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-2">Fehlerbild</th><th className="pr-2">Umgesetzt</th><th className="pr-2 text-right">Vorher</th><th className="pr-2 text-right">Soll</th><th className="pr-2 text-right">Nachher</th><th className="pr-2">Ergebnis</th><th /></tr></thead>
             <tbody>
               {eff.map((e) => {
                 const it = sheet?.items[e.key];
                 const an = e.last ? analyses.find((a) => a.defectId === e.last!.id) : undefined;
                 return (
                   <tr key={e.key} className="border-b border-slate-100 align-top" data-effect={e.key}>
-                    <td className="py-2 pr-2 font-semibold">{e.key}<div className="text-[11px] font-normal text-slate-500">{it?.measure}</div></td>
+                    <td className="py-2 pr-2 font-semibold">{e.key}<div className="text-xs font-normal text-slate-500">{it?.measure}</div></td>
                     <td className="pr-2 text-xs">{e.doneAt ? fmtDate(e.doneAt) : '–'}</td>
-                    <td className="pr-2 text-right font-mono text-xs">{f(e.base)}<div className="text-[10px] text-slate-500">{e.baseQs.join(', ')}</div></td>
+                    <td className="pr-2 text-right font-mono text-xs">{f(e.base)}<div className="text-xs text-slate-500">{e.baseQs.join(', ')}</div></td>
                     <td className="pr-2 text-right font-mono text-xs">{f(e.expected)}</td>
-                    <td className="pr-2 text-right font-mono text-xs">{f(e.actual)}<div className="text-[10px] text-slate-500">{e.followQs.join(', ')}</div></td>
-                    <td className="pr-2"><span data-verdict={e.verdict} className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold', VERDICT_TONE[e.verdict])}>{VERDICT_LABEL[e.verdict]}</span>{it?.escalatedAt && <div className="mt-1 text-[10px] font-semibold text-red-700">eskaliert {fmtDate(it.escalatedAt)}</div>}</td>
+                    <td className="pr-2 text-right font-mono text-xs">{f(e.actual)}<div className="text-xs text-slate-500">{e.followQs.join(', ')}</div></td>
+                    <td className="pr-2"><span data-verdict={e.verdict} className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-extrabold', VERDICT_TONE[e.verdict])}>{VERDICT_LABEL[e.verdict]}</span>{it?.escalatedAt && <div className="mt-1 text-xs font-semibold text-red-700">eskaliert {fmtDate(it.escalatedAt)}</div>}</td>
                     <td className="whitespace-nowrap">
                       {canEdit && (e.verdict === 'nicht_wirksam' || e.verdict === 'teilweise') && !it?.escalatedAt && <Btn small variant="danger" icon={<LuTriangleAlert />} data-testid={`escalate-${e.key}`} onClick={() => { const r = escalate(year, group, e.key, `vorher ${f(e.base)}, Soll ${f(e.expected)}, nachher ${f(e.actual)}`); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Eskalieren</Btn>}
                       {canEdit && it?.escalatedAt && e.last && <Btn small variant="soft" icon={<LuArrowRight />} data-testid={`analysis-${e.key}`} onClick={() => { const a = an ?? act.startAnalysis(e.last!.id); toast(an ? `Analyse ${a.nr} geöffnet.` : `Ursachenanalyse ${a.nr} gestartet – Daten aus ${e.last!.nr} übernommen.`); go(`/analyse/${a.id}`); }}>{an ? 'Analyse öffnen' : 'Ursachenanalyse starten'}</Btn>}
@@ -550,7 +550,7 @@ function EffectCard({ eff, year, group, canEdit }: { eff: Effect[]; year: number
           </table>
         </div>
       )}
-      <p className="mt-2 text-[11px] text-slate-500">Hinweis: Reklamationen kommen oft Wochen nach der Lieferung – ein frisch abgeschlossenes Quartal kann noch Nachmeldungen bekommen.</p>
+      <p className="mt-2 text-xs text-slate-500">Hinweis: Reklamationen kommen oft Wochen nach der Lieferung – ein frisch abgeschlossenes Quartal kann noch Nachmeldungen bekommen.</p>
     </Card>
   );
 }
@@ -603,11 +603,11 @@ export function FaultCatalogPage() {
       <Card title="Katalog" right={<select aria-label="Produktgruppe Katalog" value={g} onChange={(e) => setG(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">{groups.map((x) => <option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}</select>}>
         <div className="-mx-2 overflow-x-auto px-2">
           <table className="w-full min-w-[640px] text-left text-sm" data-testid="catalog">
-            <thead><tr className="border-b text-[10px] uppercase text-slate-500"><th className="py-2 pr-2">Fehlerbild</th><th className="pr-2">Gilt für</th><th className="pr-2">Varianten (Komma-getrennt)</th><th className="pr-2 text-right">Meldungen</th><th>aktiv</th></tr></thead>
+            <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-2">Fehlerbild</th><th className="pr-2">Gilt für</th><th className="pr-2">Varianten (Komma-getrennt)</th><th className="pr-2 text-right">Meldungen</th><th>aktiv</th></tr></thead>
             <tbody>
               {list.map((e) => (
                 <tr key={e.id} className={cx('border-b border-slate-100', !e.active && 'opacity-50')}>
-                  <td className="py-1.5 pr-2 font-semibold">{e.name}<div className="text-[10px] font-normal text-slate-500">{e.errorType}</div></td>
+                  <td className="py-1.5 pr-2 font-semibold">{e.name}<div className="text-xs font-normal text-slate-500">{e.errorType}</div></td>
                   <td className="pr-2 text-xs">{scopeLabel(e)}</td>
                   <td className="pr-2"><AliasInput e={e} disabled={!canEdit} /></td>
                   <td className="pr-2 text-right font-mono text-xs">{uses[e.id] ?? 0}</td>
@@ -644,7 +644,7 @@ function VariantRow({ v, cat, canEdit }: { v: ReturnType<typeof variants>[number
       <div className="flex flex-wrap items-center gap-2"><b className="text-sm">„{v.text}“</b><span className="text-xs text-slate-500">{v.group || '–'} · {v.ids.length} Meldungen</span></div>
       {v.match && canEdit && (
         <div data-suggestion className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2 text-sm">
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
           gleich wie <b>{v.match.entry.name}</b> <span className="text-xs text-slate-500">({Math.round(v.match.score * 100)} %)</span>
           <Btn small variant="success" icon={<LuCheck />} data-testid="merge-ai" onClick={() => { actCatalog.merge(v.text, v.ids, v.match!.entry.id, true); toast(`Zusammengeführt mit „${v.match!.entry.name}“.`); }}>Prüfen & übernehmen</Btn>
         </div>
@@ -671,7 +671,7 @@ function ProposalRow({ d, cat, canEdit }: { d: Defect; cat: FaultEntry[]; canEdi
       <p className="text-xs text-slate-500">{d.description}</p>
       {canEdit && m && m.score >= 0.5 && (
         <div data-suggestion className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2 text-sm">
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span> passt zu <b>{m.entry.name}</b> ({Math.round(m.score * 100)} %)
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span> passt zu <b>{m.entry.name}</b> ({Math.round(m.score * 100)} %)
           <Btn small variant="success" icon={<LuCheck />} onClick={() => { const r = actCatalog.resolveProposal(d.id, { entryId: m.entry.id }); toast(r.msg, r.ok ? 'ok' : 'warn'); }}>Prüfen & übernehmen</Btn>
         </div>
       )}

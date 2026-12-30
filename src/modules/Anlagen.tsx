@@ -168,7 +168,7 @@ function AssetRow({ a, today }: { a: Asset; today: string }) {
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1 text-right">
         <StatusAmpel info={info} />
-        <span className={cx('max-w-[11rem] text-[11px] leading-tight', TONE[info.ampel].text)}>{info.reason}</span>
+        <span className={cx('max-w-[11rem] text-xs leading-tight', TONE[info.ampel].text)}>{info.reason}</span>
       </div>
       <LuChevronRight className="shrink-0 text-slate-400" aria-hidden />
     </li>
@@ -203,7 +203,7 @@ export function AssetDetails({ a, tab }: { a: Asset; tab: TabKey }) {
       <div className="no-print grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1" role="tablist" aria-label="Bereiche">
         {TABS.map((t) => (
           <button key={t.k} type="button" role="tab" aria-selected={tab === t.k} onClick={() => setTab(t.k)} data-testid={`asset-tab-${t.k}`}
-            className={cx('flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-[11px] font-bold leading-tight transition sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-sm', tab === t.k ? 'bg-white text-brand-800 shadow' : 'text-slate-700 hover:bg-white/60')}>
+            className={cx('flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-xs font-bold leading-tight transition sm:flex-row sm:gap-1.5 sm:px-3 sm:py-2.5 sm:text-sm', tab === t.k ? 'bg-white text-brand-800 shadow' : 'text-slate-700 hover:bg-white/60')}>
             <span className="text-lg sm:text-base">{t.icon}</span><span className="max-w-full truncate sm:hidden">{t.short}</span><span className="hidden truncate sm:inline">{t.t}</span>
           </button>
         ))}
@@ -411,7 +411,7 @@ function TabHistorie({ a }: { a: Asset }) {
         ))}
         {list.length === 0 && <li className="text-sm text-slate-600">Keine Einträge.</li>}
       </ol>
-      <p className="mt-4 text-[11px] text-slate-600">Einträge lassen sich nicht ändern oder löschen. Jeder Eintrag steht zusätzlich im Audit-Trail mit Prüfsumme.</p>
+      <p className="mt-4 text-xs text-slate-600">Einträge lassen sich nicht ändern oder löschen. Jeder Eintrag steht zusätzlich im Audit-Trail mit Prüfsumme.</p>
     </Card>
   );
 }
@@ -443,7 +443,7 @@ function TabDokumente({ a }: { a: Asset }) {
             ))}
           </ul>
         )}
-        <p className="mt-3 text-[11px] text-slate-600">Gelenkte Vorgaben (Arbeits- und Prüfanweisungen) gehören ins Modul „Dokumente“. Hier liegen gerätebezogene Unterlagen wie Herstelleranleitungen und Wartungspläne.</p>
+        <p className="mt-3 text-xs text-slate-600">Gelenkte Vorgaben (Arbeits- und Prüfanweisungen) gehören ins Modul „Dokumente“. Hier liegen gerätebezogene Unterlagen wie Herstelleranleitungen und Wartungspläne.</p>
       </Card>
       {perm.editDok && a.active && (
         <Card title="Dokument hochladen" icon={<LuUpload />}>
@@ -463,7 +463,7 @@ function TabDokumente({ a }: { a: Asset }) {
       <AssetVideos a={a} />
       {old.length > 0 && (
         <details className="rounded-2xl border border-slate-200 bg-white p-3"><summary className="cursor-pointer text-sm font-semibold text-slate-700">Archiv: ungültige Dokumente ({old.length})</summary>
-          <ul className="mt-2 divide-y divide-slate-100">{old.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-3 py-2 text-sm"><span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">UNGÜLTIG</span><span className="min-w-0 flex-1 truncate">{d.title}</span><FileBtns f={d.file} /></li>)}</ul>
+          <ul className="mt-2 divide-y divide-slate-100">{old.map((d) => <li key={d.id} className="flex flex-wrap items-center gap-3 py-2 text-sm"><span className="rounded bg-slate-200 px-1.5 py-0.5 text-xs font-bold text-slate-700">UNGÜLTIG</span><span className="min-w-0 flex-1 truncate">{d.title}</span><FileBtns f={d.file} /></li>)}</ul>
         </details>
       )}
       {a.kind === 'maschine' && <><AssetKiCard a={a} /><KiGapReport assetId={a.id} /></>}
@@ -558,7 +558,7 @@ function QrScanDialog({ onClose, onCode }: { onClose: () => void; onCode: (code:
           <label className="flex-1"><span className="sr-only">Nummer vom Etikett</span><input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Nummer vom Etikett, z. B. PM-001" className={inp} data-testid="asset-scan-manual" autoFocus={state !== 'scan'} /></label>
           <Btn type="submit" icon={<LuSearch />} data-testid="asset-scan-go">Öffnen</Btn>
         </form>
-        <p className="mt-2 text-[11px] text-slate-600">Das Kamerabild bleibt auf diesem Gerät und wird nicht gespeichert.</p>
+        <p className="mt-2 text-xs text-slate-600">Das Kamerabild bleibt auf diesem Gerät und wird nicht gespeichert.</p>
       </div>
     </Dialog>
   );
@@ -626,7 +626,7 @@ function AssetFormPage({ kind, asset }: { kind: AssetKind; asset?: Asset }) {
               <div><span className={lbl}>Intervall in Monaten</span>
                 <div className="flex gap-1.5"><input type="number" min={0} max={120} step={1} value={d.intervalMonths} onChange={(e) => set({ intervalMonths: Math.round(Number(e.target.value) || 0) })} className={cx(inp, 'w-24')} data-testid="asset-interval" />
                   {[6, 12, 24].map((m) => <button key={m} type="button" onClick={() => set({ intervalMonths: m })} className={cx('rounded-lg px-2.5 text-sm font-semibold ring-1', d.intervalMonths === m ? 'bg-brand-700 text-white ring-brand-700' : 'bg-white text-slate-700 ring-slate-300')}>{m}</button>)}</div>
-                <span className="mt-1 block text-[11px] text-slate-600">{intervalText(d.intervalMonths)}</span></div>
+                <span className="mt-1 block text-xs text-slate-600">{intervalText(d.intervalMonths)}</span></div>
               <label><span className={lbl}>Vorwarnung (Tage vorher gelb)</span><input type="number" min={0} max={365} value={d.warnDays} onChange={(e) => set({ warnDays: Math.round(Number(e.target.value) || 0) })} className={inp} data-testid="asset-warn" /></label>
               {!asset?.lastCheck && <>
                 <label><span className={lbl}>Letzte Prüfung am (falls bekannt)</span><input type="date" value={d.lastCheck ?? ''} max={todayISO()} onChange={(e) => set({ lastCheck: e.target.value || null })} className={inp} data-testid="asset-lastcheck" /></label>
@@ -635,7 +635,7 @@ function AssetFormPage({ kind, asset }: { kind: AssetKind; asset?: Asset }) {
               <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-800"><input type="checkbox" checked={d.blockOnExpiry} onChange={(e) => set({ blockOnExpiry: e.target.checked })} className="h-5 w-5 accent-brand-700" data-testid="asset-block" />Bei Ablauf sperren (Rot)</label>
             </div>
           </fieldset>
-          <label className="block"><span className={lbl}>Ansprechpartner intern <span className="text-red-600">*</span></span><input value={d.owner} onChange={(e) => set({ owner: e.target.value })} list="asset-people" className={inp} data-testid="asset-owner" /><PersonList id="asset-people" /><PersonNote name={d.owner} /><span className="mt-1 block text-[11px] text-slate-600">Bekommt fällige Prüfungen und Defekte in „Meine Aufgaben“.</span></label>
+          <label className="block"><span className={lbl}>Ansprechpartner intern <span className="text-red-600">*</span></span><input value={d.owner} onChange={(e) => set({ owner: e.target.value })} list="asset-people" className={inp} data-testid="asset-owner" /><PersonList id="asset-people" /><PersonNote name={d.owner} /><span className="mt-1 block text-xs text-slate-600">Bekommt fällige Prüfungen und Defekte in „Meine Aufgaben“.</span></label>
           {contact('service', 'Dienstleister extern (Reparatur, Kalibrierung)', <LuTruck aria-hidden />)}
           {contact('procurement', 'Kontakt für Neubeschaffung', <LuShoppingCart aria-hidden />)}
           <label className="block"><span className={lbl}>Bemerkung</span><textarea value={d.note} onChange={(e) => set({ note: e.target.value })} rows={2} className={inp} /></label>
@@ -650,7 +650,7 @@ function AssetFormPage({ kind, asset }: { kind: AssetKind; asset?: Asset }) {
 // =====================================================================================================
 // KI-Assistent (regelbasiert, immer Vorschlag mit „Prüfen & übernehmen“)
 // =====================================================================================================
-const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
+const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
 function AssetAiCard({ a }: { a: Asset }) {
   const s = useStore((x) => x);
   const perm = usePerm();
@@ -661,14 +661,14 @@ function AssetAiCard({ a }: { a: Asset }) {
     setHints((l) => (l ?? []).filter((x) => x.id !== h.id));
   };
   return (
-    <Card tone="ai" title="KI-Assistent: Instandhaltung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Instandhaltung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Prüft Intervall, Häufung von Defekten, Sperre bei Ablauf, Kontakte und Rückverfolgung. Vorschläge sind <b>Entwürfe</b> – erst „Prüfen &amp; übernehmen“ ändert die Daten.</p>
       <Btn variant="soft" icon={<LuSparkles />} className="!justify-start" onClick={() => setHints(assetHints(s, a))} data-testid="asset-ai">Gerät prüfen</Btn>
       {hints && (hints.length === 0 ? <p className="mt-3 text-sm text-emerald-800">Keine Auffälligkeiten.</p> : (
         <ul className="mt-3 space-y-3" aria-label="KI-Vorschläge">
           {hints.map((h) => (
             <li key={h.id} data-suggestion className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
-              <div className="mb-1 flex flex-wrap items-center gap-2">{h.apply ? <AiTag /> : <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>}<span className="text-[11px] font-semibold text-slate-600">{h.title}</span></div>
+              <div className="mb-1 flex flex-wrap items-center gap-2">{h.apply ? <AiTag /> : <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>}<span className="text-xs font-semibold text-slate-600">{h.title}</span></div>
               <p className="text-sm text-slate-800">{h.text}</p>
               <div className="mt-2.5 flex flex-wrap gap-2">
                 {h.apply && <Btn small variant="success" icon={<LuCheck />} disabled={!perm.editDok} onClick={() => apply(h)} data-testid="asset-ai-apply">Prüfen &amp; übernehmen</Btn>}
@@ -709,7 +709,7 @@ function AssetVideos({ a }: { a: Asset }) {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} className={inp + ' max-w-xs'} placeholder="Titel (sonst Dateiname)" aria-label="Titel des Videos" data-testid="asset-video-title" />
           <VideoPick busy={busy} onPick={(f) => void add(f)} label="Video aufnehmen oder hochladen" />
-          <span className="text-[11px] text-slate-500">MP4, WebM oder MOV · Richtwert 60 s · höchstens 50 MB · Prüfsumme (SHA-256) wird gespeichert</span>
+          <span className="text-xs text-slate-500">MP4, WebM oder MOV · Richtwert 60 s · höchstens 50 MB · Prüfsumme (SHA-256) wird gespeichert</span>
         </div>
       )}
       {old.length > 0 && (

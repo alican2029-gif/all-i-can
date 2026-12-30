@@ -111,8 +111,8 @@ export function DocTextSearch({ q, docs, seeAll }: { q: string; docs: Dokument[]
               <li key={`${h.docId}-${h.rev}-${h.page}-${i}`} className="py-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Link to={current ? `/dokumente/${h.docId}` : `/dokumente/${h.docId}/druck/${h.rev}`} className="font-semibold text-brand-700 hover:underline">{h.nr} · {h.title}</Link>
-                  <span className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700">Rev. {h.rev}</span>
-                  <span className={cx('rounded-full border px-2 py-0.5 text-[11px] font-semibold', current ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900')}>{revStatusLabel(h.revStatus)}</span>
+                  <span className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700">Rev. {h.rev}</span>
+                  <span className={cx('rounded-full border px-2 py-0.5 text-xs font-semibold', current ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900')}>{revStatusLabel(h.revStatus)}</span>
                   <span className="text-xs font-semibold text-slate-600">Seite {h.page}</span>
                 </div>
                 <p className="mt-1 break-words text-xs leading-relaxed text-slate-700"><Marked text={h.snippet} /></p>
@@ -139,18 +139,18 @@ function ChangeBlock({ c, onlyNumbers, open }: { c: PageChange; onlyNumbers: boo
     : c.kind === 'neu' ? `Seite ${c.page}: neue Seite` : c.kind === 'entfernt' ? `Seite ${c.page}: entfällt` : `Seite ${c.page}${c.pageOld ? ` (vorher Seite ${c.pageOld})` : ''}: ${items.length} ${items.length === 1 ? 'Änderung' : 'Änderungen'}`;
   return (
     <details open={open} className="rounded-2xl border border-slate-200 bg-white" data-testid="dok-cmp-page">
-      <summary className="min-h-[44px] cursor-pointer px-3 py-2.5 text-sm font-semibold text-slate-800">{title}{c.coarse ? <span className="ml-2 text-[11px] font-normal text-slate-500">grober Vergleich</span> : null}</summary>
+      <summary className="min-h-[44px] cursor-pointer px-3 py-2.5 text-sm font-semibold text-slate-800">{title}{c.coarse ? <span className="ml-2 text-xs font-normal text-slate-500">grober Vergleich</span> : null}</summary>
       {items.length > 0 && (
         <ul className="space-y-1.5 border-t border-slate-100 px-3 py-2.5">
           {items.map((x, i) => (
             <li key={i} className="text-sm">
-              {x.kind === 'neu' && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-emerald-900"><b className="mr-1.5 text-[11px] uppercase">neu</b>{x.text}</div>}
-              {x.kind === 'entfernt' && <div className="rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-red-800"><b className="mr-1.5 text-[11px] uppercase">entfällt</b><span className="line-through decoration-red-400/70">{x.text}</span></div>}
+              {x.kind === 'neu' && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-emerald-900"><b className="mr-1.5 text-xs uppercase">neu</b>{x.text}</div>}
+              {x.kind === 'entfernt' && <div className="rounded-lg border border-red-300 bg-red-50 px-2 py-1 text-red-800"><b className="mr-1.5 text-xs uppercase">entfällt</b><span className="line-through decoration-red-400/70">{x.text}</span></div>}
               {x.kind === 'geaendert' && (
                 <div className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900">
-                  <div><b className="mr-1.5 text-[11px] uppercase">geändert{x.numbersChanged ? ' · Zahl' : ''}</b></div>
-                  <div className="text-red-800"><span className="mr-1 text-[11px] font-bold">vorher</span><SegText segs={x.oldSegs} fallback={x.old ?? ''} /></div>
-                  <div><span className="mr-1 text-[11px] font-bold">nachher</span><SegText segs={x.newSegs} fallback={x.text} /></div>
+                  <div><b className="mr-1.5 text-xs uppercase">geändert{x.numbersChanged ? ' · Zahl' : ''}</b></div>
+                  <div className="text-red-800"><span className="mr-1 text-xs font-bold">vorher</span><SegText segs={x.oldSegs} fallback={x.old ?? ''} /></div>
+                  <div><span className="mr-1 text-xs font-bold">nachher</span><SegText segs={x.newSegs} fallback={x.text} /></div>
                 </div>
               )}
             </li>

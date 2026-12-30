@@ -44,7 +44,7 @@ export function BetreiberPage() {
       <Card title="Firmen" icon={<LuBuilding2 />} right={<Btn small variant="secondary" icon={<LuRefreshCw />} onClick={() => void load()}>Aktualisieren</Btn>}>
         {orgs === null ? <p className="flex items-center gap-2 text-sm text-slate-500"><LuLoaderCircle className="animate-spin" /> Lädt …</p> : !orgs.length ? <Empty>Noch keine Firma angelegt.</Empty> : (
           <table className="w-full text-left text-sm" data-testid="operator-orgs">
-            <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Firma</th><th className="pr-2">Kürzel</th><th className="pr-2">Host</th><th className="pr-2">Mitglieder</th><th className="pr-2">Branche</th><th className="pr-2">Einrichtung</th><th>Status</th></tr></thead>
+            <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-1.5 pr-2">Firma</th><th className="pr-2">Kürzel</th><th className="pr-2">Host</th><th className="pr-2">Mitglieder</th><th className="pr-2">Branche</th><th className="pr-2">Einrichtung</th><th>Status</th></tr></thead>
             <tbody>{orgs.map((o) => (
               <Fragment key={o.id}>
               <tr className={cx('border-b border-slate-100', !o.active && 'text-slate-400')} data-testid={`org-row-${o.slug}`}>

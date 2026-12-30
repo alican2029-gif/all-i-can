@@ -201,7 +201,7 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
                         <>
                           <GuidePhoto step={st} edit={edit} tool={tool} farbe={farbe} onMarks={(m, what) => actD.setGuideStep(d.id, st.id, { marks: m }, what)} />
                           {edit && (
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-1.5 text-xs">
                               <label className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-white px-2.5 py-1 font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"><LuImagePlus aria-hidden />{busy === st.id ? 'Wird gespeichert …' : 'Anderes Foto'}<input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { void pick(st.id, e.target.files?.[0]); e.target.value = ''; }} /></label>
                               <Btn small variant="secondary" icon={<LuUndo2 />} disabled={!st.marks.length} onClick={() => actD.setGuideStep(d.id, st.id, { marks: st.marks.slice(0, -1) }, `${TYP_LABEL[st.marks[st.marks.length - 1].typ]} entfernt`)}>Rückgängig</Btn>
                               {st.marks.length > 0 && <Btn small variant="secondary" icon={<LuX />} onClick={() => actD.setGuideStep(d.id, st.id, { marks: [] }, `Alle ${st.marks.length} Markierungen entfernt`)}>Markierungen löschen</Btn>}
@@ -216,7 +216,7 @@ export function GuideEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit:
                         </label>
                       ) : <div className="flex aspect-[4/3] items-center justify-center rounded-xl border-2 border-dashed border-slate-300 text-xs text-slate-400">kein Foto</div>}
                       {st.video && <VideoClip video={st.video} size="sm" />}
-                      {st.video && videoHint(st.video.durationS) && <p className="text-[11px] text-amber-800">{videoHint(st.video.durationS)}</p>}
+                      {st.video && videoHint(st.video.durationS) && <p className="text-xs text-amber-800">{videoHint(st.video.durationS)}</p>}
                       {edit && (
                         <div className="flex flex-wrap items-center gap-1.5" data-testid="guide-video">
                           <VideoPick small busy={vbusy === st.id} label={st.video ? 'Anderes Video' : 'Video anhängen (kurz, ≤ 60 s)'}
@@ -290,12 +290,12 @@ export function GuideSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: b
           <Btn className="mt-2" variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={busy || text.trim().length < 5} onClick={() => void run()} data-testid="guide-ai-run">Schritte vorschlagen</Btn>
           {draft && (
             <div className="mt-3 space-y-2" data-testid="guide-ai-draft">
-              {draft.note && <p className="text-[11px] text-slate-600">{draft.note}</p>}
+              {draft.note && <p className="text-xs text-slate-600">{draft.note}</p>}
               {draft.steps.length === 0 ? <p className="text-xs text-slate-600">Keine Schritte erkannt.</p> : draft.steps.map((x, i) => (
                 <label key={i} data-suggestion className="flex cursor-pointer items-start gap-2 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-2">
                   <input type="checkbox" checked={pick.includes(i)} onChange={() => setPick((l) => (l.includes(i) ? l.filter((y) => y !== i) : [...l, i]))} className="mt-1 h-4 w-4 accent-[#b45309]" data-testid="guide-ai-pick" />
                   <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-1"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>{x.level !== 'info' && <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', x.level === 'gefahr' ? 'bg-red-600 text-white' : 'bg-amber-400 text-amber-950')}>{LEVEL_LABEL[x.level]}</span>}</span>
+                    <span className="flex flex-wrap items-center gap-1"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>{x.level !== 'info' && <span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', x.level === 'gefahr' ? 'bg-red-600 text-white' : 'bg-amber-400 text-amber-950')}>{LEVEL_LABEL[x.level]}</span>}</span>
                     <span className="mt-1 block text-sm font-semibold text-slate-900">{x.title}</span>
                     {x.hint && <span className="block text-xs text-slate-700">{x.hint}</span>}
                     {x.pictos.length > 0 && <span className="mt-1 flex gap-1">{x.pictos.map((p) => <PictoIcon key={p} p={p} size={24} />)}</span>}
@@ -307,7 +307,7 @@ export function GuideSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: b
           )}
         </Card>
       )}
-      <Card tone="ai" title="KI-Assistent: Bildanleitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+      <Card tone="ai" title="KI-Assistent: Bildanleitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
         <p className="mb-2 text-xs text-slate-600">Gute Anleitungen: ein Schritt = eine Handlung, Foto mit Pfeil, Titel unter 40 Zeichen, Prüfschritt am Ende. Hinweise, keine automatischen Änderungen.</p>
         {hints.length === 0 ? <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Keine Auffälligkeiten.</p> : (
           <ul className="space-y-1.5" data-testid="guide-hints">{hints.map((h, i) => <li key={i} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">{h.step ? <b>Schritt {h.step}: </b> : null}{h.text}</li>)}</ul>

@@ -97,13 +97,13 @@ export function Step7({ id }: { id: string }) {
                 return (
                   <li key={m.id} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2 text-xs">
                     <span className={cx('flex h-6 w-6 items-center justify-center rounded-full', ok ? 'bg-emerald-700 text-white' : c ? 'bg-amber-400 text-white' : 'bg-slate-200 text-slate-500')}>{ok ? <LuCheck /> : c ? '!' : ''}</span>
-                    <span className="min-w-0 flex-1"><b>{m.name}</b> <span className="text-slate-500">· {m.fn}</span>{c && <span className="block text-[10px] text-slate-500">{ok ? fmtDateTime(c.ts) : 'Stand geändert – erneut bestätigen'}</span>}</span>
+                    <span className="min-w-0 flex-1"><b>{m.name}</b> <span className="text-slate-500">· {m.fn}</span>{c && <span className="block text-xs text-slate-500">{ok ? fmtDateTime(c.ts) : 'Stand geändert – erneut bestätigen'}</span>}</span>
                     {!released && perm.submit && <Btn small variant={ok ? 'secondary' : 'soft'} data-testid={`confirm-${m.name}`} onClick={() => act.confirm(id, m.id)}>{ok ? 'Erneut' : 'Bestätigen'}</Btn>}
                   </li>
                 );
               })}
             </ul>
-            {!released && <p className="mt-1.5 text-[11px] text-slate-500">Jede Bestätigung bindet sich per Prüfsumme an den aktuellen Inhalt. Ändert sich die FMEA danach, werden Bestätigungen automatisch ungültig.</p>}
+            {!released && <p className="mt-1.5 text-xs text-slate-500">Jede Bestätigung bindet sich per Prüfsumme an den aktuellen Inhalt. Ändert sich die FMEA danach, werden Bestätigungen automatisch ungültig.</p>}
           </div>
 
           <div className="flex flex-wrap items-end gap-3">
@@ -138,7 +138,7 @@ export function Step7({ id }: { id: string }) {
                           <Btn small variant="secondary" onClick={() => setVerified({ ...verified, [v.id]: sha256(`${v.snapshot}|${v.confirms.map((c) => c.hash).join(',')}|${v.ts}`) === v.hash })}>Prüfsumme prüfen</Btn>
                           <Btn small variant="secondary" icon={<LuDownload />} onClick={() => download(v)}>JSON-Archiv</Btn>
                         </span></div>
-                      <div className="mt-1 break-all font-mono text-[10px] text-slate-500">SHA-256: {v.hash}</div>
+                      <div className="mt-1 break-all font-mono text-xs text-slate-500">SHA-256: {v.hash}</div>
                       <div className="mt-1 text-slate-600">Team-Bestätigungen: {v.confirms.length ? v.confirms.map((c) => `${c.name} (${fmtDateTime(c.ts)})`).join(' · ') : 'keine'}</div>
                       {ok !== undefined && <div className={cx('mt-1 font-bold', ok ? 'text-emerald-700' : 'text-red-700')}>{ok ? '✓ Prüfsumme stimmt – Inhalt seit der Freigabe unverändert.' : '✗ Prüfsumme stimmt NICHT – Inhalt wurde verändert!'}</div>}
                     </li>

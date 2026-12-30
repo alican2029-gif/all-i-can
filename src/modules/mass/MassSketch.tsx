@@ -172,11 +172,11 @@ export function SketchEditor({ p, start, editable, onClose }: { p: MassProtokoll
         {tool === 'dim' && <input aria-label="Maßtext" placeholder="Maßtext optional, z. B. <> ±0,1 oder Ø<> H7" value={dimText} onChange={(e) => setDimText(e.target.value)} className="w-64 rounded-lg border border-slate-200 px-2 py-1.5 text-xs" data-testid="sketch-dimtext" />}
         {tool === 'select' && <Btn small variant="secondary" icon={<LuTrash2 />} disabled={selIdx < 0} onClick={() => { push(ents.filter((_, i) => i !== selIdx)); setSelIdx(-1); }} data-testid="sketch-delete">Entfernen</Btn>}
         <Btn small variant="secondary" icon={<LuUndo2 />} disabled={!hist.length} onClick={undo} data-testid="sketch-undo">Rückgängig</Btn>
-        <span className="text-[11px] text-slate-600" data-testid="sketch-step">{tool === 'select' ? STEP.select[0] : `${STEP[tool][pend.length]} anklicken`} · Esc bricht ab · Ziehen verschiebt, Mausrad/zwei Finger zoomen</span>
+        <span className="text-xs text-slate-600" data-testid="sketch-step">{tool === 'select' ? STEP.select[0] : `${STEP[tool][pend.length]} anklicken`} · Esc bricht ab · Ziehen verschiebt, Mausrad/zwei Finger zoomen</span>
       </div>
       <DxfViewer layers={layers} under={under} extraBox={START_BOX} fitKey="sketch" fill testId="sketch-view"
         onClick={onClick} onMove={onMove} cursor={tool === 'select' ? 'pointer' : 'crosshair'} overlay={preview} />
-      <p className="mt-1 text-[11px] text-slate-500" data-testid="sketch-count">{ents.length} Elemente · {doc.dims.length} Bemaßungen · Einheit mm</p>
+      <p className="mt-1 text-xs text-slate-500" data-testid="sketch-count">{ents.length} Elemente · {doc.dims.length} Bemaßungen · Einheit mm</p>
     </div>
   );
   return typeof document !== 'undefined' ? createPortal(body, document.body) : body;

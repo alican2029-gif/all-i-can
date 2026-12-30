@@ -361,7 +361,7 @@ export function PkEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bo
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-black text-white">{i + 1}</span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-900">{m.merkmal || <i className="font-normal text-red-700">Bezeichnung fehlt</i>}</span><span className="block truncate text-xs text-slate-600">{sollText(m)} · {PK_INTERVALL_LABEL[m.intervall].replace('Jedes n. Teil', `Jedes ${m.n}. Teil`)}</span></span>
                   <MittelGlyph id={m.mittel} size={20} className="shrink-0 text-slate-600" title={mittelLabel(s, m.mittel)} />
-                  {c.merkmale.length > 1 && c.photo && !marked && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">nicht im Bild</span>}
+                  {c.merkmale.length > 1 && c.photo && !marked && <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900">nicht im Bild</span>}
                 </button>
                 {edit && (
                   <span className="flex shrink-0 gap-0.5">
@@ -393,7 +393,7 @@ export function PkEditor({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bo
             </button>
           ); })}
         </div>
-        <p className="mt-2 text-[11px] text-slate-600">Blaue Gebotszeichen nach ISO 7010. Sie erscheinen unten links im Prüfbild. Maßgeblich bleibt die Gefährdungsbeurteilung des Arbeitsplatzes.</p>
+        <p className="mt-2 text-xs text-slate-600">Blaue Gebotszeichen nach ISO 7010. Sie erscheinen unten links im Prüfbild. Maßgeblich bleibt die Gefährdungsbeurteilung des Arbeitsplatzes.</p>
       </Card>
 
       <Card title="Reaktion bei n.i.O." icon={<LuTriangleAlert />}>
@@ -527,7 +527,7 @@ function PhotoMarker({ d, c, edit, active }: { d: Dokument; c: Pruefkarte; edit:
               ); })}
             </ul>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
             <span>{edit ? `Im Bild ziehen zum Zeichnen.${multi ? ' Pfeil und Markierung bekommen die Nummer des gewählten Merkmals.' : ''} Anlagekante: Startpunkt = „0“, mit Umschalttaste exakt gerade.` : `${c.marks.length} Markierung${c.marks.length === 1 ? '' : 'en'}`}</span>
             <span className="break-all">{c.photo.name} · SHA-256 {c.photo.sha256.slice(0, 16)}…</span>
           </div>
@@ -536,7 +536,7 @@ function PhotoMarker({ d, c, edit, active }: { d: Dokument; c: Pruefkarte; edit:
       ) : edit ? (
         <label htmlFor="pk-photo" className="flex aspect-[16/10] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100" data-testid="pk-photo-drop">
           <LuImagePlus className="text-4xl" aria-hidden /><span className="text-sm font-semibold">{busy ? 'Wird gespeichert …' : 'Foto vom Bauteil aufnehmen oder hochladen'}</span>
-          <span className="text-[11px]">Am Handy öffnet sich direkt die Kamera. Das Foto wird verkleinert und mit SHA-256 gesichert.</span>
+          <span className="text-xs">Am Handy öffnet sich direkt die Kamera. Das Foto wird verkleinert und mit SHA-256 gesichert.</span>
         </label>
       ) : <Empty>Kein Prüfbild hinterlegt.</Empty>}
     </div>
@@ -555,7 +555,7 @@ export function PkPreview({ d, r }: { d: Dokument; r: DokRevision }) {
         <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5 text-xs font-semibold" role="radiogroup" aria-label="Format">
           {([['a4', 'A4 quer', <LuPresentation key="a" aria-hidden />], ['screen', 'Bildschirm 16:9', <LuMonitor key="b" aria-hidden />]] as const).map(([k, t, i]) => <button key={k} type="button" role="radio" aria-checked={format === k} onClick={() => setFormat(k)} className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-1', format === k ? 'bg-brand-700 text-white' : 'text-slate-700')}>{i}{t}</button>)}
         </div>
-        <span className="inline-flex items-center gap-1 text-[11px] text-slate-600"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden /> Live</span>
+        <span className="inline-flex items-center gap-1 text-xs text-slate-600"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" aria-hidden /> Live</span>
       </div>
       <Scaled format={format}><PkCard d={d} r={r} c={r.card} format={format} photoUrl={url} /></Scaled>
       <div className="flex flex-wrap gap-2">
@@ -563,12 +563,12 @@ export function PkPreview({ d, r }: { d: Dokument; r: DokRevision }) {
         {perm.editDok && <button type="button" onClick={() => { const nd = actD.duplicateCard(d.id); if (nd) { toast(`${nd.nr} als Kopie angelegt – Artikel und Arbeitsplatz anpassen.`); go(`/dokumente/${nd.id}/entwurf`); } }} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50" data-testid="pk-duplicate"><LuCopy aria-hidden /> Als Vorlage kopieren</button>}
         {r.status === 'gueltig' && r.card.machine && <Link to={`/karten/${encodeURIComponent(r.card.machine)}`} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"><LuMonitor aria-hidden /> An der Maschine ansehen</Link>}
       </div>
-      {r.status !== 'gueltig' && <p className="text-[11px] text-slate-600">An der Maschine erscheint die Karte erst nach der Freigabe. Bis dahin sehen die Werker die zuletzt gültige Fassung.</p>}
+      {r.status !== 'gueltig' && <p className="text-xs text-slate-600">An der Maschine erscheint die Karte erst nach der Freigabe. Bis dahin sehen die Werker die zuletzt gültige Fassung.</p>}
     </div>
   );
 }
 
-const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
+const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
 export function PkSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }) {
   const s = useStore((x) => x);
   const perm = usePerm();
@@ -584,14 +584,14 @@ export function PkSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bool
     <>
       <div className="hidden lg:block"><Card title="Live-Vorschau: so sieht es der Werker" icon={<LuEye />}><PkPreview d={d} r={r} /></Card></div>
       {perm.editDok && r.card && (r.status === 'entwurf' || r.status === 'in_pruefung') && (
-        <Card tone="ai" title="KI-Assistent: Prüfkarte" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="KI-Assistent: Prüfkarte" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-3 text-xs text-slate-600">Prüft Toleranz (Toleranztabellen), Eignung des Prüfmittels, Schutzausrüstung, Reaktion und Fehlermeldungen zum Artikel. Vorschläge sind <b>Entwürfe</b> – erst „Prüfen &amp; übernehmen“ ändert die Karte.</p>
           <Btn variant="soft" icon={<LuSparkles />} className="!justify-start" onClick={() => setHints(cardHints(s, d, r.card!))} data-testid="pk-ai">Prüfkarte prüfen</Btn>
           {hints.length > 0 && (
             <ul className="mt-3 space-y-3" aria-label="KI-Vorschläge">
               {hints.map((h) => (
                 <li key={h.id} data-suggestion className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">{h.apply ? <AiTag /> : <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>}<span className="text-[11px] font-semibold text-slate-600">{h.title}</span></div>
+                  <div className="mb-1 flex flex-wrap items-center gap-2">{h.apply ? <AiTag /> : <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>}<span className="text-xs font-semibold text-slate-600">{h.title}</span></div>
                   <p className="text-sm text-slate-800">{h.text}</p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {h.apply && <Btn small variant="success" icon={<LuCheck />} disabled={!edit} onClick={() => apply(h)} data-testid="pk-ai-apply">Prüfen &amp; übernehmen</Btn>}
@@ -611,8 +611,8 @@ export function PkSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bool
 export function PkSpecTable({ c }: { c: Pruefkarte }) {
   const st = useStore((x) => x);
   const T = 'border border-slate-300 px-2 py-1 align-top';
-  const H = 'w-44 border border-slate-300 bg-slate-100 px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-600';
-  const HH = 'border border-slate-300 bg-slate-100 px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-600';
+  const H = 'w-44 border border-slate-300 bg-slate-100 px-2 py-1 text-left text-xs font-semibold uppercase tracking-wide text-slate-600';
+  const HH = 'border border-slate-300 bg-slate-100 px-2 py-1 text-left text-xs font-semibold uppercase tracking-wide text-slate-600';
   const rows: [string, string][] = [
     ['Produktionsteam', c.team || '–'], ['Arbeitsplatz / Maschine', c.machine || '–'], ['Artikel', `${c.article || '–'} · ${c.part || '–'}`],
     ['Schutzausrüstung', c.psa.length ? c.psa.map((p) => PK_PSA_LABEL[p]).join(', ') : 'keine festgelegt'],
@@ -620,8 +620,8 @@ export function PkSpecTable({ c }: { c: Pruefkarte }) {
   ];
   return (
     <div className="space-y-2">
-      <table className="w-full border-collapse text-[11px]" data-testid="pk-spec"><tbody>{rows.map(([k, v]) => <tr key={k} className="avoid-break"><th className={H}>{k}</th><td className={cx(T, k === 'Prüfbild' && 'break-all font-mono text-[9.5px]')}>{v}</td></tr>)}</tbody></table>
-      <table className="w-full border-collapse text-[11px]" data-testid="pk-spec-m">
+      <table className="w-full border-collapse text-xs" data-testid="pk-spec"><tbody>{rows.map(([k, v]) => <tr key={k} className="avoid-break"><th className={H}>{k}</th><td className={cx(T, k === 'Prüfbild' && 'break-all font-mono text-xs')}>{v}</td></tr>)}</tbody></table>
+      <table className="w-full border-collapse text-xs" data-testid="pk-spec-m">
         <thead><tr><th className={cx(HH, 'w-9')}>Nr.</th><th className={HH}>Prüfmerkmal</th><th className={HH}>Soll / Toleranz bzw. Kriterium</th><th className={HH}>Grenzwerte</th><th className={HH}>Prüfmittel</th><th className={HH}>Intervall</th></tr></thead>
         <tbody>{c.merkmale.map((m, i) => { const g = grenzen(m); return <tr key={m.id} className="avoid-break"><td className={cx(T, 'text-center font-bold')}>{i + 1}</td><td className={T}>{m.merkmal || '–'}</td><td className={T}>{sollText(m)}</td><td className={T}>{m.art === 'mess' ? `${fmtZahl(g.usg, stellen(m))} … ${fmtZahl(g.osg, stellen(m))} ${m.einheit}` : 'i.O. / n.i.O.'}</td><td className={T}>{mittelLabel(st, m.mittel)}</td><td className={T}>{intervallText(m) || '–'}</td></tr>; })}</tbody>
       </table>
@@ -675,7 +675,7 @@ export function PkResults({ d, r }: { d: Dokument; r: DokRevision }) {
           {c.merkmale.map((m, i) => {
             const recs = all.filter((x) => x.merkmalId === m.id).slice().reverse();
             const st = mStats(recs);
-            const k = (lbl: string, v: ReactNode, warn?: boolean) => <div className={cx('rounded-xl border px-2.5 py-1.5', warn ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white')}><div className="text-[10px] font-bold uppercase tracking-wide text-slate-600">{lbl}</div><div className={cx('text-sm font-bold', warn ? 'text-red-800' : 'text-slate-900')}>{v}</div></div>;
+            const k = (lbl: string, v: ReactNode, warn?: boolean) => <div className={cx('rounded-xl border px-2.5 py-1.5', warn ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white')}><div className="text-xs font-bold uppercase tracking-wide text-slate-600">{lbl}</div><div className={cx('text-sm font-bold', warn ? 'text-red-800' : 'text-slate-900')}>{v}</div></div>;
             return (
               <div key={m.id} className="rounded-2xl border border-slate-200 p-3">
                 <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-900 text-xs font-black text-white">{i + 1}</span>{m.merkmal || 'Merkmal'} <span className="text-xs font-normal text-slate-600">{sollText(m)}</span></p>
@@ -688,7 +688,7 @@ export function PkResults({ d, r }: { d: Dokument; r: DokRevision }) {
                     {m.art === 'mess' ? <RunChart recs={recs} m={m} /> : (
                       <div className="flex flex-wrap gap-1" aria-label="Letzte Ergebnisse">{recs.slice(-40).map((x) => <span key={x.id} title={`${fmtDate(x.at)} · ${x.ok ? 'i.O.' : 'n.i.O.'} · ${x.by}`} className={cx('h-4 w-4 rounded-sm', x.ok ? 'bg-emerald-600' : 'bg-red-600')} />)}</div>
                     )}
-                    {m.art === 'mess' && st.cpk !== null && <p className="mt-1 text-[11px] text-slate-600">Cpk ≥ 1,33 gilt üblicherweise als fähig. Grundlage: {st.n} Werte; die Grenzen stammen aus der jeweils gültigen Fassung zum Prüfzeitpunkt.</p>}
+                    {m.art === 'mess' && st.cpk !== null && <p className="mt-1 text-xs text-slate-600">Cpk ≥ 1,33 gilt üblicherweise als fähig. Grundlage: {st.n} Werte; die Grenzen stammen aus der jeweils gültigen Fassung zum Prüfzeitpunkt.</p>}
                   </>
                 )}
               </div>
@@ -696,12 +696,12 @@ export function PkResults({ d, r }: { d: Dokument; r: DokRevision }) {
           })}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[620px] border-collapse text-xs" data-testid="pk-rec-table">
-              <thead><tr className="border-b border-slate-200 text-left text-[10px] font-bold uppercase tracking-wide text-slate-600"><th className="px-2 py-1.5">Zeitpunkt</th><th className="px-2 py-1.5">Person</th><th className="px-2 py-1.5">Charge / Auftrag</th><th className="px-2 py-1.5">Merkmal</th><th className="px-2 py-1.5">Wert</th><th className="px-2 py-1.5">Ergebnis</th><th className="px-2 py-1.5">Fehlermeldung</th></tr></thead>
+              <thead><tr className="border-b border-slate-200 text-left text-xs font-bold uppercase tracking-wide text-slate-600"><th className="px-2 py-1.5">Zeitpunkt</th><th className="px-2 py-1.5">Person</th><th className="px-2 py-1.5">Charge / Auftrag</th><th className="px-2 py-1.5">Merkmal</th><th className="px-2 py-1.5">Wert</th><th className="px-2 py-1.5">Ergebnis</th><th className="px-2 py-1.5">Fehlermeldung</th></tr></thead>
               <tbody>{all.slice(0, 15).map((x) => { const f = (s.defects ?? []).find((y) => y.id === x.defectId); return (
                 <tr key={x.id} className="border-b border-slate-100"><td className="whitespace-nowrap px-2 py-1.5">{new Date(x.at).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}</td><td className="px-2 py-1.5">{x.by}</td><td className="px-2 py-1.5">{x.batch || '–'}</td><td className="px-2 py-1.5">{x.merkmalNr} · {x.merkmal}</td><td className="px-2 py-1.5 font-semibold">{x.value === null ? '–' : `${fmtVal(x.value)} ${x.einheit}`}</td><td className="px-2 py-1.5">{x.ok ? <span className="font-semibold text-emerald-800">i.O.</span> : <span className="font-bold text-red-700">n.i.O.</span>}{x.note ? <span className="text-slate-600"> · {x.note}</span> : ''}</td><td className="px-2 py-1.5">{f ? <Link to={`/fehler/${f.id}`} className="font-semibold text-brand-700 underline">{f.nr}</Link> : '–'}</td></tr>
               ); })}</tbody>
             </table>
-            {all.length > 15 && <p className="mt-1 text-[11px] text-slate-600">Die letzten 15 von {all.length} Einträgen – alle im CSV-Export.</p>}
+            {all.length > 15 && <p className="mt-1 text-xs text-slate-600">Die letzten 15 von {all.length} Einträgen – alle im CSV-Export.</p>}
           </div>
         </div>
       )}
@@ -1094,9 +1094,9 @@ export function PkRegister({ q }: { q: string }) {
                           <div className="min-w-0 flex-1 basis-64">
                             <Link to={`/dokumente/${r.d.id}${r.st === 'entwurf' || r.st === 'pruefung' ? '/entwurf' : ''}`} className="font-semibold text-slate-900 hover:underline"><span className="mr-1.5 font-mono text-[13px] font-bold text-brand-700">{r.d.nr}</span>{r.d.title}</Link>
                             <div className="mt-0.5 text-xs text-slate-600">{r.c.article} · {r.c.part}</div>
-                            <div className="mt-1 flex flex-wrap gap-1">{r.c.merkmale.map((mk, i) => <span key={mk.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"><b className="text-slate-900">{i + 1}</b>{mk.merkmal || '–'}</span>)}</div>
+                            <div className="mt-1 flex flex-wrap gap-1">{r.c.merkmale.map((mk, i) => <span key={mk.id} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700"><b className="text-slate-900">{i + 1}</b>{mk.merkmal || '–'}</span>)}</div>
                           </div>
-                          <span className={cx('rounded-full border px-2 py-0.5 text-[11px] font-semibold', ST[r.st][1])}>{ST[r.st][0]} · Rev. {r.r.rev}</span>
+                          <span className={cx('rounded-full border px-2 py-0.5 text-xs font-semibold', ST[r.st][1])}>{ST[r.st][0]} · Rev. {r.r.rev}</span>
                           <div className="w-44 text-xs text-slate-700">{r.last ? <>Zuletzt geprüft {fmtDate(r.last.at)} · <b className={r.last.ok ? 'text-emerald-800' : 'text-red-700'}>{r.last.ok ? 'i.O.' : 'n.i.O.'}</b></> : <span className="text-slate-500">Noch nicht geprüft</span>}{r.nok30 > 0 && <div className="font-semibold text-red-700">{r.nok30}× n.i.O. in 30 Tagen</div>}</div>
                           <Link to={`/dokumente/${r.d.id}/karte/${r.r.rev}`} className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"><LuPrinter aria-hidden /> Karte</Link>
                         </li>
@@ -1140,7 +1140,7 @@ function WorkplaceDialog({ onClose }: { onClose: () => void }) {
             <li key={w.id} className={cx('flex flex-wrap items-center gap-2 px-3 py-2', !w.active && 'bg-slate-50 opacity-70')} data-testid="wp-row">
               <select value={w.team} onChange={(e) => actD.updateWorkplace(w.id, { team: e.target.value })} aria-label={`Team von ${w.name}`} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs">{Array.from(new Set([...teams, w.team])).map((t) => <option key={t} value={t}>{t}</option>)}</select>
               <input defaultValue={w.name} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== w.name) actD.updateWorkplace(w.id, { name: v }); else e.target.value = w.name; }} aria-label="Bezeichnung" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm" />
-              <span className="text-[11px] text-slate-600">{n ? `${n} Karte${n > 1 ? 'n' : ''}` : 'unbenutzt'}</span>
+              <span className="text-xs text-slate-600">{n ? `${n} Karte${n > 1 ? 'n' : ''}` : 'unbenutzt'}</span>
               <Btn small variant="secondary" onClick={() => actD.updateWorkplace(w.id, { active: !w.active })}>{w.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
             </li>
           ); })}
@@ -1224,7 +1224,7 @@ export function PruefmittelDialog({ onClose, onCreated, startNew }: { onClose: (
             <li key={p.id} className={cx('px-3 py-2', !p.active && 'bg-slate-50 opacity-70')} data-testid="pm-row">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-800"><MittelGlyph id={p.id} size={24} /></span>
-                <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-900">{p.name}</div><div className="text-[11px] text-slate-600">{ART_LBL[p.art]}{p.resolutionMm ? ` · Ablesewert ${String(p.resolutionMm).replace('.', ',')} mm` : ''} · {u.cards ? `${u.cards} Karte${u.cards > 1 ? 'n' : ''}` : 'unbenutzt'}{locked && ' · freigegeben, eingefroren'}</div></div>
+                <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-900">{p.name}</div><div className="text-xs text-slate-600">{ART_LBL[p.art]}{p.resolutionMm ? ` · Ablesewert ${String(p.resolutionMm).replace('.', ',')} mm` : ''} · {u.cards ? `${u.cards} Karte${u.cards > 1 ? 'n' : ''}` : 'unbenutzt'}{locked && ' · freigegeben, eingefroren'}</div></div>
                 {!locked && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEdit(open ? null : p.id)} aria-expanded={open}>Bearbeiten</Btn>}
                 <Btn small variant="secondary" onClick={() => actD.updatePruefmittel(p.id, { active: !p.active })}>{p.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>
               </div>

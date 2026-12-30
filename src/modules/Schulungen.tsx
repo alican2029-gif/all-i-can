@@ -111,7 +111,7 @@ function Matrix({ s, onOpen }: { s: AppState; onOpen: (id: string) => void }) {
             <thead className="sticky top-0 z-20 bg-white">
               <tr>
                 <th scope="col" rowSpan={2} className="sticky left-0 z-30 min-w-[180px] border-b border-slate-200 bg-white px-2 text-left align-bottom text-xs font-semibold text-slate-600">Mitarbeiter</th>
-                {cats.map((c) => <th key={c} scope="colgroup" colSpan={skills.filter((k) => k.category === c).length} className="border-b border-l border-slate-200 bg-slate-50 px-1 py-1 text-center text-[10px] font-bold uppercase tracking-wide text-slate-600">{catLabel('qualiKategorien', c, s)}</th>)}
+                {cats.map((c) => <th key={c} scope="colgroup" colSpan={skills.filter((k) => k.category === c).length} className="border-b border-l border-slate-200 bg-slate-50 px-1 py-1 text-center text-xs font-bold uppercase tracking-wide text-slate-600">{catLabel('qualiKategorien', c, s)}</th>)}
               </tr>
               <tr>
                 {skills.map((k, i) => {
@@ -121,7 +121,7 @@ function Matrix({ s, onOpen }: { s: AppState; onOpen: (id: string) => void }) {
                     <th key={k.id} scope="col" className={cx('h-40 w-10 min-w-[2.5rem] border-b border-slate-200 px-0 align-bottom', first && 'border-l')}>
                       <div className="mx-auto flex h-full w-10 flex-col items-center justify-end gap-1 pb-1">
                         <span className="max-h-32 overflow-hidden text-ellipsis whitespace-nowrap text-xs font-semibold text-slate-800 [writing-mode:vertical-rl] rotate-180" title={`${k.name} · ${intervalLabel(k.intervalMonths)}`}>{k.name}</span>
-                        {st && st.required > 0 && <span className={cx('rounded px-1 text-[10px] font-bold tabular-nums', st.pct === 100 ? 'bg-emerald-50 text-emerald-800' : st.pct >= 75 ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800')} title={`${st.ok + st.warn} von ${st.required} Pflicht-Personen freigegeben`}>{st.pct}%</span>}
+                        {st && st.required > 0 && <span className={cx('rounded px-1 text-xs font-bold tabular-nums', st.pct === 100 ? 'bg-emerald-50 text-emerald-800' : st.pct >= 75 ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800')} title={`${st.ok + st.warn} von ${st.required} Pflicht-Personen freigegeben`}>{st.pct}%</span>}
                       </div>
                     </th>
                   );
@@ -138,8 +138,8 @@ function Matrix({ s, onOpen }: { s: AppState; onOpen: (id: string) => void }) {
                       <tr key={e.id} className="group" data-testid="sk-row" data-emp={e.id}>
                         <th scope="row" className="sticky left-0 z-10 border-b border-slate-100 bg-white px-2 py-1 text-left font-normal group-hover:bg-slate-50">
                           <button type="button" onClick={() => onOpen(e.id)} className="flex w-full items-center gap-2 text-left" data-testid="sk-name">
-                            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900 underline-offset-2 group-hover:underline">{empName(e)}</span><span className="block truncate text-[11px] text-slate-600">{e.position}</span></span>
-                            {onb.active && <span className={cx('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold', onb.overdue ? 'bg-red-100 text-red-800' : 'bg-sky-100 text-sky-900')} title={`Onboarding Tag ${onb.day}: ${onb.done}/${onb.total}`}>Tag {onb.day}</span>}
+                            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900 underline-offset-2 group-hover:underline">{empName(e)}</span><span className="block truncate text-xs text-slate-600">{e.position}</span></span>
+                            {onb.active && <span className={cx('shrink-0 rounded-full px-1.5 py-0.5 text-xs font-bold', onb.overdue ? 'bg-red-100 text-red-800' : 'bg-sky-100 text-sky-900')} title={`Onboarding Tag ${onb.day}: ${onb.done}/${onb.total}`}>Tag {onb.day}</span>}
                           </button>
                         </th>
                         {cells.get(e.id)!.map((c, i) => {
@@ -149,7 +149,7 @@ function Matrix({ s, onOpen }: { s: AppState; onOpen: (id: string) => void }) {
                             <td key={k.id} className={cx('border-b border-slate-100 p-0 text-center group-hover:bg-slate-50', first && 'border-l border-l-slate-200', A.bg)}>
                               <button type="button" onClick={() => onOpen(e.id)} className="relative flex h-9 w-10 items-center justify-center" aria-label={`${empName(e)} – ${k.name}: ${AMPEL_TXT[c.ampel]}. ${c.label}`} title={`${k.name}: ${c.label}`} data-testid="sk-cell" data-ampel={c.ampel}>
                                 <A.I className={cx('text-xl', A.cls)} aria-hidden />
-                                {c.planned && <LuCalendarClock className="absolute right-0.5 top-0.5 text-[11px] text-sky-700" aria-hidden />}
+                                {c.planned && <LuCalendarClock className="absolute right-0.5 top-0.5 text-xs text-sky-700" aria-hidden />}
                               </button>
                             </td>
                           );
@@ -171,7 +171,7 @@ function Legend() {
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700" aria-label="Legende">
       {(Object.keys(AMP) as SkillAmpel[]).map((k) => { const A = AMP[k]; return <li key={k} className="inline-flex items-center gap-1"><A.I className={cx('text-base', A.cls)} aria-hidden />{AMPEL_TXT[k]}</li>; })}
       <li className="inline-flex items-center gap-1"><LuCalendarClock className="text-sky-700" aria-hidden /> Schulung geplant</li>
-      <li className="inline-flex items-center gap-1"><span className="rounded-full bg-sky-100 px-1.5 text-[10px] font-bold text-sky-900">Tag 20</span> im Onboarding</li>
+      <li className="inline-flex items-center gap-1"><span className="rounded-full bg-sky-100 px-1.5 text-xs font-bold text-sky-900">Tag 20</span> im Onboarding</li>
     </ul>
   );
 }
@@ -250,10 +250,10 @@ function Akte({ e, s, onClose }: { e: Employee; s: AppState; onClose: () => void
               {[30, 60, 90].map((m) => (
                 <div key={m} className="absolute top-0 -translate-x-1/2" style={{ left: `${(m / 90) * 100}%` }}>
                   <div className={cx('h-5 w-1 -translate-y-1 rounded', onb.day >= m ? 'bg-slate-700' : 'bg-slate-400')} aria-hidden />
-                  <div className="mt-0.5 whitespace-nowrap text-[11px] font-semibold text-slate-700">Tag {m}</div>
+                  <div className="mt-0.5 whitespace-nowrap text-xs font-semibold text-slate-700">Tag {m}</div>
                 </div>
               ))}
-              {onb.day <= 90 && <div className="absolute -top-6 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white" style={{ left: `${pct}%` }}>heute</div>}
+              {onb.day <= 90 && <div className="absolute -top-6 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900 px-1.5 py-0.5 text-xs font-bold text-white" style={{ left: `${pct}%` }}>heute</div>}
             </div>
             <ol className="space-y-1.5">
               {onb.items.map((i) => (
@@ -420,7 +420,7 @@ function Planer({ s, draft, clearDraft }: { s: AppState; draft: { skillId: strin
       {perm.editDok && (
         <Card title="Neue Schulung planen" icon={<LuCalendarPlus />}>
           <div className="space-y-3" data-testid="sk-plan">
-            {fromAi && <p className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 px-3 py-2 text-xs text-slate-800"><span className="mr-1.5 rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag</span>Thema und Teilnehmer vorausgefüllt – bitte prüfen, Termin festlegen und erst dann speichern.</p>}
+            {fromAi && <p className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 px-3 py-2 text-xs text-slate-800"><span className="mr-1.5 rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag</span>Thema und Teilnehmer vorausgefüllt – bitte prüfen, Termin festlegen und erst dann speichern.</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <label><span className={lbl}>Modul / Qualifikation *</span><select value={skillId} onChange={(x) => { setSkillId(x.target.value); setSel(new Set()); setFromAi(false); }} className={inp} data-testid="sk-p-skill"><option value="">– wählen –</option>{[...new Set(skills.map((k) => k.category))].map((c) => <optgroup key={c} label={catLabel('qualiKategorien', c, s)}>{skills.filter((k) => k.category === c).map((k) => <option key={k.id} value={k.id}>{k.name} ({intervalLabel(k.intervalMonths)})</option>)}</optgroup>)}</select></label>
               <label><span className={lbl}>Trainer *</span><input value={trainer} onChange={(x) => setTrainer(x.target.value)} list="sk-people2" className={inp} data-testid="sk-p-trainer" /><PersonList id="sk-people2" extra={['Sicherheitsfachkraft (extern)']} /></label>
@@ -439,12 +439,12 @@ function Planer({ s, draft, clearDraft }: { s: AppState; draft: { skillId: strin
                 </div>
                 <div className="grid max-h-64 gap-x-4 overflow-auto sm:grid-cols-2">
                   {teamsOfEmployees(s).map((t) => (
-                    <div key={t} className="mb-2"><div className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{t}</div>
+                    <div key={t} className="mb-2"><div className="text-xs font-bold uppercase tracking-wide text-slate-600">{t}</div>
                       {emps.filter((e) => e.team === t).map((e) => { const c = cellOf(s, e, sk); const A = AMP[c.ampel]; return (
                         <label key={e.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-sm hover:bg-slate-50">
                           <input type="checkbox" checked={sel.has(e.id)} onChange={() => pick(e.id)} className="h-4 w-4 accent-brand-700" data-testid="sk-p-pick" data-emp={e.id} />
                           <A.I className={cx('shrink-0', A.cls)} aria-label={AMPEL_TXT[c.ampel]} /><span className="min-w-0 flex-1 truncate">{empName(e)}</span>
-                          {c.planned && <span className="text-[10px] text-sky-800">geplant {fmtD(c.planned.date)}</span>}
+                          {c.planned && <span className="text-xs text-sky-800">geplant {fmtD(c.planned.date)}</span>}
                         </label>); })}
                     </div>
                   ))}
@@ -504,7 +504,7 @@ function SessionCard({ s, x }: { s: AppState; x: TrainingSession }) {
   return (
     <li className={cx('rounded-2xl border p-3', past ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-white')} data-testid="sk-session">
       <div className="flex flex-wrap items-start gap-3">
-        <div className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-brand-700 py-1 text-white"><span className="text-[10px] font-bold uppercase">{new Date(x.date + 'T12:00:00').toLocaleDateString('de-AT', { weekday: 'short' })}</span><span className="text-lg font-black leading-none">{x.date.slice(8)}</span><span className="text-[10px]">{x.date.slice(5, 7)}/{x.date.slice(2, 4)}</span></div>
+        <div className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-brand-700 py-1 text-white"><span className="text-xs font-bold uppercase">{new Date(x.date + 'T12:00:00').toLocaleDateString('de-AT', { weekday: 'short' })}</span><span className="text-lg font-black leading-none">{x.date.slice(8)}</span><span className="text-xs">{x.date.slice(5, 7)}/{x.date.slice(2, 4)}</span></div>
         <div className="min-w-0 flex-1">
           <b className="text-slate-900">{k?.name}</b>
           <div className="text-xs text-slate-700">{x.time} Uhr · {x.durationMin} min · {x.location} · Trainer {x.trainer}</div>
@@ -549,7 +549,7 @@ function Reminders({ s }: { s: AppState }) {
       {done && <Notice kind="info"><span data-testid="sk-notify-res">Geprüft. Neue Hinweise stehen in der Glocke; schon Gemeldetes kommt nicht doppelt.</span></Notice>}
       {items.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-100 text-sm" data-testid="sk-notify-list">
-          {items.map((n) => <li key={n.dedupeKey} className="flex flex-wrap items-start gap-2 py-1.5"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', n.kind === 'termin' ? 'bg-violet-100 text-violet-900' : 'bg-sky-100 text-sky-900')}>{n.kind === 'termin' ? 'Termin' : 'Ablauf'}</span><span className="min-w-0 flex-1"><b>{n.title}</b><span className="block text-xs text-slate-600">{n.body}</span></span></li>)}
+          {items.map((n) => <li key={n.dedupeKey} className="flex flex-wrap items-start gap-2 py-1.5"><span className={cx('rounded px-1.5 py-0.5 text-xs font-bold uppercase', n.kind === 'termin' ? 'bg-violet-100 text-violet-900' : 'bg-sky-100 text-sky-900')}>{n.kind === 'termin' ? 'Termin' : 'Ablauf'}</span><span className="min-w-0 flex-1"><b>{n.title}</b><span className="block text-xs text-slate-600">{n.body}</span></span></li>)}
         </ul>
       )}
     </Card>
@@ -596,20 +596,20 @@ function SkillDialog({ s, k, onClose }: { s: AppState; k?: Skill; onClose: () =>
 function SkillAi({ hints, onTake }: { hints: SkillHint[]; onTake: (h: SkillHint) => void }) {
   const perm = usePerm();
   return (
-    <Card tone="ai" title="KI-Assistent: Qualifikationen" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Qualifikationen" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Sucht Sammelschulungen (≥ 3 Personen mit Bedarf), Engpässe bei der Vertretung (Mindestanzahl je Team) und überfällige Onboarding-Schritte. „Prüfen &amp; übernehmen“ füllt nur den Planer vor – gespeichert wird erst dort.</p>
       {hints.length === 0 ? <p className="text-sm text-emerald-800">Keine Auffälligkeiten.</p> : (
         <ul className="space-y-2.5" data-testid="sk-hints">
           {hints.map((h) => (
             <li key={h.id} data-suggestion className={cx('rounded-lg border-2 border-dashed p-2.5', h.level === 'kritisch' ? 'border-red-300 bg-red-50/60' : 'border-amber-300 bg-amber-50/60')}>
-              <div className="mb-1 flex flex-wrap items-center gap-2"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">{h.skillId ? 'KI-Vorschlag (ungeprüft)' : 'KI-Hinweis'}</span><b className="text-xs text-slate-800">{h.title}</b></div>
+              <div className="mb-1 flex flex-wrap items-center gap-2"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">{h.skillId ? 'KI-Vorschlag (ungeprüft)' : 'KI-Hinweis'}</span><b className="text-xs text-slate-800">{h.title}</b></div>
               <p className="text-sm text-slate-800">{h.text}</p>
               {(h.skillId ? perm.editDok : true) && <Btn small className="mt-2" variant={h.skillId ? 'success' : 'secondary'} icon={h.skillId ? <LuCalendarPlus /> : <LuUsers />} onClick={() => onTake(h)} data-testid="sk-hint-take">{h.skillId ? 'Prüfen & übernehmen' : 'Akte öffnen'}</Btn>}
             </li>
           ))}
         </ul>
       )}
-      <p className="mt-3 text-[11px] text-slate-600">Rechtsgrundlagen, Fristen und Inhalte von Unterweisungen legt die Sicherheitsfachkraft fest – die App erinnert nur.</p>
+      <p className="mt-3 text-xs text-slate-600">Rechtsgrundlagen, Fristen und Inhalte von Unterweisungen legt die Sicherheitsfachkraft fest – die App erinnert nur.</p>
       <Link to="/aufgaben" className="mt-1 inline-block text-xs font-semibold text-brand-700 underline">Termine erscheinen auch in „Meine Aufgaben“</Link>
     </Card>
   );

@@ -97,7 +97,7 @@ function Cockpit() {
       <Tabs cur="" />
       {rez && (
         <div className="flex flex-wrap items-center gap-4 rounded-3xl border-2 border-brand-300 bg-gradient-to-r from-brand-50 to-white px-5 py-4" data-testid="rezert">
-          <div className="text-center"><div className="text-4xl font-extrabold text-brand-700">{daysUntil(rez.date)}</div><div className="text-[11px] font-bold uppercase text-slate-500">Tage</div></div>
+          <div className="text-center"><div className="text-4xl font-extrabold text-brand-700">{daysUntil(rez.date)}</div><div className="text-xs font-bold uppercase text-slate-500">Tage</div></div>
           <div className="min-w-0 flex-1"><div className="text-xs font-bold uppercase tracking-wide text-brand-700">Nächste Rezertifizierung</div><div className="font-semibold text-slate-900">{rez.title}</div><div className="text-xs text-slate-600">{fmtDate(rez.date)} · verantwortlich {rez.owner}{rez.note ? ` · ${rez.note}` : ''}</div></div>
           <Link to="/audit/programm" className="text-sm font-semibold text-brand-700 hover:underline">Abdeckung prüfen →</Link>
         </div>
@@ -113,7 +113,7 @@ function Cockpit() {
         <ul className="space-y-1.5 text-sm" data-testid="next-dates">
           {tl.filter((t) => daysUntil(t.date) <= 60).slice(0, 7).map((t) => { const d = daysUntil(t.date); return (
             <li key={t.id} className="flex flex-wrap items-center gap-2">
-              <span className={cx('w-20 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-bold', d < 0 ? 'bg-red-600 text-white' : d <= 7 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700')}>{d < 0 ? `${-d} T über` : d === 0 ? 'heute' : `in ${d} T`}</span>
+              <span className={cx('w-20 shrink-0 rounded-full px-2 py-0.5 text-center text-xs font-bold', d < 0 ? 'bg-red-600 text-white' : d <= 7 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700')}>{d < 0 ? `${-d} T über` : d === 0 ? 'heute' : `in ${d} T`}</span>
               <span className="text-xs text-slate-500">{fmtDate(t.date)}</span>
               <Link to={t.to} className="min-w-0 flex-1 truncate font-medium text-slate-800 hover:underline">{t.title}</Link>
               <span className="text-xs text-slate-500">{t.owner}</span>
@@ -134,9 +134,9 @@ function Cockpit() {
           <ul className="space-y-2" data-testid="audit-list">
             {list.map((a) => { const sc = score(a); const op = a.findings.filter((f) => !f.closedAt && f.kind !== 'positiv' && f.kind !== 'vp').length; return (
               <li key={a.id} data-audit={a.nr} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-brand-300">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-[10px] font-extrabold text-brand-800">{KIND_ICON[a.kind]}</span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-xs font-extrabold text-brand-800">{KIND_ICON[a.kind]}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]"><Link to={`/audit/${a.id}`} className="font-bold text-brand-700 hover:underline">{a.nr}</Link><span className="text-slate-500">{a.kind === 'extern' ? EXTERN_LABEL[a.externType ?? 'kunde'] : AUDIT_KIND_LABEL[a.kind]}</span><span className="text-slate-500">· {fmtDate(a.date)} · {a.lead}</span></div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs"><Link to={`/audit/${a.id}`} className="font-bold text-brand-700 hover:underline">{a.nr}</Link><span className="text-slate-500">{a.kind === 'extern' ? EXTERN_LABEL[a.externType ?? 'kunde'] : AUDIT_KIND_LABEL[a.kind]}</span><span className="text-slate-500">· {fmtDate(a.date)} · {a.lead}</span></div>
                   <Link to={`/audit/${a.id}`} className="block truncate text-sm font-semibold text-slate-900 hover:underline">{a.title}</Link>
                 </div>
                 <div className="text-right text-xs">{sc.pct !== null && <div className="font-bold text-slate-800">{sc.pct} %{a.kind !== 'extern' ? ` · ${sc.grade}` : ''}</div>}<div className="text-slate-500">{plural(a.findings.length, 'Feststellung', 'Feststellungen')}{op ? ` · ${op} offen` : ''}</div></div>
@@ -151,7 +151,7 @@ function Cockpit() {
         <Card title="Offene Abweichungen aus allen Audits" icon={<LuTriangleAlert />}>
           <ul className="space-y-1.5 text-sm" data-testid="open-findings">
             {openF.map(({ a, f }) => { const m = f.measureId ? s.measures.find((x) => x.id === f.measureId) : undefined; return (
-              <li key={f.id} className="flex flex-wrap items-center gap-2"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', FIND_CLS[f.kind])}>{FINDING_LABEL[f.kind]}</span><Link to={`/audit/${a.id}`} className="font-semibold text-brand-700 hover:underline">{f.nr}</Link><span className="min-w-0 flex-1 truncate">{f.text}</span><span className={cx('text-xs', m && !m.done && m.due < todayISO() ? 'font-bold text-red-700' : 'text-slate-500')}>{m ? `${m.owner} · ${fmtDate(m.due)}${m.done ? ' · Maßnahme erledigt → Wirksamkeit prüfen' : ''}` : 'Maßnahme fehlt'}</span></li>
+              <li key={f.id} className="flex flex-wrap items-center gap-2"><span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', FIND_CLS[f.kind])}>{FINDING_LABEL[f.kind]}</span><Link to={`/audit/${a.id}`} className="font-semibold text-brand-700 hover:underline">{f.nr}</Link><span className="min-w-0 flex-1 truncate">{f.text}</span><span className={cx('text-xs', m && !m.done && m.due < todayISO() ? 'font-bold text-red-700' : 'text-slate-500')}>{m ? `${m.owner} · ${fmtDate(m.due)}${m.done ? ' · Maßnahme erledigt → Wirksamkeit prüfen' : ''}` : 'Maßnahme fehlt'}</span></li>
             ); })}
           </ul>
         </Card>
@@ -170,18 +170,18 @@ function PlanningAi() {
   const new26 = systemQuestions([]).filter((q) => q.new2026).map((q) => q.ref);
   const notYet = Array.from(new Set(new26)).filter((ref) => !s.audits.some((a) => a.kind === 'system' && yearOf(a) >= Y && a.chapters.some((c) => ref === c || ref.startsWith(c + '.'))));
   return (
-    <Card tone="ai" title="KI-Assistent: Auditplanung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Auditplanung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Prüft das Auditprogramm gegen den 3-Jahres-Zertifizierungszyklus – Vorschläge werden erst nach deinem Klick zum Audit-Entwurf.</p>
       <div className="space-y-3 text-xs" data-testid="plan-ai">
         <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5">
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
           <p className="mt-1"><b>Normkapitel ohne Audit im Zyklus:</b> {gaps.length ? gaps.join(', ') : 'keine – vollständig abgedeckt'}</p>
           {gaps.length > 0 && perm.editAudit && <Btn small variant="success" className="mt-1.5" icon={<LuCheck />} onClick={() => { draftChapters = gaps; go('/audit/neu'); }} data-testid="plan-gaps">Prüfen &amp; als Audit planen</Btn>}
         </div>
         {pGaps.length > 0 && <div className="rounded-xl border border-slate-200 bg-white p-2.5"><b>Prozesse ohne Prozessaudit im Zyklus:</b> {pGaps.join(', ')}</div>}
         {notYet.length > 0 && (
           <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5">
-            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
+            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
             <p className="mt-1"><b>Neue Schwerpunkte ISO 9001:2026 noch nicht intern auditiert:</b> {notYet.join(', ')} – vor dem Umstellungs-/Rezertifizierungsaudit abdecken.</p>
             {perm.editAudit && <Btn small variant="success" className="mt-1.5" icon={<LuCheck />} onClick={() => { draftChapters = notYet; go('/audit/neu'); }}>Prüfen &amp; als Audit planen</Btn>}
           </div>
@@ -210,7 +210,7 @@ function Programm() {
       <Card>
         <div className="no-print mb-3 flex flex-wrap items-center gap-1.5">
           {(['system', 'prozess', 'produkt'] as const).map((k) => <button key={k} type="button" onClick={() => setKind(k)} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', kind === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{k === 'system' ? 'Normkapitel ISO 9001:2026' : k === 'prozess' ? 'Prozesse' : 'Produktgruppen'}</button>)}
-          <span className="ml-auto flex flex-wrap items-center gap-3 text-[11px] text-slate-600"><span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-emerald-500" />auditiert</span><span className="flex items-center gap-1"><span className="h-3 w-3 rounded border-2 border-brand-500" />geplant</span><span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-100 ring-1 ring-red-300" />Lücke im Zyklus</span></span>
+          <span className="ml-auto flex flex-wrap items-center gap-3 text-xs text-slate-600"><span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-emerald-500" />auditiert</span><span className="flex items-center gap-1"><span className="h-3 w-3 rounded border-2 border-brand-500" />geplant</span><span className="flex items-center gap-1"><span className="h-3 w-3 rounded bg-red-100 ring-1 ring-red-300" />Lücke im Zyklus</span></span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] border-separate border-spacing-1 text-sm" data-testid="program-matrix">
@@ -219,9 +219,9 @@ function Programm() {
               {rows.map((r, i) => [
                 kind === 'system' && (i === 0 || rows[i - 1].chapter !== r.chapter) && <tr key={'h' + r.chapter}><td colSpan={5} className="pt-2 text-xs font-bold uppercase tracking-wide text-slate-500">{r.chapter} · {chapterTitle(r.chapter)}</td></tr>,
                 <tr key={r.row} data-gap={r.gap ? '1' : undefined} data-orphan={r.orphan ? '1' : undefined}>
-                  <td className={cx('rounded-lg px-2 py-1 font-medium', r.gap ? 'bg-red-50 text-red-800' : r.orphan ? 'text-slate-400' : 'text-slate-800')}>{kind === 'produkt' ? `${r.row} · ${gName(r.row)}` : r.label}{r.gap && <span className="ml-2 text-[10px] font-bold uppercase">Lücke</span>}{r.orphan && <span className="ml-2 text-[10px] font-semibold">nicht mehr in der Landkarte</span>}</td>
+                  <td className={cx('rounded-lg px-2 py-1 font-medium', r.gap ? 'bg-red-50 text-red-800' : r.orphan ? 'text-slate-400' : 'text-slate-800')}>{kind === 'produkt' ? `${r.row} · ${gName(r.row)}` : r.label}{r.gap && <span className="ml-2 text-xs font-bold uppercase">Lücke</span>}{r.orphan && <span className="ml-2 text-xs font-semibold">nicht mehr in der Landkarte</span>}</td>
                   {years.map((y) => { const c = r.cells[y]; return (
-                    <td key={y} className={cx('h-8 rounded-lg text-center text-[10.5px] font-bold', c.state === 'done' ? 'bg-emerald-700 text-white' : c.state === 'planned' ? 'border-2 border-brand-500 text-brand-700' : 'bg-slate-50')}>
+                    <td key={y} className={cx('h-8 rounded-lg text-center text-xs font-bold', c.state === 'done' ? 'bg-emerald-700 text-white' : c.state === 'planned' ? 'border-2 border-brand-500 text-brand-700' : 'bg-slate-50')}>
                       {c.audits.map((a) => <Link key={a.id} to={`/audit/${a.id}`} className="block hover:underline" title={a.title}>{a.nr.slice(-3)}</Link>)}
                     </td>
                   ); })}
@@ -261,9 +261,9 @@ export function TerminePage() {
         <ul className="space-y-2" data-testid="events">
           {open.map((t) => { const d = daysUntil(t.date); const e = s.auditEvents.find((x) => x.id === t.id); return (
             <li key={t.id} className={cx('flex flex-wrap items-center gap-3 rounded-2xl border p-3', d < 0 ? 'border-red-300 bg-red-50/50' : d <= 14 ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-white')}>
-              <div className="w-16 shrink-0 text-center"><div className={cx('text-xl font-extrabold', d < 0 ? 'text-red-700' : 'text-slate-900')}>{d < 0 ? -d : d}</div><div className="text-[10px] font-bold uppercase text-slate-500">{d < 0 ? 'T über' : 'Tage'}</div></div>
+              <div className="w-16 shrink-0 text-center"><div className={cx('text-xl font-extrabold', d < 0 ? 'text-red-700' : 'text-slate-900')}>{d < 0 ? -d : d}</div><div className="text-xs font-bold uppercase text-slate-500">{d < 0 ? 'T über' : 'Tage'}</div></div>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{t.kind === 'audit' ? 'Internes Audit' : EVENT_LABEL[t.kind as AuditEventType]} · {fmtDate(t.date)}</div>
+                <div className="text-xs font-bold uppercase tracking-wide text-slate-500">{t.kind === 'audit' ? 'Internes Audit' : EVENT_LABEL[t.kind as AuditEventType]} · {fmtDate(t.date)}</div>
                 <Link to={t.to} className="font-semibold text-slate-900 hover:underline">{t.title}</Link>
                 <div className="text-xs text-slate-500">{t.owner}{e?.note ? ` · ${e.note}` : ''}{e?.reportId ? ' · verknüpft mit 8D' : ''}</div>
               </div>
@@ -327,7 +327,7 @@ function Katalog() {
                 <tbody>{c.items.map((q) => <tr key={q.id} className="avoid-break align-top"><td className="border border-slate-300 px-2 py-1 font-bold">{q.ref}</td><td className="border border-slate-300 px-2 py-1">{q.text}</td><td className="border border-slate-300 px-2 py-1 text-slate-800">{q.evidence}</td><td className="border border-slate-300 px-2 py-1 text-center">☐</td></tr>)}</tbody></table>
             </section>
           )) : <Empty>Für diese Abteilung sind keine Fragen hinterlegt.</Empty>}
-          <p className="mt-2 text-[11px] text-slate-600">Dieselben Fragen wie im Systemaudit – kein eigener Katalog. Die Hinweise für Auditoren sehen Sie in der Sicht für Auditoren.</p>
+          <p className="mt-2 text-xs text-slate-600">Dieselben Fragen wie im Systemaudit – kein eigener Katalog. Die Hinweise für Auditoren sehen Sie in der Sicht für Auditoren.</p>
         </Card>
       ) : <>
       <Card title="Auditor-Leitfaden" icon={<LuClipboardCheck />}>
@@ -343,8 +343,8 @@ function Katalog() {
           </>}
           <span className="ml-auto text-xs text-slate-500">{qs.length} Fragen</span>
         </div>
-        <ol className="space-y-2" data-testid="catalog">{qs.map((q) => <li key={q.id} className="avoid-break rounded-xl border border-slate-200 p-3 text-sm"><div className="flex flex-wrap items-center gap-1.5"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10.5px] font-bold text-white">{q.ref}</span>{q.new2026 && <span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">NEU 2026</span>}{q.areas.length > 0 && <span className="text-[11px] text-slate-500">{q.areas.length === AREAS.length ? 'alle Bereiche' : q.areas.join(' · ')}</span>}</div><div className="mt-1 font-semibold text-slate-900">{q.text}</div><div className="mt-0.5 text-xs text-slate-600"><b>Worauf achten:</b> {q.hint}</div>{q.evidence && <div className="text-xs text-slate-500"><b>Typische Nachweise:</b> {q.evidence}</div>}</li>)}</ol>
-        <p className="mt-3 text-[11px] text-slate-500">Eigene Leitfragen, keine Wiedergabe des Normtexts. Kapitelstruktur ISO 9001:2026 (veröffentlicht 16.09.2026). Prozess- und Produktaudit angelehnt an die Logik von VDA 6.3 / 6.5 – für Kundenaudits nach VDA bitte den Original-Fragenkatalog verwenden.</p>
+        <ol className="space-y-2" data-testid="catalog">{qs.map((q) => <li key={q.id} className="avoid-break rounded-xl border border-slate-200 p-3 text-sm"><div className="flex flex-wrap items-center gap-1.5"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs font-bold text-white">{q.ref}</span>{q.new2026 && <span className="rounded bg-violet-600 px-1.5 py-0.5 text-xs font-bold text-white">NEU 2026</span>}{q.areas.length > 0 && <span className="text-xs text-slate-500">{q.areas.length === AREAS.length ? 'alle Bereiche' : q.areas.join(' · ')}</span>}</div><div className="mt-1 font-semibold text-slate-900">{q.text}</div><div className="mt-0.5 text-xs text-slate-600"><b>Worauf achten:</b> {q.hint}</div>{q.evidence && <div className="text-xs text-slate-500"><b>Typische Nachweise:</b> {q.evidence}</div>}</li>)}</ol>
+        <p className="mt-3 text-xs text-slate-500">Eigene Leitfragen, keine Wiedergabe des Normtexts. Kapitelstruktur ISO 9001:2026 (veröffentlicht 16.09.2026). Prozess- und Produktaudit angelehnt an die Logik von VDA 6.3 / 6.5 – für Kundenaudits nach VDA bitte den Original-Fragenkatalog verwenden.</p>
       </Card>
       </>}
     </ToolFrame>
@@ -358,7 +358,7 @@ const INDEP_CLS: Record<Independence, string> = {
   ok: 'bg-emerald-100 text-emerald-900', hinweis: 'bg-sky-100 text-sky-900', ausnahme: 'bg-amber-100 text-amber-900', selbst: 'bg-amber-200 text-amber-950', konflikt: 'bg-red-100 text-red-800',
 };
 function IndepChip({ r }: { r: TeamRow }) {
-  return <span data-testid={`indep-${r.status}`} className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold', INDEP_CLS[r.status])}>{INDEPENDENCE_LABEL[r.status]}</span>;
+  return <span data-testid={`indep-${r.status}`} className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold', INDEP_CLS[r.status])}>{INDEPENDENCE_LABEL[r.status]}</span>;
 }
 
 function TeamCard({ a }: { a: QAudit }) {
@@ -391,7 +391,7 @@ function TeamCard({ a }: { a: QAudit }) {
               <li key={id} className="space-y-1 p-3" data-testid={`team-row-${r.role}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-bold text-slate-900">{r.person}</span>
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">{r.label}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{r.label}</span>
                   <IndepChip r={r} />
                   {ed && m && <SelectField label="" value={m.role} options={TEAM_ROLES.map((x) => ({ value: x, label: AUDIT_TEAM_ROLE_LABEL[x] }))} onChange={(v) => actA.setMemberRole(a.id, m.id, v as AuditTeamRole)} />}
                   {ed && m && <button type="button" aria-label={`${r.person} aus dem Team entfernen`} className="ml-auto rounded-xl border border-slate-300 p-2 text-slate-700 hover:bg-slate-50" onClick={() => actA.removeMember(a.id, m.id)} data-testid="team-remove"><LuX /></button>}
@@ -585,10 +585,10 @@ function AuditDetail({ id }: { id: string }) {
 
       {a.questions.length > 0 && (
         <Card title="Checkliste" icon={<LuClipboardCheck />} right={
-          <div className="no-print flex gap-1">{([['alle', 'Alle'], ['offen', 'Offen'], ['abw', 'Abweichungen']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFilter(k)} className={cx('rounded-full border px-2.5 py-1 text-[11px] font-bold', filter === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>)}</div>
+          <div className="no-print flex gap-1">{([['alle', 'Alle'], ['offen', 'Offen'], ['abw', 'Abweichungen']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFilter(k)} className={cx('rounded-full border px-2.5 py-1 text-xs font-bold', filter === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>)}</div>
         }>
           <div className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${sc.total ? (sc.rated / sc.total) * 100 : 0}%` }} /></div>
-          {ed && <p className="no-print -mt-1 mb-3 text-[11px] text-slate-500" data-testid="dictate-tip">{DICTATE_TIP}</p>}
+          {ed && <p className="no-print -mt-1 mb-3 text-xs text-slate-500" data-testid="dictate-tip">{DICTATE_TIP}</p>}
           {chapters.map((c) => (
             <div key={c} className="mb-4">
               <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{/^\d+$/.test(c) ? `${c} · ${chapterTitle(c)}` : c === 'Prozess' ? 'Prozess (Turtle)' : c === 'Produkt' ? 'Produktmerkmale' : c}</h3>
@@ -631,7 +631,7 @@ function QuestionCard({ a, q, canEdit }: { a: QAudit; q: AuditQuestion; canEdit:
   const prev = open ? previousFindings(s.audits, q.ref, a.id) : [];
   return (
     <li data-q={q.ref} className={cx('rounded-2xl border p-3', ans.rating === 'haupt' ? 'border-red-300 bg-red-50/40' : ans.rating === 'neben' ? 'border-amber-300 bg-amber-50/40' : ans.rating ? 'border-slate-200 bg-white' : 'border-dashed border-slate-300 bg-white')}>
-      <div className="flex flex-wrap items-center gap-1.5"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10.5px] font-bold text-white">{q.ref}</span>{q.new2026 && <span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">NEU 2026</span>}<button type="button" onClick={() => setOpen(!open)} className="ml-auto text-[11px] font-semibold text-brand-700 hover:underline" data-testid="q-help">{open ? 'Hilfe ausblenden' : 'Hilfe & Nachweise aus der App'}</button></div>
+      <div className="flex flex-wrap items-center gap-1.5"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs font-bold text-white">{q.ref}</span>{q.new2026 && <span className="rounded bg-violet-600 px-1.5 py-0.5 text-xs font-bold text-white">NEU 2026</span>}<button type="button" onClick={() => setOpen(!open)} className="ml-auto text-xs font-semibold text-brand-700 hover:underline" data-testid="q-help">{open ? 'Hilfe ausblenden' : 'Hilfe & Nachweise aus der App'}</button></div>
       <div className="mt-1 text-sm font-semibold text-slate-900">{q.text}</div>
       {open && (
         <div className="mt-2 space-y-1.5 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-700" data-testid="q-helpbox">
@@ -642,7 +642,7 @@ function QuestionCard({ a, q, canEdit }: { a: QAudit; q: AuditQuestion; canEdit:
         </div>
       )}
       <div className="mt-2 flex flex-wrap gap-1" role="radiogroup" aria-label={`Bewertung ${q.ref}`}>
-        {(['ok', 'vp', 'neben', 'haupt', 'na'] as const).map((r) => <button key={r} type="button" role="radio" aria-checked={ans.rating === r} disabled={!canEdit} onClick={() => actA.answer(a.id, q.id, { rating: ans.rating === r ? '' : r })} data-rate={r} className={cx('rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-70', ans.rating === r ? RATING_CLS[r] : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400')}>{RATING_LABEL[r]}</button>)}
+        {(['ok', 'vp', 'neben', 'haupt', 'na'] as const).map((r) => <button key={r} type="button" role="radio" aria-checked={ans.rating === r} disabled={!canEdit} onClick={() => actA.answer(a.id, q.id, { rating: ans.rating === r ? '' : r })} data-rate={r} className={cx('rounded-full border px-2.5 py-1 text-xs font-bold transition disabled:opacity-70', ans.rating === r ? RATING_CLS[r] : 'border-slate-300 bg-white text-slate-600 hover:border-slate-400')}>{RATING_LABEL[r]}</button>)}
       </div>
       {(ans.rating || canEdit) && (
         <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -680,17 +680,17 @@ function FindingCard({ a, f }: { a: QAudit; f: AuditFinding }) {
     <li data-finding={f.nr} className={cx('rounded-2xl border p-3', f.closedAt ? 'border-emerald-200 bg-emerald-50/30' : f.kind === 'haupt' ? 'border-red-300' : f.kind === 'neben' ? 'border-amber-300' : 'border-slate-200')}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="font-bold text-slate-900">{f.nr}</span>
-        <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', FIND_CLS[f.kind])}>{FINDING_LABEL[f.kind]}</span>
+        <span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', FIND_CLS[f.kind])}>{FINDING_LABEL[f.kind]}</span>
         <span className="text-slate-500">Bezug {f.ref}</span>
-        {a.kind === 'produkt' && f.kind !== 'positiv' && f.kind !== 'vp' && <select value={f.defectClass ?? ''} disabled={!ed} onChange={(e) => u({ defectClass: e.target.value as AuditFinding['defectClass'] })} aria-label="Fehlerklasse" className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px]"><option value="">Fehlerklasse</option><option value="A">A – kritisch (10)</option><option value="B">B – Hauptfehler (5)</option><option value="C">C – Nebenfehler (1)</option></select>}
-        {f.closedAt && <span className="rounded bg-emerald-700 px-1.5 py-0.5 text-[10px] font-bold text-white">WIRKSAM GESCHLOSSEN {fmtDate(f.closedAt)}</span>}
-        {ed && !f.measureId && !f.qid && <button type="button" onClick={() => actA.removeFinding(a.id, f.id)} className="ml-auto text-[11px] text-red-700 underline">entfernen</button>}
+        {a.kind === 'produkt' && f.kind !== 'positiv' && f.kind !== 'vp' && <select value={f.defectClass ?? ''} disabled={!ed} onChange={(e) => u({ defectClass: e.target.value as AuditFinding['defectClass'] })} aria-label="Fehlerklasse" className="rounded border border-slate-300 px-1.5 py-0.5 text-xs"><option value="">Fehlerklasse</option><option value="A">A – kritisch (10)</option><option value="B">B – Hauptfehler (5)</option><option value="C">C – Nebenfehler (1)</option></select>}
+        {f.closedAt && <span className="rounded bg-emerald-700 px-1.5 py-0.5 text-xs font-bold text-white">WIRKSAM GESCHLOSSEN {fmtDate(f.closedAt)}</span>}
+        {ed && !f.measureId && !f.qid && <button type="button" onClick={() => actA.removeFinding(a.id, f.id)} className="ml-auto text-xs text-red-700 underline">entfernen</button>}
       </div>
       <div className="mt-2 grid gap-2">
         <TextField label="Feststellung (Forderung – Nachweis – Abweichung)" multiline rows={2} value={f.text} disabled={!ed} onCommit={(v) => u({ text: v })} hint={ed ? DICTATE_TIP : undefined} />
         {ed && draft && draft !== f.text && (
           <div data-suggestion className="flex flex-wrap items-start gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2 text-xs">
-            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
+            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
             <span className="min-w-0 flex-1">{draft}</span>
             <Btn small variant="success" icon={<LuCheck />} onClick={() => u({ text: draft })} data-testid="finding-ai">Prüfen &amp; übernehmen</Btn>
           </div>
@@ -701,7 +701,7 @@ function FindingCard({ a, f }: { a: QAudit; f: AuditFinding }) {
             <TextField label={needsMeasure ? 'Korrekturmaßnahme (Pflicht)' : 'Maßnahme (optional)'} value={f.measure} disabled={!ed || !!f.measureId && !perm.editCapa} onCommit={(v) => u({ measure: v })} placeholder={md?.measure} error={needsMeasure && a.status !== 'geplant' && !f.measure.trim() && !f.measureId && 'Maßnahme festlegen'} />
           </div>
           {ed && md && !f.measure.trim() && (
-            <div data-suggestion className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2 text-xs"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag</span><span className="min-w-0 flex-1">{md.measure}</span><Btn small variant="success" icon={<LuCheck />} onClick={() => u({ measure: md.measure, cause: f.cause || md.cause })} data-testid="measure-ai">Prüfen &amp; übernehmen</Btn></div>
+            <div data-suggestion className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2 text-xs"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag</span><span className="min-w-0 flex-1">{md.measure}</span><Btn small variant="success" icon={<LuCheck />} onClick={() => u({ measure: md.measure, cause: f.cause || md.cause })} data-testid="measure-ai">Prüfen &amp; übernehmen</Btn></div>
           )}
           <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <PersonField label="Verantwortlich" value={f.owner} disabled={!ed} onCommit={(v) => u({ owner: v })} />
@@ -747,7 +747,7 @@ function SummaryHint({ a }: { a: QAudit }) {
   const text = `${AUDIT_KIND_LABEL[a.kind]} am ${fmtDate(a.date)}: ${sc.rated} von ${sc.total} Fragen bewertet, Erfüllungsgrad ${sc.pct ?? '–'} %${a.kind !== 'extern' && sc.pct !== null ? ` (${GRADE_TEXT[sc.grade]})` : ''}. ${sc.haupt + sc.neben ? `${sc.haupt} Haupt- und ${sc.neben} Nebenabweichung${sc.neben === 1 ? '' : 'en'} – Korrekturmaßnahmen sind im Maßnahmen-Cockpit terminiert.` : 'Keine Abweichungen.'}${sc.vp ? ` ${sc.vp} Verbesserungspotenzial${sc.vp === 1 ? '' : 'e'}.` : ''} ${strong.length ? `Gut umgesetzt u. a.: ${strong.slice(0, 4).join(', ')}.` : ''}`.trim();
   return (
     <div data-suggestion className="flex flex-wrap items-start gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2 text-xs">
-      <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
+      <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
       <span className="min-w-0 flex-1">{text}</span>
       <Btn small variant="success" icon={<LuCheck />} onClick={() => actA.update(a.id, { summary: text })} data-testid="summary-ai">Prüfen &amp; übernehmen</Btn>
     </div>
@@ -766,7 +766,7 @@ function AuditAi({ a }: { a: QAudit }) {
   const rk = a.productGroup ? reklamationDefects(s).filter((d) => d.productGroup === a.productGroup) : [];
   const openPrev = prev?.findings.filter((f) => !f.closedAt && f.kind !== 'positiv') ?? [];
   return (
-    <Card tone="ai" title="KI-Assistent: Vorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Vorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="audit-ai">
         <li><b>Letztes vergleichbares Audit:</b> {prev ? <><Link to={`/audit/${prev.id}`} className="font-semibold text-brand-700 underline">{prev.nr}</Link> ({fmtDate(prev.date)}) – {plural(prev.findings.length, 'Feststellung', 'Feststellungen')}{openPrev.length ? <span className="font-bold text-red-700">, {openPrev.length} noch offen – unbedingt nachprüfen!</span> : ', alle geschlossen'}</> : 'keines – Erstaudit'}</li>
         {sfm.length > 0 && <li><b>Offene Shopfloor-Punkte im Bereich ({sfm.length}):</b> {sfm.slice(0, 3).map((p) => <Link key={p.id} to={`/sfm/${p.id}`} className="block text-brand-700 hover:underline">{p.nr} {p.title}</Link>)}</li>}

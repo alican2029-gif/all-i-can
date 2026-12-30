@@ -19,7 +19,7 @@ import { toast } from '../lib/toast';
 type Tab = 'editor' | 'matrix' | 'dokument';
 const ADDABLE: ProcKind[] = ['step', 'decision', 'doc', 'data', 'sub', 'end'];
 const SHORT_KIND: Record<ProcKind, string> = { start: 'Start', end: 'Ende', step: 'Schritt', decision: 'Entscheidung', doc: 'Dokument', data: 'Daten', sub: 'Teilprozess' };
-const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
+const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
 const KindIcon = ({ k }: { k: ProcKind }) => <svg viewBox="-22 -14 44 28" width="40" height="26" aria-hidden>{symbol(k, 38, k === 'decision' ? 24 : 20, { fill: '#fff', stroke: '#1e293b', sw: 1.4 })}</svg>;
 const RACI_TONE: Record<Raci, string> = { R: 'bg-brand-700 text-white border-brand-700', A: 'bg-rust-500 text-rust-950 border-rust-600', RA: 'bg-brand-700 text-white border-rust-500 ring-2 ring-rust-400', C: 'bg-slate-200 text-slate-900 border-slate-400', I: 'bg-white text-slate-700 border-slate-400' };
 
@@ -125,7 +125,7 @@ export function ProcEditor({ d, r, edit, sel, setSel }: { d: Dokument; r: DokRev
                 handlers={{ onSelect: pick, onRaci: edit ? (id, row, at) => { setAdding(null); setPop({ node: id, row, x: at.x, y: at.y }); } : undefined, onPlusEdge: edit ? (id) => { setAdding({ edge: id, label: '', key: id }); setSel(null); } : undefined, onPlusNode: edit ? (id, label) => { setAdding({ node: id, label, key: `${id}/${label}` }); setSel(null); } : undefined }} />
             </div>
             {flow.roles.length > 0 && (
-              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-700" aria-label="Farben der Rollen" data-testid="role-legend">
+              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-700" aria-label="Farben der Rollen" data-testid="role-legend">
                 {flow.roles.map((ro) => <li key={ro.id} className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-3 rounded-sm border border-slate-400" style={{ background: roleTint(flow, ro.id) }} aria-hidden /><span className="font-mono font-bold">{ro.short}</span> {ro.name}</li>)}
               </ul>
             )}
@@ -146,9 +146,9 @@ export function ProcEditor({ d, r, edit, sel, setSel }: { d: Dokument; r: DokRev
                 <table className="w-full border-collapse text-sm" data-testid="raci-table">
                   <thead>
                     <tr className="border-b-2 border-slate-300">
-                      <th className="px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">Schritt</th>
-                      {flow.roles.map((ro) => <th key={ro.id} className="px-1 py-2 text-center text-[11px] font-bold text-slate-700" title={ro.name}><span className="block font-mono text-xs">{ro.short}</span><span className="block max-w-[84px] truncate font-medium text-slate-600">{ro.name}</span></th>)}
-                      <th className="px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-600">Regeln</th>
+                      <th className="px-2 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Schritt</th>
+                      {flow.roles.map((ro) => <th key={ro.id} className="px-1 py-2 text-center text-xs font-bold text-slate-700" title={ro.name}><span className="block font-mono text-xs">{ro.short}</span><span className="block max-w-[84px] truncate font-medium text-slate-600">{ro.name}</span></th>)}
+                      <th className="px-2 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600">Regeln</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -181,18 +181,18 @@ export function ProcEditor({ d, r, edit, sel, setSel }: { d: Dokument; r: DokRev
           <div className="mt-3">
             <div className="no-print mb-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-600">So sieht das Dokument aus. „Öffnen / als PDF exportieren“ oben erzeugt die druckfertige A4-Fassung mit Dokumentensteuerung.</p></div>
             <div className="mx-auto max-w-[800px] rounded-xl border border-slate-300 bg-white p-4 shadow-sm sm:p-6" data-testid="sop-preview">
-              <table className="w-full border-collapse text-[11.5px]">
+              <table className="w-full border-collapse text-xs">
                 <tbody>
                   <tr><th className="w-36 border border-slate-400 bg-slate-100 px-2 py-1 text-left font-semibold">Prozess</th><td className="border border-slate-400 px-2 py-1 font-semibold" colSpan={3}>{d.title}</td></tr>
                   <tr><th className="border border-slate-400 bg-slate-100 px-2 py-1 text-left font-semibold">Dokument-Nr.</th><td className="border border-slate-400 px-2 py-1 font-mono">{d.nr}</td><th className="w-28 border border-slate-400 bg-slate-100 px-2 py-1 text-left font-semibold">Version</th><td className="border border-slate-400 px-2 py-1">Rev. {revLabel(d, r)}{r.status === 'entwurf' || r.status === 'in_pruefung' ? ' (Entwurf)' : ''}</td></tr>
                   <tr><th className="border border-slate-400 bg-slate-100 px-2 py-1 text-left font-semibold">Prozessverantwortlich</th><td className="border border-slate-400 px-2 py-1">{d.owner || '–'}</td><th className="border border-slate-400 bg-slate-100 px-2 py-1 text-left font-semibold">Gültig ab</th><td className="border border-slate-400 px-2 py-1">{r.validFrom ? fmtDate(r.validFrom) : 'nach Freigabe'}</td></tr>
                 </tbody>
               </table>
-              {r.purpose && <><h3 className="mt-4 text-[12.5px] font-bold text-slate-900">1 Zweck</h3><p className="whitespace-pre-wrap text-[11.5px] text-slate-800">{r.purpose}</p></>}
-              {r.scope && <><h3 className="mt-3 text-[12.5px] font-bold text-slate-900">2 Geltungsbereich</h3><p className="whitespace-pre-wrap text-[11.5px] text-slate-800">{r.scope}</p></>}
+              {r.purpose && <><h3 className="mt-4 text-[12.5px] font-bold text-slate-900">1 Zweck</h3><p className="whitespace-pre-wrap text-xs text-slate-800">{r.purpose}</p></>}
+              {r.scope && <><h3 className="mt-3 text-[12.5px] font-bold text-slate-900">2 Geltungsbereich</h3><p className="whitespace-pre-wrap text-xs text-slate-800">{r.scope}</p></>}
               <h3 className="mb-1.5 mt-3 text-[12.5px] font-bold text-slate-900">3 Ablaufbeschreibung</h3>
               <SopTable flow={flow} />
-              {r.related && <><h3 className="mt-3 text-[12.5px] font-bold text-slate-900">4 Mitgeltende Unterlagen</h3><p className="whitespace-pre-wrap text-[11.5px] text-slate-800">{r.related}</p></>}
+              {r.related && <><h3 className="mt-3 text-[12.5px] font-bold text-slate-900">4 Mitgeltende Unterlagen</h3><p className="whitespace-pre-wrap text-xs text-slate-800">{r.related}</p></>}
             </div>
           </div>
         )}
@@ -227,7 +227,7 @@ function RaciPopover({ flow, node, row, x, y, hints, onToggle, onCreate, onClose
   return createPortal(
     <div ref={box} role="dialog" aria-label={`${RACI_ROW_LABEL[row]} für ${node.title} wählen`} data-testid="raci-pop" style={{ position: 'fixed', left, top, width: W, zIndex: 80 }} className="rounded-2xl border border-slate-300 bg-white p-3 shadow-2xl">
       <div className="mb-2 flex items-start justify-between gap-2">
-        <div><p className="text-sm font-bold text-slate-900"><span className="mr-1.5 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] text-white">{row}</span>{RACI_ROW_LABEL[row]}</p><p className="text-[11px] text-slate-600">{single ? 'Genau eine Rolle (1-A-Regel).' : 'Mehrere Rollen möglich.'}</p></div>
+        <div><p className="text-sm font-bold text-slate-900"><span className="mr-1.5 rounded bg-slate-900 px-1.5 py-0.5 font-mono text-xs text-white">{row}</span>{RACI_ROW_LABEL[row]}</p><p className="text-xs text-slate-600">{single ? 'Genau eine Rolle (1-A-Regel).' : 'Mehrere Rollen möglich.'}</p></div>
         <button type="button" onClick={onClose} aria-label="Schließen" className="rounded-lg p-1 text-slate-600 hover:bg-slate-100"><LuX aria-hidden /></button>
       </div>
       <label className="sr-only" htmlFor="raci-pop-q">Rolle suchen</label>
@@ -241,8 +241,8 @@ function RaciPopover({ flow, node, row, x, y, hints, onToggle, onCreate, onClose
               <input type={single ? 'radio' : 'checkbox'} name="raci-pop" checked={on} onChange={() => onToggle(r.id)} onClick={() => { if (single && on) onToggle(r.id); }} className="h-4 w-4 accent-brand-700" data-testid="raci-pop-opt" />
               <span className="inline-block h-3 w-3 shrink-0 rounded-sm border border-slate-400" style={{ background: roleTint(flow, r.id) }} aria-hidden />
               <span className="min-w-0 flex-1 truncate text-slate-900">{r.name}</span>
-              <span className="font-mono text-[11px] font-bold text-slate-600">{r.short}</span>
-              {other && <span className="rounded bg-slate-200 px-1 text-[10px] font-bold text-slate-700" title="Diese Rolle steht bei diesem Schritt derzeit in einem anderen Feld und wird umgesetzt">jetzt {other === 'RA' ? 'R/A' : other}</span>}
+              <span className="font-mono text-xs font-bold text-slate-600">{r.short}</span>
+              {other && <span className="rounded bg-slate-200 px-1 text-xs font-bold text-slate-700" title="Diese Rolle steht bei diesem Schritt derzeit in einem anderen Feld und wird umgesetzt">jetzt {other === 'RA' ? 'R/A' : other}</span>}
             </label>
           </li>
         ); })}
@@ -250,7 +250,7 @@ function RaciPopover({ flow, node, row, x, y, hints, onToggle, onCreate, onClose
       </ul>
       {(ideas.length > 0 || (q.trim().length >= 2 && !exact)) && (
         <div className="mt-2 border-t border-slate-200 pt-2">
-          <p className="mb-1 text-[11px] font-semibold text-slate-600">Neue Rolle anlegen und zuweisen</p>
+          <p className="mb-1 text-xs font-semibold text-slate-600">Neue Rolle anlegen und zuweisen</p>
           <div className="flex flex-wrap gap-1">
             {q.trim().length >= 2 && !exact && <button type="button" onClick={() => { onCreate(q.trim()); setQ(''); }} data-testid="raci-pop-create" className="rounded-full border border-brand-600 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800">+ „{q.trim()}“</button>}
             {ideas.map((h) => <button key={h} type="button" onClick={() => onCreate(h)} className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-500">+ {h}</button>)}
@@ -294,8 +294,8 @@ function Inspector({ d, flow, node, nr, edit, save, onClose, onCell, issues }: {
             {edit && <div className="mt-1.5"><Btn small variant="soft" icon={<LuSparkles />} disabled={busy} onClick={() => void suggest()} data-testid="ai-node-text">{busy ? 'KI formuliert …' : 'KI: Arbeitsanweisung vorschlagen'}</Btn></div>}
             {draft && (
               <div data-suggestion className="mt-2 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
-                <div className="mb-1 flex flex-wrap items-center gap-2"><AiTag /><span className="text-[11px] font-semibold text-slate-600">{draft.src}</span></div>
-                {draft.note && <p className="mb-1 text-[11px] text-amber-900">{draft.note}</p>}
+                <div className="mb-1 flex flex-wrap items-center gap-2"><AiTag /><span className="text-xs font-semibold text-slate-600">{draft.src}</span></div>
+                {draft.note && <p className="mb-1 text-xs text-amber-900">{draft.note}</p>}
                 <p className="whitespace-pre-wrap text-sm text-slate-800">{draft.text}</p>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   <Btn small variant="success" icon={<LuCheck />} data-testid="ai-node-apply" onClick={() => { save(patchNode(flow, node.id, { text: draft.text }), `${label}: Arbeitsanweisung aus KI-Vorschlag übernommen`); act.logAI('dok', d.id, d.nr, `Arbeitsanweisung zu ${label} übernommen`); setDraft(null); toast('Übernommen – bitte fachlich prüfen und Lücken („__“) ausfüllen.'); }}>Prüfen &amp; übernehmen</Btn>
@@ -386,15 +386,15 @@ export function ProcAiCard({ d, r, edit, onPick }: { d: Dokument; r: DokRevision
       <div className={cx(!edit && 'opacity-60')}>
         <label htmlFor="proc-kw" className="mb-1 block text-xs font-semibold text-slate-700">1 · Prozess-Gerüst aus Stichworten</label>
         <textarea id="proc-kw" value={kw} onChange={(e) => setKw(e.target.value)} disabled={!edit} rows={3} data-testid="ai-kw" placeholder="z. B. Warenannahme, Sichtkontrolle, wenn ok -> Lager, wenn defekt -> Sperrlager" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm placeholder:text-slate-500" />
-        <p className="mt-1 text-[11px] text-slate-600">Schritte mit Komma trennen. Verzweigung: „wenn … -&gt; …“.</p>
+        <p className="mt-1 text-xs text-slate-600">Schritte mit Komma trennen. Verzweigung: „wenn … -&gt; …“.</p>
         <div className="mt-2"><Btn variant="soft" icon={<LuSparkles />} disabled={!edit || busy || kw.trim().length < 5} onClick={() => void build()} data-testid="ai-build">{busy ? 'KI baut das Gerüst …' : 'Gerüst erzeugen'}</Btn></div>
       </div>
       {draft && (
         <div data-suggestion className="mt-3 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3" data-testid="ai-build-draft">
-          <div className="mb-1 flex flex-wrap items-center gap-2"><AiTag /><span className="text-[11px] font-semibold text-slate-600">{draft.src} · {steps} Schritte</span></div>
-          {draft.note && <p className="mb-1 text-[11px] text-amber-900">{draft.note}</p>}
+          <div className="mb-1 flex flex-wrap items-center gap-2"><AiTag /><span className="text-xs font-semibold text-slate-600">{draft.src} · {steps} Schritte</span></div>
+          {draft.note && <p className="mb-1 text-xs text-amber-900">{draft.note}</p>}
           <div className="max-h-[420px] overflow-auto rounded-lg border border-amber-200 bg-white p-1"><FlowDiagram flow={draft.flow} fit label="Vorschau des vorgeschlagenen Prozesses" /></div>
-          {hasWork && <p className="mt-2 text-[11px] font-semibold text-amber-900">Achtung: Übernehmen ersetzt den bisherigen Ablauf dieses Entwurfs.</p>}
+          {hasWork && <p className="mt-2 text-xs font-semibold text-amber-900">Achtung: Übernehmen ersetzt den bisherigen Ablauf dieses Entwurfs.</p>}
           <div className="mt-2.5 flex flex-wrap gap-2">
             <Btn small variant="success" icon={<LuCheck />} data-testid="ai-build-apply" onClick={() => { actD.setFlow(d.id, draft.flow, `Prozess-Gerüst aus KI-Vorschlag übernommen (${steps} Schritte)`); act.logAI('dok', d.id, d.nr, `Prozess-Gerüst übernommen (${steps} Schritte)`); setDraft(null); setKw(''); toast('Gerüst übernommen – jetzt Verantwortliche und Arbeitsanweisungen ergänzen.'); }}>Prüfen &amp; übernehmen</Btn>
             <Btn small variant="secondary" icon={<LuX />} onClick={() => setDraft(null)}>Verwerfen</Btn>
@@ -403,7 +403,7 @@ export function ProcAiCard({ d, r, edit, onPick }: { d: Dokument; r: DokRevision
       )}
       <div className="mt-4 border-t border-amber-200/70 pt-3">
         <p className="mb-1 text-xs font-semibold text-slate-700">2 · Arbeitsanweisung je Schritt</p>
-        <p className="text-[11px] text-slate-600">Schritt im Diagramm anklicken → „KI: Arbeitsanweisung vorschlagen“.</p>
+        <p className="text-xs text-slate-600">Schritt im Diagramm anklicken → „KI: Arbeitsanweisung vorschlagen“.</p>
       </div>
       <div className="mt-3 border-t border-amber-200/70 pt-3">
         <p className="mb-1.5 text-xs font-semibold text-slate-700">3 · Prozess-Review</p>

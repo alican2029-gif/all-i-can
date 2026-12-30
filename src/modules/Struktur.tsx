@@ -147,7 +147,7 @@ function ReleaseCard({ s }: { s: AppState }) {
       {rels.length > 0 && (
         <div className="mt-3 max-w-full overflow-x-auto"><table className="w-full text-left text-sm">
           <thead><tr className="text-xs text-slate-600"><th className="py-1 pr-2 font-semibold">Stand</th><th className="pr-2 font-semibold">Freigabe</th><th className="pr-2 font-semibold">Inhalt</th><th className="hidden font-semibold sm:table-cell">SHA-256</th></tr></thead>
-          <tbody>{rels.map((r) => <tr key={r.id} className="border-t border-slate-100 align-top"><td className="py-1.5 pr-2 font-bold">{r.version}</td><td className="pr-2">{fmtDate(r.at)}<br /><span className="text-xs text-slate-600">{r.by}</span></td><td className="pr-2">{r.note}<br /><span className="text-xs text-slate-600">{r.processes} Prozesse · {r.roles} Rollen</span></td><td className="hidden font-mono text-[11px] text-slate-600 sm:table-cell">{r.hash.slice(0, 16)}…</td></tr>)}</tbody>
+          <tbody>{rels.map((r) => <tr key={r.id} className="border-t border-slate-100 align-top"><td className="py-1.5 pr-2 font-bold">{r.version}</td><td className="pr-2">{fmtDate(r.at)}<br /><span className="text-xs text-slate-600">{r.by}</span></td><td className="pr-2">{r.note}<br /><span className="text-xs text-slate-600">{r.processes} Prozesse · {r.roles} Rollen</span></td><td className="hidden font-mono text-xs text-slate-600 sm:table-cell">{r.hash.slice(0, 16)}…</td></tr>)}</tbody>
         </table></div>
       )}
       {open && <ReleaseDialog onClose={() => setOpen(false)} />}
@@ -166,7 +166,7 @@ function ReleaseDialog({ onClose }: { onClose: () => void }) {
       <p className="mb-3 text-sm text-slate-700">Der aktuelle Stand wird mit SHA-256 eingefroren. Jede spätere Änderung macht ihn wieder zum Entwurf.</p>
       {bl.length > 0 && <Notice kind="err"><b>Freigabe gesperrt:</b><ul className="mt-1 list-disc pl-5">{bl.map((b) => <li key={b}>{b}</li>)}</ul></Notice>}
       <label className="mt-3 block"><span className={lbl}>Was hat sich geändert? *</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} className={inp} placeholder="z. B. Erstfreigabe nach Managementbewertung 2026" data-testid="map-release-note" /></label>
-      <p className="mt-2 font-mono text-[11px] text-slate-600">SHA-256: {hash || 'wird nach dem Speichern vom Server berechnet'}</p>
+      <p className="mt-2 font-mono text-xs text-slate-600">SHA-256: {hash || 'wird nach dem Speichern vom Server berechnet'}</p>
       <div className="mt-4 flex gap-2">
         <Btn variant="success" icon={<LuBadgeCheck />} disabled={bl.length > 0 || note.trim().length < 10} onClick={() => { if (actM.release(note)) { toast('Stand freigegeben.'); onClose(); } }} data-testid="map-release-save">Freigeben</Btn>
         <Btn variant="secondary" onClick={onClose}>Abbrechen</Btn>
@@ -188,7 +188,7 @@ function ProcDrawer({ s, id, onClose, onEdit }: { s: AppState; id: string; onClo
   const may = (a: Area) => canAccess(s.role, a) && (!s.allowedAreas || s.allowedAreas.includes(a));
   const tile = (label: string, v: number, tone: 'red' | 'amber' | 'plain', I: typeof LuGauge) => (
     <div className={cx('rounded-xl border p-2.5', tone === 'red' && v ? 'border-red-200 bg-red-50' : tone === 'amber' && v ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white')}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700"><I aria-hidden /> {label}</div>
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700"><I aria-hidden /> {label}</div>
       <div className={cx('text-2xl font-black tabular-nums', tone === 'red' && v ? 'text-red-700' : tone === 'amber' && v ? 'text-amber-800' : 'text-slate-900')}>{v}</div>
     </div>
   );
@@ -383,7 +383,7 @@ function OrgTab({ s }: { s: AppState }) {
           {units.map((u, i) => (
             <li key={u.id} className="flex items-center gap-2 py-2">
               <span className="h-3 w-3 rounded-full" style={{ background: unitColor(i) }} aria-hidden />
-              <b className="w-10">{u.short}</b><span className="flex-1">{u.name}{u.parentId && <span className="text-slate-600"> · unter {unitOf(s, u.parentId)?.name}</span>}{u.deptCode && <span className="ml-2 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700" title="Verknüpfte Stammdaten-Abteilung" data-testid={`unit-dept-${u.id}`}>Stammdaten: {u.deptCode}</span>}</span>
+              <b className="w-10">{u.short}</b><span className="flex-1">{u.name}{u.parentId && <span className="text-slate-600"> · unter {unitOf(s, u.parentId)?.name}</span>}{u.deptCode && <span className="ml-2 rounded-full border border-slate-300 bg-white px-2 py-0.5 text-xs font-semibold text-slate-700" title="Verknüpfte Stammdaten-Abteilung" data-testid={`unit-dept-${u.id}`}>Stammdaten: {u.deptCode}</span>}</span>
               <span className="text-xs text-slate-600">{roles.filter((r) => r.unitId === u.id).length} Rollen</span>
               {perm.editDok && <button type="button" className="rounded p-1 text-slate-600 hover:bg-slate-100" aria-label={`${u.name} bearbeiten`} onClick={() => setUnitDlg({ id: u.id, draft: { name: u.name, short: u.short, parentId: u.parentId, deptCode: u.deptCode ?? null } })}><LuPencil aria-hidden /></button>}
             </li>
@@ -537,7 +537,7 @@ function TemplateTab({ s }: { s: AppState }) {
   };
   return (
     <>
-      <Card title="KI-Vorlagen-Generator" icon={<LuWandSparkles />} right={<span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">{aiMode() === 'sim' ? 'regelbasiert' : AI_SHORT[aiMode()]}</span>}>
+      <Card title="KI-Vorlagen-Generator" icon={<LuWandSparkles />} right={<span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">{aiMode() === 'sim' ? 'regelbasiert' : AI_SHORT[aiMode()]}</span>}>
         <label className="block"><span className={lbl}>Beschreibe dein Unternehmen (Branche, Größe, was ihr herstellt oder leistet)</span>
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} className={inp} placeholder="z. B. Metallverarbeitung, 45 Mitarbeiter, Fahrwerks- und Motorkomponenten für Automobilhersteller" data-testid="tpl-text" />
         </label>
@@ -573,7 +573,7 @@ function TemplatePreview({ res, mode, setMode, has, canTake, onTake, onDiscard }
       <Collapsible title={<span className="inline-flex items-center gap-2"><LuListTree aria-hidden /> Vorschau Organigramm ({t.roles.length} Rollen)</span>}>
         <Zoomable width={og.width} height={og.height} label="Vorschau Organigramm" minFit={0.5}>{(z) => <OrgSvg graph={og} zoom={z} label="Vorschau Organigramm (KI-Entwurf)" />}</Zoomable>
       </Collapsible>
-      <Collapsible title="Standardisiertes JSON ansehen"><pre className="max-h-72 overflow-auto rounded-xl bg-slate-900 p-3 text-[11px] leading-snug text-slate-100" data-testid="tpl-json-out">{json}</pre></Collapsible>
+      <Collapsible title="Standardisiertes JSON ansehen"><pre className="max-h-72 overflow-auto rounded-xl bg-slate-900 p-3 text-xs leading-snug text-slate-100" data-testid="tpl-json-out">{json}</pre></Collapsible>
       <fieldset className="rounded-2xl border border-slate-200 bg-white p-3 text-sm">
         <legend className="px-1 font-bold">Wie übernehmen?</legend>
         <label className="flex items-start gap-2"><input type="radio" name="tpl-mode" checked={mode === 'ergaenzen'} onChange={() => setMode('ergaenzen')} className="mt-1" data-testid="tpl-mode-add" /><span><b>Ergänzen</b> – nur Prozesse, Rollen und Abteilungen hinzufügen, die es noch nicht gibt (gleicher Name).</span></label>
@@ -595,13 +595,13 @@ function MapAi({ hints, onTake, onTemplate }: { hints: MapHint[]; onTake: (h: Ma
   const [all, setAll] = useState(false);
   const shown = all ? hints : hints.slice(0, 6);
   return (
-    <Card tone="ai" title={<span className="inline-flex items-center gap-2"><LuSparkles className="text-amber-600" aria-hidden /> KI-Assistent: Struktur</span>} right={<span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">regelbasiert</span>}>
+    <Card tone="ai" title={<span className="inline-flex items-center gap-2"><LuSparkles className="text-amber-600" aria-hidden /> KI-Assistent: Struktur</span>} right={<span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">regelbasiert</span>}>
       <p className="mb-2 text-xs text-slate-700">Prüft die Landkarte gegen typische ISO-9001-Erwartungen: Verantwortung je Prozess (5.3), besetzte Stellen und Vertretung, abgedeckte Themen (Audit, Managementbewertung, Einkauf, Kompetenz, Infrastruktur, Dokumentensteuerung), Prozessbeschreibungen und Freigabe.</p>
       {!hints.length ? <p className="text-sm font-semibold text-emerald-800">Keine Auffälligkeiten.</p> : (
         <ul className="space-y-2" data-testid="st-hints">
           {shown.map((h) => (
             <li key={h.id} className={cx('rounded-xl border p-2.5 text-sm', LEVEL_CLS[h.level])} data-testid="st-hint" data-level={h.level}>
-              <div className="flex flex-wrap items-center gap-1.5"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', LEVEL_TAG[h.level])}>{h.level}</span><b className="text-slate-900">{h.title}</b></div>
+              <div className="flex flex-wrap items-center gap-1.5"><span className={cx('rounded px-1.5 py-0.5 text-xs font-bold uppercase', LEVEL_TAG[h.level])}>{h.level}</span><b className="text-slate-900">{h.title}</b></div>
               <p className="mt-0.5 text-xs text-slate-700">{h.text}</p>
               {h.add && perm.editDok && <Btn small variant="success" className="mt-1.5" icon={<LuPlus />} onClick={() => onTake(h)} data-testid="st-hint-take">Prüfen & übernehmen</Btn>}
               {!h.add && (h.procId || h.roleId || h.id === 'leer') && <Btn small variant="secondary" className="mt-1.5" onClick={() => onTake(h)}>{h.procId ? 'Prozess öffnen' : h.roleId ? 'Rolle öffnen' : 'Zum Generator'}</Btn>}
@@ -611,7 +611,7 @@ function MapAi({ hints, onTake, onTemplate }: { hints: MapHint[]; onTake: (h: Ma
       )}
       {hints.length > 6 && <button type="button" className="mt-2 text-xs font-semibold text-brand-700 underline" onClick={() => setAll(!all)}>{all ? 'weniger zeigen' : `alle ${hints.length} Hinweise zeigen`}</button>}
       <div className="mt-3 border-t border-amber-200 pt-2"><Btn small variant="soft" icon={<LuFactory />} onClick={onTemplate}>Vorlage aus Unternehmensbeschreibung</Btn></div>
-      <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-600"><LuHistory aria-hidden /> Änderungen stehen im Audit-Trail des jeweiligen Prozesses bzw. der Rolle.</p>
+      <p className="mt-2 flex items-center gap-1 text-xs text-slate-600"><LuHistory aria-hidden /> Änderungen stehen im Audit-Trail des jeweiligen Prozesses bzw. der Rolle.</p>
     </Card>
   );
 }

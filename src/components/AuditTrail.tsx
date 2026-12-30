@@ -29,7 +29,7 @@ const ROLE_CHIP: Record<string, string> = {
 };
 
 export const RoleChip = ({ role }: { role: string }) => (
-  <span className={'inline-block whitespace-nowrap rounded border px-1.5 py-0.5 text-[11px] font-semibold ' + ROLE_CHIP[role]}>{ROLE_LABEL[role as keyof typeof ROLE_LABEL]}</span>
+  <span className={'inline-block whitespace-nowrap rounded border px-1.5 py-0.5 text-xs font-semibold ' + ROLE_CHIP[role]}>{ROLE_LABEL[role as keyof typeof ROLE_LABEL]}</span>
 );
 
 const EMPTY: AuditEntry[] = [];
@@ -57,7 +57,7 @@ export function AuditTable({ type, id }: { type: AuditEntry['entityType']; id: s
     <section id="audit-full" className="avoid-break rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Änderungshistorie">
       <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-800"><LuHistory /> Audit-Trail (Änderungshistorie)</h2>
-        <span className="flex items-center gap-1 text-[11px] text-slate-500"><LuLock /> unveränderbar, {rows.length} Einträge</span>
+        <span className="flex items-center gap-1 text-xs text-slate-500"><LuLock /> unveränderbar, {rows.length} Einträge</span>
       </header>
       {rows.length === 0 ? (
         <p className="px-4 py-5 text-sm text-slate-500">Noch keine Änderungen protokolliert.</p>
@@ -73,7 +73,7 @@ export function AuditTable({ type, id }: { type: AuditEntry['entityType']; id: s
                   <td className="px-2 py-2 text-slate-600 sm:whitespace-nowrap sm:px-4">{fmtDateTime(a.ts)}</td>
                   <td className="px-2 py-2">{a.user && <span className="mr-1 block text-xs font-semibold text-slate-800 sm:whitespace-nowrap">{a.user}</span>}<RoleChip role={a.role} /></td>
                   <td className="px-2 py-2 text-slate-800 [overflow-wrap:anywhere]">{a.text}</td>
-                  <td className="hidden whitespace-nowrap px-4 py-2 font-mono text-[10px] text-slate-500 sm:table-cell print:table-cell"><HashCell hash={a.hash} /></td>
+                  <td className="hidden whitespace-nowrap px-4 py-2 font-mono text-xs text-slate-500 sm:table-cell print:table-cell"><HashCell hash={a.hash} /></td>
                 </tr>
               ))}
             </tbody>
@@ -95,7 +95,7 @@ function VerlaufEntry({ a }: { a: AuditEntry }) {
     <li className="border-l-2 border-brand-200 pl-3" data-testid="verlauf-entry">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">{fmtDateTime(a.ts)} {a.user && <b className="text-slate-800">{a.user}</b>} <RoleChip role={a.role} /></div>
       <div className="mt-1 space-y-0.5 text-sm text-slate-900 [overflow-wrap:anywhere]">{lines.map((l, i) => <p key={i}>{l}</p>)}</div>
-      {a.hash && <div className="mt-1 font-mono text-[11px] text-slate-500"><HashCell hash={a.hash} /></div>}
+      {a.hash && <div className="mt-1 font-mono text-xs text-slate-500"><HashCell hash={a.hash} /></div>}
     </li>
   );
 }

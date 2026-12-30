@@ -37,7 +37,7 @@ export function BellList({ list, onPick, maxH = 'max-h-[60vh]' }: { list: AppNot
                       <span className="min-w-0 flex-1">
                         <span className={cx('block text-[13px] leading-snug text-slate-900', !x.readAt && 'font-semibold')}>{x.title}</span>
                         {x.body && <span className="block text-xs leading-snug text-slate-600">{x.body}</span>}
-                        <span className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                           {fmtDateTime(x.createdAt)}
                           {x.resolvedAt && <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-700"><LuCheck /> erledigt</span>}
                           {MAIL_HINT[x.mailStatus] && <span className="inline-flex items-center gap-0.5"><LuMail /> {MAIL_HINT[x.mailStatus]}</span>}
@@ -72,7 +72,7 @@ export function Bell() {
         aria-label={n ? `Benachrichtigungen, ${n} neu` : 'Benachrichtigungen'} title="Benachrichtigungen"
         className={cx('relative flex h-12 w-12 items-center justify-center rounded-full border bg-white text-xl shadow-sm xl:h-10 xl:w-10', n ? 'border-amber-300 text-amber-700' : 'border-slate-200 text-slate-600 hover:border-slate-300')}>
         {n ? <LuBellRing aria-hidden /> : <LuBell aria-hidden />}
-        {n > 0 && <span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold text-white" data-testid="bell-count">{n > 99 ? '99+' : n}</span>}
+        {n > 0 && <span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-red-600 px-1.5 py-0.5 text-center text-xs font-bold text-white" data-testid="bell-count">{n > 99 ? '99+' : n}</span>}
       </button>
       {open && (
         <div id="bell-panel" className="absolute right-0 top-full z-50 mt-2 w-[min(92vw,380px)] rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">

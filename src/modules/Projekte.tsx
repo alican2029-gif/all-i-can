@@ -26,7 +26,7 @@ const STEPS: [string, string, string] = [
 const CLS_BADGE: Record<ProjClass, string> = { A: 'bg-indigo-700 text-white', B: 'bg-sky-700 text-white' };
 const People = () => <PersonList id="pj-people" />;
 const ClsBadge = ({ c }: { c: ProjClass }) => <span className={cx('inline-flex h-6 min-w-6 items-center justify-center rounded-lg px-1.5 text-xs font-extrabold', CLS_BADGE[c])}>{c}</span>;
-const AiTag = ({ t = 'KI-Vorschlag (ungeprüft)' }: { t?: string }) => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">{t}</span>;
+const AiTag = ({ t = 'KI-Vorschlag (ungeprüft)' }: { t?: string }) => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">{t}</span>;
 const AiBox = ({ children }: { children: ReactNode }) => <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5 text-xs">{children}</div>;
 
 /** Inline-Eingabe für Tabellen: übernimmt beim Verlassen / Enter */
@@ -58,16 +58,16 @@ function Gantt({ rows, extra = [] }: { rows: GRow[]; extra?: { start?: string; e
   return (
     <div className="overflow-x-auto" data-testid="gantt">
       <div className="min-w-[680px]">
-        <div className="relative ml-[13rem] h-6 border-b border-slate-200 text-[10px] font-semibold text-slate-500">
+        <div className="relative ml-[13rem] h-6 border-b border-slate-200 text-xs font-semibold text-slate-500">
           {months.map((m) => <span key={m.label} className="absolute top-1 -translate-x-1/2 whitespace-nowrap" style={{ left: `${m.left}%` }}>{m.label}</span>)}
         </div>
         <div className="relative">
-          <div className="pointer-events-none absolute bottom-0 top-0 ml-[13rem] w-[calc(100%-13rem)]"><div className="absolute bottom-0 top-0 w-px bg-red-500" style={{ left: `${tl}%` }} title="Heute" /><span className="absolute -top-0.5 -translate-x-1/2 rounded bg-red-600 px-1 text-[9px] font-bold text-white" style={{ left: `${tl}%` }}>heute</span></div>
+          <div className="pointer-events-none absolute bottom-0 top-0 ml-[13rem] w-[calc(100%-13rem)]"><div className="absolute bottom-0 top-0 w-px bg-red-500" style={{ left: `${tl}%` }} title="Heute" /><span className="absolute -top-0.5 -translate-x-1/2 rounded bg-red-600 px-1 text-xs font-bold text-white" style={{ left: `${tl}%` }}>heute</span></div>
           {rows.map((x) => x.kind === 'head' ? (
-            <div key={x.id} className="mt-2 border-b border-slate-100 pb-0.5 text-[10.5px] font-bold uppercase tracking-wide text-slate-500">{x.label}</div>
+            <div key={x.id} className="mt-2 border-b border-slate-100 pb-0.5 text-xs font-bold uppercase tracking-wide text-slate-500">{x.label}</div>
           ) : (
             <div key={x.id} className="flex h-8 items-center border-b border-slate-50" data-grow={x.kind}>
-              <div className="w-[13rem] shrink-0 truncate pr-2 text-xs" title={typeof x.label === 'string' ? x.label : undefined}>{x.to ? <Link to={x.to} className="font-semibold text-slate-800 hover:underline">{x.label}</Link> : <span className="text-slate-800">{x.label}</span>}{x.sub && <span className="block truncate text-[10px] text-slate-500">{x.sub}</span>}</div>
+              <div className="w-[13rem] shrink-0 truncate pr-2 text-xs" title={typeof x.label === 'string' ? x.label : undefined}>{x.to ? <Link to={x.to} className="font-semibold text-slate-800 hover:underline">{x.label}</Link> : <span className="text-slate-800">{x.label}</span>}{x.sub && <span className="block truncate text-xs text-slate-500">{x.sub}</span>}</div>
               <div className="relative h-full flex-1">
                 {x.kind === 'bar' && x.start && x.end && (() => { const l = pos(x.start, r), w = Math.max(0.8, pos(shift(x.end, 1), r) - l); return (
                   <div className={cx('absolute top-1.5 h-5 overflow-hidden rounded-md', x.done ? 'bg-emerald-200' : x.late ? 'bg-red-200 ring-1 ring-red-400' : x.color ?? 'bg-brand-100')} style={{ left: `${l}%`, width: `${w}%` }} title={`${fmtDate(x.start)} – ${fmtDate(x.end)} · ${x.progress ?? 0} %`}>
@@ -80,7 +80,7 @@ function Gantt({ rows, extra = [] }: { rows: GRow[]; extra?: { start?: string; e
             </div>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap gap-3 pl-[13rem] text-[10.5px] text-slate-500"><span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-brand-600" />Fortschritt</span><span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-red-500" />überfällig</span><span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-emerald-500" />erledigt</span><span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rotate-45 bg-amber-500" />Meilenstein</span></div>
+        <div className="mt-2 flex flex-wrap gap-3 pl-[13rem] text-xs text-slate-500"><span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-brand-600" />Fortschritt</span><span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-red-500" />überfällig</span><span className="flex items-center gap-1"><span className="h-2.5 w-5 rounded bg-emerald-500" />erledigt</span><span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rotate-45 bg-amber-500" />Meilenstein</span></div>
       </div>
     </div>
   );
@@ -136,9 +136,9 @@ function Portfolio() {
             <li key={p.id} data-project={p.nr} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-brand-300">
               <ClsBadge c={p.cls} />
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]"><Link to={`/projekte/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.nr}</Link><span className="text-slate-500">{PROJ_TYPE_LABEL[p.type]} · {p.lead}</span>{p.status !== 'aktiv' && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-600">{PROJ_STATUS_LABEL[p.status]}</span>}</div>
+                <div className="flex flex-wrap items-center gap-1.5 text-xs"><Link to={`/projekte/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.nr}</Link><span className="text-slate-500">{PROJ_TYPE_LABEL[p.type]} · {p.lead}</span>{p.status !== 'aktiv' && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-bold text-slate-600">{PROJ_STATUS_LABEL[p.status]}</span>}</div>
                 <Link to={`/projekte/${p.id}`} className="block truncate text-sm font-semibold text-slate-900 hover:underline">{p.title}</Link>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500"><PhaseStepper p={p} compact /><span>{PHASES[p.cls][Math.min(p.phase, lastPhase(p))].name}</span>{next && <span className={cx(msLate(next) && 'font-bold text-red-700')}>◆ {next.name} · {fmtDate(next.due)}</span>}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500"><PhaseStepper p={p} compact /><span>{PHASES[p.cls][Math.min(p.phase, lastPhase(p))].name}</span>{next && <span className={cx(msLate(next) && 'font-bold text-red-700')}>◆ {next.name} · {fmtDate(next.due)}</span>}</div>
               </div>
               <div className="w-28 text-right text-xs"><div className="font-bold text-slate-800">{prog} %</div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-600" style={{ width: `${prog}%` }} /></div>{p.budget ? <div className={cx('mt-1', p.costActual && p.costActual > p.budget ? 'font-bold text-red-700' : 'text-slate-500')}>{Math.round(((p.costActual ?? 0) / p.budget) * 100)} % Budget</div> : null}</div>
               <span title={h.reasons.join(' · ')}><Ampel status={h.status} label={h.label} /></span>
@@ -158,7 +158,7 @@ function PortfolioAi() {
   active.forEach((p) => p.tasks.filter((t) => !t.doneAt && t.owner && t.start <= in14 && t.end >= today).forEach((t) => { const k = personKey(t.owner); const c = load.get(k) ?? { name: t.owner, n: 0 }; c.n++; load.set(k, c); }));
   const top = Array.from(load.values()).sort((a, b) => b.n - a.n).slice(0, 4);
   return (
-    <Card tone="ai" title="KI-Assistent: Portfolio" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Portfolio" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2.5 text-xs" data-testid="pf-ai">
         {active.map((p) => ({ p, h: health(p) })).filter((x) => x.h.reasons.length).map(({ p, h }) => <li key={p.id}><Link to={`/projekte/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.nr}</Link> <span className={cx('font-semibold', h.status === 'offen' ? 'text-red-700' : 'text-amber-800')}>{h.label}:</span> {h.reasons.join(' · ')}</li>)}
         {top.length > 0 && <li><b>Auslastung nächste 14 Tage (parallele Arbeitspakete):</b><ul className="mt-1 space-y-0.5">{top.map((x) => <li key={x.name} className={cx(x.n >= 4 && 'font-bold text-red-700')}>{x.name}: {x.n}{x.n >= 4 ? ' – Überlastung prüfen' : ''}</li>)}</ul></li>}
@@ -333,18 +333,18 @@ function Analyse({ p, ed }: { p: Project; ed: boolean }) {
       <Card title="Benchmark" icon={<LuScale />} right={<span className="text-xs text-slate-500">Bewertung 1 (schlecht) – 5 (sehr gut), gewichtet</span>}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm" data-testid="bench">
-            <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-2">Kriterium</th><th className="w-16 py-1 pr-2">Gew.</th>{p.competitors.map((c) => <th key={c.id} className={cx('px-1 py-1 text-center', c.own && 'text-brand-700')}><div className="font-bold">{c.name}</div><div className="font-normal">{c.product}</div>{ed && !c.own && <button type="button" onClick={() => actP.remove(p.id, 'competitors', c.id)} className="text-[10px] text-red-600 underline">entfernen</button>}</th>)}</tr></thead>
+            <thead><tr className="text-left text-xs text-slate-500"><th className="py-1 pr-2">Kriterium</th><th className="w-16 py-1 pr-2">Gew.</th>{p.competitors.map((c) => <th key={c.id} className={cx('px-1 py-1 text-center', c.own && 'text-brand-700')}><div className="font-bold">{c.name}</div><div className="font-normal">{c.product}</div>{ed && !c.own && <button type="button" onClick={() => actP.remove(p.id, 'competitors', c.id)} className="text-xs text-red-600 underline">entfernen</button>}</th>)}</tr></thead>
             <tbody className="divide-y divide-slate-100">
               {p.criteria.map((k) => (
                 <tr key={k.id}>
-                  <td className="py-1.5 pr-2"><div className="font-semibold">{k.name}</div>{k.unit && <div className="text-[10.5px] text-slate-500">{k.unit}</div>}</td>
+                  <td className="py-1.5 pr-2"><div className="font-semibold">{k.name}</div>{k.unit && <div className="text-xs text-slate-500">{k.unit}</div>}</td>
                   <td className="pr-2"><select aria-label={`Gewicht ${k.name}`} value={k.weight} disabled={!ed} onChange={(e) => actP.upsert(p.id, 'criteria', { id: k.id, weight: Number(e.target.value) })} className="rounded border border-slate-300 px-1 py-0.5 text-sm">{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></td>
                   {p.competitors.map((c) => { const v = p.scores[`${k.id}:${c.id}`]; return (
                     <td key={c.id} className="px-1 text-center"><select aria-label={`${k.name} ${c.name}`} data-score={`${k.id}:${c.id}`} value={v ?? ''} disabled={!ed} onChange={(e) => actP.setScore(p.id, k.id, c.id, Number(e.target.value))} className={cx('rounded border px-1 py-0.5 text-sm font-bold', !v ? 'border-dashed border-amber-400 text-slate-500' : v >= 4 ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : v <= 2 ? 'border-red-200 bg-red-50 text-red-800' : 'border-slate-300')}><option value="">–</option>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></td>
                   ); })}
                 </tr>
               ))}
-              <tr className="bg-slate-50 font-bold"><td className="py-1.5">Gesamt (gewichtet)</td><td />{p.competitors.map((c) => { const x = totals.find((y) => y.c.id === c.id)!; const rank = totals.indexOf(x) + 1; return <td key={c.id} className="text-center">{x.pct} %<div className={cx('text-[10.5px] font-semibold', rank === 1 ? 'text-emerald-700' : 'text-slate-500')}>Rang {rank}{x.complete ? '' : ' · unvollständig'}</div></td>; })}</tr>
+              <tr className="bg-slate-50 font-bold"><td className="py-1.5">Gesamt (gewichtet)</td><td />{p.competitors.map((c) => { const x = totals.find((y) => y.c.id === c.id)!; const rank = totals.indexOf(x) + 1; return <td key={c.id} className="text-center">{x.pct} %<div className={cx('text-xs font-semibold', rank === 1 ? 'text-emerald-700' : 'text-slate-500')}>Rang {rank}{x.complete ? '' : ' · unvollständig'}</div></td>; })}</tr>
             </tbody>
           </table>
         </div>
@@ -366,7 +366,7 @@ function Analyse({ p, ed }: { p: Project; ed: boolean }) {
         <ul className="space-y-2" data-testid="sota">
           {p.sota.map((x) => (
             <li key={x.id} className="rounded-xl border border-slate-200 p-2.5 text-sm">
-              <div className="flex flex-wrap items-center gap-2"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-white">{x.kind}</span><span className="font-semibold">{x.source}</span><span className="ml-auto flex">{[1, 2, 3].map((n) => <button key={n} type="button" disabled={!ed} onClick={() => actP.upsert(p.id, 'sota', { id: x.id, relevance: n as 1 | 2 | 3 })} aria-label={`Relevanz ${n}`}><LuStar className={cx(n <= x.relevance ? 'fill-amber-400 text-amber-500' : 'text-slate-500')} /></button>)}</span>{ed && <button type="button" onClick={() => actP.remove(p.id, 'sota', x.id)} aria-label="Entfernen" className="text-red-600"><LuTrash2 /></button>}</div>
+              <div className="flex flex-wrap items-center gap-2"><span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs font-bold text-white">{x.kind}</span><span className="font-semibold">{x.source}</span><span className="ml-auto flex">{[1, 2, 3].map((n) => <button key={n} type="button" disabled={!ed} onClick={() => actP.upsert(p.id, 'sota', { id: x.id, relevance: n as 1 | 2 | 3 })} aria-label={`Relevanz ${n}`}><LuStar className={cx(n <= x.relevance ? 'fill-amber-400 text-amber-500' : 'text-slate-500')} /></button>)}</span>{ed && <button type="button" onClick={() => actP.remove(p.id, 'sota', x.id)} aria-label="Entfernen" className="text-red-600"><LuTrash2 /></button>}</div>
               <div className="mt-1.5 grid gap-2 sm:grid-cols-2"><Cell label="Erkenntnis" multiline value={x.finding} disabled={!ed} onCommit={(v) => actP.upsert(p.id, 'sota', { id: x.id, finding: v })} placeholder="Erkenntnis" /><Cell label="Konsequenz für das Projekt" multiline value={x.consequence} disabled={!ed} onCommit={(v) => actP.upsert(p.id, 'sota', { id: x.id, consequence: v })} placeholder="Konsequenz für unser Projekt" /></div>
             </li>
           ))}
@@ -377,7 +377,7 @@ function Analyse({ p, ed }: { p: Project; ed: boolean }) {
           <TextField label="Erkenntnis" value={ns.finding} onChange={(v) => setNs({ ...ns, finding: v })} />
           <Btn small variant="secondary" icon={<LuPlus />} onClick={() => { if (ns.source.trim()) { actP.upsert(p.id, 'sota', { ...ns, consequence: '', relevance: 2 }); setNs({ ...ns, source: '', finding: '' }); } }}>Aufnehmen</Btn>
         </div>}
-        {ed && sotaS.length > 0 && <div className="mt-3 space-y-1.5" data-testid="sota-ai">{sotaS.map((x) => <AiBox key={x.source}><AiTag /> <b className="ml-1">{x.kind}:</b> {x.source} – <span className="text-slate-600">{x.finding}</span><Btn small variant="success" className="ml-2" icon={<LuCheck />} onClick={() => actP.upsert(p.id, 'sota', { ...x, consequence: '', relevance: 2 })}>Prüfen &amp; übernehmen</Btn></AiBox>)}<p className="text-[11px] text-slate-500">Normen-Vorschläge: Ausgabestand und Anwendbarkeit bitte prüfen.</p></div>}
+        {ed && sotaS.length > 0 && <div className="mt-3 space-y-1.5" data-testid="sota-ai">{sotaS.map((x) => <AiBox key={x.source}><AiTag /> <b className="ml-1">{x.kind}:</b> {x.source} – <span className="text-slate-600">{x.finding}</span><Btn small variant="success" className="ml-2" icon={<LuCheck />} onClick={() => actP.upsert(p.id, 'sota', { ...x, consequence: '', relevance: 2 })}>Prüfen &amp; übernehmen</Btn></AiBox>)}<p className="text-xs text-slate-500">Normen-Vorschläge: Ausgabestand und Anwendbarkeit bitte prüfen.</p></div>}
         <div className="mt-3"><TextField label="Fazit Stand der Technik" multiline rows={2} value={p.sotaSummary} disabled={!ed} onCommit={(v) => actP.update(p.id, { sotaSummary: v })} /></div>
       </Card>
 
@@ -402,7 +402,7 @@ function Analyse({ p, ed }: { p: Project; ed: boolean }) {
             <thead className="text-left text-xs text-slate-500"><tr><th className="py-1 pr-2">Nummer</th><th className="pr-2">Titel / Inhaber</th><th className="pr-2">Status</th><th className="pr-2">Bewertung</th><th>Begründung</th><th /></tr></thead>
             <tbody className="divide-y divide-slate-100">{p.patents.map((x) => (
               <tr key={x.id} className={cx(x.risk === 'konflikt' && 'bg-red-50')}>
-                <td className="py-1.5 pr-2 font-mono text-xs">{x.number}<div className="font-sans text-[10.5px] text-slate-500">{x.date}</div></td>
+                <td className="py-1.5 pr-2 font-mono text-xs">{x.number}<div className="font-sans text-xs text-slate-500">{x.date}</div></td>
                 <td className="pr-2"><div className="font-semibold">{x.title}</div><div className="text-xs text-slate-500">{x.owner}</div></td>
                 <td className="pr-2"><select aria-label="Status" value={x.status} disabled={!ed} onChange={(e) => actP.upsert(p.id, 'patents', { id: x.id, status: e.target.value as typeof x.status })} className="rounded border border-slate-300 px-1 py-0.5 text-xs">{['angemeldet', 'erteilt', 'abgelaufen', 'zurückgezogen'].map((v) => <option key={v}>{v}</option>)}</select></td>
                 <td className="pr-2"><select aria-label="Bewertung" value={x.risk} disabled={!ed} onChange={(e) => actP.upsert(p.id, 'patents', { id: x.id, risk: e.target.value as PatentRisk })} className={cx('rounded border px-1 py-0.5 text-xs font-semibold', x.risk === 'konflikt' ? 'border-red-400 text-red-800' : x.risk === 'pruefen' ? 'border-amber-400 text-amber-900' : 'border-slate-300')}>{(Object.keys(PATENT_RISK_LABEL) as PatentRisk[]).map((k) => <option key={k} value={k}>{PATENT_RISK_LABEL[k]}</option>)}</select></td>
@@ -461,7 +461,7 @@ function Lastenheft({ p, ed }: { p: Project; ed: boolean }) {
       {ed && !lock && sug.length > 0 && <div className="mt-3 space-y-1.5" data-testid="lh-ai"><p className="text-xs font-semibold text-slate-600">KI-Vorschläge aus Benchmark-Lücken, Normen im Stand der Technik und Projektauftrag:</p>{sug.map((r) => <AiBox key={r.text}><AiTag /> <b className="ml-1">{REQ_KIND_LABEL[r.kind]} · {r.cat}:</b> {r.text} <span className="text-slate-600">– Ziel {r.value}, Abnahme: {r.acceptance} ({r.source})</span><Btn small variant="success" className="ml-2" icon={<LuCheck />} onClick={() => actP.upsert(p.id, 'reqs', r)}>Prüfen &amp; übernehmen</Btn></AiBox>)}</div>}
       <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
         {!p.lh ? <Btn variant="success" icon={<LuCircleCheck />} disabled={!perm.approve || p.reqs.length === 0 || p.reqs.some((r) => r.kind === 'muss' && (!r.value.trim() || !r.acceptance.trim()))} onClick={() => { actP.release(p.id, 'lh'); toast('Lastenheft freigegeben und eingefroren.'); }} data-testid="lh-release">Lastenheft freigeben (QM-Leitung)</Btn>
-          : <><span className="font-mono text-[11px] text-slate-500">SHA-256 {p.lh.hash.slice(0, 20)}… · {p.lh.by}</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund für neue Revision" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="secondary" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'lh', why); setWhy(''); }}>Neue Revision</Btn></div></>}
+          : <><span className="font-mono text-xs text-slate-500">SHA-256 {p.lh.hash.slice(0, 20)}… · {p.lh.by}</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund für neue Revision" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="secondary" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'lh', why); setWhy(''); }}>Neue Revision</Btn></div></>}
         <Btn variant="secondary" icon={<LuPrinter />} onClick={() => go(`/projekte/${p.id}/druck/lastenheft`)}>Lastenheft drucken</Btn>
       </div>
       {!perm.approve && !p.lh && <p className="mt-1 text-xs text-slate-500">Freigabe durch QM-Leitung. Muss-Anforderungen brauchen Zielwert und Abnahmekriterium.</p>}
@@ -501,7 +501,7 @@ function Pflichtenheft({ p, ed }: { p: Project; ed: boolean }) {
       </ul>
       <div className="mt-4 flex flex-wrap items-end gap-2 border-t border-slate-100 pt-3">
         {!p.ph ? <Btn variant="success" icon={<LuCircleCheck />} disabled={!perm.approve || missing.length > 0} onClick={() => { actP.release(p.id, 'ph'); toast('Pflichtenheft freigegeben.'); }} data-testid="ph-release">Pflichtenheft freigeben (QM-Leitung)</Btn>
-          : <><span className="font-mono text-[11px] text-slate-500">SHA-256 {p.ph.hash.slice(0, 20)}…</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="secondary" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'ph', why); setWhy(''); }}>Neue Revision</Btn></div></>}
+          : <><span className="font-mono text-xs text-slate-500">SHA-256 {p.ph.hash.slice(0, 20)}…</span><div className="ml-auto flex flex-wrap items-end gap-2"><TextField label="Änderungsgrund" value={why} onChange={setWhy} disabled={!perm.approve} /><Btn variant="secondary" icon={<LuUndo2 />} disabled={!perm.approve || why.trim().length < 5} onClick={() => { actP.revise(p.id, 'ph', why); setWhy(''); }}>Neue Revision</Btn></div></>}
         <Btn variant="secondary" icon={<LuPrinter />} onClick={() => go(`/projekte/${p.id}/druck/pflichtenheft`)}>Pflichtenheft drucken</Btn>
       </div>
       {!p.ph && missing.length > 0 && <p className="mt-1 text-xs text-amber-800">Noch ohne Lösung/Nachweis: {missing.map((r) => r.nr).join(', ')}</p>}
@@ -542,7 +542,7 @@ function Plan({ p, ed }: { p: Project; ed: boolean }) {
               <Cell label="Termin" type="date" value={m.due} disabled={!ed} onCommit={(v) => actP.upsert(p.id, 'milestones', { id: m.id, due: v })} />
               <Cell label="Verantwortlich" list="pj-people" value={m.owner} disabled={!ed} onCommit={(v) => actP.upsert(p.id, 'milestones', { id: m.id, owner: v })} />
               <select aria-label="Phase" value={m.gate ?? ''} disabled={!ed} onChange={(e) => actP.upsert(p.id, 'milestones', { id: m.id, gate: e.target.value === '' ? null : Number(e.target.value) })} className="rounded-lg border border-slate-200 px-1 py-1 text-xs"><option value="">ohne Phase</option>{PHASES[p.cls].map((ph, i) => <option key={i} value={i}>{i + 1} {ph.short}</option>)}</select>
-              <div className="flex items-center gap-1.5">{open > 0 && !m.doneAt && <span className="text-[10.5px] text-slate-500">{open} offen</span>}<Btn small variant={m.doneAt ? 'secondary' : 'success'} icon={<LuCheck />} disabled={!ed} onClick={() => actP.toggleMilestone(p.id, m.id)}>{m.doneAt ? 'Offen' : 'Erreicht'}</Btn>{ed && <button type="button" onClick={() => actP.remove(p.id, 'milestones', m.id)} aria-label="Entfernen" className="text-red-600"><LuTrash2 /></button>}</div>
+              <div className="flex items-center gap-1.5">{open > 0 && !m.doneAt && <span className="text-xs text-slate-500">{open} offen</span>}<Btn small variant={m.doneAt ? 'secondary' : 'success'} icon={<LuCheck />} disabled={!ed} onClick={() => actP.toggleMilestone(p.id, m.id)}>{m.doneAt ? 'Offen' : 'Erreicht'}</Btn>{ed && <button type="button" onClick={() => actP.remove(p.id, 'milestones', m.id)} aria-label="Entfernen" className="text-red-600"><LuTrash2 /></button>}</div>
             </li>
           ); })}
         </ul>
@@ -592,7 +592,7 @@ function FmeaTab({ p, ed }: { p: Project; ed: boolean }) {
       <Card title="Verknüpfte FMEA" icon={<LuLink />}>
         {docs.length === 0 ? <p className="text-sm text-slate-600">Noch keine FMEA verknüpft. {p.type === 'produkt' || p.type === 'kunde' ? 'Für Produktentwicklungen wird eine Design-FMEA angelegt' : 'Für Prozesse/Anlagen wird eine Prozess-FMEA angelegt'} – Ziel, Umfang, Kunde, Produkt und Termine werden aus dem Projektauftrag übernommen.</p> : (
           <ul className="space-y-2" data-testid="pj-fmea">{docs.map((d) => { const rr = rows.filter((r) => r.docId === d.id); return (
-            <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 p-3"><span className="rounded bg-violet-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{d.type === 'dfmea' ? 'D-FMEA' : 'P-FMEA'}</span><Link to={`/fmea/${d.id}/s1`} className="font-semibold text-brand-700 hover:underline">{d.nr} · {d.title}</Link><span className="text-xs text-slate-500">{d.functions.length} Funktionen · {rr.length} Fehlerketten · {rr.filter(isApHigh).length} mit AP hoch</span><Ampel status={d.status} /></li>
+            <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 p-3"><span className="rounded bg-violet-600 px-1.5 py-0.5 text-xs font-bold text-white">{d.type === 'dfmea' ? 'D-FMEA' : 'P-FMEA'}</span><Link to={`/fmea/${d.id}/s1`} className="font-semibold text-brand-700 hover:underline">{d.nr} · {d.title}</Link><span className="text-xs text-slate-500">{d.functions.length} Funktionen · {rr.length} Fehlerketten · {rr.filter(isApHigh).length} mit AP hoch</span><Ampel status={d.status} /></li>
           ); })}</ul>
         )}
         {ed && <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -605,12 +605,12 @@ function FmeaTab({ p, ed }: { p: Project; ed: boolean }) {
         <Card title="Anforderungen ↔ FMEA-Funktionen" icon={<LuTarget />}>
           {ed && pending.length > 0 && docs.length > 0 && <AiBox><AiTag /> <span className="ml-1">{pending.length} technische Muss-/Soll-Anforderungen sind noch nicht in der FMEA: {pending.map((r) => r.nr).join(', ')}. Übernahme als Funktion mit Zielwert/Abnahme als Anforderung – Fehlerketten dann in der FMEA ergänzen.</span><Btn small variant="success" className="ml-2" icon={<LuCheck />} onClick={() => { const n = actP.reqsToFmea(p.id); if (n) toast(`${n} Funktionen in die FMEA übernommen.`); }} data-testid="reqs-fmea">Prüfen &amp; übernehmen</Btn></AiBox>}
           <ul className="mt-2 space-y-1 text-sm">{p.reqs.filter((r) => r.kind !== 'kann').map((r) => { const fn = docs.flatMap((d) => d.functions.map((f) => ({ d, f }))).find((x) => x.f.id === r.fmeaFunctionId); const n = fn ? rows.filter((x) => x.functionId === fn.f.id).length : 0; return (
-            <li key={r.id} className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-bold">{r.nr}</span><span className="min-w-0 flex-1">{r.text}</span>{fn ? <Link to={`/fmea/${fn.d.id}/s3`} className={cx('rounded px-1.5 py-0.5 text-[11px] font-bold', n ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-900')}>{n ? `${n} Fehlerkette${n === 1 ? '' : 'n'}` : 'Funktion ohne Fehlerkette'}</Link> : ['Kosten', 'Termine'].includes(r.cat) ? <span className="text-[11px] text-slate-500">kein FMEA-Thema</span> : <span className="rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-bold text-red-800">nicht in FMEA</span>}</li>
+            <li key={r.id} className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-bold">{r.nr}</span><span className="min-w-0 flex-1">{r.text}</span>{fn ? <Link to={`/fmea/${fn.d.id}/s3`} className={cx('rounded px-1.5 py-0.5 text-xs font-bold', n ? 'bg-violet-100 text-violet-800' : 'bg-amber-100 text-amber-900')}>{n ? `${n} Fehlerkette${n === 1 ? '' : 'n'}` : 'Funktion ohne Fehlerkette'}</Link> : ['Kosten', 'Termine'].includes(r.cat) ? <span className="text-xs text-slate-500">kein FMEA-Thema</span> : <span className="rounded bg-red-100 px-1.5 py-0.5 text-xs font-bold text-red-800">nicht in FMEA</span>}</li>
           ); })}</ul>
         </Card>
       )}
       <Card title={`Hohe Risiken (Aufgabenpriorität hoch): ${high.length}`} icon={<LuShieldAlert />}>
-        {high.length === 0 ? <p className="text-sm text-slate-500">Keine Fehlerkette mit hoher Aufgabenpriorität.</p> : <ul className="space-y-1.5 text-sm" data-testid="pj-risks">{high.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2"><span className="rounded bg-red-600 px-1.5 py-0.5 text-[11px] font-bold text-white" title={`Bedeutung ${r.b} · Auftreten ${r.a} · Entdeckung ${r.e}`}>AP hoch</span><span className="min-w-0 flex-1">{r.failureMode || r.effect} – {r.cause}</span><span className={cx('text-xs', r.measure ? 'text-slate-600' : 'font-bold text-red-700')}>{r.measure ? `${r.measure} · ${r.owner} · ${fmtDate(r.due)}` : 'Maßnahme fehlt'}</span></li>)}</ul>}
+        {high.length === 0 ? <p className="text-sm text-slate-500">Keine Fehlerkette mit hoher Aufgabenpriorität.</p> : <ul className="space-y-1.5 text-sm" data-testid="pj-risks">{high.map((r) => <li key={r.id} className="flex flex-wrap items-center gap-2"><span className="rounded bg-red-600 px-1.5 py-0.5 text-xs font-bold text-white" title={`Bedeutung ${r.b} · Auftreten ${r.a} · Entdeckung ${r.e}`}>AP hoch</span><span className="min-w-0 flex-1">{r.failureMode || r.effect} – {r.cause}</span><span className={cx('text-xs', r.measure ? 'text-slate-600' : 'font-bold text-red-700')}>{r.measure ? `${r.measure} · ${r.owner} · ${fmtDate(r.due)}` : 'Maßnahme fehlt'}</span></li>)}</ul>}
       </Card>
     </>
   );
@@ -642,7 +642,7 @@ function ProjectAi({ p, tab }: { p: Project; tab: Tab }) {
   const h = health(p);
   const lateT = p.tasks.filter((t) => taskLate(t));
   return (
-    <Card tone="ai" title="KI-Assistent: Projektsteuerung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Projektsteuerung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2.5 text-xs" data-testid="pj-ai">
         {open.length > 0 && <li><b>Bis zum nächsten Gate fehlt:</b><ul className="mt-1 list-disc space-y-0.5 pl-4">{open.map((c) => <li key={c.label}>{c.label}</li>)}</ul></li>}
         {h.reasons.length > 0 && <li><b className={h.status === 'offen' ? 'text-red-700' : 'text-amber-800'}>{h.label}:</b> {h.reasons.join(' · ')}</li>}

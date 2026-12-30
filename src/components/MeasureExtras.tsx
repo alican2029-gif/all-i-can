@@ -48,7 +48,7 @@ export function MeasureExtras({ m, canEdit, canApprove }: { m: Measure; canEdit:
       {open && (
         <div className="mt-2 space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-sm" data-testid="extras-panel">
           <div>
-            <div className="text-[11px] font-semibold uppercase text-slate-600">Maßnahmentyp</div>
+            <div className="text-xs font-semibold uppercase text-slate-600">Maßnahmentyp</div>
             <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Maßnahmentyp">
               {KINDS.map((x) => (
                 <button key={x} type="button" disabled={!canEdit || changeLocked(m) || verifyClosed(m)} aria-pressed={k === x} onClick={() => run(act.setMeasureKind(m.id, x))}
@@ -61,7 +61,7 @@ export function MeasureExtras({ m, canEdit, canApprove }: { m: Measure; canEdit:
           {k === 'aenderung' && <ChangeBlock m={m} canEdit={canEdit} canApprove={canApprove} onErr={run} />}
 
           <div data-testid="verify-block">
-            <div className="text-[11px] font-semibold uppercase text-slate-600">Wirksamkeitsprüfung (Nachprüfung)</div>
+            <div className="text-xs font-semibold uppercase text-slate-600">Wirksamkeitsprüfung (Nachprüfung)</div>
             {st === 'keine' && (
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <span className="text-xs text-slate-600">Termin wählen:</span>
@@ -114,7 +114,7 @@ function CloseVerify({ m, canEdit, onErr }: { m: Measure; canEdit: boolean; onEr
         <Btn small variant="success" icon={<LuCheck />} disabled={!canEdit} onClick={() => onErr(act.closeMeasureVerify(m.id, 'wirksam', note))} data-testid="verify-wirksam">Wirksam</Btn>
         <Btn small variant="danger" disabled={!canEdit} onClick={() => onErr(act.closeMeasureVerify(m.id, 'nicht_wirksam', note))} data-testid="verify-nicht">Nicht wirksam</Btn>
       </div>
-      <p className="text-[11px] text-slate-600">Mit dem Ergebnis ist die Prüfung abgeschlossen und unveränderlich; Person und Zeitpunkt werden protokolliert.</p>
+      <p className="text-xs text-slate-600">Mit dem Ergebnis ist die Prüfung abgeschlossen und unveränderlich; Person und Zeitpunkt werden protokolliert.</p>
     </div>
   );
 }
@@ -126,7 +126,7 @@ function ChangeBlock({ m, canEdit, canApprove, onErr }: { m: Measure; canEdit: b
   const err = approveError({ kind: m.kind, change: { ...c, ...v } });
   return (
     <div className="space-y-2 rounded-xl border border-brand-200 bg-white p-3" data-testid="change-block">
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-brand-800"><LuShieldCheck /> Änderung prüfen und freigeben (ISO 9001 6.3 / 8.5.6)</div>
+      <div className="flex items-center gap-1.5 text-xs font-semibold uppercase text-brand-800"><LuShieldCheck /> Änderung prüfen und freigeben (ISO 9001 6.3 / 8.5.6)</div>
       {CHANGE_FIELDS.map((f) => (
         <label key={f.key} className="block text-xs font-semibold text-slate-700">{f.label}
           <span className="ml-1 font-normal text-slate-600">– {f.hint}</span>
@@ -141,7 +141,7 @@ function ChangeBlock({ m, canEdit, canApprove, onErr }: { m: Measure; canEdit: b
           <Btn small variant="secondary" disabled={!canEdit || !dirty} onClick={() => onErr(act.saveMeasureChange(m.id, v))} data-testid="change-save">Block speichern</Btn>
           <Btn small variant="success" icon={<LuShieldCheck />} disabled={!canApprove || dirty || !!err} onClick={() => onErr(act.approveMeasureChange(m.id))} data-testid="change-approve"
             title={!canApprove ? 'Freigeben dürfen nur Personen ab der Stufe „Freigeben“.' : dirty ? 'Zuerst den Block speichern.' : err ?? 'Änderung freigeben'}>Änderung freigeben</Btn>
-          <span className="text-[11px] text-slate-600">{!canApprove ? 'Freigabe: ab Stufe „Freigeben“. ' : ''}Erledigt wird eine Änderung erst nach der Freigabe.</span>
+          <span className="text-xs text-slate-600">{!canApprove ? 'Freigabe: ab Stufe „Freigeben“. ' : ''}Erledigt wird eine Änderung erst nach der Freigabe.</span>
         </div>
       )}
     </div>

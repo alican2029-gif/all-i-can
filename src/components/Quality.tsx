@@ -22,7 +22,7 @@ export function Ring({ pct, size = 64, label }: { pct: number; size?: number; la
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${pct} Prozent`}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e5e9ee" strokeWidth="7" /><circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} style={{ stroke: col, transition: 'stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)' }} /></svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none"><span className="font-extrabold text-slate-900" style={{ fontSize: size / 3.4 }}>{pct}</span>{label && <span className="mt-0.5 text-[9px] font-semibold text-slate-500">{label}</span>}</div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none"><span className="font-extrabold text-slate-900" style={{ fontSize: size / 3.4 }}>{pct}</span>{label && <span className="mt-0.5 text-xs font-semibold text-slate-500">{label}</span>}</div>
     </div>
   );
 }
@@ -44,12 +44,12 @@ export function QualityCard({ steps }: { steps: StepCrit[] }) {
           const done = s.items.filter((i) => i.ok).length;
           return (
             <div key={s.k} className="rounded-2xl border border-slate-200 bg-white p-3">
-              <div className="mb-1.5 flex items-center justify-between"><span className="text-xs font-extrabold text-slate-800"><span className="mr-1.5 rounded-md bg-brand-600 px-1.5 py-0.5 text-[10px] text-white">{s.k}</span>{s.title}</span><span className="text-[11px] font-bold text-slate-500">{done}/{s.items.length}</span></div>
+              <div className="mb-1.5 flex items-center justify-between"><span className="text-xs font-extrabold text-slate-800"><span className="mr-1.5 rounded-md bg-brand-600 px-1.5 py-0.5 text-xs text-white">{s.k}</span>{s.title}</span><span className="text-xs font-bold text-slate-500">{done}/{s.items.length}</span></div>
               <ul className="space-y-1">
                 {s.items.map((c) => (
                   <li key={c.text} className={cx('flex items-start gap-1.5 text-xs', c.ok ? 'text-emerald-700' : 'text-slate-500')}>
                     {c.ok ? <LuCheck className="mt-0.5 shrink-0" /> : <LuCircle className="mt-0.5 shrink-0 opacity-50" />}
-                    <span>{c.text}{c.excellent && <span className="ml-1 rounded bg-amber-100 px-1 text-[9px] font-bold text-amber-800">EXZELLENT</span>}</span>
+                    <span>{c.text}{c.excellent && <span className="ml-1 rounded bg-amber-100 px-1 text-xs font-bold text-amber-800">EXZELLENT</span>}</span>
                   </li>
                 ))}
               </ul>

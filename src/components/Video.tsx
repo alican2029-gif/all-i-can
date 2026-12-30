@@ -26,7 +26,7 @@ export function VideoClip({ video, size = 'md', className }: { video: VideoRef; 
       </div>
       <figcaption className={cx('flex items-center gap-1.5 bg-slate-900 px-2.5 py-1 text-white', size === 'lg' ? 'text-base' : 'text-xs')}>
         <LuVideo aria-hidden /><span className="min-w-0 flex-1 truncate">{cap}</span>
-        {video.durationS > VIDEO_GOOD_S && <span className="no-print rounded bg-amber-400 px-1.5 text-[10px] font-bold text-amber-950" title={`länger als ${VIDEO_GOOD_S} s`}>lang</span>}
+        {video.durationS > VIDEO_GOOD_S && <span className="no-print rounded bg-amber-400 px-1.5 text-xs font-bold text-amber-950" title={`länger als ${VIDEO_GOOD_S} s`}>lang</span>}
         <span className="hidden print:inline">(Video in der App)</span>
       </figcaption>
     </figure>
@@ -36,7 +36,7 @@ export function VideoClip({ video, size = 'md', className }: { video: VideoRef; 
 /** Knopf zum Aufnehmen/Hochladen eines Clips (Tablet: Kamera) */
 export function VideoPick({ onPick, busy, label = 'Video anhängen', small }: { onPick: (f: File) => void; busy?: boolean; label?: string; small?: boolean }) {
   return (
-    <label className={cx('inline-flex cursor-pointer items-center gap-1 rounded-full bg-white font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50', small ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-sm', busy && 'pointer-events-none opacity-60')}>
+    <label className={cx('inline-flex cursor-pointer items-center gap-1 rounded-full bg-white font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50', small ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-sm', busy && 'pointer-events-none opacity-60')}>
       <LuVideo aria-hidden />{busy ? 'Video wird gespeichert …' : label}
       <input type="file" accept="video/mp4,video/webm,video/quicktime,video/*" capture="environment" className="sr-only" disabled={busy}
         onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f); }} data-testid="video-input" />

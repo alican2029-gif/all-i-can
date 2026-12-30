@@ -21,7 +21,7 @@ export function OrgLogo({ size = 40, sub = 'QM & QS Suite' }: { size?: number; s
       <OrgMark size={size} />
       <div className="min-w-0 leading-tight">
         {name && <div className="truncate text-[15px] font-extrabold tracking-tight text-slate-900" data-testid="org-name">{name}</div>}
-        <div className="mt-0.5 text-[10.5px] font-medium text-slate-500" title={`ALL I CAN · ${sub}`}><Wordmark className="text-[10.5px] !font-bold" /></div>
+        <div className="mt-0.5 text-xs font-medium text-slate-500" title={`ALL I CAN · ${sub}`}><Wordmark className="text-xs !font-bold" /></div>
       </div>
     </div>
   );

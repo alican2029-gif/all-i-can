@@ -17,7 +17,7 @@ export function TeamTeaser() {
       <ul className="divide-y divide-slate-100" data-testid="team-teaser">
         {posts.map((p) => (
           <li key={p.id} className="flex flex-wrap items-baseline gap-x-2 py-1.5 text-sm">
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">{p.team}</span>
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">{p.team}</span>
             <span className="min-w-0 flex-1 break-words font-semibold text-slate-900">{p.title}</span>
             <span className="text-xs text-slate-600">{TEAM_KIND_LABEL[p.kind]} · {fmtDate(p.date)}</span>
           </li>

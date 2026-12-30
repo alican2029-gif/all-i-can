@@ -13,7 +13,7 @@ export function PulseEditor({ questions, onChange }: { questions: PulseQuestionD
     <div className="space-y-3">
       {questions.map((q, i) => (
         <fieldset key={i} className="rounded-2xl border border-slate-200 p-3" data-testid="pulse-draft">
-          <legend className="px-1 text-sm font-bold text-slate-900">Frage {i + 1}{q.templateKey && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-900">Vorlage – vergleichbar</span>}</legend>
+          <legend className="px-1 text-sm font-bold text-slate-900">Frage {i + 1}{q.templateKey && <span className="ml-2 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900">Vorlage – vergleichbar</span>}</legend>
           <div className="grid gap-2 sm:grid-cols-[1fr_14rem]">
             <label><span className={lbl}>Aussage * (Skala 1–5)</span><input value={q.text} maxLength={PULSE_TEXT_MAX} onChange={(e) => set(i, editQuestion(q, { text: e.target.value }))} className={inp} data-testid="pulse-text" /></label>
             <label><span className={lbl}>Vorlage</span><select value={q.templateKey} onChange={(e) => e.target.value && set(i, fromTemplate(e.target.value))} className={inp} data-testid="pulse-template"><option value="">eigene Frage</option>{PULSE_TEMPLATES.map((t) => <option key={t.key} value={t.key} disabled={questions.some((x, j) => j !== i && x.templateKey === t.key)}>{t.text}</option>)}</select></label>

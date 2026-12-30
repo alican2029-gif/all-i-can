@@ -11,7 +11,7 @@ import { FAILURE_KINDS, SOURCE_TYPES, failureKindInfo, legacySourceOf, removedSo
 /** Kompakter Chip im Kopf der Fehlerkette */
 export function FailureKindChip({ kind }: { kind: FmeaRow['failureKind'] }) {
   const k = failureKindInfo(kind);
-  return k ? <span data-testid="failure-kind-chip" title={`${k.label} – ${k.hint}`} className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">{k.short}</span> : null;
+  return k ? <span data-testid="failure-kind-chip" title={`${k.label} – ${k.hint}`} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">{k.short}</span> : null;
 }
 
 /** Eine von vier Fehlerarten wählen; leer bleibt erlaubt (Altbestand) */
@@ -32,7 +32,7 @@ export function FailureKindPicker({ f, locked }: { f: FmeaRow; locked: boolean }
           );
         })}
       </div>
-      {cur && <p className="mt-1 text-[11px] text-slate-600">{cur.hint}{!locked && ' Noch einmal antippen, um die Auswahl zu löschen.'}</p>}
+      {cur && <p className="mt-1 text-xs text-slate-600">{cur.hint}{!locked && ' Noch einmal antippen, um die Auswahl zu löschen.'}</p>}
     </div>
   );
 }
@@ -44,7 +44,7 @@ function SourceRow({ s, locked, link }: { s: FmeaRowSource; locked: boolean; lin
     <li data-testid="row-source" className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-xs">
       <span className="rounded-full bg-brand-50 px-2 py-0.5 font-semibold text-brand-700">{sourceTypeLabel(s.type)}</span>
       {link ? <Link to={link} className="inline-flex items-center gap-1 font-semibold text-brand-800 hover:underline">{s.label || s.sourceId}<LuExternalLink aria-hidden /></Link> : <span className="font-semibold text-slate-800">{s.label || s.sourceId}</span>}
-      {frozen && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600" title={`Stand der Quelle bei Freigabe Rev. ${s.frozenRev} festgehalten`}><LuLock aria-hidden />Rev. {s.frozenRev} eingefroren</span>}
+      {frozen && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600" title={`Stand der Quelle bei Freigabe Rev. ${s.frozenRev} festgehalten`}><LuLock aria-hidden />Rev. {s.frozenRev} eingefroren</span>}
       {(locked || frozen) ? (s.note && <span className="text-slate-600">{s.note}</span>) : (
         <input aria-label={`Notiz zu ${s.label}`} value={note} maxLength={500} placeholder="Kurze Notiz (optional)" onChange={(e) => setNote(e.target.value)} onBlur={() => act.setFmeaSourceNote(s.id, note)}
           className="min-w-[140px] flex-1 rounded-lg border border-slate-200 px-2 py-1 text-xs" />
@@ -87,18 +87,18 @@ export function RowSources({ f, locked }: { f: FmeaRow; locked: boolean }) {
         </ul>
         {!locked && (
           <div className="mt-3 grid gap-2 md:grid-cols-[170px_1fr_1fr_auto]">
-            <label className="block text-[11px] font-semibold text-slate-600">Art der Quelle
+            <label className="block text-xs font-semibold text-slate-600">Art der Quelle
               <select aria-label="Art der Quelle" value={type} onChange={(e) => { setType(e.target.value as FmeaSourceType); setPick(''); }} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm">
                 {SOURCE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
               </select>
             </label>
-            <label className="block text-[11px] font-semibold text-slate-600">Quelle
+            <label className="block text-xs font-semibold text-slate-600">Quelle
               <select aria-label="Quelle wählen" value={pick} onChange={(e) => setPick(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm">
                 <option value="">{options.length ? '– wählen –' : 'nichts zu verknüpfen'}</option>
                 {options.map((o) => <option key={o.sourceId} value={o.sourceId}>{o.label}</option>)}
               </select>
             </label>
-            <label className="block text-[11px] font-semibold text-slate-600">Notiz (optional)
+            <label className="block text-xs font-semibold text-slate-600">Notiz (optional)
               <input aria-label="Notiz zur neuen Quelle" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm" />
             </label>
             <div className="flex items-end"><Btn small icon={<LuLink />} disabled={!pick} data-testid="link-source" onClick={() => { if (act.addFmeaSource(f.id, type, pick, note)) { setPick(''); setNote(''); } }}>Verknüpfen</Btn></div>

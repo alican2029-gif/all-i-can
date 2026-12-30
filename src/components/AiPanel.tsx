@@ -54,7 +54,7 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
       title="ALL I CAN KI-Assistent"
       icon={<LuSparkles className="text-amber-500" />}
       right={
-        <span className={'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (cfg !== 'sim' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')} title={cfg === 'sim' ? 'Eingebaute Simulation mit QM-Fachwissen' : cfg === 'ollama' ? 'KI läuft auf dem App-Rechner – keine Daten gehen an externe Anbieter' : 'n8n-Workflow, aufgerufen vom App-Server'}>
+        <span className={'rounded-full px-2 py-0.5 text-xs font-bold ' + (cfg !== 'sim' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')} title={cfg === 'sim' ? 'Eingebaute Simulation mit QM-Fachwissen' : cfg === 'ollama' ? 'KI läuft auf dem App-Rechner – keine Daten gehen an externe Anbieter' : 'n8n-Workflow, aufgerufen vom App-Server'}>
           {AI_LABEL[cfg]}
         </span>
       }
@@ -71,11 +71,11 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
           </Btn>
         ))}
       </div>
-      {disabled && disabledReason && <p className="mt-2 text-[11px] text-slate-500">{disabledReason}</p>}
-      {busy && cfg === 'ollama' && <p className="mt-2 text-[11px] text-slate-600" role="status" data-testid="ai-wait">Die lokale KI rechnet auf diesem Rechner – meist 5 bis 60 Sekunden, beim ersten Mal nach dem Start bis zu 3 Minuten.</p>}
+      {disabled && disabledReason && <p className="mt-2 text-xs text-slate-500">{disabledReason}</p>}
+      {busy && cfg === 'ollama' && <p className="mt-2 text-xs text-slate-600" role="status" data-testid="ai-wait">Die lokale KI rechnet auf diesem Rechner – meist 5 bis 60 Sekunden, beim ersten Mal nach dem Start bis zu 3 Minuten.</p>}
 
       {note && (
-        <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"><LuTriangleAlert className="mt-0.5 shrink-0" />{note}</div>
+        <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"><LuTriangleAlert className="mt-0.5 shrink-0" />{note}</div>
       )}
 
       {list.length > 0 && (
@@ -83,8 +83,8 @@ export function AiPanel({ buttons, context, entity, onApply, disabled, disabledR
           {list.map((s) => (
             <li key={s.id} data-suggestion className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
               <div className="mb-1 flex flex-wrap items-center gap-2">
-                <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
-                <span className="text-[11px] font-semibold text-slate-600">{s.title}</span>
+                <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+                <span className="text-xs font-semibold text-slate-600">{s.title}</span>
               </div>
               <p className="whitespace-pre-wrap text-sm text-slate-800">{s.text}</p>
               <div className="mt-2.5 flex flex-wrap gap-2">

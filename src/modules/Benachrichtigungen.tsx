@@ -53,7 +53,7 @@ export function NotifyTab() {
             {people.map((u) => (
               <li key={u.id}><label className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm">
                 <input type="checkbox" disabled={!admin} checked={p.handoverTo.includes(u.id)} onChange={() => toggle(u.id)} />
-                <span className="min-w-0 flex-1 truncate">{fullName(u)}</span><span className="text-[11px] text-slate-500">{LEVEL_LABEL[u.level]}</span>
+                <span className="min-w-0 flex-1 truncate">{fullName(u)}</span><span className="text-xs text-slate-500">{LEVEL_LABEL[u.level]}</span>
               </label></li>
             ))}
           </ul>

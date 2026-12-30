@@ -95,7 +95,7 @@ export function FmeaEditor({ id, step }: { id: string; step: string }) {
           return (
             <button key={l} type="button" data-step={n} aria-current={on ? 'step' : undefined} onClick={() => go(`/fmea/${id}/s${n}`)}
               className={cx('min-w-[118px] shrink-0 rounded-2xl border px-3 py-2 text-left transition active:scale-[.98]', on ? 'border-brand-600 bg-brand-600 text-white shadow-pop' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50')}>
-              <div className="flex items-center justify-between text-[10px] font-bold uppercase opacity-80"><span>Schritt {n}</span>{p >= 100 && <span>✓</span>}</div>
+              <div className="flex items-center justify-between text-xs font-bold uppercase opacity-80"><span>Schritt {n}</span>{p >= 100 && <span>✓</span>}</div>
               <div className="text-xs font-semibold leading-tight">{l}</div>
               <div className={cx('mt-1.5 h-1 rounded-full', on ? 'bg-white/30' : 'bg-slate-200')}><div className={cx('h-1 rounded-full transition-all', on ? 'bg-white' : p >= 100 ? 'bg-emerald-500' : 'bg-brand-500')} style={{ width: `${p}%` }} /></div>
             </button>

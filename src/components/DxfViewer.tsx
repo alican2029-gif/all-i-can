@@ -260,7 +260,7 @@ export function DxfViewer({ layers, overlay, onClick, onMove, fitKey, height = 5
           <button type="button" className={btn} aria-label="Einpassen" data-testid="dxf-fit" onClick={fit}><LuExpand /></button>
           <button type="button" className={btn} aria-label={full ? 'Vollbild beenden' : 'Vollbild'} data-testid="dxf-full" onClick={() => setFull(!full)}>{full ? <LuMinimize2 /> : <LuMaximize2 />}</button>
         </div>
-        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/85 px-1.5 py-0.5 font-mono text-[10px] text-slate-500">{scaleBar(unit === 'pt' ? (view.s * 72) / 25.4 : view.s)}{unit === 'pt' ? ' (Papier)' : ''}</div>
+        <div className="pointer-events-none absolute bottom-2 left-2 rounded bg-white/85 px-1.5 py-0.5 font-mono text-xs text-slate-500">{scaleBar(unit === 'pt' ? (view.s * 72) / 25.4 : view.s)}{unit === 'pt' ? ' (Papier)' : ''}</div>
       </div>
     </div>
   );

@@ -145,7 +145,7 @@ export function AufgabenPage() {
             {tasks.length === 0 ? <Empty>Keine offenen Aufgaben von {r.absentName}.</Empty> : (
               <ul className="space-y-2">{tasks.map((t) => <TaskRow key={t.id} t={t} canTick={can(t)} onTick={() => void tickFor(r, t)} />)}</ul>
             )}
-            <p className="mt-2 text-[11px] text-slate-500">Erledigtes wird „im Auftrag von {r.absentName}“ im Audit-Trail und in der Rückkehr-Übersicht protokolliert. Lesebestätigungen, Unterweisungen und Schulungen bleiben bei {r.absentName}.</p>
+            <p className="mt-2 text-xs text-slate-500">Erledigtes wird „im Auftrag von {r.absentName}“ im Audit-Trail und in der Rückkehr-Übersicht protokolliert. Lesebestätigungen, Unterweisungen und Schulungen bleiben bei {r.absentName}.</p>
           </div>
         </Card>
       ))}
@@ -159,8 +159,8 @@ function TaskRow({ t, canTick, onTick }: { t: Task; canTick: boolean; onTick: ()
   const late = overdueDays(t);
   return (
     <li data-task={t.id} className={cx('flex flex-wrap items-start gap-3 rounded-2xl border p-3', t.done ? 'border-emerald-200 bg-emerald-50/40' : late ? 'border-red-300 bg-red-50/50' : 'border-slate-200 bg-white')}>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+      <div className="min-w-0 flex-[1_1_14rem]">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className={cx('rounded px-1.5 py-0.5 font-bold', SRC_CLS[t.source])}>{t.source}</span>
           <Link to={t.to} className="font-semibold text-brand-700 hover:underline">{t.origin}</Link>
           {late > 0 && <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold text-white">{late} T ÜBERFÄLLIG{late > 14 ? ' · ESKALATION' : ''}</span>}
@@ -181,14 +181,14 @@ function FocusCard({ tasks }: { tasks: Task[] }) {
   const weight = (t: Task) => { const d = days(t); return (d < 0 ? 100 + -d * 3 : d === 0 ? 80 : Math.max(0, 40 - d * 3)) + (/reklam|kunde/i.test(t.origin + t.title) && d <= 7 ? 30 : 0) + (t.source === 'Feststellung' ? 8 : 0) + (t.source === 'Shopfloor' ? 6 : 0); };
   const top = [...tasks].filter((t) => t.due).sort((a, b) => weight(b) - weight(a)).slice(0, 3);
   return (
-    <Card tone="ai" title="KI-Assistent: Fokus heute" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Fokus heute" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-2 text-xs text-slate-600">Reihenfolge-Vorschlag: Überfälliges zuerst (je älter, desto weiter oben), Kundenfristen der nächsten 7 Tage vorgezogen, dann Heutiges.</p>
       {top.length === 0 ? <p className="text-xs text-slate-500">Nichts Dringendes.</p> : (
         <ol className="space-y-2 text-sm" data-testid="focus">
-          {top.map((t, i) => <li key={t.id} className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5"><span className="mr-1 font-extrabold text-amber-800">{i + 1}.</span><Link to={t.to} className="font-semibold text-slate-900 hover:underline">{t.title}</Link><div className="text-[11px] text-slate-500">{t.origin} · {t.due ? fmtDate(t.due) : ''}{overdueDays(t) ? ` · ${overdueDays(t)} T überfällig` : ''}</div></li>)}
+          {top.map((t, i) => <li key={t.id} className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5"><span className="mr-1 font-extrabold text-amber-800">{i + 1}.</span><Link to={t.to} className="font-semibold text-slate-900 hover:underline">{t.title}</Link><div className="text-xs text-slate-500">{t.origin} · {t.due ? fmtDate(t.due) : ''}{overdueDays(t) ? ` · ${overdueDays(t)} T überfällig` : ''}</div></li>)}
         </ol>
       )}
-      <p className="mt-3 text-[11px] text-slate-500">Änderungen werden im jeweiligen Vorgang im Audit-Trail protokolliert (Maßnahme, Shopfloor-Punkt, Termin).</p>
+      <p className="mt-3 text-xs text-slate-500">Änderungen werden im jeweiligen Vorgang im Audit-Trail protokolliert (Maßnahme, Shopfloor-Punkt, Termin).</p>
     </Card>
   );
 }

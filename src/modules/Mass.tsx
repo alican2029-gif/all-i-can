@@ -57,7 +57,7 @@ function List() {
         {rows.length === 0 ? <Empty>Noch keine Maßprotokolle.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="protocols">
-              <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-2 pr-2">Nr.</th><th className="pr-2">Artikel</th><th className="pr-2">Zeichnung</th><th className="pr-2">Maße</th><th className="pr-2">Ergebnis</th><th>Status</th></tr></thead>
+              <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-2">Nr.</th><th className="pr-2">Artikel</th><th className="pr-2">Zeichnung</th><th className="pr-2">Maße</th><th className="pr-2">Ergebnis</th><th>Status</th></tr></thead>
               <tbody>
                 {rows.map((p) => {
                   const sm = protocolSummary(p);
@@ -65,9 +65,9 @@ function List() {
                   return (
                     <tr key={p.id} className="cursor-pointer border-b border-slate-100 hover:bg-slate-50" onClick={() => go(`/mass/${p.id}`)} data-protocol={p.nr}>
                       <td className="py-2 pr-2 font-semibold"><Link to={`/mass/${p.id}`} className="rounded underline-offset-2 hover:underline" aria-label={`Maßprotokoll ${p.nr} öffnen`}>{p.nr}</Link></td>
-                      <td className="pr-2"><div className="font-semibold text-slate-900">{p.artBez || '–'}</div><div className="text-[11px] text-slate-500">{p.artNr} · {p.lieferant}{o ? ` · ${o.nr}` : ''}</div></td>
-                      <td className="pr-2 text-xs">{p.drawingNo || '–'}{p.drawingRev ? ` Ind. ${p.drawingRev}` : ''}<div className="text-[11px] text-slate-500">{p.generalTol}</div></td>
-                      <td className="pr-2 text-xs">{sm.measured}/{sm.total}{sm.drafts ? <span className="ml-1 rounded bg-amber-100 px-1 text-[10px] font-bold text-amber-800">{sm.drafts} KI-Entwurf</span> : null}</td>
+                      <td className="pr-2"><div className="font-semibold text-slate-900">{p.artBez || '–'}</div><div className="text-xs text-slate-500">{p.artNr} · {p.lieferant}{o ? ` · ${o.nr}` : ''}</div></td>
+                      <td className="pr-2 text-xs">{p.drawingNo || '–'}{p.drawingRev ? ` Ind. ${p.drawingRev}` : ''}<div className="text-xs text-slate-500">{p.generalTol}</div></td>
+                      <td className="pr-2 text-xs">{sm.measured}/{sm.total}{sm.drafts ? <span className="ml-1 rounded bg-amber-100 px-1 text-xs font-bold text-amber-800">{sm.drafts} KI-Entwurf</span> : null}</td>
                       <td className="pr-2 text-xs">{sm.measured ? (sm.nok ? <b className="text-red-600">{sm.nok} NON-CONFORM</b> : <b className="text-emerald-700">CONFORM</b>) : '–'}</td>
                       <td><Ampel status={p.status} label={STATUS_LABEL[p.status]} /></td>
                     </tr>
@@ -137,7 +137,7 @@ function Editor({ id }: { id: string }) {
 
       <ol className="no-print flex flex-wrap gap-1.5" aria-label="Ablauf" data-testid="mp-phase">
         {['Kopf & Zeichnung', 'KI-Entwurf prüfen', 'Protokoll generieren', 'Messen', 'Abschließen'].map((t, i) => (
-          <li key={t} className={cx('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold', i + 1 < phase ? 'bg-emerald-50 text-emerald-800' : i + 1 === phase ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-500 ring-1 ring-slate-200')}>{i + 1 < phase ? <LuCheck /> : <span className="text-[10px]">{i + 1}</span>}{t}</li>
+          <li key={t} className={cx('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold', i + 1 < phase ? 'bg-emerald-50 text-emerald-800' : i + 1 === phase ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-500 ring-1 ring-slate-200')}>{i + 1 < phase ? <LuCheck /> : <span className="text-xs">{i + 1}</span>}{t}</li>
         ))}
       </ol>
 
@@ -216,7 +216,7 @@ function Editor({ id }: { id: string }) {
 
 function SourceBadge({ r }: { r: MassRow }) {
   const c = r.tolSource === 'zeichnung' ? ['Zeichnung', 'bg-sky-50 text-sky-800'] : r.tolSource === 'norm' ? ['Norm', 'bg-brand-50 text-brand-800'] : r.tolSource === 'manuell' ? ['manuell', 'bg-slate-100 text-slate-700'] : ['fehlt', 'bg-red-100 text-red-700'];
-  return <span className={cx('whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-bold', c[1])} title={r.normRef}>{c[0]}</span>;
+  return <span className={cx('whitespace-nowrap rounded-full px-1.5 py-0.5 text-xs font-bold', c[1])} title={r.normRef}>{c[0]}</span>;
 }
 
 function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll; vorgabe: boolean; messung: boolean; role: string; sel: string | null; onSel: (id: string) => void }) {
@@ -227,7 +227,7 @@ function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll
   return (
     <div className="-mx-2 overflow-x-auto px-2">
       <table className="w-full min-w-[1080px] text-left text-sm" data-testid="rows">
-        <thead><tr className="border-b text-[10px] uppercase tracking-wide text-slate-500">
+        <thead><tr className="border-b text-xs uppercase tracking-wide text-slate-500">
           <th className="py-2 pr-1">Nr.</th><th className="pr-1">Merkmal / Art</th><th className="pr-1 text-right">SOLL</th><th className="pr-1 text-right">Tol. [+]</th><th className="pr-1 text-right">Tol. [−]</th><th className="pr-1">Quelle</th>
           <th className="pr-1 text-right">IST</th><th className="pr-1 text-right">Abw.</th><th className="pr-1">Beurteilung</th><th className="pr-1">Prüfmittel</th><th className="pr-1">Bemerkung</th><th className="pr-1">Freigabe</th><th />
         </tr></thead>
@@ -239,28 +239,28 @@ function RowsTable({ p, vorgabe, messung, role, sel, onSel }: { p: MassProtokoll
             return (
               <tr key={r.id} data-row={r.nr} data-row-id={r.id} data-draft={draft || undefined} className={cx('border-b border-slate-100 align-top', draft && (unsure ? 'bg-red-50/70 outline-dashed outline-1 outline-red-300' : 'bg-amber-50/70 outline-dashed outline-1 outline-amber-300'), ev.verdict === 'NON-CONFORM' && 'bg-red-50', sel === r.id && 'bg-cyan-50 outline outline-2 outline-cyan-600')}>
                 <td className="py-1.5 pr-1 font-semibold">{r.balloon
-                  ? <button type="button" onClick={() => onSel(r.id)} aria-label={`Ballon ${r.nr} in der Zeichnung zeigen`} title="Ballon in der Zeichnung" className={cx('grid h-6 w-6 place-items-center rounded-full border-2 border-cyan-700 text-[11px] font-bold', sel === r.id ? 'bg-cyan-700 text-white' : 'text-cyan-800')}>{r.nr}</button>
-                  : r.nr}{r.special && <span className="ml-1 rounded bg-red-600 px-1 text-[9px] font-bold text-white" title={`Besonderes Merkmal: ${r.special}`}>BM</span>}</td>
+                  ? <button type="button" onClick={() => onSel(r.id)} aria-label={`Ballon ${r.nr} in der Zeichnung zeigen`} title="Ballon in der Zeichnung" className={cx('grid h-6 w-6 place-items-center rounded-full border-2 border-cyan-700 text-xs font-bold', sel === r.id ? 'bg-cyan-700 text-white' : 'text-cyan-800')}>{r.nr}</button>
+                  : r.nr}{r.special && <span className="ml-1 rounded bg-red-600 px-1 text-xs font-bold text-white" title={`Besonderes Merkmal: ${r.special}`}>BM</span>}</td>
                 <td className="pr-1">
                   <Txt label={`Merkmal ${r.nr}`} value={r.feature} onCommit={(v) => up(r, { feature: v })} disabled={!vorgabe} className="w-40" placeholder="Merkmal" />
                   <div className="mt-0.5 flex flex-wrap items-center gap-1">
-                    {vorgabe ? <select aria-label={`Art ${r.nr}`} value={r.kind} onChange={(e) => up(r, { kind: e.target.value as DimKind })} className="rounded border border-slate-200 px-1 py-0.5 text-[11px]">{(Object.keys(DIMKIND_LABEL) as DimKind[]).map((k) => <option key={k} value={k}>{DIMKIND_LABEL[k]}</option>)}</select> : <span className="text-[11px] text-slate-500">{DIMKIND_LABEL[r.kind]}</span>}
-                    {(vorgabe || r.fit) && <Txt label={`Passung ${r.nr}`} value={r.fit} onCommit={(v) => up(r, { fit: v.trim() })} disabled={!vorgabe} className="w-14 !py-0.5 text-[11px]" placeholder="Passung" />}
-                    {r.kind === 'winkel' && <span className="flex items-center gap-0.5 text-[11px] text-slate-500">Schenkel <Num label={`Schenkel ${r.nr}`} value={r.leg} onCommit={(v) => up(r, { leg: v })} disabled={!vorgabe} className="!w-12 !py-0.5" /></span>}
+                    {vorgabe ? <select aria-label={`Art ${r.nr}`} value={r.kind} onChange={(e) => up(r, { kind: e.target.value as DimKind })} className="rounded border border-slate-200 px-1 py-0.5 text-xs">{(Object.keys(DIMKIND_LABEL) as DimKind[]).map((k) => <option key={k} value={k}>{DIMKIND_LABEL[k]}</option>)}</select> : <span className="text-xs text-slate-500">{DIMKIND_LABEL[r.kind]}</span>}
+                    {(vorgabe || r.fit) && <Txt label={`Passung ${r.nr}`} value={r.fit} onCommit={(v) => up(r, { fit: v.trim() })} disabled={!vorgabe} className="w-14 !py-0.5 text-xs" placeholder="Passung" />}
+                    {r.kind === 'winkel' && <span className="flex items-center gap-0.5 text-xs text-slate-500">Schenkel <Num label={`Schenkel ${r.nr}`} value={r.leg} onCommit={(v) => up(r, { leg: v })} disabled={!vorgabe} className="!w-12 !py-0.5" /></span>}
                   </div>
                   {draft && (r.balloon?.handle
-                    ? <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">{r.balloon.src === 'pdf' ? `Vorschlag aus PDF-Text, Seite ${r.balloon.page ?? 1} (ungeprüft)` : 'Vorschlag aus DXF-Bemaßung (ungeprüft)'}</div>
-                    : <div className="mt-0.5 text-[10px] font-extrabold uppercase text-amber-800">KI-Vorschlag (ungeprüft){r.confidence != null && ` · Sicherheit ${Math.round(r.confidence * 100)} %`}</div>)}
+                    ? <div className="mt-0.5 text-xs font-extrabold uppercase text-amber-800">{r.balloon.src === 'pdf' ? `Vorschlag aus PDF-Text, Seite ${r.balloon.page ?? 1} (ungeprüft)` : 'Vorschlag aus DXF-Bemaßung (ungeprüft)'}</div>
+                    : <div className="mt-0.5 text-xs font-extrabold uppercase text-amber-800">KI-Vorschlag (ungeprüft){r.confidence != null && ` · Sicherheit ${Math.round(r.confidence * 100)} %`}</div>)}
                 </td>
                 <td className="pr-1 text-right"><Num label={`SOLL ${r.nr}`} value={r.nominal} onCommit={(v) => up(r, { nominal: v })} disabled={!vorgabe} /></td>
                 <td className="pr-1 text-right"><Num label={`Tol plus ${r.nr}`} value={r.plus} onCommit={(v) => up(r, { plus: v })} disabled={!vorgabe} signed /></td>
                 <td className="pr-1 text-right"><Num label={`Tol minus ${r.nr}`} value={r.minus} onCommit={(v) => up(r, { minus: v })} disabled={!vorgabe} /></td>
-                <td className="max-w-[150px] pr-1"><SourceBadge r={r} />{r.tolSource !== 'zeichnung' && <div className={cx('mt-0.5 text-[10px] leading-tight', r.tolSource ? 'text-slate-500' : 'text-red-600')}>{r.normRef}</div>}
-                  {vorgabe && r.tolSource === 'manuell' && <button type="button" className="text-[10px] font-semibold text-brand-700 underline" onClick={() => up(r, { tolSource: '' })}>aus Norm</button>}</td>
+                <td className="max-w-[150px] pr-1"><SourceBadge r={r} />{r.tolSource !== 'zeichnung' && <div className={cx('mt-0.5 text-xs leading-tight', r.tolSource ? 'text-slate-500' : 'text-red-600')}>{r.normRef}</div>}
+                  {vorgabe && r.tolSource === 'manuell' && <button type="button" className="text-xs font-semibold text-brand-700 underline" onClick={() => up(r, { tolSource: '' })}>aus Norm</button>}</td>
                 <td className="pr-1 text-right"><Num label={`IST ${r.nr}`} value={r.ist} onCommit={(v) => up(r, { ist: v })} disabled={!messung} className={messung ? 'border-brand-300 bg-brand-50/40' : ''} />
-                  {r.istMeta && <div className="mt-0.5 text-[10px] font-semibold text-violet-700" data-ist-meta={r.nr} title={`Gemessen auf Ist-Scan: ${MASS_TOOL_LABEL[r.istMeta.tool]}, ${r.istMeta.pts.length} Punkte`}>aus Scan · {MASS_TOOL_LABEL[r.istMeta.tool]}</div>}</td>
+                  {r.istMeta && <div className="mt-0.5 text-xs font-semibold text-violet-700" data-ist-meta={r.nr} title={`Gemessen auf Ist-Scan: ${MASS_TOOL_LABEL[r.istMeta.tool]}, ${r.istMeta.pts.length} Punkte`}>aus Scan · {MASS_TOOL_LABEL[r.istMeta.tool]}</div>}</td>
                 <td className="pr-1 text-right font-mono text-[13px]">{ev.dev != null ? (ev.dev > 0 ? '+' : '') + fmtNum(ev.dev) : ''}</td>
-                <td className="pr-1">{ev.verdict && <span data-verdict={ev.verdict} className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-extrabold', ev.verdict === 'CONFORM' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-600 text-white')}>{ev.verdict}</span>}{ev.over != null && <div className="mt-0.5 font-mono text-[10px] text-red-700">{ev.over > 0 ? '+' : ''}{fmtNum(ev.over)} über Tol.</div>}</td>
+                <td className="pr-1">{ev.verdict && <span data-verdict={ev.verdict} className={cx('whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-extrabold', ev.verdict === 'CONFORM' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-600 text-white')}>{ev.verdict}</span>}{ev.over != null && <div className="mt-0.5 font-mono text-xs text-red-700">{ev.over > 0 ? '+' : ''}{fmtNum(ev.over)} über Tol.</div>}</td>
                 <td className="pr-1"><Txt label={`Prüfmittel ${r.nr}`} value={r.gauge} onCommit={(v) => up(r, { gauge: v })} disabled={!messung} className="w-32" /></td>
                 <td className="pr-1"><Txt label={`Bemerkung ${r.nr}`} value={r.remark} onCommit={(v) => up(r, { remark: v })} disabled={!(messung || vorgabe)} className="w-36" /></td>
                 <td className="pr-1">
@@ -309,7 +309,7 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
     } finally { setBusy(false); }
   };
   return (
-    <Card tone="ai" title="KI-Zeichnungsanalyse" icon={<LuSparkles className="text-amber-500" />} right={<span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', aiMode() === 'n8n' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{aiMode() === 'n8n' ? AI_LABEL.n8n : aiMode() === 'ollama' ? 'Lokale KI liest keine Zeichnungen' : AI_LABEL.sim}</span>}>
+    <Card tone="ai" title="KI-Zeichnungsanalyse" icon={<LuSparkles className="text-amber-500" />} right={<span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', aiMode() === 'n8n' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{aiMode() === 'n8n' ? AI_LABEL.n8n : aiMode() === 'ollama' ? 'Lokale KI liest keine Zeichnungen' : AI_LABEL.sim}</span>}>
       <ol className="mb-3 list-decimal space-y-1 pl-4 text-xs text-slate-600">
         <li>Liest das Schriftfeld (Allgemeintoleranz, Zeichnungsnr.) und alle Prüfmaße.</li>
         <li>Toleranz direkt am Maß → wird übernommen. Keine Toleranz → die <b>App</b> schlägt sie in den Toleranztabellen nach (feste Regel, nicht KI).</li>
@@ -319,10 +319,10 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
         <Btn variant="soft" disabled={disabled || busy || !p.file || isDxf(p.file)} title={isDxf(p.file) ? 'DXF enthält die Bemaßungen selbst – in der Zeichnung anklicken' : undefined} data-testid="analyze" onClick={() => run(false)} icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} className="!justify-start">Zeichnung analysieren</Btn>
         <Btn variant="soft" disabled={disabled || busy} data-testid="analyze-demo" onClick={() => run(true)} icon={<LuImage />} className="!justify-start">Mit Demo-Zeichnung ausprobieren</Btn>
       </div>
-      {disabled && <p className="mt-2 text-[11px] text-slate-500">Nur in der Phase „Vorgabe“ (vor „Protokoll generieren“) und für Bearbeiter.</p>}
-      {note && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">{note}</div>}
-      {aiMode() === 'n8n' && <p className="mt-3 flex items-start gap-1.5 text-[11px] text-slate-500"><LuTriangleAlert className="mt-0.5 shrink-0" />Die Zeichnung wird an euren n8n-Workflow geschickt. Geheimhaltung (Kunden-/Lieferanten-NDA, IT-Richtlinie) vorher klären.</p>}
-      <div className="mt-3"><Collapsible title="Schnittstelle für n8n"><pre className="whitespace-pre-wrap text-[10.5px] leading-snug">{DRAWING_CONTRACT}</pre></Collapsible></div>
+      {disabled && <p className="mt-2 text-xs text-slate-500">Nur in der Phase „Vorgabe“ (vor „Protokoll generieren“) und für Bearbeiter.</p>}
+      {note && <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">{note}</div>}
+      {aiMode() === 'n8n' && <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-500"><LuTriangleAlert className="mt-0.5 shrink-0" />Die Zeichnung wird an euren n8n-Workflow geschickt. Geheimhaltung (Kunden-/Lieferanten-NDA, IT-Richtlinie) vorher klären.</p>}
+      <div className="mt-3"><Collapsible title="Schnittstelle für n8n"><pre className="whitespace-pre-wrap text-xs leading-snug">{DRAWING_CONTRACT}</pre></Collapsible></div>
     </Card>
   );
 }
@@ -364,11 +364,11 @@ export function NormenCockpit() {
           <div className="space-y-3">
             {groups.map((g) => (
               <div key={g}>
-                <div className="mb-1 text-[11px] font-bold uppercase text-slate-500">{g}</div>
+                <div className="mb-1 text-xs font-bold uppercase text-slate-500">{g}</div>
                 <ul className="space-y-1">
                   {norms.filter((n) => n.code === g).map((n) => (
                     <li key={n.id}><button type="button" onClick={() => setSel(n.id)} data-norm={n.id} className={cx('w-full rounded-xl px-2.5 py-1.5 text-left text-xs', sel === n.id ? 'bg-brand-600 text-white' : 'hover:bg-slate-100')}>
-                      {n.cls ? `Klasse ${n.cls} · ` : ''}{DIMKIND_LABEL[n.kind]}{!n.active && <span className={cx('ml-1 rounded px-1 text-[9px] font-bold', sel === n.id ? 'bg-white/20' : 'bg-amber-100 text-amber-800')}>inaktiv</span>}
+                      {n.cls ? `Klasse ${n.cls} · ` : ''}{DIMKIND_LABEL[n.kind]}{!n.active && <span className={cx('ml-1 rounded px-1 text-xs font-bold', sel === n.id ? 'bg-white/20' : 'bg-amber-100 text-amber-800')}>inaktiv</span>}
                     </button></li>
                   ))}
                 </ul>
@@ -397,11 +397,11 @@ function NormTableCard({ t, edit }: { t: NormTable; edit: boolean }) {
   return (
     <Card title={t.title} right={<label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={t.active} disabled={!edit} onChange={(e) => actP.updateNorm(t.id, { active: e.target.checked }, e.target.checked ? 'Tabelle aktiviert' : 'Tabelle deaktiviert')} /> aktiv</label>}>
       <p className="mb-1 text-xs text-slate-600">{t.note}</p>
-      <p className="mb-3 text-[11px] text-slate-500">Quelle: {t.source} · zuletzt geändert {fmtDate(t.updatedAt)} · Bereich nach {t.lookup === 'schenkel' ? 'Länge des kürzeren Schenkels' : 'Nennmaß'} („über … bis einschließlich …“)</p>
+      <p className="mb-3 text-xs text-slate-500">Quelle: {t.source} · zuletzt geändert {fmtDate(t.updatedAt)} · Bereich nach {t.lookup === 'schenkel' ? 'Länge des kürzeren Schenkels' : 'Nennmaß'} („über … bis einschließlich …“)</p>
       {t.rows.length === 0 ? <Empty>Noch keine Bereiche. {edit ? 'Mit „Bereich hinzufügen“ Werte aus der Norm eintragen.' : ''}</Empty> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm" data-testid="norm-rows">
-            <thead><tr className="border-b text-[10px] uppercase text-slate-500"><th className="py-1.5 text-left">über</th><th className="text-left">bis</th>{t.crit2Label && <><th className="text-left">{t.crit2Label} über</th><th className="text-left">bis</th></>}<th className="text-left">oberes Abmaß</th><th className="text-left">unteres Abmaß</th><th /></tr></thead>
+            <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-1.5 text-left">über</th><th className="text-left">bis</th>{t.crit2Label && <><th className="text-left">{t.crit2Label} über</th><th className="text-left">bis</th></>}<th className="text-left">oberes Abmaß</th><th className="text-left">unteres Abmaß</th><th /></tr></thead>
             <tbody>
               {t.rows.map((r) => (
                 <tr key={r.id} className="border-b border-slate-100">

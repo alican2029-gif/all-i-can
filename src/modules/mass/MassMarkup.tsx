@@ -108,7 +108,7 @@ export function useMarkup(p: MassProtokoll, src: MassMarkup['src'], page: number
           ))}
           {kind === 'text' && <input aria-label="Text der Markierung" placeholder="Text, dann Stelle anklicken" value={text} maxLength={MARK_MAX_TEXT} onChange={(e) => setText(e.target.value)}
             className="w-56 rounded-lg border border-rose-200 bg-white px-2 py-1.5 text-xs" data-testid="markup-text-input" />}
-          <span className="text-[11px] text-rose-900">{MARK_HINT[kind]}</span>
+          <span className="text-xs text-rose-900">{MARK_HINT[kind]}</span>
         </span>
       )}
     </>
@@ -122,7 +122,7 @@ export function useMarkup(p: MassProtokoll, src: MassMarkup['src'], page: number
       <ul className="flex flex-wrap gap-1.5">
         {all.map((m) => (
           <li key={m.id} onMouseEnter={() => setHi(m.id)} onMouseLeave={() => setHi(null)} data-markup={m.kind}
-            className={cx('flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-[11px] ring-1', hi === m.id ? 'ring-slate-500' : 'ring-slate-200', m.src !== src && 'opacity-60')}
+            className={cx('flex items-center gap-1.5 rounded-full bg-white px-2 py-0.5 text-xs ring-1', hi === m.id ? 'ring-slate-500' : 'ring-slate-200', m.src !== src && 'opacity-60')}
             title={`${m.createdBy} · ${new Date(m.createdAt).toLocaleString('de-AT')}${m.src !== src ? ' · auf einer anderen Zeichnungsart' : ''}`}>
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: m.color }} />{markupText(m)}<span className="text-slate-400">· {m.createdBy}</span>
             {editable && <button type="button" aria-label={`Markierung entfernen: ${markupText(m)}`} onClick={() => { const r = actP.removeMarkup(p.id, m.id); toast(r.msg, r.ok ? 'ok' : 'err'); }} className="rounded-full p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><LuTrash2 /></button>}

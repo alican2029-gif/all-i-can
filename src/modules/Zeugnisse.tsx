@@ -220,7 +220,7 @@ function NewCheck() {
           <TextField label="Charge" required value={d.batch} onChange={(v) => setD({ ...d, batch: v })} />
           <div>
             <TextField label="Zeugnisart (frei)" value={d.certKind} onChange={(v) => setD({ ...d, certKind: v })} placeholder="z. B. Werkszeugnis" />
-            <div className="mt-1 flex flex-wrap gap-1">{CERT_KIND_SUGGEST.map((k) => <button key={k} type="button" className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-200" onClick={() => setD({ ...d, certKind: k })}>{k}</button>)}</div>
+            <div className="mt-1 flex flex-wrap gap-1">{CERT_KIND_SUGGEST.map((k) => <button key={k} type="button" className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 hover:bg-slate-200" onClick={() => setD({ ...d, certKind: k })}>{k}</button>)}</div>
           </div>
           <TextField label="Zeugnisdatum" type="date" required value={d.certDate} onChange={(v) => setD({ ...d, certDate: v })} />
           <SelectField label="Vorgabe (Sollwerte)" required value={d.specId} onChange={(v) => setD({ ...d, specId: v })} placeholder="– freigegebene Vorgabe wählen –" options={usable.map((s) => ({ value: s.id, label: `${s.title} (Rev. ${s.rev})` }))} hint={usable.length ? undefined : 'Keine freigegebene Vorgabe für diesen Lieferanten/Artikel – zuerst unter „Vorgaben“ anlegen und freigeben.'} />
@@ -230,7 +230,7 @@ function NewCheck() {
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} data-testid="cert-file" />
           <Btn variant="soft" icon={<LuUpload />} disabled={busy} onClick={() => fileRef.current?.click()}>{d.fileName ? 'Andere PDF wählen' : 'Zeugnis-PDF hochladen'}</Btn>
-          <span className="text-sm text-slate-700">{busy ? 'Wird abgelegt …' : d.fileName ? <>✓ {d.fileName} <span className="font-mono text-[11px] text-slate-500">SHA-256 {d.fileSha.slice(0, 12)}…</span></> : 'Noch keine Datei – Pflicht vor dem Prüfen.'}</span>
+          <span className="text-sm text-slate-700">{busy ? 'Wird abgelegt …' : d.fileName ? <>✓ {d.fileName} <span className="font-mono text-xs text-slate-500">SHA-256 {d.fileSha.slice(0, 12)}…</span></> : 'Noch keine Datei – Pflicht vor dem Prüfen.'}</span>
         </div>
         <div className="mt-3"><TextField label="Notiz" multiline rows={2} value={d.note} onChange={(v) => setD({ ...d, note: v })} /></div>
         <div className="mt-4"><Btn icon={<LuCheck />} data-testid="cert-create" onClick={save} disabled={busy}>Anlegen und Werte erfassen</Btn></div>
@@ -283,9 +283,9 @@ function ValueRow({ c, item, edit }: { c: CertCheck; item: SpecItem; edit: boole
             <input aria-label={`${item.name}: Einheit`} className="w-20 rounded-lg border border-slate-200 px-2 py-1.5 text-sm" disabled={!edit} value={v.unitCert} onChange={(e) => setV({ ...v, unitCert: e.target.value })} onBlur={() => void save(v)} placeholder="Einheit" />
           </div>
         )}
-        {conv && <div className="mt-1 text-[11px] text-slate-600" data-testid="cert-conv">{r?.rawText} {r?.unitCert} {conv} (umgerechnet)</div>}
+        {conv && <div className="mt-1 text-xs text-slate-600" data-testid="cert-conv">{r?.rawText} {r?.unitCert} {conv} (umgerechnet)</div>}
       </td>
-      <td className="py-2">{pending ? <span className="text-xs text-slate-500">…</span> : ev ? <div><Chip v={ev.verdict} />{ev.note && <div className="mt-0.5 max-w-60 text-[11px] text-slate-600">{ev.note}</div>}</div> : <span className="text-xs text-slate-400">offen</span>}</td>
+      <td className="py-2">{pending ? <span className="text-xs text-slate-500">…</span> : ev ? <div><Chip v={ev.verdict} />{ev.note && <div className="mt-0.5 max-w-60 text-xs text-slate-600">{ev.note}</div>}</div> : <span className="text-xs text-slate-400">offen</span>}</td>
     </tr>
   );
 }
@@ -316,7 +316,7 @@ function CheckDetail({ id }: { id: string }) {
       <Card title="Werte aus dem Zeugnis" icon={<LuFileBadge />} right={<Chip v={bad.length ? 'unklar' : calc} />}>
         <p className="mb-2 text-xs text-slate-600">Vorgabe: <Link to={`/pruef/zeugnisse/vorgabe/${s.id}`} className="font-semibold text-brand-700 underline">{s.title}</Link> (Rev. {s.rev}). Tragen Sie die Werte so ein, wie sie im Zeugnis stehen – auch „&lt; 0,05“ oder „520 – 540“; die Einheit des Zeugnisses (z. B. GPa, N/mm²) rechnet die App exakt um. Gerundet wird nie vor dem Vergleich.</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm"><thead className="text-[11px] uppercase tracking-wide text-slate-500"><tr><th className="pb-1 pr-3">Kennwert</th><th className="pb-1 pr-3">Soll</th><th className="pb-1 pr-3">Wert im Zeugnis</th><th className="pb-1">Urteil</th></tr></thead>
+          <table className="w-full text-left text-sm"><thead className="text-xs uppercase tracking-wide text-slate-500"><tr><th className="pb-1 pr-3">Kennwert</th><th className="pb-1 pr-3">Soll</th><th className="pb-1 pr-3">Wert im Zeugnis</th><th className="pb-1">Urteil</th></tr></thead>
             <tbody>{s.items.map((it) => <ValueRow key={`${c.id}-${it.id}-${c.rows.length}-${c.status}`} c={c} item={it} edit={edit} />)}</tbody></table>
         </div>
         {bad.length > 0 && <p className="mt-2 text-xs font-semibold text-amber-800">Noch unklar: {bad.join(', ')}. „Unklar“ lässt sich nicht freigeben – bitte Eingabe oder Einheit klären.</p>}
@@ -465,8 +465,8 @@ export function CertKpiCard({ supplierId }: { supplierId: string }) {
             <Stat label="Zeugnis verlangt → vorhanden" value={`${k.withCert} von ${k.required}`} sub={k.exceptions ? `${k.exceptions} Ausnahme(n) der QM-Leitung` : undefined} />
             <Stat label="Sonderfreigaben" value={k.sonder} />
           </div>
-          <p className="mt-2 text-[11px] text-slate-600">Eine Prozentzahl erscheint ab {KPI_MIN_CERTS} freigegebenen Zeugnissen im Zeitraum; darunter zählen nur die Zahlen. Die Kennzahl wird nur angezeigt und fließt nicht in die Scorecard-Note ein.{k.viaName > 0 && <> {k.viaName} Prüfauftrag/-aufträge ohne Lieferanten-Verweis wurden über den Namen zugeordnet.</>}</p>
-          {unassigned > 0 && <p className="mt-1 text-[11px] font-semibold text-amber-800">Firmenweit {unassigned} Prüfaufträge mit Zeugnispflicht konnten keinem Lieferanten zugeordnet werden (nur Freitext-Name).</p>}
+          <p className="mt-2 text-xs text-slate-600">Eine Prozentzahl erscheint ab {KPI_MIN_CERTS} freigegebenen Zeugnissen im Zeitraum; darunter zählen nur die Zahlen. Die Kennzahl wird nur angezeigt und fließt nicht in die Scorecard-Note ein.{k.viaName > 0 && <> {k.viaName} Prüfauftrag/-aufträge ohne Lieferanten-Verweis wurden über den Namen zugeordnet.</>}</p>
+          {unassigned > 0 && <p className="mt-1 text-xs font-semibold text-amber-800">Firmenweit {unassigned} Prüfaufträge mit Zeugnispflicht konnten keinem Lieferanten zugeordnet werden (nur Freitext-Name).</p>}
         </div>
       )}
     </Card>

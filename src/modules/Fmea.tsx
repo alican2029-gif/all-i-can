@@ -32,10 +32,10 @@ function DocRow({ d, depth, variants }: { d: FmeaDoc; depth: number; variants: F
           <span data-doc={d.title} className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white', d.type === 'pfmea' ? 'bg-brand-600' : 'bg-violet-600')}>{d.type === 'pfmea' ? 'P' : 'D'}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-slate-900">{d.title}</span>
-            <span className="block text-[11px] text-slate-500">{d.nr} · {versionLabel(d.rev)} · {rows.length} Fehlerketten · geändert {fmtDate(d.updatedAt)}{d.kind === 'familie' && ' · Familie'}{d.kind === 'variante' && ' · Variante'}</span>
+            <span className="block text-xs text-slate-500">{d.nr} · {versionLabel(d.rev)} · {rows.length} Fehlerketten · geändert {fmtDate(d.updatedAt)}{d.kind === 'familie' && ' · Familie'}{d.kind === 'variante' && ' · Variante'}</span>
           </span>
-          {high > 0 && <span className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700" title="Fehlerketten mit AP hoch">AP hoch: {high}</span>}
-          <span className="hidden w-24 sm:block" title={`Bearbeitungsstand ${avg} %`}><span className="block h-1.5 rounded-full bg-slate-200"><span className="block h-1.5 rounded-full bg-brand-500" style={{ width: `${avg}%` }} /></span><span className="text-[10px] text-slate-500">{avg} %</span></span>
+          {high > 0 && <span className="rounded-full bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700" title="Fehlerketten mit AP hoch">AP hoch: {high}</span>}
+          <span className="hidden w-24 sm:block" title={`Bearbeitungsstand ${avg} %`}><span className="block h-1.5 rounded-full bg-slate-200"><span className="block h-1.5 rounded-full bg-brand-500" style={{ width: `${avg}%` }} /></span><span className="text-xs text-slate-500">{avg} %</span></span>
           <Ampel status={d.status} />
         </Link>
       </li>
@@ -136,9 +136,9 @@ export function FmeaPage({ param, sub }: { param?: string; sub?: string }) {
           <div className="grid gap-2 md:grid-cols-2" data-testid="blocks">
             {blocks.map((b) => (
               <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-3">
-                <div className="flex items-center gap-2"><span className="text-sm font-semibold">{b.name}</span><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{b.category}</span><span className={cx('ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold text-white', b.type === 'pfmea' ? 'bg-brand-600' : 'bg-violet-600')}>{b.type === 'pfmea' ? 'Prozess' : 'Design'}</span></div>
+                <div className="flex items-center gap-2"><span className="text-sm font-semibold">{b.name}</span><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{b.category}</span><span className={cx('ml-auto rounded-full px-2 py-0.5 text-xs font-bold text-white', b.type === 'pfmea' ? 'bg-brand-600' : 'bg-violet-600')}>{b.type === 'pfmea' ? 'Prozess' : 'Design'}</span></div>
                 <p className="mt-1 text-xs text-slate-500">{b.description}</p>
-                <p className="mt-1 text-[11px] text-slate-500">{b.functions.length} Funktion(en) · {b.chains.length} Fehlerkette(n) · {b.uses}× verwendet</p>
+                <p className="mt-1 text-xs text-slate-500">{b.functions.length} Funktion(en) · {b.chains.length} Fehlerkette(n) · {b.uses}× verwendet</p>
               </div>
             ))}
           </div>

@@ -163,12 +163,12 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
                     <label className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
                       <input type="checkbox" checked={sel.includes(r.id)} onChange={() => toggle(r.id)} aria-label={r.label} />
                       <span className="min-w-0 flex-1"><span className="font-medium text-slate-900">{r.label}</span>{r.detail && <span className="ml-2 text-xs text-slate-500">{r.detail}</span>}</span>
-                      <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', r.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{r.active ? 'aktiv' : (area === 'anlagen' || area === 'pruefmittel') ? 'ausgeschieden' : 'inaktiv'}</span>
+                      <span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', r.active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{r.active ? 'aktiv' : (area === 'anlagen' || area === 'pruefmittel') ? 'ausgeschieden' : 'inaktiv'}</span>
                     </label>
                   </li>
                 ))}
               </ul>
-              <p className="mt-1 text-[11px] text-slate-500">{list.total > rows.length ? `Die ersten ${rows.length} von ${list.total} Treffern – Suche eingrenzen für den Rest.` : `${list.total} Treffer.`}</p>
+              <p className="mt-1 text-xs text-slate-500">{list.total > rows.length ? `Die ersten ${rows.length} von ${list.total} Treffern – Suche eingrenzen für den Rest.` : `${list.total} Treffer.`}</p>
             </>
           )}
           {def.needsReason && !isMove && (
@@ -195,7 +195,7 @@ function BulkWork({ ov }: { ov: BulkOverview }) {
                   {preview.items.map((i) => (
                     <tr key={i.id} className="border-t border-slate-100 align-top" data-verdict={i.verdict} data-id={i.id}>
                       <td className="px-3 py-1.5 font-medium text-slate-900">{i.label || labelOf.get(i.id) || i.id}{i.detail && <span className="ml-2 text-xs font-normal text-slate-500">{i.detail}</span>}</td>
-                      <td className="px-2 py-1.5"><span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', VERDICT_CLS[i.verdict])}>{VERDICT_LABEL[i.verdict]}</span></td>
+                      <td className="px-2 py-1.5"><span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', VERDICT_CLS[i.verdict])}>{VERDICT_LABEL[i.verdict]}</span></td>
                       <td className="px-2 py-1.5 text-xs text-slate-700">{i.reason}{Object.keys(i.refs ?? {}).length > 0 && <div className="text-slate-500">{refsText(i.refs)}</div>}{preview.action === 'move' && i.verdict === 'ok' && <div className="text-slate-600">{i.old || '–'} → {preview.targetLabel}</div>}</td>
                     </tr>
                   ))}

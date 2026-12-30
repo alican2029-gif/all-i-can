@@ -54,10 +54,10 @@ const CHIP: Record<'green' | 'amber' | 'red' | 'slate' | 'brand', string> = {
   green: 'border-emerald-300 bg-emerald-50 text-emerald-900', amber: 'border-amber-300 bg-amber-50 text-amber-900', red: 'border-red-300 bg-red-50 text-red-800',
   slate: 'border-slate-300 bg-slate-100 text-slate-700', brand: 'border-brand-200 bg-brand-50 text-brand-800',
 };
-const Chip = ({ tone, children, title }: { tone: keyof typeof CHIP; children: ReactNode; title?: string }) => <span title={title} className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold', CHIP[tone])}>{children}</span>;
-const KindTag = ({ k }: { k: DokKind }) => <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10.5px] font-bold text-slate-700" title={DOK_KIND_HINT[k]}>{kindLabel(k)}</span>;
-const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
-const TH = 'px-3 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-600';
+const Chip = ({ tone, children, title }: { tone: keyof typeof CHIP; children: ReactNode; title?: string }) => <span title={title} className={cx('inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-semibold', CHIP[tone])}>{children}</span>;
+const KindTag = ({ k }: { k: DokKind }) => <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700" title={DOK_KIND_HINT[k]}>{kindLabel(k)}</span>;
+const AiTag = () => <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>;
+const TH = 'px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-600';
 const TD = 'px-3 py-2.5 align-top';
 
 function StateChips({ d, me }: { d: Dokument; me: string }) {
@@ -186,7 +186,7 @@ function Register({ tab }: { tab: Tab }) {
       ]} /></> : <Btn variant="secondary" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
       banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> <span className="mt-1 flex flex-col sm:mt-0 sm:inline-flex sm:flex-row sm:flex-wrap sm:gap-x-2">{toRead.map((d) => <Link key={d.id} to={`/dokumente/${d.id}`} className="flex min-h-12 items-center font-semibold underline sm:inline sm:min-h-0">{d.nr} {d.title}</Link>)}</span></Notice> : undefined}
       ai={perm.editDok ? (<>
-        <Card tone="ai" title="KI-Assistent: Steuerungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="KI-Assistent: Steuerungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-2 text-xs text-slate-600">Wo die Dokumentensteuerung gerade Aufmerksamkeit braucht. Hinweise, keine automatischen Änderungen.</p>
           <ul className="space-y-1.5" data-testid="dok-check">
             {check.map((c, i) => (
@@ -203,7 +203,7 @@ function Register({ tab }: { tab: Tab }) {
           {tabs.filter((x) => x.show).map((x) => (
             <Link key={x.k} to={x.k === 'gueltig' ? '/dokumente' : `/dokumente/${x.k}`} data-testid={`dok-tab-${x.k}`}
               className={cx('inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold', t === x.k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
-              {x.icon}{x.label} <span className={cx('rounded-full px-1.5 text-[11px]', t === x.k ? 'bg-white/20' : 'bg-slate-100')}>{counts[x.k]}</span>
+              {x.icon}{x.label} <span className={cx('rounded-full px-1.5 text-xs', t === x.k ? 'bg-white/20' : 'bg-slate-100')}>{counts[x.k]}</span>
             </Link>
           ))}
         </div>
@@ -234,9 +234,9 @@ function Register({ tab }: { tab: Tab }) {
                 {valid.map((d) => { const v = validRev(d)!; return (
                   <tr key={d.id} className="border-b border-slate-100 hover:bg-slate-50/70" data-testid="dok-row">
                     <td className={cx(TD, 'whitespace-nowrap font-mono text-[13px] font-bold')}><Link to={`/dokumente/${d.id}`} className="text-brand-700 hover:underline">{d.nr}</Link></td>
-                    <td className={TD}><Link to={`/dokumente/${d.id}`} className="font-semibold text-slate-900 hover:underline">{d.title}</Link><div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500"><KindTag k={d.kind} />{d.process && <span>{d.process}</span>}{d.mode === 'prozess' && <span className="inline-flex items-center gap-0.5"><LuWorkflow aria-hidden />Prozess</span>}{d.mode === 'pruefkarte' && <span className="inline-flex items-center gap-0.5"><LuClipboardCheck aria-hidden />Prüfkarte{v.card?.machine ? ` · ${v.card.machine}` : ''}</span>}{d.mode === 'anleitung' && <span className="inline-flex items-center gap-0.5"><LuBookOpenCheck aria-hidden />Bildanleitung{v.guide?.machine ? ` · ${v.guide.machine}` : ''}{v.guide ? ` · ${v.guide.steps.length} Schritte` : ''}</span>}{v.file && <span className="inline-flex items-center gap-0.5"><LuPaperclip aria-hidden />{v.file.name.split('.').pop()?.toUpperCase()}</span>}</div><div className="mt-0.5 text-[11px] text-slate-600">Verantwortlich: {d.owner || '–'}</div></td>
+                    <td className={TD}><Link to={`/dokumente/${d.id}`} className="font-semibold text-slate-900 hover:underline">{d.title}</Link><div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500"><KindTag k={d.kind} />{d.process && <span>{d.process}</span>}{d.mode === 'prozess' && <span className="inline-flex items-center gap-0.5"><LuWorkflow aria-hidden />Prozess</span>}{d.mode === 'pruefkarte' && <span className="inline-flex items-center gap-0.5"><LuClipboardCheck aria-hidden />Prüfkarte{v.card?.machine ? ` · ${v.card.machine}` : ''}</span>}{d.mode === 'anleitung' && <span className="inline-flex items-center gap-0.5"><LuBookOpenCheck aria-hidden />Bildanleitung{v.guide?.machine ? ` · ${v.guide.machine}` : ''}{v.guide ? ` · ${v.guide.steps.length} Schritte` : ''}</span>}{v.file && <span className="inline-flex items-center gap-0.5"><LuPaperclip aria-hidden />{v.file.name.split('.').pop()?.toUpperCase()}</span>}</div><div className="mt-0.5 text-xs text-slate-600">Verantwortlich: {d.owner || '–'}</div></td>
                     <td className={cx(TD, 'text-center font-semibold')}>{revLabel(d, v)}</td>
-                    <td className={TD}><StateChips d={d} me={me} /><div className={cx('mt-1 text-[11px]', reviewDue(d) ? 'font-semibold text-red-700' : 'text-slate-600')}>Überprüfung bis {fmtDate(d.nextReview)}</div></td>
+                    <td className={TD}><StateChips d={d} me={me} /><div className={cx('mt-1 text-xs', reviewDue(d) ? 'font-semibold text-red-700' : 'text-slate-600')}>Überprüfung bis {fmtDate(d.nextReview)}</div></td>
                     <td className={cx(TD, 'whitespace-nowrap')}>{fmtDate(lastChange(d))}</td>
                     <td className={cx(TD, 'no-print')}><RowActions d={d} r={v} /></td>
                   </tr>
@@ -258,7 +258,7 @@ function Register({ tab }: { tab: Tab }) {
                     <td className={TD}><Link to={`/dokumente/${d.id}/entwurf`} className="font-semibold text-slate-900 hover:underline">{d.title || '(ohne Titel)'}</Link><div className="mt-0.5"><KindTag k={d.kind} /></div></td>
                     <td className={cx(TD, 'text-center font-semibold')}>{o.rev}</td>
                     <td className={TD}>{o.status === 'in_pruefung' ? <Chip tone="amber">Wartet auf Freigabe</Chip> : <Chip tone="slate">Entwurf</Chip>}</td>
-                    <td className={TD}>{o.createdBy}<div className="text-[11px] text-slate-500">seit {fmtDate(o.createdAt)}</div></td>
+                    <td className={TD}>{o.createdBy}<div className="text-xs text-slate-500">seit {fmtDate(o.createdAt)}</div></td>
                     <td className={cx(TD, 'max-w-[280px] text-slate-700')}>{o.changeReason || (o.rev === 1 ? 'Erstausgabe' : '–')}</td>
                     <td className={TD}>{v ? `Rev. ${v.rev}` : '– (noch nie freigegeben)'}</td>
                   </tr>
@@ -355,7 +355,7 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
   return (
     <ToolFrame title="Neues Dokument" icon={<LuFilePlus />} subtitle="Stammdaten festlegen – der Inhalt folgt im nächsten Schritt" steps={STEPS_REGISTER} back={{ to: '/dokumente', label: 'Zurück zum Register' }} status="offen" statusLabel="Noch nicht angelegt"
       ai={
-        <Card tone="ai" title="KI-Assistent: Einordnung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="KI-Assistent: Einordnung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           {guess && guess !== f.kind ? (
             <div data-suggestion className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
               <AiTag />
@@ -486,7 +486,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
         )}
       </>}
       ai={d.mode === 'pruefkarte' ? <PkSide d={d} r={r} edit={edit} /> : d.mode === 'anleitung' && perm.editDok ? <GuideSide d={d} r={r} edit={edit} /> : perm.editDok && d.mode === 'prozess' && (r.status === 'entwurf' || r.status === 'in_pruefung') ? <ProcAiCard d={d} r={r} edit={edit} onPick={setProcSel} /> : perm.editDok && (r.status === 'entwurf' || r.status === 'in_pruefung') ? (
-        <Card tone="ai" title="KI-Assistent: Dokument" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="KI-Assistent: Dokument" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-3 text-xs text-slate-600">Vorschläge sind <b>Entwürfe</b>. Erst mit „Prüfen &amp; übernehmen“ landen sie im Dokument. Lücken sind mit „__“ markiert.</p>
           <div className="flex flex-col gap-2">
             {d.mode === 'text' && <Btn variant="soft" icon={<LuSparkles />} className="!justify-start" disabled={!edit} onClick={() => setHints(suggestOutline(d, r))} data-testid="ai-outline">Gliederung vorschlagen</Btn>}
@@ -496,7 +496,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
             <ul className="mt-3 space-y-3" aria-label="KI-Vorschläge">
               {hints.map((h) => (
                 <li key={h.id} data-suggestion className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">{h.apply ? <AiTag /> : <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>}<span className="text-[11px] font-semibold text-slate-600">{h.title}</span></div>
+                  <div className="mb-1 flex flex-wrap items-center gap-2">{h.apply ? <AiTag /> : <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>}<span className="text-xs font-semibold text-slate-600">{h.title}</span></div>
                   <p className="whitespace-pre-wrap text-sm text-slate-800">{h.text}</p>
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {h.apply && <Btn small variant="success" icon={<LuCheck />} disabled={!edit} onClick={() => applyHint(h)} data-testid="ai-apply">Prüfen &amp; übernehmen</Btn>}
@@ -561,7 +561,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
           <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             <div><dt className="text-xs font-semibold text-slate-600">Gültig ab</dt><dd>{fmtDate(r.validFrom)} · freigegeben von {r.approvedBy}{r.selfApproved ? ' (ohne Vier-Augen-Prinzip)' : ''}</dd></div>
             <div><dt className="text-xs font-semibold text-slate-600">Nächste Überprüfung</dt><dd className={cx(reviewDue(d) && 'font-semibold text-red-700')}>{fmtDate(d.nextReview)}{reviewDue(d) ? ` – seit ${-(reviewDays(d) ?? 0)} Tagen überfällig` : ''}{d.lastReviewAt ? ` · zuletzt überprüft ${fmtDate(d.lastReviewAt)} von ${d.lastReviewBy}` : ''}</dd></div>
-            <div className="sm:col-span-2"><dt className="text-xs font-semibold text-slate-600">Integritätsnachweis</dt><dd className="break-all font-mono text-[11px] text-slate-700">SHA-256 {r.hash}</dd></div>
+            <div className="sm:col-span-2"><dt className="text-xs font-semibold text-slate-600">Integritätsnachweis</dt><dd className="break-all font-mono text-xs text-slate-700">SHA-256 {r.hash}</dd></div>
           </dl>
           {perm.editDok && (
             <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
@@ -749,7 +749,7 @@ function FileCard({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }
         {r.file ? (
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3" data-testid="dok-file">
             <LuPaperclip className="shrink-0 text-xl text-brand-700" aria-hidden />
-            <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-900">{r.file.name}</div><div className="break-all text-[11px] text-slate-600">{fmtSize(r.file.size)} · SHA-256 {r.file.sha256.slice(0, 24)}…</div></div>
+            <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-slate-900">{r.file.name}</div><div className="break-all text-xs text-slate-600">{fmtSize(r.file.size)} · SHA-256 {r.file.sha256.slice(0, 24)}…</div></div>
             <Btn small variant="secondary" icon={<LuDownload />} onClick={() => void download(d, r)} data-testid="file-download">Herunterladen</Btn>
           </div>
         ) : <Empty>Noch keine Datei hochgeladen.</Empty>}
@@ -759,7 +759,7 @@ function FileCard({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }
           <div>
             <input ref={input} type="file" id="dok-file-input" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} data-testid="file-input" />
             <label htmlFor="dok-file-input" className={cx('inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold', busy ? 'bg-slate-300 text-white' : 'bg-brand-600 text-white hover:bg-brand-700')}><LuUpload aria-hidden /> {busy ? 'Wird gespeichert …' : r.file ? 'Geänderte Datei hochladen' : 'Datei hochladen'}</label>
-            <p className="mt-1.5 text-[11px] text-slate-600">Word, Excel, PDF oder Bild, höchstens {fmtSize(MAX_FILE)}. {backendOf('dateien') === 'supabase' ? 'Die Datei liegt im gesicherten Speicher der Firma (unveränderlich, mit SHA-256) und ist auf allen Geräten abrufbar.' : 'Im Prototyp liegt die Datei nur im Speicher dieses Browsers und ist nicht in der Datensicherung enthalten.'}</p>
+            <p className="mt-1.5 text-xs text-slate-600">Word, Excel, PDF oder Bild, höchstens {fmtSize(MAX_FILE)}. {backendOf('dateien') === 'supabase' ? 'Die Datei liegt im gesicherten Speicher der Firma (unveränderlich, mit SHA-256) und ist auf allen Geräten abrufbar.' : 'Im Prototyp liegt die Datei nur im Speicher dieses Browsers und ist nicht in der Datensicherung enthalten.'}</p>
           </div>
         )}
       </div>
@@ -882,7 +882,7 @@ function WhatsNew({ d, r }: { d: Dokument; r: DokRevision }) {
         <ul className="space-y-1.5" data-testid="dok-diff">
           {items.map((x, i) => (
             <li key={i} className="flex flex-wrap items-start gap-2 text-sm">
-              <span className={cx('shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-bold no-underline', DIFF_TONE[x.kind].cls.replace(/line-through.*$/, ''))}>{x.area} · {DIFF_TONE[x.kind].label}</span>
+              <span className={cx('shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold no-underline', DIFF_TONE[x.kind].cls.replace(/line-through.*$/, ''))}>{x.area} · {DIFF_TONE[x.kind].label}</span>
               <span className={cx('min-w-0 flex-1 rounded-lg border px-2 py-1', DIFF_TONE[x.kind].cls)}>{x.text}</span>
             </li>
           ))}
@@ -917,7 +917,7 @@ function ReadCard({ d, r, me }: { d: Dokument; r: DokRevision; me: string }) {
             <tbody>
               {stats.rows.map((x) => (
                 <tr key={x.key} className="border-b border-slate-100">
-                  <td className={cx(TD, 'font-semibold text-slate-800')}>{x.name.split(' (')[0]} {x.kind === 'mitarbeiter' && <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-[10px] font-semibold text-slate-600" title="Mitarbeiter/in ohne Benutzerkonto">ohne Konto</span>}</td>
+                  <td className={cx(TD, 'font-semibold text-slate-800')}>{x.name.split(' (')[0]} {x.kind === 'mitarbeiter' && <span className="ml-1 rounded bg-slate-100 px-1 py-0.5 text-xs font-semibold text-slate-600" title="Mitarbeiter/in ohne Benutzerkonto">ohne Konto</span>}</td>
                   <td className={cx(TD, 'text-slate-600')}>{x.team || '–'}</td>
                   <td className={TD}>{x.read ? (
                     <span className="text-slate-700"><LuCheck className="mr-1 inline text-emerald-700" aria-hidden />{fmtDate(x.read.at)} · {x.read.method === 'unterwiesen' ? <>unterwiesen durch {x.read.by}{x.read.note ? ` – „${x.read.note}“` : ''}</> : x.read.method === 'tablet' ? 'selbst am Tablet bestätigt' : 'selbst gelesen'}</span>
@@ -937,11 +937,11 @@ function ReadCard({ d, r, me }: { d: Dokument; r: DokRevision; me: string }) {
               <p className="text-sm font-semibold text-slate-800">Wer war bei der Unterweisung zu Rev. {r.rev} dabei?</p>
               {teams.map((t) => { const ids = pending.filter((p) => p.team === t).map((p) => p.employeeId as string); const all = ids.every((i) => sel.includes(i)); return (
                 <fieldset key={t} className="rounded-lg border border-slate-200 bg-white p-2.5">
-                  <legend className="px-1 text-[11px] font-bold uppercase tracking-wide text-slate-600">{t || 'ohne Team'}</legend>
+                  <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-600">{t || 'ohne Team'}</legend>
                   <label className="mb-1 flex items-center gap-2 text-xs font-semibold text-brand-800"><input type="checkbox" checked={all} onChange={() => setSel((l) => (all ? l.filter((x) => !ids.includes(x)) : Array.from(new Set([...l, ...ids]))))} className="h-4 w-4 accent-brand-700" /> alle aus {t || 'dieser Gruppe'}</label>
                   <div className="grid gap-1 sm:grid-cols-2">
                     {pending.filter((p) => p.team === t).map((p) => (
-                      <label key={p.key} className="flex min-h-[40px] items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50"><input type="checkbox" checked={sel.includes(p.employeeId as string)} onChange={() => toggle(p.employeeId as string)} className="h-5 w-5 accent-brand-700" data-testid="instruct-person" />{p.name.split(' (')[0]}{p.kind === 'konto' && <span className="text-[10px] text-slate-500">(hat ein Konto)</span>}</label>
+                      <label key={p.key} className="flex min-h-[40px] items-center gap-2 rounded-lg px-2 text-sm hover:bg-slate-50"><input type="checkbox" checked={sel.includes(p.employeeId as string)} onChange={() => toggle(p.employeeId as string)} className="h-5 w-5 accent-brand-700" data-testid="instruct-person" />{p.name.split(' (')[0]}{p.kind === 'konto' && <span className="text-xs text-slate-500">(hat ein Konto)</span>}</label>
                     ))}
                   </div>
                 </fieldset>

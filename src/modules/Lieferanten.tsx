@@ -93,7 +93,7 @@ function ListCard({ s }: { s: AppState }) {
       {!rows.length ? <Empty>{q ? 'Kein Lieferant gefunden.' : 'Noch keine Lieferanten – anlegen oder per CSV laden.'}</Empty> : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="sup-list">
-            <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Nr.</th><th className="pr-2">Name</th><th className="pr-2">Ort</th><th className="pr-2">Verwendet in</th><th /></tr></thead>
+            <thead className="text-xs uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Nr.</th><th className="pr-2">Name</th><th className="pr-2">Ort</th><th className="pr-2">Verwendet in</th><th /></tr></thead>
             <tbody>
               {rows.map((x) => {
                 const u = usageOf(x, s);
@@ -101,8 +101,8 @@ function ListCard({ s }: { s: AppState }) {
                   <tr key={x.id} className={cx('border-t border-slate-100', !x.active && 'text-slate-400')} data-supplier={x.name}>
                     <td className="py-1.5 pr-2 font-mono text-xs">{x.nr || '–'}</td>
                     <td className="pr-2"><Link to={`/lieferanten/${x.id}`} className="font-semibold text-brand-700 hover:underline">{x.name}</Link>
-                      {x.aliases.length > 0 && <div className="text-[11px] text-slate-500">auch: {x.aliases.join(', ')}</div>}
-                      {!x.active && <span className="ml-1 rounded bg-slate-100 px-1.5 text-[10px] font-bold text-slate-600">deaktiviert</span>}</td>
+                      {x.aliases.length > 0 && <div className="text-xs text-slate-500">auch: {x.aliases.join(', ')}</div>}
+                      {!x.active && <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs font-bold text-slate-600">deaktiviert</span>}</td>
                     <td className="pr-2 text-xs">{[x.zip, x.city].filter(Boolean).join(' ') || '–'}</td>
                     <td className="pr-2 text-xs text-slate-600">{usageText(u) || '–'}</td>
                     <td className="whitespace-nowrap text-right"><Link to={`/lieferanten/${x.id}/akte`} className="mr-3 text-xs font-semibold text-brand-700" data-testid="sup-akte-link">Akte</Link><Link to={`/lieferanten/${x.id}`} className="text-xs font-semibold text-brand-700">Öffnen</Link></td>
@@ -206,7 +206,7 @@ function AssignCard({ s, edit }: { s: AppState; edit: boolean }) {
                   <div>
                     <div className="font-semibold text-slate-900">„{o.text}“{o.variants.length > 1 && <span className="ml-1 text-xs font-normal text-slate-500">(auch {o.variants.filter((v) => v !== o.text).map((v) => `„${v}“`).join(', ')})</span>}</div>
                     <div className="text-xs text-slate-600">{usageText(o.count)}{o.open < o.total ? ` · ${o.total - o.open} davon versiegelt` : ''}</div>
-                    {o.suggestion && <span data-suggestion className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">Vorschlag (ungeprüft): {o.suggestion.name}</span>}
+                    {o.suggestion && <span data-suggestion className="mt-0.5 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-xs font-bold text-amber-900">Vorschlag (ungeprüft): {o.suggestion.name}</span>}
                   </div>
                   <SelectField label="Lieferant" value={sel} options={opts} onChange={(v) => setPick((p) => ({ ...p, [o.key]: v }))} disabled={!edit} />
                   <Btn small icon={<LuCheck />} disabled={!edit || !sel} data-testid="sup-assign" onClick={() => res(actSuppliers.assign(o.text, sel))}>Prüfen &amp; zuordnen</Btn>
@@ -268,12 +268,12 @@ function ImportCard({ edit }: { edit: boolean }) {
           </div>
           <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200">
             <table className="w-full text-left text-xs" data-testid="sup-import-preview">
-              <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="px-2 py-1.5">Zeile</th><th className="px-2">Status</th><th className="px-2">Lieferant</th><th className="px-2">Hinweis</th></tr></thead>
+              <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-2 py-1.5">Zeile</th><th className="px-2">Status</th><th className="px-2">Lieferant</th><th className="px-2">Hinweis</th></tr></thead>
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.row} className="border-t border-slate-100" data-kind={l.kind}>
                     <td className="px-2 py-1 font-mono">{l.row}</td>
-                    <td className="px-2"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', { neu: 'bg-emerald-100 text-emerald-800', geaendert: 'bg-sky-100 text-sky-800', gleich: 'bg-slate-100 text-slate-600', fehler: 'bg-red-100 text-red-800' }[l.kind])}>{{ neu: 'Neu', geaendert: 'Geändert', gleich: 'Unverändert', fehler: 'Fehler' }[l.kind]}</span></td>
+                    <td className="px-2"><span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', { neu: 'bg-emerald-100 text-emerald-800', geaendert: 'bg-sky-100 text-sky-800', gleich: 'bg-slate-100 text-slate-600', fehler: 'bg-red-100 text-red-800' }[l.kind])}>{{ neu: 'Neu', geaendert: 'Geändert', gleich: 'Unverändert', fehler: 'Fehler' }[l.kind]}</span></td>
                     <td className="px-2">{l.text}</td><td className="px-2 text-slate-600">{l.msg}</td>
                   </tr>
                 ))}
@@ -302,14 +302,14 @@ function Assistant({ s, open }: { s: AppState; open: number }) {
       <div className="space-y-2 text-sm">
         {esc.length > 0 && (
           <div data-suggestion className="rounded-xl border-2 border-dashed border-red-300 bg-red-50/60 p-2.5" data-testid="sup-ai-escalation">
-            <span className="rounded bg-red-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-red-900">Hinweis (ungeprüft)</span>
+            <span className="rounded bg-red-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-red-900">Hinweis (ungeprüft)</span>
             <p className="mt-1 text-xs">Wiederholfehler: {esc.map((k) => `${k.supplier.name} (Stufe ${k.level})`).join(', ')}. Vorschlag laut Regel: {LEVEL_TEXT[esc[0].level as 1 | 2 | 3]}. <Link to="/lieferanten/controlling" className="font-semibold text-brand-700">Zum Controlling</Link></p>
           </div>
         )}
         {!esc.length && !open && !noNr.length && !noContact.length && <p className="text-xs text-slate-600">Keine Auffälligkeiten im Lieferantenstamm.</p>}
         {open > 0 && (
           <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5">
-            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">Hinweis (ungeprüft)</span>
+            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">Hinweis (ungeprüft)</span>
             <p className="mt-1 text-xs">{open} Lieferanten-Texte ohne Verweis – sie fehlen sonst in PPM, Bewertung und Kosten. <Link to="/lieferanten/zuordnung" className="font-semibold text-brand-700">Zur Zuordnungshilfe</Link></p>
           </div>
         )}
@@ -332,7 +332,7 @@ const kpisFor = (s: AppState, r: Range) => supplierKpis({ suppliers: s.suppliers
 const fmtPpm = (n: number | null) => (n === null ? '–' : n.toLocaleString('de-AT'));
 const fmtPct = (n: number | null) => (n === null ? '–' : `${Math.round(n * 100)} %`);
 const LEVEL_CLS = ['', 'bg-amber-100 text-amber-900', 'bg-rust-200 text-rust-900', 'bg-red-600 text-white'];
-const LevelBadge = ({ l }: { l: number }) => (l ? <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-extrabold', LEVEL_CLS[l])}>Stufe {l}</span> : <span className="text-xs text-slate-400">–</span>);
+const LevelBadge = ({ l }: { l: number }) => (l ? <span className={cx('rounded px-1.5 py-0.5 text-xs font-extrabold', LEVEL_CLS[l])}>Stufe {l}</span> : <span className="text-xs text-slate-400">–</span>);
 
 function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
   const rs = ranges(); const [rk, setRk] = useState(rs[0].key); const r = rs.find((x) => x.key === rk) ?? rs[0];
@@ -350,24 +350,24 @@ function Controlling({ s, edit }: { s: AppState; edit: boolean }) {
         {!pruefOn && <p className="mb-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700" data-testid="sup-pruef-off">Wareneingangsprüfung derzeit deaktiviert – keine neuen Eingänge. Lieferungen, Teile, PPM und Liefertreue zeigen nur den bisherigen Bestand.</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="sup-totals">
           {([['PPM gesamt', fmtPpm(tot.ppm)], ['Gelieferte Teile', tot.deliveredQty.toLocaleString('de-AT')], ['Reklamationen', `${tot.complaints} (${tot.open} offen)`], ['Liefertreue', fmtPct(tot.onTimeRate)], ['Eskaliert', String(tot.escalated)]] as const).map(([l, v]) => (
-            <div key={l} className="rounded-xl bg-slate-50 p-2.5"><div className="text-[11px] font-semibold text-slate-500">{l}</div><div className="text-lg font-bold text-slate-900">{v}</div></div>
+            <div key={l} className="rounded-xl bg-slate-50 p-2.5"><div className="text-xs font-semibold text-slate-500">{l}</div><div className="text-lg font-bold text-slate-900">{v}</div></div>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">PPM = n.i.O.-Teile ÷ gelieferte Teile × 1 000 000 (nur Lieferungen in Stück; Eingang laut Wareneingang). Reklamationen = Fehlermeldungen mit diesem Lieferanten, nach Meldedatum. Liefertreue aus dem Feld „termingerecht“. Audit = Erfüllungsgrad des letzten freigegebenen Lieferantenaudits bis Zeitraumende (höchstens {AUDIT_VALID_YEARS} Jahre alt).</p>
+        <p className="mt-2 text-xs text-slate-500">PPM = n.i.O.-Teile ÷ gelieferte Teile × 1 000 000 (nur Lieferungen in Stück; Eingang laut Wareneingang). Reklamationen = Fehlermeldungen mit diesem Lieferanten, nach Meldedatum. Liefertreue aus dem Feld „termingerecht“. Audit = Erfüllungsgrad des letzten freigegebenen Lieferantenaudits bis Zeitraumende (höchstens {AUDIT_VALID_YEARS} Jahre alt).</p>
         {!list.length ? <div className="mt-3"><Empty>Noch keine Lieferanten im Stamm.</Empty></div> : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="sup-kpi-table">
-              <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th className="pr-2">Eskalation</th><th className="pr-2 text-right">Audit</th>{canAccess(s.role, 'kosten') && <th className="pr-2 text-right">Kosten weiterbel.</th>}<th>Bewertung</th></tr></thead>
+              <thead className="text-xs uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Lieferant</th><th className="pr-2 text-right">Lieferungen</th><th className="pr-2 text-right">Teile</th><th className="pr-2 text-right">Reklam. (offen)</th><th className="pr-2 text-right">n.i.O.</th><th className="pr-2 text-right">PPM</th><th className="pr-2 text-right">Liefertreue</th><th className="pr-2 text-right">8D (offen)</th><th className="pr-2">Eskalation</th><th className="pr-2 text-right">Audit</th>{canAccess(s.role, 'kosten') && <th className="pr-2 text-right">Kosten weiterbel.</th>}<th>Bewertung</th></tr></thead>
               <tbody>
                 {list.map((k) => (
                   <tr key={k.supplier.id} className="border-t border-slate-100" data-kpi={k.supplier.name}>
-                    <td className="py-1.5 pr-2"><Link to={`/lieferanten/${k.supplier.id}`} className="font-semibold text-brand-700 hover:underline">{k.supplier.name}</Link>{!k.supplier.active && <span className="ml-1 text-[10px] text-slate-500">(deaktiviert)</span>}</td>
+                    <td className="py-1.5 pr-2"><Link to={`/lieferanten/${k.supplier.id}`} className="font-semibold text-brand-700 hover:underline">{k.supplier.name}</Link>{!k.supplier.active && <span className="ml-1 text-xs text-slate-500">(deaktiviert)</span>}</td>
                     <td className="pr-2 text-right">{k.deliveries}</td>
-                    <td className="pr-2 text-right">{k.deliveredQty.toLocaleString('de-AT')}{k.otherUnits ? <span className="text-[10px] text-slate-500"> +{k.otherUnits} andere Einh.</span> : ''}</td>
+                    <td className="pr-2 text-right">{k.deliveredQty.toLocaleString('de-AT')}{k.otherUnits ? <span className="text-xs text-slate-500"> +{k.otherUnits} andere Einh.</span> : ''}</td>
                     <td className="pr-2 text-right">{k.complaints} ({k.openComplaints})</td>
-                    <td className="pr-2 text-right">{k.nioQty.toLocaleString('de-AT')}{k.withoutQty ? <span className="text-[10px] text-amber-700" title="Meldungen ohne Menge"> +{k.withoutQty} o. Menge</span> : ''}</td>
+                    <td className="pr-2 text-right">{k.nioQty.toLocaleString('de-AT')}{k.withoutQty ? <span className="text-xs text-amber-700" title="Meldungen ohne Menge"> +{k.withoutQty} o. Menge</span> : ''}</td>
                     <td className="pr-2 text-right font-bold" data-ppm>{fmtPpm(k.ppm)}</td>
-                    <td className="pr-2 text-right">{fmtPct(k.onTimeRate)}{k.onTimeKnown ? <span className="text-[10px] text-slate-500"> ({k.onTimeYes}/{k.onTimeKnown})</span> : ''}</td>
+                    <td className="pr-2 text-right">{fmtPct(k.onTimeRate)}{k.onTimeKnown ? <span className="text-xs text-slate-500"> ({k.onTimeYes}/{k.onTimeKnown})</span> : ''}</td>
                     <td className="pr-2 text-right">{k.reports} ({k.openReports})</td>
                     <td className="pr-2"><LevelBadge l={k.level} /></td>
                     {(() => { const au = auditResultOf(k.supplier, r.to, s); return <>
@@ -424,7 +424,7 @@ function SupplierYear({ x, s }: { x: Supplier; s: AppState }) {
   if (!k) return null;
   return (
     <div className="mt-2 rounded-xl bg-slate-50 p-2.5 text-sm" data-testid="sup-year">
-      <div className="text-[11px] font-bold uppercase text-slate-500">{r.label}</div>
+      <div className="text-xs font-bold uppercase text-slate-500">{r.label}</div>
       <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
         <span>PPM <b>{fmtPpm(k.ppm)}</b></span><span>Lieferungen <b>{k.deliveries}</b></span><span>Reklamationen <b>{k.complaints}</b> ({k.openComplaints} offen)</span>
         <span>Liefertreue <b>{fmtPct(k.onTimeRate)}</b></span><span>8D <b>{k.reports}</b> ({k.openReports} offen)</span><span>Eskalation <LevelBadge l={k.level} /></span>
@@ -439,7 +439,7 @@ const CLASS_CLS: Record<string, string> = { A: 'bg-emerald-600 text-white', B: '
 function ClassBadge({ r }: { r: Pick<RatingResult, 'class' | 'total' | 'missing'> }) {
   if (!r.class) return <span className="text-xs text-slate-400" title="Keine Kennzahlen im Zeitraum">nicht bewertbar</span>;
   return <span className="inline-flex items-center gap-1" title={r.missing.length ? `Ohne ${r.missing.map((m) => ({ quality: 'Qualität', audit: 'Audit', delivery: 'Liefertreue' })[m]).join(', ')} – Gewicht verteilt` : undefined}>
-    <span className={cx('rounded px-1.5 py-0.5 text-[11px] font-extrabold', CLASS_CLS[r.class])} data-class={r.class}>{r.class}</span><span className="text-xs text-slate-600">{String(r.total).replace('.', ',')}</span></span>;
+    <span className={cx('rounded px-1.5 py-0.5 text-xs font-extrabold', CLASS_CLS[r.class])} data-class={r.class}>{r.class}</span><span className="text-xs text-slate-600">{String(r.total).replace('.', ',')}</span></span>;
 }
 
 function RatingCard({ rule, edit }: { rule: RatingRule; edit: boolean }) {
@@ -548,8 +548,8 @@ function EscalateBtn({ x, text, s }: { x: Supplier; text: string; s: AppState })
   const perm = usePerm();
   const exists = allMeasures(s).some((m) => m.refType === 'lieferant' && m.refId === x.id && !m.done && m.title === text);
   if (!perm.editCapa || !x.active) return null;
-  return exists ? <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">Maßnahme offen</span>
-    : <button type="button" className="mr-1 rounded bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-white" data-testid="sup-escalate"
+  return exists ? <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-600">Maßnahme offen</span>
+    : <button type="button" className="mr-1 rounded bg-brand-700 px-2 py-0.5 text-xs font-bold text-white" data-testid="sup-escalate"
       onClick={() => { act.addMeasure({ refType: 'lieferant', refId: x.id, phase: 'Lieferant', title: text, owner: currentName() ?? 'QM-Leitung', due: addDays(14) }); toast('Maßnahme angelegt – im Maßnahmen-Cockpit und in der Lieferanten-Akte.'); }}>Maßnahme anlegen</button>;
 }
 
@@ -616,11 +616,11 @@ function ChecklistCard({ edit, s }: { edit: boolean; s: AppState }) {
       {!rulesOf().checklist && <Notice kind="info">Startwerte – noch nicht für die Firma gespeichert.</Notice>}
       <div className="mt-2 overflow-x-auto">
         <table className="w-full text-left text-sm" data-testid="sup-checklist">
-          <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1 pr-2">Gruppe</th><th className="pr-2">Frage</th><th className="pr-2">Worauf achten</th><th className="pr-2">Typische Nachweise</th><th className="pr-2">Aktiv</th><th /></tr></thead>
+          <thead className="text-xs uppercase text-slate-500"><tr><th className="py-1 pr-2">Gruppe</th><th className="pr-2">Frage</th><th className="pr-2">Worauf achten</th><th className="pr-2">Typische Nachweise</th><th className="pr-2">Aktiv</th><th /></tr></thead>
           <tbody>
             {visible.map(({ x, i }) => (
               <tr key={x.code || `neu-${i}`} className={cx('border-t border-slate-100 align-top', !x.active && 'opacity-60')} data-code={x.code || 'neu'}>
-                <td className="w-40 py-1 pr-2"><input aria-label="Gruppe" list="sup-check-groups" className={inp} value={x.group} disabled={!edit} onChange={(e) => set(i, { group: e.target.value })} /><div className="mt-0.5 text-[10px] text-slate-400">{x.code || 'neu'}{used.get(x.code) ? ` · in ${used.get(x.code)} Audits` : ''}</div></td>
+                <td className="w-40 py-1 pr-2"><input aria-label="Gruppe" list="sup-check-groups" className={inp} value={x.group} disabled={!edit} onChange={(e) => set(i, { group: e.target.value })} /><div className="mt-0.5 text-xs text-slate-400">{x.code || 'neu'}{used.get(x.code) ? ` · in ${used.get(x.code)} Audits` : ''}</div></td>
                 <td className="min-w-[260px] pr-2"><textarea aria-label="Frage" rows={2} className={inp} value={x.text} disabled={!edit} onChange={(e) => set(i, { text: e.target.value })} /></td>
                 <td className="min-w-[200px] pr-2"><textarea aria-label="Worauf achten" rows={2} className={inp} value={x.hint} disabled={!edit} onChange={(e) => set(i, { hint: e.target.value })} /></td>
                 <td className="min-w-[160px] pr-2"><textarea aria-label="Typische Nachweise" rows={2} className={inp} value={x.evidence} disabled={!edit} onChange={(e) => set(i, { evidence: e.target.value })} /></td>

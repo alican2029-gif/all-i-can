@@ -31,7 +31,7 @@ const PRIO_CLS: Record<SfmPrio, string> = { A: 'bg-red-600 text-white', B: 'bg-a
 const CAT_CLS: Record<SfmCat, string> = { S: 'bg-red-50 text-red-800 border-red-200', Q: 'bg-sky-50 text-sky-800 border-sky-200', L: 'bg-violet-50 text-violet-800 border-violet-200', K: 'bg-amber-50 text-amber-900 border-amber-200', P: 'bg-emerald-50 text-emerald-800 border-emerald-200', A: 'bg-slate-100 text-slate-700 border-slate-300' };
 
 export const PrioBadge = ({ p }: { p: SfmPrio }) => <span className={cx('inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold', PRIO_CLS[p])} title={SFM_PRIO_LABEL[p]}>{p}</span>;
-const CatChip = ({ c }: { c: SfmCat }) => <span className={cx('rounded border px-1.5 py-0.5 text-[10.5px] font-bold', CAT_CLS[c])}>{SFM_CAT_LABEL[c]}</span>;
+const CatChip = ({ c }: { c: SfmCat }) => <span className={cx('rounded border px-1.5 py-0.5 text-xs font-bold', CAT_CLS[c])}>{SFM_CAT_LABEL[c]}</span>;
 
 export function ShopfloorPage({ param, sub, rest }: { param?: string; sub?: string; rest?: string[] }) {
   if (!param) return <SfmList />;
@@ -140,7 +140,7 @@ function PointRow({ p, measure, late, esc }: { p: SfmPoint; measure?: Measure; l
       <div className="flex items-start gap-3">
         <PrioBadge p={p.prio} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <Link to={`/sfm/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.nr}</Link>
             <CatChip c={p.cat} />
             <span className="text-slate-500">{p.area}</span>
@@ -165,7 +165,7 @@ function ActionLine({ label, text, owner, due, done, late, cockpit }: { label: s
   return (
     <div className={cx('rounded-lg px-2 py-1', done ? 'bg-emerald-50 text-emerald-900' : late ? 'bg-red-100 text-red-900' : 'bg-slate-50 text-slate-700')}>
       <b>{label}{done ? ' ✓' : ''}:</b> <span className="line-clamp-2">{text}</span>
-      <span className="block text-[10.5px] opacity-80">{owner || 'ohne Verantwortlichen'}{due ? ` · bis ${fmtDate(due)}` : ''}{late ? ' · ÜBERFÄLLIG' : ''}{cockpit ? ' · im Cockpit' : ''}</span>
+      <span className="block text-xs opacity-80">{owner || 'ohne Verantwortlichen'}{due ? ` · bis ${fmtDate(due)}` : ''}{late ? ' · ÜBERFÄLLIG' : ''}{cockpit ? ' · im Cockpit' : ''}</span>
     </div>
   );
 }
@@ -210,7 +210,7 @@ function MeetingHistory({ meetings }: { meetings: SfmMeeting[] }) {
             <Link to={`/sfm/meeting/${m.id}`} className="font-semibold text-brand-700 hover:underline">{m.nr}</Link>
             <span className="text-slate-600">{fmtDate(m.closedAt)}</span>
             <span className="text-xs text-slate-500">{m.discussed.length} besprochen · {m.summary?.open ?? '–'} offen · {m.summary?.overdue ?? 0} überfällig</span>
-            <span className="ml-auto font-mono text-[10px] text-slate-500">SHA-256 {m.hash.slice(0, 10)}…</span>
+            <span className="ml-auto font-mono text-xs text-slate-500">SHA-256 {m.hash.slice(0, 10)}…</span>
           </li>
         ))}
       </ul>
@@ -221,7 +221,7 @@ function MeetingHistory({ meetings }: { meetings: SfmMeeting[] }) {
 /** Rechte Spalte der Übersicht: Eskalationsempfehlungen + Übernahme aus der Fehleraufnahme */
 function ListAi({ rows, candidates, canRaise }: { rows: { p: SfmPoint; esc: string[] }[]; candidates: Defect[]; canRaise: boolean }) {
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Hinweise sind <b>Vorschläge</b> – übernommen wird erst nach deinem Klick.</p>
       <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Eskalation empfohlen</h3>
       {rows.length === 0 ? <p className="mb-3 text-xs text-slate-500">Kein Punkt braucht gerade die große Problemlösung.</p> : (
@@ -258,13 +258,13 @@ function PointAi({ draft, all, onApply, disabled }: { draft: Pick<SfmPoint, 'id'
   const sim = similarPoints(all, draft);
   const show = (s: SfmSuggestion) => (s.key === 'cat' ? SFM_CAT_LABEL[s.value as SfmCat] : s.value);
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Liest Thema und Beschreibung mit und schlägt Kategorie, Bereich, Priorität und Maßnahmen vor – bevorzugt Maßnahmen, die bei ähnlichen Punkten schon gewirkt haben.</p>
       {draft.title.trim().length + draft.description.trim().length < 6 ? <p className="text-xs text-slate-500">Erst Thema eintragen – dann kommen Vorschläge.</p> : list.length === 0 ? <p className="text-xs text-slate-500">Keine weiteren Vorschläge.</p> : (
         <ul className="space-y-2" data-testid="sfm-ai">
           {list.map((s) => (
             <li key={s.key + s.value} data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5">
-              <div className="flex items-center justify-between gap-2"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span><span className="text-[10.5px] text-slate-500">{s.why}</span></div>
+              <div className="flex items-center justify-between gap-2"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span><span className="text-xs text-slate-500">{s.why}</span></div>
               <div className="mt-1 text-xs"><b>{s.label}:</b> {show(s)}</div>
               <div className="mt-1.5 flex gap-1.5">
                 <Btn small variant="success" icon={<LuCheck />} disabled={disabled} onClick={() => { onApply(s); setHidden((h) => [...h, s.key + s.value]); }} data-testid={`sfm-ai-${s.key}`}>Prüfen &amp; übernehmen</Btn>
@@ -410,7 +410,7 @@ function SfmDetail({ id, from }: { id: string; from?: { days: Parameters<typeof 
         </div>
       </Card>
 
-      <Card title="1 · Sofortmaßnahme (eindämmen)" icon={<LuClock />} right={due.sofortLate && <span className="rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white">ÜBERFÄLLIG</span>}>
+      <Card title="1 · Sofortmaßnahme (eindämmen)" icon={<LuClock />} right={due.sofortLate && <span className="rounded bg-red-600 px-2 py-0.5 text-xs font-bold text-white">ÜBERFÄLLIG</span>}>
         <div className="grid gap-3">
           <TextField label="Was wird sofort getan?" required multiline rows={2} value={p.sofort} disabled={!ed} onCommit={(v) => u({ sofort: v })} />
           <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -478,7 +478,7 @@ function EscalateBox({ p, reasons, hasDefect, canEdit }: { p: SfmPoint; reasons:
     <div className="space-y-3">
       {reasons.length ? (
         <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-3 text-sm" data-testid="escalate-reasons">
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis (ungeprüft)</span>
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis (ungeprüft)</span>
           <p className="mt-1 font-semibold text-amber-900">Dieser Punkt sollte in die Ursachenanalyse (5W/Ishikawa → 8D):</p>
           <ul className="mt-1 list-disc pl-5 text-amber-900">{reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         </div>
@@ -620,7 +620,7 @@ function MeetingItem({ p, m, measures, discussed, canEdit, canTick }: { p: SfmPo
       <div className="flex items-start gap-3">
         <PrioBadge p={p.prio} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]"><Link to={`/sfm/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.nr}</Link><CatChip c={p.cat} /><span className="text-slate-500">{p.area} · {p.raisedBy}</span></div>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs"><Link to={`/sfm/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.nr}</Link><CatChip c={p.cat} /><span className="text-slate-500">{p.area} · {p.raisedBy}</span></div>
           <div className="text-sm font-semibold text-slate-900">{p.title}</div>
           <div className="mt-1.5 grid gap-1 text-xs sm:grid-cols-2">
             <ActionLine label="Sofort" text={p.sofort} owner={p.sofortOwner} due={p.sofortDue} done={p.sofortDone} late={due.sofortLate} />
@@ -670,7 +670,7 @@ function QuickAdd({ meetingId, canAdd }: { meetingId: string; canAdd: boolean })
         <SelectField label="Prio" value={prio} options={['A', 'B', 'C']} onChange={(v) => setPrio((v || 'B') as SfmPrio)} placeholder="–" />
         <Btn icon={<LuPlus />} onClick={add}>Aufnehmen</Btn>
       </div>
-      {t.trim().length >= 5 && <p className="mt-1.5 text-[11px] text-slate-500">Kategorie (KI-Vorschlag): <b>{SFM_CAT_LABEL[cat]}</b> – im Detail änderbar.</p>}
+      {t.trim().length >= 5 && <p className="mt-1.5 text-xs text-slate-500">Kategorie (KI-Vorschlag): <b>{SFM_CAT_LABEL[cat]}</b> – im Detail änderbar.</p>}
     </Card>
   );
 }
@@ -699,7 +699,7 @@ function MeetingProtocol({ m, points }: { m: SfmMeeting; points: SfmPoint[] }) {
           </div>
         )}
         {m.notes && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-sm"><b>Notizen:</b> {m.notes}</p>}
-        <p className="mt-3 font-mono text-[11px] text-slate-500">Abgeschlossen {fmtDateTime(m.closedAt!)} · SHA-256 {m.hash}</p>
+        <p className="mt-3 font-mono text-xs text-slate-500">Abgeschlossen {fmtDateTime(m.closedAt!)} · SHA-256 {m.hash}</p>
       </Card>
     </>
   );

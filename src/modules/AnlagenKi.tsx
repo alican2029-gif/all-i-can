@@ -70,7 +70,7 @@ export function AssetKiCard({ a }: { a: Asset }) {
   };
 
   return (
-    <Card title="Anlagen-KI · Handbuch-Auszug" icon={<LuSparkles />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">QM</span>}>
+    <Card title="Anlagen-KI · Handbuch-Auszug" icon={<LuSparkles />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">QM</span>}>
       <div className="space-y-4" data-testid="ki-card">
         <p className="text-sm text-slate-700">Werker können am Tablet Fragen zu dieser Anlage stellen. Die KI antwortet <b>nur</b> aus dem hier freigegebenen Auszug und den Bildanleitungen des Arbeitsplatzes.</p>
         {a.workplaceId

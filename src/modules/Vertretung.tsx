@@ -117,7 +117,7 @@ function DeputyTable({ rows, me, admin, onRevoke, busy }: { rows: DeputyRow[]; m
                 <td className="py-2 pr-3 font-medium text-slate-900">{r.absentName}{r.absentUser === me && <span className="ml-1 text-xs text-slate-500">(du)</span>}</td>
                 <td className="pr-3">{r.deputyName}{r.deputyUser === me && <span className="ml-1 text-xs text-slate-500">(du)</span>}{r.note && <div className="text-xs text-slate-500">{r.note}</div>}{r.state !== 'geplant' && <ActsToggle id={r.id} />}</td>
                 <td className="pr-3 whitespace-nowrap">{rangeLabel(r.from, r.to)}</td>
-                <td className="pr-3"><span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', STATE_CLS[r.state])}>{DEPUTY_STATE_LABEL[r.state]}</span>{r.revokedBy && <div className="text-[11px] text-slate-500">beendet von {r.revokedBy}</div>}</td>
+                <td className="pr-3"><span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', STATE_CLS[r.state])}>{DEPUTY_STATE_LABEL[r.state]}</span>{r.revokedBy && <div className="text-xs text-slate-500">beendet von {r.revokedBy}</div>}</td>
                 <td className="text-right">{canEnd && <Btn small variant="secondary" icon={<LuX />} disabled={busy} onClick={() => onRevoke(r)} data-testid="deputy-revoke">Beenden</Btn>}</td>
               </tr>
             );

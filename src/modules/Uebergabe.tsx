@@ -134,7 +134,7 @@ function Tile({ s, scope, refId, name, day, shift }: { s: AppState; scope: Hando
   return (
     <Link to={scopePath(scope, refId)} className={cx('flex min-h-[84px] flex-col justify-between rounded-xl border p-3 transition hover:border-brand-500 hover:shadow-sm', waiting ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white')} data-testid="ho-tile">
       <div className="flex items-start gap-2">{last && <Dot t={last.traffic} big />}<b className="text-base leading-tight">{name}</b></div>
-      <div className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+      <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
         <span className={cx('rounded px-1.5 py-0.5 font-semibold', cur ? 'bg-brand-50 text-brand-800' : 'bg-slate-100 text-slate-600')}>{cur ? STATUS_LABEL[cur.status].split(' –')[0] : 'Diese Schicht: noch nichts'}</span>
         {waiting && <span className="rounded bg-amber-200 px-1.5 py-0.5 font-bold text-amber-900">Übernahme offen</span>}
         {open > 0 && <span className="rounded bg-rust-100 px-1.5 py-0.5 font-bold text-rust-900">{open} offen</span>}
@@ -151,7 +151,7 @@ function Assistant({ s }: { s: AppState }) {
   const late = list.filter((h) => h.status === 'uebergeben' && (h.handedAt ?? '') < new Date(Date.now() - remind * 6e4).toISOString());
   const alone = list.filter((h) => h.alone && h.takenAt && h.takenAt > new Date(Date.now() - 30 * 864e5).toISOString()).length;
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="ho-ai">
         {safety.length > 0 && <li className="text-red-800"><b>{safety.length} offene Sicherheitspunkte</b> – vor Schichtbeginn klären, ggf. als Fehlermeldung oder Shopfloor-Punkt eskalieren.</li>}
         {old.length > 0 && <li className="text-amber-800"><b>{old.length} Punkte</b> sind seit über 3 Tagen offen – ins Shopfloor-Meeting mitnehmen.</li>}
@@ -217,7 +217,7 @@ function ScopeAssistant({ cur, items, carried }: { cur?: ShiftHandover; items: H
   const mine = cur ? itemsOf(items, cur.id) : [];
   const sug = suggestTraffic([...mine, ...carried]);
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">Entwurf</span>}>
+    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">Entwurf</span>}>
       <ul className="space-y-2 text-xs" data-testid="ho-scope-ai">
         <li>Ampel-Vorschlag: <b>{TRAFFIC_WORD[sug]}</b> – {sug === 'rot' ? 'offener Sicherheitspunkt' : sug === 'gelb' ? 'offene Störung oder Qualitätsthema' : 'keine offenen Störungen'}. Übernommen wird er erst mit „Übergeben“.</li>
         {cur?.status === 'offen' && !mine.length && <li>Noch keine Punkte – auch „alles normal, 480 Teile“ als Info hilft der nächsten Schicht.</li>}
@@ -331,7 +331,7 @@ function SubmitBox({ h, suggested }: { h: ShiftHandover; suggested: HandoverTraf
         {(['gruen', 'gelb', 'rot'] as const).map((k) => (
           <button key={k} type="button" onClick={() => setT(k)} data-traffic-btn={k}
             className={cx('flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-lg border-2 bg-white text-sm font-bold', traffic === k ? 'border-brand-700' : 'border-transparent')}>
-            <Dot t={k} big />{TRAFFIC_WORD[k]}{!t && k === suggested && <span className="text-[10px] font-normal text-slate-500">Vorschlag</span>}
+            <Dot t={k} big />{TRAFFIC_WORD[k]}{!t && k === suggested && <span className="text-xs font-normal text-slate-500">Vorschlag</span>}
           </button>
         ))}
       </div>
@@ -347,10 +347,10 @@ function ItemRow({ i, from, editable, closable, compact }: { i: HandoverItem; fr
   return (
     <li className={cx('rounded-lg border border-slate-200 bg-white', compact ? 'p-1.5 text-xs' : 'p-2.5 text-sm', i.closedAt && 'opacity-70')} data-testid="ho-item">
       <div className="flex items-start gap-2">
-        <span className={cx('inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-bold', KIND_CLS[i.kind])}>{KIND_ICON[i.kind]} {KIND_LABEL[i.kind]}</span>
+        <span className={cx('inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-xs font-bold', KIND_CLS[i.kind])}>{KIND_ICON[i.kind]} {KIND_LABEL[i.kind]}</span>
         <div className="min-w-0 flex-1">
           <div className="whitespace-pre-wrap break-words">{i.text}</div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-500">
+          <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500">
             <span>{i.by} · {fmtDateTime(i.createdAt)}{from ? ` · ${from.shiftName} ${fmtDate(from.day)}` : ''}</span>
             {i.open && !i.closedAt && <span className="font-bold text-rust-700">offen für die nächste Schicht</span>}
             {i.closedAt && <span className="font-semibold text-emerald-700"><LuCheck className="inline" /> geschlossen von {i.closedBy} ({fmtDateTime(i.closedAt)}): „{i.closeNote}“</span>}

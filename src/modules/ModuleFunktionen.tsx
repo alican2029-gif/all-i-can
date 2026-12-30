@@ -34,7 +34,7 @@ function ModuleRow({ k, label }: { k: string; label: string }) {
       <input type="checkbox" role="switch" id={`feature-${k}`} checked={on} disabled={!perm.editSettings || busy} onChange={(e) => void change(e.target.checked)}
         className="mt-0.5 size-5 shrink-0" data-testid={`feature-${k}`} aria-label={`Modul ${label}`} />
       <label htmlFor={`feature-${k}`} className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-slate-900">{label} <span className={cx('ml-1 rounded-full px-2 py-0.5 text-[11px] font-bold', on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')}>{on ? 'An' : 'Aus'}</span></span>
+        <span className="block text-sm font-semibold text-slate-900">{label} <span className={cx('ml-1 rounded-full px-2 py-0.5 text-xs font-bold', on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')}>{on ? 'An' : 'Aus'}</span></span>
         {(needs.length > 0 || usedBy.length > 0) && (
           <span className="block text-xs text-slate-600">
             {needs.length > 0 && <>Braucht: {needs.map(featureLabel).join(', ')}. </>}
@@ -65,7 +65,7 @@ function ProfileCard() {
       <div data-testid="profile-card" className="flex flex-wrap items-center gap-3">
         <p className="min-w-0 flex-1 text-sm text-slate-700">
           Geparkt: {QMS_KERN_OFF.map(featureLabel).join(', ')}. Alles andere bleibt an. Nichts wird gelöscht – die Bereiche lassen sich unten einzeln wieder einschalten.
-          <span className={cx('ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold', active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')}>{active ? 'Profil aktiv' : 'Profil nicht aktiv'}</span>
+          <span className={cx('ml-2 rounded-full px-2 py-0.5 text-xs font-bold', active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')}>{active ? 'Profil aktiv' : 'Profil nicht aktiv'}</span>
         </p>
         <Btn variant="soft" disabled={!perm.editSettings || busy || active} onClick={() => void apply()} data-testid="apply-profile">QMS-Kern-Profil anwenden</Btn>
       </div>

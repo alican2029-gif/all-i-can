@@ -34,7 +34,7 @@ const useSteps = () => (useLager() ? STEPS_LAGER : STEPS_NO_LAGER);
 /** Name des Moduls: ohne Lagerteil „Wareneingangsprüfung“ */
 
 const DEPT_CHIP: Record<string, string> = { QS: 'bg-brand-50 text-brand-800', TE: 'bg-violet-50 text-violet-800', WE: 'bg-amber-50 text-amber-900', LO: 'bg-emerald-50 text-emerald-800', EK: 'bg-slate-100 text-slate-700' };
-export const DeptChip = ({ d }: { d: Dept | null | undefined }) => d ? <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', DEPT_CHIP[d] ?? 'bg-sky-50 text-sky-800')} title={deptLabel(d)}>{d}</span> : <span className="text-xs text-slate-500">–</span>;
+export const DeptChip = ({ d }: { d: Dept | null | undefined }) => d ? <span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', DEPT_CHIP[d] ?? 'bg-sky-50 text-sky-800')} title={deptLabel(d)}>{d}</span> : <span className="text-xs text-slate-500">–</span>;
 export const KatBadge = ({ k }: { k: PruefKat }) => <span className={cx('inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold', k === 'S' ? 'bg-red-600 text-white' : k === 'X' ? 'bg-slate-200 text-slate-600' : 'bg-brand-600 text-white')} title={`Kategorie ${k}`}>{k}</span>;
 
 function useCtx() {
@@ -109,11 +109,11 @@ function Overview() {
             <input value={scan} onChange={(e) => setScan(e.target.value)} aria-label="Bestellnummer oder Prüfauftrag scannen" placeholder="Bestellnummer, Artikelnummer oder PA-Nr. scannen …" className="w-full rounded-xl border border-slate-200 px-3.5 py-3 text-base" />
             <Btn type="submit" icon={<LuArrowRight />}>Öffnen</Btn>
           </form>
-          <p className="mt-1.5 text-[11px] text-slate-500">Handscanner arbeiten wie eine Tastatur (Eingabe + Enter) – kein Zusatzgerät-Treiber nötig.</p>
+          <p className="mt-1.5 text-xs text-slate-500">Handscanner arbeiten wie eine Tastatur (Eingabe + Enter) – kein Zusatzgerät-Treiber nötig.</p>
         </Card>
       )}
 
-      <Card title={<>Meine Aufgaben · {deptLabel(dept)}</>} icon={<LuCheck />} right={<span className="text-[11px] text-slate-500">Abteilung laut Benutzerkonto</span>}>
+      <Card title={<>Meine Aufgaben · {deptLabel(dept)}</>} icon={<LuCheck />} right={<span className="text-xs text-slate-500">Abteilung laut Benutzerkonto</span>}>
         {mine.length === 0 ? <Empty>Keine offenen Aufgaben für {deptLabel(dept)}. 🎉</Empty> : (
           <ul className="space-y-2" data-testid="my-tasks">
             {mine.map(({ o, step }) => (
@@ -123,7 +123,7 @@ function Overview() {
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-slate-900">{o.article}</div>
                     <div className="text-[13px] font-medium text-brand-800">{step.label}</div>
-                    <div className="text-[11px] text-slate-500">{o.nr} · {o.supplier} · Bestellung {o.orderNo}{o.due ? ` · Frist ${fmtDate(o.due)}` : ''}{isOverdue(o, today) && <b className="text-red-600"> · überfällig</b>}</div>
+                    <div className="text-xs text-slate-500">{o.nr} · {o.supplier} · Bestellung {o.orderNo}{o.due ? ` · Frist ${fmtDate(o.due)}` : ''}{isOverdue(o, today) && <b className="text-red-600"> · überfällig</b>}</div>
                   </div>
                   <LuArrowRight className="shrink-0 text-slate-500" />
                 </Link>
@@ -147,12 +147,12 @@ function Overview() {
         {list.length === 0 ? <Empty>Keine Einträge.</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm" data-testid="orders">
-              <thead><tr className="border-b text-[11px] uppercase tracking-wide text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfauftrag / Artikel</th>{lager && <th className="pr-2">Prüfplatz</th>}<th className="pr-2">Stand</th><th className="pr-2">Jetzt dran</th><th className="pr-2">Frist</th></tr></thead>
+              <thead><tr className="border-b text-xs uppercase tracking-wide text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfauftrag / Artikel</th>{lager && <th className="pr-2">Prüfplatz</th>}<th className="pr-2">Stand</th><th className="pr-2">Jetzt dran</th><th className="pr-2">Frist</th></tr></thead>
               <tbody>
                 {list.map(({ o, step, rule }) => (
                   <tr key={o.id} className="cursor-pointer border-b border-slate-100 hover:bg-slate-50" onClick={() => go(`/pruef/${o.id}`)} data-order={o.nr}>
                     <td className="py-2 pr-2"><KatBadge k={o.cat} /></td>
-                    <td className="pr-2"><div className="font-semibold text-slate-900"><Link to={`/pruef/${o.id}`} className="rounded underline-offset-2 hover:underline">{o.article}</Link></div><div className="text-[11px] text-slate-500">{o.nr} · {o.supplier}{o.source === 'erp' ? ` · aus ${erpName()}` : ''}</div></td>
+                    <td className="pr-2"><div className="font-semibold text-slate-900"><Link to={`/pruef/${o.id}`} className="rounded underline-offset-2 hover:underline">{o.article}</Link></div><div className="text-xs text-slate-500">{o.nr} · {o.supplier}{o.source === 'erp' ? ` · aus ${erpName()}` : ''}</div></td>
                     {lager && <td className="pr-2 font-mono text-xs">{o.bookedPlace || placeFor(rule, locOf(locs, o.lagerort)) || '–'}</td>}
                     <td className="pr-2"><Ampel status={ampelOf(o)} label={STAGE_LABEL[o.stage].split(' – ')[0]} /></td>
                     <td className="pr-2"><DeptChip d={step.dept} /></td>
@@ -191,7 +191,7 @@ function CatAi({ text, onApply, disabled }: { text: string; onApply: (k: PruefKa
       {s === 'none' && <p className="mt-3 text-xs text-slate-500">Kein eindeutiger Hinweis im Text – bitte anhand der Matrix wählen.</p>}
       {s && s !== 'none' && (
         <div data-suggestion className="mt-3 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
           <p className="mt-1.5 text-sm"><b>Kategorie {s.cat}</b> – {s.why}</p>
           <div className="mt-2 flex gap-2">
             <Btn small variant="success" icon={<LuCheck />} onClick={() => { onApply(s.cat); setS(null); toast('Kategorie übernommen – bitte prüfen.'); }}>Prüfen & übernehmen</Btn>
@@ -212,7 +212,7 @@ function CatPicker({ value, onChange, rules, disabled }: { value: PruefKat | '';
     <div className="space-y-3" role="radiogroup" aria-label="Prüfkategorie">
       {phases.map((ph) => (
         <div key={ph}>
-          <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">{PHASE_LABEL[ph]}</div>
+          <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">{PHASE_LABEL[ph]}</div>
           <div className="grid gap-1.5">
             {KAT_ORDER.map((k) => ruleOf(rules, k)).filter((r) => r.phase === ph).map((r) => (
               <button key={r.cat} type="button" role="radio" aria-checked={value === r.cat} disabled={disabled} data-cat={r.cat} onClick={() => onChange(r.cat)}
@@ -220,7 +220,7 @@ function CatPicker({ value, onChange, rules, disabled }: { value: PruefKat | '';
                 <KatBadge k={r.cat} />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm text-slate-800">{r.scenario}</span>
-                  <span className="mt-0.5 block text-[11px] text-slate-500">{r.dept ? <>Zuständig: <b>{deptLabel(r.dept)}</b>{lager && <> · Prüfplatz {r.suffix}</>}</> : <b className="text-slate-600">Keine Prüfung</b>}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500">{r.dept ? <>Zuständig: <b>{deptLabel(r.dept)}</b>{lager && <> · Prüfplatz {r.suffix}</>}</> : <b className="text-slate-600">Keine Prüfung</b>}</span>
                 </span>
                 {value === r.cat && <LuCheck className="mt-1 text-brand-700" />}
               </button>
@@ -339,7 +339,7 @@ function OrderDetail({ id }: { id: string }) {
       <ol className="flex flex-wrap gap-1.5" aria-label="Ablauf" data-testid="flow">
         {stages.map((st, i) => (
           <li key={st} className={cx('flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold', i < cur ? 'bg-emerald-50 text-emerald-800' : i === cur ? 'bg-brand-600 text-white shadow' : 'bg-white text-slate-500 ring-1 ring-slate-200')}>
-            {i < cur ? <LuCheck /> : <span className="text-[10px]">{i + 1}</span>}{lager ? SHORT[st] : (SHORT_NO_LAGER[st] ?? SHORT[st])}
+            {i < cur ? <LuCheck /> : <span className="text-xs">{i + 1}</span>}{lager ? SHORT[st] : (SHORT_NO_LAGER[st] ?? SHORT[st])}
           </li>
         ))}
       </ol>
@@ -348,7 +348,7 @@ function OrderDetail({ id }: { id: string }) {
         <Card title={<>Jetzt dran: {step.dept ? deptLabel(step.dept) : '–'}</>} icon={<LuArrowRight />} className="border-brand-200 ring-1 ring-brand-100" right={<DeptChip d={step.dept} />}>
           <p className="mb-3 text-base font-semibold text-slate-900" data-testid="next-step">{step.label}</p>
           {!may.ok ? <LockBanner>{may.why}</LockBanner> : <StepAction o={o} step={step.action} place={placeFor(rule, loc)} lager={lager} rule={rule} protocolSummaryText={protocol ? protocolSummary(protocol) : null} />}
-          {may.ok && role === 'leitung' && step.dept !== dept && <p className="mt-2 text-[11px] text-slate-500">Du handelst als QM-Leitung in Vertretung von {step.dept} – wird im Audit-Trail vermerkt.</p>}
+          {may.ok && role === 'leitung' && step.dept !== dept && <p className="mt-2 text-xs text-slate-500">Du handelst als QM-Leitung in Vertretung von {step.dept} – wird im Audit-Trail vermerkt.</p>}
         </Card>
       ) : (
         <Notice kind={o.stage === 'keine_pruefung' ? 'warn' : 'ok'}>{o.stage === 'keine_pruefung' ? <><b>Keine Prüfung nötig.</b> {rule.note}</> : <><b>Erledigt.</b> {lager ? <>Ware liegt auf {o.finalPlace}. </> : null}{rule.keepHook ? 'Prüfhaken bleibt gesetzt (fortlaufende Prüfung).' : `Prüfhaken in ${erpName()} entfernt.`}</>}</Notice>
@@ -362,7 +362,7 @@ function OrderDetail({ id }: { id: string }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <div className="mb-1 text-xs font-semibold text-slate-700">Kategorie</div>
-            <div className="flex items-start gap-2 rounded-xl border border-slate-200 p-2.5"><KatBadge k={o.cat} /><div className="text-sm">{rule.scenario}<div className="text-[11px] text-slate-500">{PHASE_LABEL[rule.phase]} · zuständig {rule.dept ? deptLabel(rule.dept) : '–'}</div></div></div>
+            <div className="flex items-start gap-2 rounded-xl border border-slate-200 p-2.5"><KatBadge k={o.cat} /><div className="text-sm">{rule.scenario}<div className="text-xs text-slate-500">{PHASE_LABEL[rule.phase]} · zuständig {rule.dept ? deptLabel(rule.dept) : '–'}</div></div></div>
             {editable && <div className="mt-2"><SelectField label="Kategorie ändern" value={o.cat} placeholder="" options={KAT_ORDER.filter((k) => k !== 'S' || o.reportId).map((k) => ({ value: k, label: `${k} – ${ruleOf(rules, k).scenario.slice(0, 60)}` }))} onCommit={(v) => actP.updateOrder(o.id, { cat: v as PruefKat })} /></div>}
           </div>
           <div className="space-y-2 text-sm">
@@ -439,7 +439,7 @@ function StepAction({ o, step, place, rule, lager, protocolSummaryText: sm }: { 
   );
   if (step === 'buchen') return (
     <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); if (onTime === null) { setMsg({ ok: false, msg: 'Bitte angeben, ob die Lieferung termingerecht kam.' }); return; } const r = actP.bookIn(o.id, scan, onTime); setMsg(r); setScan(''); if (r.ok) toast(r.msg); else ref.current?.focus(); }}>
-      <div className="rounded-2xl bg-slate-900 px-4 py-3 text-center text-white"><div className="text-[11px] uppercase tracking-widest text-slate-400">Soll-Lagerplatz</div><div className="font-mono text-3xl font-bold tracking-wider" data-testid="soll-place">{place}</div></div>
+      <div className="rounded-2xl bg-slate-900 px-4 py-3 text-center text-white"><div className="text-xs uppercase tracking-widest text-slate-400">Soll-Lagerplatz</div><div className="font-mono text-3xl font-bold tracking-wider" data-testid="soll-place">{place}</div></div>
       <div className="flex gap-2">
         <input ref={ref} autoFocus value={scan} onChange={(e) => setScan(e.target.value)} aria-label="Lagerplatz scannen" placeholder="Lagerplatz scannen oder eintippen" className="w-full rounded-xl border border-slate-300 px-3.5 py-3 font-mono text-lg" />
         <Btn type="submit" icon={<LuScanLine />} disabled={!scan.trim()} data-testid="book">Buchen</Btn>
@@ -453,7 +453,7 @@ function StepAction({ o, step, place, rule, lager, protocolSummaryText: sm }: { 
         {o.expected && <span className={cx('text-xs', late ? 'font-semibold text-amber-700' : 'text-slate-500')}>Liefertermin {fmtDate(o.expected)}{late ? ' – heute ist später' : ''}</span>}
       </div>
       {msg && <Notice kind={msg.ok ? 'ok' : 'err'}>{msg.msg}</Notice>}
-      <p className="text-[11px] text-slate-500">Poka-Yoke: Nur der richtige Prüfplatz wird akzeptiert – Fehlbuchungen werden verhindert und protokolliert.</p>
+      <p className="text-xs text-slate-500">Poka-Yoke: Nur der richtige Prüfplatz wird akzeptiert – Fehlbuchungen werden verhindert und protokolliert.</p>
     </form>
   );
   if (step === 'anfordern') return (
@@ -499,7 +499,7 @@ function StepAction({ o, step, place, rule, lager, protocolSummaryText: sm }: { 
   );
   return (
     <div className="space-y-2">
-      <div className="rounded-2xl bg-slate-900 px-4 py-3 text-white"><div className="text-[11px] uppercase tracking-widest text-slate-400">Von → Nach</div><div className="font-mono text-lg font-bold">{o.bookedPlace} → {o.finalPlace}</div></div>
+      <div className="rounded-2xl bg-slate-900 px-4 py-3 text-white"><div className="text-xs uppercase tracking-widest text-slate-400">Von → Nach</div><div className="font-mono text-lg font-bold">{o.bookedPlace} → {o.finalPlace}</div></div>
       <p className="text-xs text-slate-600">{rule.keepHook ? 'Prüfhaken bleibt gesetzt (jede Lieferung wird geprüft).' : `Nach der Umbuchung den Prüfhaken in ${erpName()} entfernen – sonst wird die nächste Lieferung wieder doppelt geprüft.`}</p>
       <Btn icon={<LuCheck />} data-testid="rebook" onClick={() => { actP.rebook(o.id); toast('Umbuchung bestätigt.'); }}>Umbuchung erledigt</Btn>
     </div>
@@ -557,15 +557,15 @@ function ImportPage() {
         <Card title="2. Prüfen & Kategorie festlegen" right={<span className="text-xs text-slate-500">{active.length} von {rows.length} werden importiert</span>}>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-2">Import</th><th>Bestellung / Artikel</th><th>Lieferant</th><th>Kategorie</th>{lager && <><th>Lagerort</th><th>Prüfplatz</th></>}</tr></thead>
+              <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2">Import</th><th>Bestellung / Artikel</th><th>Lieferant</th><th>Kategorie</th>{lager && <><th>Lagerort</th><th>Prüfplatz</th></>}</tr></thead>
               <tbody>
                 {rows.map((r, i) => {
                   const upd = (p: Partial<ImpRow>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...p } : x)));
                   const rule = r.cat ? ruleOf(rules, r.cat) : null;
                   return (
                     <tr key={i} className={cx('border-b border-slate-100', !r.skip && !r.cat && 'bg-red-50/60')} data-imp-row={i}>
-                      <td className="py-2"><input type="checkbox" checked={!r.skip} onChange={(e) => upd({ skip: !e.target.checked })} aria-label="importieren" />{r.dup && <div className="text-[10px] font-semibold text-amber-700">schon vorhanden</div>}</td>
-                      <td><div className="font-semibold">{r.data.article}</div><div className="text-[11px] text-slate-500">{r.data.orderNo} · {r.data.articleNo}</div></td>
+                      <td className="py-2"><input type="checkbox" checked={!r.skip} onChange={(e) => upd({ skip: !e.target.checked })} aria-label="importieren" />{r.dup && <div className="text-xs font-semibold text-amber-700">schon vorhanden</div>}</td>
+                      <td><div className="font-semibold">{r.data.article}</div><div className="text-xs text-slate-500">{r.data.orderNo} · {r.data.articleNo}</div></td>
                       <td className="text-xs">{r.data.supplier}</td>
                       <td><select aria-label="Kategorie" value={r.cat} onChange={(e) => upd({ cat: e.target.value as PruefKat })} className={cx('rounded-lg border px-2 py-1 text-sm', !r.cat ? 'border-red-400' : 'border-slate-200')}><option value="">– wählen –</option>{KAT_ORDER.filter((k) => k !== 'S').map((k) => <option key={k} value={k}>{k} – {ruleOf(rules, k).scenario.slice(0, 40)}</option>)}</select></td>
                       {lager && <><td><select aria-label="Lagerort" value={r.lagerort} onChange={(e) => upd({ lagerort: e.target.value as Lagerort })} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">{locations().map((l) => <option key={l.code} value={l.code}>{l.code}</option>)}</select></td>
@@ -576,7 +576,7 @@ function ImportPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-[11px] text-slate-500">Sonderfall S wird nicht importiert, weil er manuell mit einem 8D verknüpft werden muss.</p>
+          <p className="mt-2 text-xs text-slate-500">Sonderfall S wird nicht importiert, weil er manuell mit einem 8D verknüpft werden muss.</p>
           {invalid.length > 0 && <div className="mt-2"><Notice kind="err">{invalid.length} Zeilen ohne Kategorie – Poka-Yoke: Import erst möglich, wenn jede Zeile eine Kategorie hat.</Notice></div>}
           <div className="mt-3 flex justify-end"><Btn icon={<LuUpload />} disabled={!allowed || !active.length || invalid.length > 0} data-testid="do-import" onClick={run}>{active.length} Prüfaufträge importieren</Btn></div>
         </Card>
@@ -608,12 +608,12 @@ export function MatrixPage() {
       <Card title="Verantwortungsmatrix">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="matrix">
-            <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfphase / Szenario</th><th className="pr-2">Verantwortlich</th>{lager && <th className="pr-2">Platz</th>}<th className="pr-2">Ablauf</th><th className="pr-2">Frist</th><th>Prüfhaken</th></tr></thead>
+            <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-2">Kat.</th><th className="pr-2">Prüfphase / Szenario</th><th className="pr-2">Verantwortlich</th>{lager && <th className="pr-2">Platz</th>}<th className="pr-2">Ablauf</th><th className="pr-2">Frist</th><th>Prüfhaken</th></tr></thead>
             <tbody>
               {KAT_ORDER.map((k) => ruleOf(rules, k)).map((r) => (
                 <tr key={r.cat} className={cx('border-b border-slate-100 align-top', r.cat === 'X' && 'text-red-700')}>
                   <td className="py-2 pr-2"><KatBadge k={r.cat} /></td>
-                  <td className="pr-2"><div className="text-[11px] font-semibold text-slate-500">{PHASE_LABEL[r.phase]}</div>{r.scenario}{r.note && <div className="mt-0.5 text-[11px] text-slate-500">{r.note}</div>}</td>
+                  <td className="pr-2"><div className="text-xs font-semibold text-slate-500">{PHASE_LABEL[r.phase]}</div>{r.scenario}{r.note && <div className="mt-0.5 text-xs text-slate-500">{r.note}</div>}</td>
                   <td className="pr-2">{edit && r.flow !== 'keine' ? <select aria-label={`Verantwortlich ${r.cat}`} value={r.dept ?? ''} onChange={(e) => actP.updateRule(r.cat, { dept: e.target.value as Dept })} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">{departments().map((d) => <option key={d.code} value={d.code}>{d.name}</option>)}</select> : r.dept ? deptLabel(r.dept) : 'Keine Prüfung'}</td>
                   {lager && <td className="pr-2 font-mono text-xs">{r.suffix ? Array.from(new Set(locs.filter((l) => l.active).map((l) => l.testPrefix + r.suffix))).join(' / ') : '–'}</td>}
                   <td className="pr-2 text-xs">{r.flow === 'standard' ? 'WE liefert an Prüfstelle' : r.flow === 'qs_bestellt' ? 'Prüfstelle fordert an („QS bestellt“)' : r.flow === 'hochregal' ? (lager ? 'Lager-Team lagert aus & prüft' : 'Prüfung im Lager (Hochregal)') : '–'}</td>
@@ -641,7 +641,7 @@ function LocationsCard({ locs, edit }: { locs: StorageLocation[]; edit: boolean 
       <p className="mb-2 text-xs text-slate-600">Prüflagerplatz = Präfix + Kategorie-Suffix (z. B. <span className="font-mono">PRUEF-MP</span>). Nach der Prüfung bucht die zuständige Abteilung auf den Frei- bzw. Sperrplatz um. Lagerorte werden nie gelöscht, nur deaktiviert.</p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm" data-testid="locations">
-          <thead><tr className="border-b text-[11px] uppercase text-slate-500"><th className="py-1.5 pr-2">Kürzel</th><th className="pr-2">Name</th><th className="pr-2">Art</th><th className="pr-2">Prüfplatz-Präfix</th><th className="pr-2">Freigabe</th><th className="pr-2">Sperre</th><th className="pr-2">Umbuchung durch</th><th /></tr></thead>
+          <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-1.5 pr-2">Kürzel</th><th className="pr-2">Name</th><th className="pr-2">Art</th><th className="pr-2">Prüfplatz-Präfix</th><th className="pr-2">Freigabe</th><th className="pr-2">Sperre</th><th className="pr-2">Umbuchung durch</th><th /></tr></thead>
           <tbody>
             {locs.map((l) => (
               <tr key={l.code} className={cx('border-b border-slate-100', !l.active && 'text-slate-400 line-through')}>
@@ -691,7 +691,7 @@ function SkipLotCard({ o }: { o: PruefAuftrag }) {
           </div>
           {sl.eligible && (
             <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-3 text-sm">
-              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
               <p className="mt-1">Lieferant <b>{o.supplier}</b> liefert Artikel {o.articleNo} stabil. Vorschlag: <b>diese Lieferung ohne Prüfung freigeben</b>, die nächste reguläre Prüfung spätestens nach {SKIP_EVERY - 1 - sl.skippedSince} weiteren Lieferungen. Ein einziges n.i.O. setzt den Lieferanten sofort auf normale Prüfung zurück.</p>
               {may ? (
                 <div className="mt-2 flex flex-wrap items-center gap-3">

@@ -24,7 +24,7 @@ export function Rating({ type, k, value, onChange, disabled, label, nullable }: 
   const cur = cat.find((c) => c.n === value);
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-semibold text-slate-600">{label}</span>
+      <span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>
       <select
         value={value ?? ''} disabled={disabled} aria-label={label} title={cur ? `${cur.n} – ${cur.label}: ${cur.text}` : ''} data-rating={k}
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
@@ -61,7 +61,7 @@ export function Hint({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative inline-block align-middle">
-      <button type="button" onClick={() => setOpen(!open)} className="ml-1 h-5 w-5 rounded-full bg-brand-50 text-[11px] font-bold text-brand-700" aria-label="Hinweis">?</button>
+      <button type="button" onClick={() => setOpen(!open)} className="ml-1 h-5 w-5 rounded-full bg-brand-50 text-xs font-bold text-brand-700" aria-label="Hinweis">?</button>
       {open && <span className="absolute left-0 top-6 z-10 w-64 rounded-xl border border-slate-200 bg-white p-3 text-xs font-normal text-slate-700 shadow-pop">{children}</span>}
     </span>
   );
@@ -69,7 +69,7 @@ export function Hint({ children }: { children: ReactNode }) {
 
 /** Kurzer, unaufdringlicher Hinweis bei Dokumenten nach der früheren Bewertungsregel */
 export const RuleNote = ({ doc }: { doc: FmeaDoc }) => (
-  <p className="rounded-xl bg-slate-100 px-3 py-1.5 text-[11px] text-slate-600" data-testid="rule-note">
+  <p className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs text-slate-600" data-testid="rule-note">
     {doc.versions.length ? `Revisionen ${doc.versions.map((v) => v.label).join(', ')} und der laufende Stand` : 'Dieser Stand'} wurde nach der früheren Bewertungsregel (Regel 1) erstellt; die Prioritäten bleiben unverändert. Erklärung unter „Wie wird die Priorität berechnet?“ in Schritt 5.
   </p>
 );
@@ -85,7 +85,7 @@ export function RuleHelp({ doc, locked }: { doc: FmeaDoc; locked?: boolean }) {
         <div className="mt-2 space-y-2 text-xs text-slate-700">
           <ol className="list-decimal space-y-1 pl-5">{RULE_V2_TEXT.map((t) => <li key={t}>{t}</li>)}</ol>
           <div className="overflow-x-auto">
-            <table className="text-center text-[11px]">
+            <table className="text-center text-xs">
               <caption className="pb-1 text-left font-semibold text-slate-600">Ab welcher Kennzahl 2·A + E wird die Priorität mittel / hoch?</caption>
               <thead><tr className="text-slate-500"><th className="px-2 text-left">Bedeutung B</th>{Array.from({ length: 10 }, (_, i) => 10 - i).map((b) => <th key={b} className="px-2">{b}</th>)}</tr></thead>
               <tbody>

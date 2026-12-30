@@ -51,7 +51,7 @@ export function Step1({ id }: { id: string }) {
               {reports.map((r) => <Chip key={r.id} disabled={locked} on={sc.sourceReportIds.includes(r.id)} onClick={() => setScope({ sourceReportIds: sc.sourceReportIds.includes(r.id) ? sc.sourceReportIds.filter((x) => x !== r.id) : [...sc.sourceReportIds, r.id] }, `8D ${r.nr} ${sc.sourceReportIds.includes(r.id) ? 'als Quelle entfernt' : 'als Quelle verknüpft'}`)}>{r.nr}</Chip>)}
               {!reports.length && <span className="text-xs text-slate-500">Noch keine 8D-Reports.</span>}
             </div>
-            {topTypes.length > 0 && <p className="mt-2 text-[11px] text-slate-500">Häufigste Fehlerarten aus den Meldungen: {topTypes.map(([k, n]) => `${k} (${n})`).join(', ')} – im Schritt „Fehleranalyse“ als Vorschlag verfügbar.</p>}
+            {topTypes.length > 0 && <p className="mt-2 text-xs text-slate-500">Häufigste Fehlerarten aus den Meldungen: {topTypes.map(([k, n]) => `${k} (${n})`).join(', ')} – im Schritt „Fehleranalyse“ als Vorschlag verfügbar.</p>}
           </div>
         </div>
       </Card>
@@ -80,7 +80,7 @@ export function Step1({ id }: { id: string }) {
             <Btn icon={<LuPlus />} data-testid="add-member" disabled={!nm.name.trim()} onClick={() => { act.updateDoc(id, { team: [...doc.team, { id: uid(), name: nm.name.trim(), fn: nm.fn.trim(), role: nm.role }] }, `Team: ${nm.name.trim()} als ${TEAM_ROLE_LABEL[nm.role]} aufgenommen`); setNm({ name: '', fn: '', role: 'experte' }); }}>Hinzufügen</Btn>
           </div>
         )}
-        <p className="mt-3 text-[11px] text-slate-500">Moderator:in: wendet Methoden an, leitet den Workshop, dokumentiert. Projektleiter:in: plant Workshops, ist ergebnisverantwortlich, steuert Maßnahmen. Fachexperten und ggf. Lieferanten/Kunden bringen das Wissen ein.</p>
+        <p className="mt-3 text-xs text-slate-500">Moderator:in: wendet Methoden an, leitet den Workshop, dokumentiert. Projektleiter:in: plant Workshops, ist ergebnisverantwortlich, steuert Maßnahmen. Fachexperten und ggf. Lieferanten/Kunden bringen das Wissen ein.</p>
       </Card>
 
       <Card title="Teamsitzungen (Workshop-Protokolle)" icon={<LuCalendarDays />} right={!locked && <Btn small variant="soft" icon={<LuPlus />} data-testid="add-meeting" onClick={() => act.updateDoc(id, { meetings: [...doc.meetings, { id: uid(), date: todayISO(), topic: 'Workshop', attendees: doc.team.map((m) => m.id), notes: '', decisions: '' }] }, 'Teamsitzung angelegt')}>Sitzung anlegen</Btn>}>
@@ -181,7 +181,7 @@ export function Step2({ id }: { id: string }) {
               <div className="text-xs font-bold text-slate-700">Aus der Bausteinbibliothek</div>
               <SelectField label="Baustein" value={blk.id} options={typeBlocks.map((b) => ({ value: b.id, label: `${b.name} · ${b.category} (${b.chains.length} Fehlerketten)` }))} onChange={(v) => setBlk({ ...blk, id: v })} />
               <SelectField label="Einfügen unter" value={blk.parent} placeholder="– Wurzel –" options={nodeOpts.slice(1)} onChange={(v) => setBlk({ ...blk, parent: v })} />
-              {blk.id && <p className="text-[11px] text-slate-500">{typeBlocks.find((b) => b.id === blk.id)?.description}</p>}
+              {blk.id && <p className="text-xs text-slate-500">{typeBlocks.find((b) => b.id === blk.id)?.description}</p>}
               <Btn data-testid="insert-block" disabled={!blk.id} icon={<LuPlus />} onClick={() => { act.insertBlock(id, blk.id, blk.parent || null); toast('Baustein eingefügt – bitte Bewertungen im Team prüfen.'); setBlk({ id: '', parent: '' }); }}>Baustein einfügen</Btn>
             </div>
             <div className="space-y-2 rounded-2xl bg-slate-50 p-3">
@@ -210,7 +210,7 @@ export function Step3({ id }: { id: string }) {
         const fns = doc.functions.filter((f) => f.nodeId === n.id);
         const cur = nf[n.id] ?? { text: '', req: '' };
         return (
-          <Card key={n.id} title={n.name} icon={<span className="text-[10px] font-bold uppercase text-slate-500">{n.kind}</span>} right={<span className={'rounded-full px-2 py-0.5 text-[11px] font-semibold ' + (fns.length ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800')}>{fns.length} Funktion(en)</span>}>
+          <Card key={n.id} title={n.name} icon={<span className="text-xs font-bold uppercase text-slate-500">{n.kind}</span>} right={<span className={'rounded-full px-2 py-0.5 text-xs font-semibold ' + (fns.length ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800')}>{fns.length} Funktion(en)</span>}>
             <ul className="space-y-2">
               {fns.map((f) => (
                 <li key={f.id} className="grid items-end gap-2 rounded-2xl bg-slate-50 p-3 md:grid-cols-[1fr_1fr_auto]">

@@ -71,7 +71,7 @@ export function FehlersammelkartePage() {
                   <LuTriangleAlert className={cx('mt-0.5 shrink-0 text-2xl', a.level === 'kritisch' ? 'text-red-700' : 'text-amber-700')} aria-hidden />
                   <div className="min-w-0 flex-1">
                     <div className="font-bold text-slate-950"><span aria-hidden>⚠️ </span>{a.kind === 'tag' ? 'Ausreißer heute' : a.kind === 'neu' ? 'Neue Häufung' : 'Trend-Warnung'}: {a.text}</div>
-                    <div className="mt-1 text-sm text-slate-800"><span className="mr-1.5 rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>{adviceFor(a, rows, o)}</div>
+                    <div className="mt-1 text-sm text-slate-800"><span className="mr-1.5 rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>{adviceFor(a, rows, o)}</div>
                   </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1.5 pl-9 sm:pl-0">
@@ -107,7 +107,7 @@ export function FehlersammelkartePage() {
                   <th scope="col" className="sticky left-0 z-10 min-w-[180px] bg-white px-2 py-1 text-left align-bottom text-xs font-semibold text-slate-600">Fehlerart <span className="font-normal">· Trend 14 Tage</span></th>
                   {m.cols.map((c) => (
                     <th key={c.key} scope="col" className={cx('min-w-[38px] rounded-lg px-0.5 py-1 text-center align-bottom text-xs', c.today ? 'bg-brand-50 text-brand-900' : 'text-slate-700')}>
-                      <div className="font-bold">{c.label}</div><div className="font-normal text-[10px] text-slate-600">{c.sub}{c.today ? ' · heute' : ''}</div>
+                      <div className="font-bold">{c.label}</div><div className="font-normal text-xs text-slate-600">{c.sub}{c.today ? ' · heute' : ''}</div>
                     </th>
                   ))}
                   <th scope="col" className="px-1 text-right text-xs font-semibold text-slate-600">Σ</th>
@@ -145,7 +145,7 @@ export function FehlersammelkartePage() {
             </table>
           </div>
         )}
-        <p className="mt-3 text-[11px] text-slate-600">Farbe relativ zur größten Zelle der Ansicht. Schichten: {activeShifts().map((x) => `${x.name} ${shiftSub(x).replace(' Uhr', '')}`).join(', ')} Uhr{activeShifts().some(crossesMidnight) ? ' (nach Mitternacht zählt zum Tag des Schichtbeginns)' : ''} – einstellbar unter <Link to="/auswahllisten/schichten" className="underline">Auswahllisten → Schichten</Link>. Grundlage: {demo ? 'Beispieldaten' : 'alle Meldungen der Fehleraufnahme'}, Zeitraum {fmtD(m.from)}–{fmtD(m.to)}.</p>
+        <p className="mt-3 text-xs text-slate-600">Farbe relativ zur größten Zelle der Ansicht. Schichten: {activeShifts().map((x) => `${x.name} ${shiftSub(x).replace(' Uhr', '')}`).join(', ')} Uhr{activeShifts().some(crossesMidnight) ? ' (nach Mitternacht zählt zum Tag des Schichtbeginns)' : ''} – einstellbar unter <Link to="/auswahllisten/schichten" className="underline">Auswahllisten → Schichten</Link>. Grundlage: {demo ? 'Beispieldaten' : 'alle Meldungen der Fehleraufnahme'}, Zeitraum {fmtD(m.from)}–{fmtD(m.to)}.</p>
       </Card>
 
       {cell && <CellDialog type={cell.type} col={m.cols[cell.col]} cols={p.cols} value={m.lines.find((l) => l.type === cell.type)?.cells[cell.col] ?? 0} unit={unit} demo={demo} defects={defects} o={o} rows={rows} onClose={() => setCell(null)} />}
@@ -170,7 +170,7 @@ function Seg({ label, value, onChange, opts, testid }: { label: string; value: s
 
 function HeatLegend({ max }: { max: number }) {
   return (
-    <div className="hidden items-center gap-1 text-[10px] text-slate-600 sm:flex" aria-label="Farbskala">
+    <div className="hidden items-center gap-1 text-xs text-slate-600 sm:flex" aria-label="Farbskala">
       <span>wenig</span>{HEAT.slice(1).map((c, i) => <i key={i} className={cx('h-3 w-5 rounded', c.split(' ')[0])} aria-hidden />)}<span>viel{max ? ` (${max})` : ''}</span>
     </div>
   );
@@ -240,10 +240,10 @@ function FskAi({ alerts, rows, o, share }: { alerts: FskAlert[]; rows: FskRow[];
   if (share > 0.1) tips.push(`Datenqualität: ${Math.round(share * 100)} % der Fehler sind „${restTypeLabel()}“ – in der Fehleraufnahme genauer zuordnen, sonst bleiben Trends unsichtbar.`);
   if (!alerts.length) tips.push('Aktuell keine Ausreißer. Steigende Kurven (rot) trotzdem im Shopfloor-Meeting ansprechen, bevor sie zur Warnung werden.');
   return (
-    <Card tone="ai" title="KI-Assistent: Trends" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent: Trends" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Vergleicht die letzten 7 Tage mit dem Schnitt der 30 Tage davor (Warnung ab +50 %, kritisch ab +100 %, mindestens 3 Fälle) und schaut, wo und in welcher Schicht sich die Fälle ballen. Hinweise sind <b>Entwürfe</b> zum Besprechen.</p>
-      <ul className="space-y-2">{tips.map((t, i) => <li key={i} className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5 text-sm text-slate-800" data-suggestion><span className="mr-1.5 rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>{t}</li>)}</ul>
-      <p className="mt-3 text-[11px] text-slate-600">Schwellen: {fmt1(50)} % / {fmt1(100)} %, Basis 30 Tage, Mindestanzahl 3.</p>
+      <ul className="space-y-2">{tips.map((t, i) => <li key={i} className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5 text-sm text-slate-800" data-suggestion><span className="mr-1.5 rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>{t}</li>)}</ul>
+      <p className="mt-3 text-xs text-slate-600">Schwellen: {fmt1(50)} % / {fmt1(100)} %, Basis 30 Tage, Mindestanzahl 3.</p>
     </Card>
   );
 }

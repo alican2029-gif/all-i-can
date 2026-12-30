@@ -48,7 +48,7 @@ export function AnalyseList() {
                 <li key={a.id}>
                   <Link to={`/analyse/${a.id}`} className="flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-slate-50">
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-extrabold text-brand-800">{a.nr}</span><Ampel status={st.s} label={st.label} />{r && <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700">{r.nr}</span>}</div>
+                      <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-extrabold text-brand-800">{a.nr}</span><Ampel status={st.s} label={st.label} />{r && <span className="rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700">{r.nr}</span>}</div>
                       <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{d?.article}</div>
                       <div className="text-xs text-slate-500">{d?.nr} · {d?.errorType} · Warum-Kette {filled(a)}/5 · gestartet {fmtDate(a.createdAt)}</div>
                     </div>
@@ -66,7 +66,7 @@ export function AnalyseList() {
           <ul className="divide-y divide-slate-100">
             {todo.map((d) => (
               <li key={d.id} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1"><div className="text-sm font-bold text-slate-800">{d.nr} · {d.article}</div><div className="truncate text-xs text-slate-500">{d.errorType} · {d.location}</div></div>
+                <div className="min-w-0 flex-1"><div className="break-words text-sm font-bold text-slate-800">{d.nr} · {d.article}</div><div className="truncate text-xs text-slate-500">{d.errorType} · {d.location}</div></div>
                 <Btn small disabled={!perm.editAnalysis} onClick={() => { const a = act.startAnalysis(d.id); go(`/analyse/${a.id}`); }}>Analyse starten</Btn>
               </li>
             ))}
@@ -99,7 +99,7 @@ function IshikawaCategory({ a, cat, locked, side }: { a: Analysis; cat: M7Cat; l
     <div className="rounded-2xl border border-slate-200 bg-white" data-cat={cat}>
       <div className={cx('rounded-t-2xl border-b px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide', CAT_STYLE[cat])}>{cat}</div>
       <ul className="min-h-[36px] space-y-1.5 p-2.5">
-        {list.length === 0 && <li className="text-[11px] italic text-slate-500">Noch keine Ursache</li>}
+        {list.length === 0 && <li className="text-xs italic text-slate-500">Noch keine Ursache</li>}
         {list.map((c) => {
           const ev = evalOf(c);
           return (
@@ -136,7 +136,7 @@ function IshikawaEvaluation({ a, locked }: { a: Analysis; locked: boolean }) {
       <ul className="space-y-2">
         {rows.map(({ c, x }) => (
           <li key={x.id} className="rounded-2xl border border-slate-200 bg-white p-3">
-            <div className="mb-2 flex flex-wrap items-center gap-2"><span className={cx('rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase', CAT_STYLE[c])}>{c}</span><span className="text-sm font-semibold text-slate-800">{x.text}</span></div>
+            <div className="mb-2 flex flex-wrap items-center gap-2"><span className={cx('rounded-full border px-2 py-0.5 text-xs font-extrabold uppercase', CAT_STYLE[c])}>{c}</span><span className="text-sm font-semibold text-slate-800">{x.text}</span></div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[170px_170px_1fr_140px_140px]">
               <SelectField label="Bewertung" disabled={locked} value={evalOf(x)} placeholder="" options={EVALS.map((e) => ({ value: e, label: EVAL_LABEL[e] }))} onChange={(v) => act.updateCause(a.id, c, x.id, { eval: v as CauseEval })} />
               <SelectField label="Betrifft" disabled={locked} value={sideOf(x)} placeholder="" options={[{ value: 'auftreten', label: 'Auftreten' }, { value: 'nicht_entdeckt', label: 'Nicht-Entdeckung' }]} onChange={(v) => act.updateCause(a.id, c, x.id, { side: v as CauseSide })} />
@@ -226,7 +226,7 @@ export function AnalyseEditor({ id }: { id: string }) {
       <Card title={<>Fehlerdaten aus {d.nr}</>} right={<Link to={`/fehler/${d.id}`} className="text-xs font-semibold text-brand-700 underline">Meldung öffnen</Link>}>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           {[['Artikel / Bauteil', d.article], ['Charge / Auftrag', d.batch], ['Fehlerart', d.errorType], ['Fehlerort', d.location], ['Sofort-Sperre', d.blocked ? 'Ja' : 'Nein'], ['Betroffene Menge', d.qty ? `${d.qty} Stk.` : '–']].map(([k, v]) => (
-            <div key={k}><dt className="text-[11px] font-semibold uppercase text-slate-500">{k}</dt><dd className="font-medium text-slate-900">{v}</dd></div>
+            <div key={k}><dt className="text-xs font-semibold uppercase text-slate-500">{k}</dt><dd className="font-medium text-slate-900">{v}</dd></div>
           ))}
         </dl>
         <div className="mt-3"><PhotoGrid photos={d.photos} size="sm" /></div>
@@ -265,7 +265,7 @@ export function AnalyseEditor({ id }: { id: string }) {
               <button key={k} role="tab" aria-selected={side === k} type="button" onClick={() => setSide(k)} className={cx('rounded-full px-4 py-1.5 text-xs font-bold transition', side === k ? 'bg-white text-brand-800 shadow-sm ring-1 ring-black/5' : 'text-slate-600 hover:text-slate-800')}>{l} <span className="opacity-60">({nSide(k)})</span></button>
             ))}
           </div>
-          <span className="text-[11px] text-slate-500">Punkt anklicken = Bewertung weiterschalten</span>
+          <span className="text-xs text-slate-500">Punkt anklicken = Bewertung weiterschalten</span>
         </div>
         <div className="mb-3 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">{side === 'auftreten' ? 'Warum ist der Fehler aufgetreten?' : 'Warum wurde der Fehler nicht entdeckt?'} · {d.errorType} – {d.article}</div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{M7.map((c) => <IshikawaCategory key={c} a={a} cat={c} locked={locked} side={side} />)}</div>
@@ -325,7 +325,7 @@ function HistoryCauses({ a, locked }: { a: Analysis; locked: boolean }) {
           {list.map((h) => (
             <li key={h.cat + h.text} data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2 text-sm">
               <div className="flex items-start gap-2">
-                <span className="min-w-0 flex-1"><b className="text-xs text-amber-900">{h.cat}:</b> {h.text}<span className="block text-[10px] text-slate-500">{h.confirmed ? `${h.confirmed}× bestätigt` : `${h.n}× wahrscheinlich`} · {h.from.join(', ')}</span></span>
+                <span className="min-w-0 flex-1"><b className="text-xs text-amber-900">{h.cat}:</b> {h.text}<span className="block text-xs text-slate-500">{h.confirmed ? `${h.confirmed}× bestätigt` : `${h.n}× wahrscheinlich`} · {h.from.join(', ')}</span></span>
                 {!locked && <Btn small variant="success" icon={<LuCheck />} data-testid="history-accept" onClick={() => { act.addCause(a.id, h.cat, h.text, true); toast(`Als mögliche Ursache (${h.cat}) übernommen – bitte für diesen Fall bewerten.`); }}>Prüfen & übernehmen</Btn>}
               </div>
             </li>

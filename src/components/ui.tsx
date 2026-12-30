@@ -147,7 +147,7 @@ export function Hint({ term, className }: { term: GlossaryKey; className?: strin
   return (
     <>
       <button ref={ref} type="button" onClick={toggle} onMouseDown={(e) => e.stopPropagation()} aria-expanded={!!pos} aria-label={`Erklärung: ${g.term}`} title={g.term + ': ' + g.text} data-hint={term}
-        className={cx('tap-off inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-[11px] font-bold leading-none text-slate-600 hover:border-brand-400 hover:text-brand-700', className)}>?</button>
+        className={cx('tap-off inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-xs font-bold leading-none text-slate-600 hover:border-brand-400 hover:text-brand-700', className)}>?</button>
       {pos && createPortal(
         <span role="tooltip" style={{ position: 'fixed', left: pos.left, top: pos.top, width: Math.min(288, window.innerWidth - 16) }} onMouseDown={(e) => e.stopPropagation()}
           className="z-50 block rounded-xl border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case leading-snug tracking-normal text-slate-700 shadow-xl">
@@ -167,12 +167,12 @@ function FieldShell({ label, required, error, hint, auto, children, lock, help }
       <span className="mb-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
         <span>{label}{required && <span className="text-red-600" title="Pflichtfeld"> *</span>}</span>
         {help && <Hint term={help} />}
-        {auto && <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700"><LuLink /> automatisch übernommen</span>}
+        {auto && <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><LuLink /> automatisch übernommen</span>}
         {lock && auto && <LuLock className="text-slate-500" />}
       </span>
       {children}
-      {hint && !error && <span className="mt-1 block text-[11px] text-slate-500">{hint}</span>}
-      {error && <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>}
+      {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {error && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>}
     </label>
   );
 }
@@ -202,7 +202,7 @@ export function TextField({ label, value, onChange, onCommit, required, error, h
   return (
     <FieldShell label={label} required={required} error={error} hint={hint} help={help} auto={auto} lock={disabled}>
       {multiline ? <textarea {...common} rows={rows} /> : <input {...common} type={type} list={list} min={min} max={max} />}
-      {showCounter(v.length, limit) && <span className="mt-1 block text-right text-[11px] text-slate-500" aria-live="polite">{v.length} / {limit} Zeichen</span>}
+      {showCounter(v.length, limit) && <span className="mt-1 block text-right text-xs text-slate-500" aria-live="polite">{v.length} / {limit} Zeichen</span>}
     </FieldShell>
   );
 }
@@ -246,7 +246,7 @@ export function YesNo({ label, value, onChange, disabled, error, required, big }
           );
         })}
       </div>
-      {error && <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>}
+      {error && <span className="mt-1 flex items-center gap-1 text-xs font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>}
     </div>
   );
 }
@@ -372,14 +372,14 @@ export const Stat = ({ label, value, tone = 'plain', sub, to, trend, unit, title
         <div className="min-w-0 text-xs font-semibold uppercase tracking-wide text-slate-500 [hyphens:auto] [overflow-wrap:anywhere]" lang="de">{label}</div>
         {to && <span aria-hidden className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600">→</span>}
       </div>
-      <div className={cx('mt-1 whitespace-nowrap text-3xl font-extrabold tabular-nums', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-600' : tone === 'green' ? 'text-emerald-600' : 'text-slate-900')} style={valueStyle}>{value}{unit && <span className="ml-1 text-[11px] font-semibold text-slate-500">{unit}</span>}</div>
+      <div className={cx('mt-1 whitespace-nowrap text-3xl font-extrabold tabular-nums', tone === 'red' ? 'text-red-600' : tone === 'amber' ? 'text-amber-600' : tone === 'green' ? 'text-emerald-600' : 'text-slate-900')} style={valueStyle}>{value}{unit && <span className="ml-1 text-xs font-semibold text-slate-500">{unit}</span>}</div>
       {trend && (
-        <div className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold', trend.delta === 0 || trend.neutral ? 'bg-slate-100 text-slate-700' : good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')} data-trend={trend.delta}>
+        <div className={cx('mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold', trend.delta === 0 || trend.neutral ? 'bg-slate-100 text-slate-700' : good ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')} data-trend={trend.delta}>
           {trend.delta === 0 ? '→' : trend.delta > 0 ? '▲' : '▼'} {trend.short ? <><span className="sm:hidden">{trend.short}</span><span className="hidden sm:inline">{trend.text}</span></> : trend.text}
         </div>
       )}
       {sub && <div className="mt-0.5 text-xs text-slate-500 [overflow-wrap:anywhere]">{sub}</div>}
-      {to && <div className="mt-1 text-[11px] font-semibold text-brand-700 opacity-0 transition group-hover:opacity-100">Details anzeigen</div>}
+      {to && <div className="mt-1 text-xs font-semibold text-brand-700 opacity-0 transition group-hover:opacity-100">Details anzeigen</div>}
     </div>
   );
   return to ? <a href={'#' + to} className="block rounded-3xl" data-stat={label}>{body}</a> : body;

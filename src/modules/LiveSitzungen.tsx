@@ -124,7 +124,7 @@ export function LiveSitzungenPage() {
   return (
     <ToolFrame title="Live-Sitzungen" icon={<LuRadio />} subtitle="Mitmachen per QR-Code, ohne Konto" steps={STEPS} audit={{ type: 'live', id: '*' }}
       ai={
-        <Card tone="ai" title="KI-Assistent: Vorschläge" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="KI-Assistent: Vorschläge" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           {groupIdeas.length > 0 && (
             <ul className="mb-3 space-y-2 text-xs" data-testid="group-ideas">
               {groupIdeas.map((g) => (
@@ -222,7 +222,7 @@ export function LiveSitzungenPage() {
                   <>
                     <QrSvg text={joinUrl(url, code)} ecc="M" title="QR-Code zum Beitreten" className="mx-auto w-full max-w-[18rem]" />
                     <p className="font-mono text-2xl font-bold tracking-widest" data-testid="live-code">{formatCode(code)}</p>
-                    <p className="break-all text-[11px] text-slate-600" data-testid="live-url">{joinUrl(url, code)}</p>
+                    <p className="break-all text-xs text-slate-600" data-testid="live-url">{joinUrl(url, code)}</p>
                   </>
                 ) : <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-sm text-slate-600">Der Code ist nur direkt nach dem Erzeugen sichtbar. Für einen neuen QR-Code „Neuer Code“ wählen; der alte wird ungültig, Beigetretene bleiben.</p>}
                 <label className="no-print block text-left"><span className={lbl}>Adresse der App für Handys</span><input value={base} onChange={(e) => setBase(e.target.value)} className={inp} data-testid="live-base" /></label>

@@ -84,7 +84,7 @@ export function NumberTab() {
                   const f = cur(r); const p = problem(r); const n = normalizeFormat(f);
                   return (
                     <tr key={r.key} className={cx('border-b border-slate-100 align-top', draft[r.key] && !same(n, fmtOf(r)) && 'bg-amber-50')} data-testid={`number-row-${r.key}`}>
-                      <td className="py-2 pr-2 font-semibold text-slate-900">{r.label}{r.custom && <span className="ml-1 rounded-full bg-violet-100 px-1.5 text-[10px] font-bold text-violet-800">angepasst</span>}</td>
+                      <td className="py-2 pr-2 font-semibold text-slate-900">{r.label}{r.custom && <span className="ml-1 rounded-full bg-violet-100 px-1.5 text-xs font-bold text-violet-800">angepasst</span>}</td>
                       <td className="pr-2"><input className="w-20 rounded-lg border border-slate-300 px-2 py-1 font-mono uppercase" value={f.prefix} maxLength={6} disabled={!edit || busy} aria-label={`Präfix ${r.label}`} data-testid={`number-prefix-${r.key}`} onChange={(e) => set(r, { prefix: e.target.value.toUpperCase() })} /></td>
                       <td className="pr-2"><input type="checkbox" className="size-5" checked={f.year} disabled={!edit || busy} aria-label={`Jahr in der Nummer ${r.label}`} data-testid={`number-year-${r.key}`} onChange={(e) => set(r, { year: e.target.checked, reset: e.target.checked ? f.reset : true })} /></td>
                       <td className="pr-2"><select className="rounded-lg border border-slate-300 px-2 py-1" value={f.digits} disabled={!edit || busy} aria-label={`Stellen ${r.label}`} data-testid={`number-digits-${r.key}`} onChange={(e) => set(r, { digits: Number(e.target.value) })}>
@@ -92,13 +92,13 @@ export function NumberTab() {
                       <td className="pr-2"><select className="rounded-lg border border-slate-300 px-2 py-1" value={f.year && !f.reset ? 'fort' : 'reset'} disabled={!edit || busy || !f.year} aria-label={`Jahreswechsel ${r.label}`} data-testid={`number-reset-${r.key}`} onChange={(e) => set(r, { reset: e.target.value === 'reset' })}>
                         <option value="reset">{f.year ? 'Zähler beginnt neu' : 'fortlaufend'}</option><option value="fort">Zähler läuft weiter</option></select></td>
                       <td className="pr-2"><span className="font-mono" data-testid={`number-example-${r.key}`}>{p ? '–' : formatNumber(n, year, r.next)}</span>
-                        <span className="block text-[11px] text-slate-500">{formatPattern(n)}</span>
+                        <span className="block text-xs text-slate-500">{formatPattern(n)}</span>
                         {p && <span className="block text-xs font-semibold text-rose-700" role="alert">{p}</span>}</td>
                       <td className="pr-2 tabular-nums">{r.records}</td>
                       <td><div className="flex items-center gap-1">
                         <input className="w-24 rounded-lg border border-slate-300 px-2 py-1 tabular-nums" inputMode="numeric" placeholder={String(r.next)} value={next[r.key] ?? ''} disabled={!edit || busy} aria-label={`Nächste Nummer ${r.label}`} data-testid={`number-next-${r.key}`} onChange={(e) => setNext((x) => ({ ...x, [r.key]: e.target.value.replace(/\D/g, '') }))} />
                         <Btn small variant="secondary" disabled={!edit || busy || !next[r.key]} onClick={() => void raise(r)} data-testid={`number-raise-${r.key}`}>Setzen</Btn></div>
-                        <span className="block text-[11px] text-slate-500">nur erhöhen{r.records === 0 ? ' (ohne Datensatz auch senken)' : ''}</span></td>
+                        <span className="block text-xs text-slate-500">nur erhöhen{r.records === 0 ? ' (ohne Datensatz auch senken)' : ''}</span></td>
                     </tr>
                   );
                 })}

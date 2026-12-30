@@ -231,7 +231,7 @@ function Version({ v, current }: { v: ChecklistVersion; current: boolean }) {
       {open && (
         <>
           <ol className="mt-2 list-decimal space-y-1 pl-5">{v.items.map((i) => <li key={i.id}>{i.text}{v.kind === 'lpa' && <span className="text-xs text-slate-500"> · Layer {i.layers.join(', ')}</span>}{i.critical && <span className="text-xs font-bold text-red-700"> · kritisch</span>}</li>)}</ol>
-          <p className="mt-2 break-all font-mono text-[10px] text-slate-500">SHA-256 {v.hash}</p>
+          <p className="mt-2 break-all font-mono text-xs text-slate-500">SHA-256 {v.hash}</p>
         </>
       )}
     </li>

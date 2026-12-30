@@ -108,7 +108,7 @@ export function LiveBoard({ board, busy, onAdvance, onHide, onGroup, onUngroup, 
 
       {current === 'wolke' && (
         <ul className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-2 rounded-2xl bg-slate-50 p-4" aria-label="Häufigste Wörter" data-testid="board-cloud">
-          {wordCloud(board.cards).map((w) => <li key={w.word} className={`${CLOUD[w.size - 1]} font-semibold text-slate-900`}>{w.word}<span className="ml-1 align-super text-[10px] text-slate-600">{w.count}</span></li>)}
+          {wordCloud(board.cards).map((w) => <li key={w.word} className={`${CLOUD[w.size - 1]} font-semibold text-slate-900`}>{w.word}<span className="ml-1 align-super text-xs text-slate-600">{w.count}</span></li>)}
         </ul>
       )}
 

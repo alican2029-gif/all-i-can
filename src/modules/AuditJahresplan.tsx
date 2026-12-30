@@ -32,7 +32,7 @@ const STEPS: [string, string, string] = [
   'Belastungskalender: Audit-Tage je Person und Monat (Leitung und Co-Auditor, Mo–Fr). Beim Start als Audit wird die Unabhängigkeit zuerst geprüft.',
 ];
 
-const Chip = ({ children, cls }: { children: ReactNode; cls: string }) => <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold', cls)}>{children}</span>;
+const Chip = ({ children, cls }: { children: ReactNode; cls: string }) => <span className={cx('inline-flex items-center rounded-full px-2 py-0.5 text-xs font-bold', cls)}>{children}</span>;
 const endOf = (start: string, end: string) => (end && end >= start ? end : start);
 
 export function Jahresplan({ tabs }: { tabs: ReactNode }) {
@@ -298,7 +298,7 @@ function Belastung({ year, entries }: { year: number; entries: CalEntry[] }) {
                   {loads.map((l) => (
                     <tr key={l.key} data-testid="plan-last-row">
                       <td className="pr-2 text-sm font-semibold text-slate-900">{l.name}</td>
-                      {l.months.map((n, i) => <td key={i} title={`${MONTHS[i]}: ${n} Audit-Tage – ${LOAD_LABEL[l.levels[i]]}`} data-level={l.levels[i]} className={cx('rounded-lg px-1 py-1.5 text-center text-xs font-bold', LVL_CLS[l.levels[i]])}>{n || l.support[i] ? <>{n || '·'}{LVL_WORD[l.levels[i]] && <span className="block text-[11px] font-semibold">{LVL_WORD[l.levels[i]]}</span>}{l.support[i] > 0 && <span className="block text-[11px] font-normal">({l.support[i]})</span>}</> : ''}</td>)}
+                      {l.months.map((n, i) => <td key={i} title={`${MONTHS[i]}: ${n} Audit-Tage – ${LOAD_LABEL[l.levels[i]]}`} data-level={l.levels[i]} className={cx('rounded-lg px-1 py-1.5 text-center text-xs font-bold', LVL_CLS[l.levels[i]])}>{n || l.support[i] ? <>{n || '·'}{LVL_WORD[l.levels[i]] && <span className="block text-xs font-semibold">{LVL_WORD[l.levels[i]]}</span>}{l.support[i] > 0 && <span className="block text-xs font-normal">({l.support[i]})</span>}</> : ''}</td>)}
                       <td className="text-center text-xs font-bold text-slate-700">{yearDays(l)}</td>
                     </tr>
                   ))}
@@ -321,7 +321,7 @@ function Belastung({ year, entries }: { year: number; entries: CalEntry[] }) {
         </div>
       </Card>
       <Card title="Geplant und echt im Überblick" icon={<LuCalendarClock />}>
-        <p className="mb-2 flex flex-wrap gap-1.5 text-[11px] text-slate-600" aria-label="Audits je Monat">{counts.map((c, i) => (c.plan || c.audit) ? <span key={i} className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold">{MONTHS[i]}: {c.audit} echt · {c.plan} geplant</span> : null)}</p>
+        <p className="mb-2 flex flex-wrap gap-1.5 text-xs text-slate-600" aria-label="Audits je Monat">{counts.map((c, i) => (c.plan || c.audit) ? <span key={i} className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold">{MONTHS[i]}: {c.audit} echt · {c.plan} geplant</span> : null)}</p>
         {list.length === 0 ? <p className="text-sm text-slate-600">Keine Einträge in {year}.</p> : (
           <ul className="space-y-2" data-testid="plan-entries">
             {list.map((e) => (

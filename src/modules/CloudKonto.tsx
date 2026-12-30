@@ -59,9 +59,9 @@ export function CloudUsers() {
               <li key={u.id} data-user={u.email} className={cx('flex flex-wrap items-center gap-3 rounded-2xl border p-3', !u.active ? 'border-slate-200 bg-slate-50 opacity-70' : 'border-slate-200 bg-white')}>
                 <Avatar u={u} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-900">{fullName(u)}</span><LevelBadge l={u.level} />{u.id === me.id && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-white">DU</span>}{!u.active && <span className="rounded-full bg-slate-300 px-2 py-0.5 text-[10px] font-bold text-slate-700">DEAKTIVIERT</span>}{u.active && !u.lastLogin && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Einladung offen</span>}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-900">{fullName(u)}</span><LevelBadge l={u.level} />{u.id === me.id && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">DU</span>}{!u.active && <span className="rounded-full bg-slate-300 px-2 py-0.5 text-xs font-bold text-slate-700">DEAKTIVIERT</span>}{u.active && !u.lastLogin && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Einladung offen</span>}</div>
                   <div className="text-xs text-slate-500">{u.email || '–'}{u.personalNr ? ` · Personalnr. ${u.personalNr}` : ''}{u.position ? ` · ${u.position}` : ''}{u.dept && deptLabel(u.dept) !== u.position ? ` · ${deptLabel(u.dept)}` : ''}</div>
-                  <div className="text-[11px] text-slate-500">{u.areas ? `Bereiche: ${u.areas.map((a) => AREA_LABEL[a as Area] ?? a).join(', ')}` : 'Alle Bereiche der Stufe'} · {u.lastLogin ? `zuletzt angemeldet ${fmtDateTime(u.lastLogin)}` : 'noch nie angemeldet'}</div>
+                  <div className="text-xs text-slate-500">{u.areas ? `Bereiche: ${u.areas.map((a) => AREA_LABEL[a as Area] ?? a).join(', ')}` : 'Alle Bereiche der Stufe'} · {u.lastLogin ? `zuletzt angemeldet ${fmtDateTime(u.lastLogin)}` : 'noch nie angemeldet'}</div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {canTouch(u) && <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEdit(u)} data-testid="user-edit">Bearbeiten</Btn>}
@@ -123,12 +123,12 @@ function CloudUserEditor({ u, onDone }: { u: User | null; onDone: () => void }) 
       <div className="mt-4">
         <div className="mb-1.5 text-sm font-semibold text-slate-700">Rechte-Stufe</div>
         <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" data-testid="level-pick">
-          {levels.map((l) => <button key={l} type="button" role="radio" aria-checked={f.level === l} onClick={() => setF((x) => ({ ...x, level: l, areas: null }))} className={cx('rounded-2xl border-2 p-2.5 text-left', f.level === l ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}><LevelBadge l={l} /><div className="mt-1 text-[11.5px] leading-snug text-slate-600">{LEVEL_HINT[l]}</div></button>)}
+          {levels.map((l) => <button key={l} type="button" role="radio" aria-checked={f.level === l} onClick={() => setF((x) => ({ ...x, level: l, areas: null }))} className={cx('rounded-2xl border-2 p-2.5 text-left', f.level === l ? 'border-brand-600 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}><LevelBadge l={l} /><div className="mt-1 text-xs leading-snug text-slate-600">{LEVEL_HINT[l]}</div></button>)}
         </div>
         <div className="mt-3 rounded-2xl border border-slate-200 p-3">
           <label className="flex items-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={f.areas === null} onChange={(e) => set('areas', e.target.checked ? null : [...avail])} data-testid="areas-all" /> Alle Bereiche dieser Stufe</label>
           {f.areas !== null && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="areas">{avail.map((a) => { const on = f.areas!.includes(a); return <button key={a} type="button" aria-pressed={on} onClick={() => set('areas', on ? f.areas!.filter((x) => x !== a) : [...f.areas!, a])} className={cx('rounded-full border px-2.5 py-1 text-xs font-semibold', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-500')}>{on ? '✓ ' : ''}{AREA_LABEL[a]}</button>; })}</div>}
-          <p className="mt-1.5 text-[11px] text-slate-500">Begrenzt: Die Person sieht nur die markierten Bereiche (plus „Meine Aufgaben“). Was sie dort darf, bestimmt die Stufe.</p>
+          <p className="mt-1.5 text-xs text-slate-500">Begrenzt: Die Person sieht nur die markierten Bereiche (plus „Meine Aufgaben“). Was sie dort darf, bestimmt die Stufe.</p>
         </div>
       </div>
       <div className="mt-4 flex gap-2"><Btn icon={u ? <LuCheck /> : <LuMail />} onClick={save} disabled={busy} data-testid="user-save">{busy ? 'Speichert …' : u ? 'Speichern' : 'Einladung schicken'}</Btn><Btn variant="secondary" onClick={onDone}>Abbrechen</Btn></div>
@@ -163,7 +163,7 @@ export function DataBackends() {
     <Card title="Datenhaltung" icon={<LuCloud />}>
       <p className="mb-2 text-xs text-slate-600">Der Umstieg auf die Datenbank (Supabase, EU/Frankfurt) läuft bereichsweise. Noch lokale Bereiche liegen nur in diesem Browser – getrennt je Firma.</p>
       <ul className="grid gap-1 text-sm sm:grid-cols-2" data-testid="backends">
-        {backendOverview().map((b) => <li key={b.area} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-2.5 py-1.5"><span>{b.label}</span><span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', b.actual === 'supabase' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{b.actual === 'supabase' ? 'Datenbank' : `lokal (ab ${b.step})`}</span></li>)}
+        {backendOverview().map((b) => <li key={b.area} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 px-2.5 py-1.5"><span>{b.label}</span><span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', b.actual === 'supabase' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>{b.actual === 'supabase' ? 'Datenbank' : `lokal (ab ${b.step})`}</span></li>)}
       </ul>
     </Card>
   );

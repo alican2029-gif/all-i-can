@@ -66,7 +66,7 @@ export function ReportList() {
                 <li key={r.id}>
                   <Link to={`/8d/${r.id}`} className="flex items-center gap-3 rounded-lg px-2 py-3 hover:bg-slate-50">
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-extrabold text-brand-800">{r.nr}</span><Ampel status={r.status} /><span className="text-[11px] text-slate-500">{d?.nr}</span></div>
+                      <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-extrabold text-brand-800">{r.nr}</span><Ampel status={r.status} /><span className="text-xs text-slate-500">{d?.nr}</span></div>
                       <div className="mt-0.5 truncate text-sm font-semibold text-slate-800">{d?.article}</div>
                       <div className="text-xs text-slate-500">{d?.errorType} · erstellt {fmtDate(r.createdAt)} · {plural(ms.length, 'Maßnahme', 'Maßnahmen')}{open ? ` (${open} offen)` : ''}{r.approvedAt ? ` · freigegeben ${fmtDate(r.approvedAt)}` : ''}</div>
                     </div>
@@ -116,8 +116,8 @@ function MeasureBlock({ report, phase, locked, draftTitle, setDraftTitle }: { re
                     {!locked && !m.done && <button type="button" onClick={() => act.removeMeasure(m.id)} aria-label="Maßnahme entfernen" className="rounded-lg p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"><LuTrash2 /></button>}
                   </div>
                 </div>
-                {ms.overdue && <p className="mt-1.5 text-[11px] font-bold text-red-700">Überfällig seit {ms.days} Tag{ms.days === 1 ? '' : 'en'} – im Cockpit eskaliert.</p>}
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]" data-testid="measure-verify">
+                {ms.overdue && <p className="mt-1.5 text-xs font-bold text-red-700">Überfällig seit {ms.days} Tag{ms.days === 1 ? '' : 'en'} – im Cockpit eskaliert.</p>}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs" data-testid="measure-verify">
                   <MeasureBadges m={m} />
                   {!m.verifyDue && !locked && !verifyClosed(m) && (
                     <>
@@ -210,7 +210,7 @@ function D7Checklist({ r, locked }: { r: Report8D; locked: boolean }) {
             <div className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 flex-1 text-sm font-semibold text-slate-800">{i.label}</span>
               <div className="flex rounded-full bg-slate-100 p-0.5" role="radiogroup" aria-label={i.label}>
-                {STATE_OPTS.map((o) => <button key={o.v} type="button" role="radio" aria-checked={c.state === o.v} disabled={locked} onClick={() => upd(i.key, { state: o.v })} className={cx('rounded-full px-2.5 py-1 text-[11px] font-bold transition disabled:cursor-not-allowed', c.state === o.v ? STATE_CLS[o.v] + ' shadow-sm ring-1 ring-black/5' : 'text-slate-600 hover:text-slate-800')}>{o.l}</button>)}
+                {STATE_OPTS.map((o) => <button key={o.v} type="button" role="radio" aria-checked={c.state === o.v} disabled={locked} onClick={() => upd(i.key, { state: o.v })} className={cx('rounded-full px-2.5 py-1 text-xs font-bold transition disabled:cursor-not-allowed', c.state === o.v ? STATE_CLS[o.v] + ' shadow-sm ring-1 ring-black/5' : 'text-slate-600 hover:text-slate-800')}>{o.l}</button>)}
               </div>
             </div>
             <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_180px]">
@@ -412,9 +412,9 @@ export function ReportEditor({ id }: { id: string }) {
         <div className="space-y-4">
           <TextField label="Problembeschreibung" required multiline rows={4} auto disabled={locked} value={r.d2Problem} onCommit={(v) => set({ d2Problem: v })} error={showMissing && !checks[1].ok && 'Pflichtfeld'} />
           <div className="grid gap-3 text-sm sm:grid-cols-3">
-            <div><span className="text-[11px] font-semibold uppercase text-slate-500">Fehlerart</span><div className="font-medium">{d.errorType}</div></div>
-            <div><span className="text-[11px] font-semibold uppercase text-slate-500">Fehlerort</span><div className="font-medium">{d.location}</div></div>
-            <div><span className="text-[11px] font-semibold uppercase text-slate-500">Menge</span><div className="font-medium">{d.qty ? `${d.qty} Stk.` : '–'}</div></div>
+            <div><span className="text-xs font-semibold uppercase text-slate-500">Fehlerart</span><div className="font-medium">{d.errorType}</div></div>
+            <div><span className="text-xs font-semibold uppercase text-slate-500">Fehlerort</span><div className="font-medium">{d.location}</div></div>
+            <div><span className="text-xs font-semibold uppercase text-slate-500">Menge</span><div className="font-medium">{d.qty ? `${d.qty} Stk.` : '–'}</div></div>
           </div>
           <PhotoGrid photos={d.photos} />
           <Collapsible title={`IST / IST-NICHT-Analyse (${isNotFilled}/4 Dimensionen)`} defaultOpen={isNotFilled > 0}>
@@ -549,7 +549,7 @@ export function ReportEditor({ id }: { id: string }) {
         {!complete && r.status !== 'freigegeben' && <p className="mt-2 text-sm font-semibold text-amber-800" data-testid="missing-hint">Noch {missing.length} Pflichtpunkt{missing.length === 1 ? '' : 'e'} offen: {missing.map((m) => m.k).join(', ')}. Erst danach lässt sich der Report freigeben.</p>}
         {!perm.approve && r.status !== 'freigegeben' && <p className="mt-2 text-xs text-slate-500">Freigeben darf nur, wer die Stufe <b>„Bearbeiten &amp; Freigeben“</b> oder höher hat.</p>}
         {showMissing && !complete && <div className="mt-3"><Notice kind="err">Noch offen: {missing.map((m) => m.k).join(', ')}.</Notice></div>}
-        <p className="mt-2 text-[11px] text-slate-500">Status: {statusLabel(r.status)}</p>
+        <p className="mt-2 text-xs text-slate-500">Status: {statusLabel(r.status)}</p>
       </Card>
       {reasonFor && <ReasonDialog title={reasonFor === 'release' ? 'Trotz offener Maßnahmen freigeben?' : reasonFor === 'back' ? 'Zur Überarbeitung zurückgeben' : 'Freigabe aufheben'} hint={reasonFor === 'release' ? `Es ${openMeasures === 1 ? 'ist noch 1 offene Maßnahme' : `sind noch ${openMeasures} offene Maßnahmen`} vorhanden. Eine Freigabe ist möglich, z. B. bei langfristiger Wirksamkeitsprüfung – bitte kurz begründen, die Begründung steht im Audit-Trail.` : reasonFor === 'back' ? 'Der Report wird wieder bearbeitbar.' : 'Der freigegebene Report wird wieder bearbeitbar und gilt nicht mehr als freigegeben.'} confirmLabel={reasonFor === 'release' ? 'Trotzdem freigeben' : reasonFor === 'back' ? 'Zurückgeben' : 'Freigabe aufheben'} minLength={5} onConfirm={revert} onClose={() => setReasonFor(null)} />}
     </ToolFrame>
@@ -572,7 +572,7 @@ function SonderPruefungen({ reportId }: { reportId: string }) {
           return <li key={o.id}><Link to={`/pruef/${o.id}`} className="font-semibold text-brand-700 underline">{o.nr}</Link> · {o.article} · {o.result ? (o.result === 'nio' ? <b className="text-red-700">n.i.O.</b> : <b className="text-emerald-700">i.O.</b>) : <span className="text-slate-600">{STAGE_LABEL[o.stage]}</span>}{p && <> · <Link to={`/mass/${p.id}`} className="underline">{p.nr}</Link></>}</li>;
         })}
       </ul>
-      <p className="mt-1.5 text-[11px] text-slate-600">Kann als Nachweis für die Wirksamkeitsprüfung (D6) dienen.</p>
+      <p className="mt-1.5 text-xs text-slate-600">Kann als Nachweis für die Wirksamkeitsprüfung (D6) dienen.</p>
     </div>
   );
 }
@@ -598,7 +598,7 @@ function FmeaNudge({ r, errorType, article, hasLink, onCreate, onSkip }: { r: Re
             const sealed = doc?.status === 'freigegeben';
             return (
               <li key={row.id} data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-white p-2.5 text-sm">
-                <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
+                <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
                 <span className="ml-2">Passt zu <b>{row.nr}</b> in {doc ? <Link to={`/fmea/${doc.id}`} className="font-semibold text-brand-700 underline">{doc.nr}</Link> : 'FMEA'} ({Math.round(score * 100)} %): „{row.cause || row.failureMode}“</span>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                   <span>Auftreten neu bewerten: <b>A {row.a} → {newA}</b> · Aufgabenpriorität {AP_LABEL[rowAp(row)]} → <b className={rowAp({ ...row, a: newA }) === 'H' ? 'text-red-600' : ''}>{AP_LABEL[rowAp({ ...row, a: newA })]}</b></span>

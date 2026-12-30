@@ -28,7 +28,7 @@ function Chips({ sources, proof }: { sources: (MemorySource & { proof?: string }
       {list.map((s) => (
         <Link key={`${s.type}${s.id}`} to={s.to} data-testid="memory-source" title={`${TYPE_LABEL[s.type]} ${s.nr} öffnen${proof && s.proof ? ` – ${s.proof}` : ''}`}
           className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-800 hover:bg-brand-100">
-          {s.nr}<LuExternalLink aria-hidden className="text-[11px]" />
+          {s.nr}<LuExternalLink aria-hidden className="text-xs" />
         </Link>
       ))}
       {sources.length > SHOW && <button type="button" onClick={() => setAll(!all)} className="rounded-full px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100">{all ? 'weniger' : `+${sources.length - SHOW} weitere`}</button>}
@@ -87,7 +87,7 @@ export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedR
     <div data-testid={tid} className="no-print rounded-2xl border border-brand-200 bg-brand-50/60">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left text-sm font-bold text-brand-900">
         <span className="flex min-w-0 items-center gap-2"><LuBrain aria-hidden className="shrink-0" /> <span>Das wissen wir schon</span>
-          <span data-testid={`${tid}-count`} className="rounded-full bg-brand-700 px-2 py-0.5 text-[11px] font-bold text-white">{count || 'Hinweis'}</span></span>
+          <span data-testid={`${tid}-count`} className="rounded-full bg-brand-700 px-2 py-0.5 text-xs font-bold text-white">{count || 'Hinweis'}</span></span>
         <LuChevronDown aria-hidden className={cx('shrink-0 transition', open && 'rotate-180')} />
       </button>
       {open && (
@@ -114,7 +114,7 @@ export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedR
             <Pot title="Frühere Ursachen und Fehlerarten">
               <More items={causes} render={(c) => (
                 <li key={c.key} data-testid="memory-cause" className="space-y-1.5 rounded-xl bg-white p-2.5 ring-1 ring-slate-200">
-                  <p className="line-clamp-4 whitespace-pre-line" title={c.text}><span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">{c.label}</span>{c.text}</p>
+                  <p className="line-clamp-4 whitespace-pre-line" title={c.text}><span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">{c.label}</span>{c.text}</p>
                   <p className="text-xs text-slate-500">{c.n === 1 ? '1 Quelle' : `${c.n} Quellen`}{c.confirmed ? ' · bestätigt' : ''}</p>
                   <div className="flex flex-wrap items-center justify-between gap-2"><Chips sources={c.sources} />
                     <Btn small variant="soft" className="min-h-[36px]" icon={<LuCheck />} disabled={locked} title={lockTitle} data-testid="memory-apply-cause" onClick={() => apply({ kind: c.field, text: c.text })}>Übernehmen</Btn></div>
@@ -138,7 +138,7 @@ export function MemoryCard({ query: rawQuery, articleText, pots, locked, lockedR
             <Pot title="Erkenntnisse früherer FMEA">
               <More items={lessons} render={(l) => (
                 <li key={l.key} data-testid="memory-lesson" className="space-y-1.5 rounded-xl bg-white p-2.5 ring-1 ring-slate-200">
-                  <p className="whitespace-pre-line"><span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-700">{l.label}</span>{l.text}</p>
+                  <p className="whitespace-pre-line"><span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">{l.label}</span>{l.text}</p>
                   <p className="text-xs text-slate-500">Passt, weil: {l.why} · aus der freigegebenen FMEA</p>
                   <Chips sources={l.sources} />
                 </li>

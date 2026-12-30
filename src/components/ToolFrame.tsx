@@ -87,8 +87,8 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
         </div>
         <div className="print-only border-b-[3px] pb-2" style={{ borderColor: '#18181b' }}>
           <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-2.5"><OrgMark size={34} /><div className="leading-tight"><Wordmark className="text-base" /><div className="text-[10px] text-slate-500">QM &amp; QS Suite{orgLine() ? ` · ${orgLine()}` : ''}</div></div></div>
-            <div className="text-right text-[10px] text-slate-500">Auszug / Arbeitsstand – kein freigegebenes Dokument<br />Ausdruck {fmtDateTime(new Date().toISOString())} · {currentName() ?? '–'}</div>
+            <div className="flex items-center gap-2.5"><OrgMark size={34} /><div className="leading-tight"><Wordmark className="text-base" /><div className="text-xs text-slate-500">QM &amp; QS Suite{orgLine() ? ` · ${orgLine()}` : ''}</div></div></div>
+            <div className="text-right text-xs text-slate-500">Auszug / Arbeitsstand – kein freigegebenes Dokument<br />Ausdruck {fmtDateTime(new Date().toISOString())} · {currentName() ?? '–'}</div>
           </div>
           <div className="mt-2 text-lg font-bold">{title}{subtitle ? ' – ' : ''}{typeof subtitle === 'string' ? subtitle : ''}{status ? ` · Status: ${statusLabel ?? status}` : ''}</div>
         </div>

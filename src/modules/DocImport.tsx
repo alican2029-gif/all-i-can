@@ -181,7 +181,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
       <label className="flex cursor-pointer items-start gap-2 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-2">
         <input type="checkbox" checked={!off.includes(i)} onChange={() => toggle(i)} className="mt-1 h-4 w-4 accent-[#b45309]" data-testid="import-pick" />
         <span className="min-w-0 flex-1">
-          <span className="block break-words text-sm font-semibold text-slate-900">{title_}{badge && <span className="ml-2 rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">{badge}</span>}</span>
+          <span className="block break-words text-sm font-semibold text-slate-900">{title_}{badge && <span className="ml-2 rounded bg-amber-200 px-1.5 py-0.5 text-xs font-bold text-amber-900">{badge}</span>}</span>
           {sub && <span className="block break-words text-xs text-slate-700">{sub}</span>}
         </span>
       </label>
@@ -194,7 +194,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
     <ToolFrame title="Aus Datei importieren" icon={<LuFileUp />} subtitle="Word, Excel, CSV, Text, PDF oder Foto → neuer Entwurf" steps={STEPS} back={back}
       status={draft ? 'in_arbeit' : 'offen'} statusLabel={draft ? 'Entwurf prüfen' : 'Noch nicht angelegt'}
       ai={
-        <Card tone="ai" title="KI-Assistent: Import" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">{AI_LABEL[mode]}</span>}>
+        <Card tone="ai" title="KI-Assistent: Import" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">{AI_LABEL[mode]}</span>}>
           <p className="text-xs text-slate-700">{mode === 'sim' ? 'Ohne KI: Jede Zeile wird ein Punkt bzw. Schritt. Es wird nichts gesendet.' : mode === 'ollama' ? 'Der Text aus der Vorschau geht an die lokale KI auf dem App-Rechner, nicht an einen externen Anbieter.' : 'Der Text aus der Vorschau geht über n8n an den dort eingestellten KI-Anbieter, also nach außen.'}</p>
           <p className="mt-2 text-xs text-slate-700">Nicht gelesen werden Autor und Bearbeiter, Kommentare, Kopf- und Fußzeilen, gelöschte Änderungen, ausgeblendeter Text sowie ausgeblendete Blätter, Zeilen und Spalten.</p>
           <p className="mt-2 text-xs text-slate-700">Fotos und Scan-PDFs (höchstens {SCAN_MAX_PAGES} Seiten) brauchen KI mit Bildverständnis: n8n/Claude oder ein lokales Vision-Modell. Sie werden erst nach Ihrer Bestätigung gesendet; die KI schreibt nur den Text ab, den Sie danach wie jeden Import prüfen.</p>
@@ -238,7 +238,7 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] text-slate-600" data-testid="shot-size">{scanChars(chosen) * 0.75 < 1048576 ? `${Math.max(1, Math.round(scanChars(chosen) * 0.75 / 1024)).toLocaleString('de-DE')} KB` : `${(scanChars(chosen) * 0.75 / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`} gesamt{scanTooBig(chosen) ? ' – zu groß, bitte Seiten abwählen' : ''}.</p>
+          <p className="mt-2 text-xs text-slate-600" data-testid="shot-size">{scanChars(chosen) * 0.75 < 1048576 ? `${Math.max(1, Math.round(scanChars(chosen) * 0.75 / 1024)).toLocaleString('de-DE')} KB` : `${(scanChars(chosen) * 0.75 / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`} gesamt{scanTooBig(chosen) ? ' – zu groß, bitte Seiten abwählen' : ''}.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Btn variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={busy || mode === 'sim' || !chosen.length || scanTooBig(chosen)} onClick={() => setShotAsk(true)} data-testid="shot-read">{busy ? 'Text wird gelesen …' : 'Text aus den Bildern lesen'}</Btn>
             <Btn variant="secondary" icon={<LuX />} disabled={busy} onClick={() => { setShots(null); setShotsOff([]); }}>Verwerfen</Btn>
@@ -254,22 +254,22 @@ export function DocImportPage({ preset }: { preset: ImportTarget }) {
           {full > max && <div className="mb-2" data-testid="import-cut"><Notice kind="warn">Gekürzt: Die Datei enthält {num(full)} Zeichen, verwendet werden höchstens {num(max)}. Der Rest fehlt im Entwurf.</Notice></div>}
           <label htmlFor="import-text" className="mb-1 block text-xs font-semibold text-slate-700">Gelesener Text (bearbeitbar) – genau das wird verwendet</label>
           <textarea id="import-text" value={text} maxLength={max} rows={14} onChange={(e) => { setText(e.target.value); reset(); }} data-testid="import-text" className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 font-mono text-xs" />
-          <p className="mt-1 text-[11px] text-slate-600" data-testid="import-count">{num(text.length)} von {num(max)} Zeichen. Bitte Namen und persönliche Angaben löschen. Erkannte E-Mail-Adressen und Telefonnummern wurden bereits entfernt (kein vollständiger Schutz).{file.kind === 'xlsx' && ' Excel-Datumswerte erscheinen als TT.MM.JJJJ, andere Zahlen ohne Zahlenformat.'}</p>
+          <p className="mt-1 text-xs text-slate-600" data-testid="import-count">{num(text.length)} von {num(max)} Zeichen. Bitte Namen und persönliche Angaben löschen. Erkannte E-Mail-Adressen und Telefonnummern wurden bereits entfernt (kein vollständiger Schutz).{file.kind === 'xlsx' && ' Excel-Datumswerte erscheinen als TT.MM.JJJJ, andere Zahlen ohne Zahlenformat.'}</p>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             {target === 'checkliste'
               ? <SelectField label="Art der Checkliste" value={kind} onChange={(v) => { if (v) { setKind(v as ChecklistKind); reset(); } }} options={[{ value: 'allgemein', label: 'Allgemeine Checkliste' }, { value: 'lpa', label: 'LPA-Checkliste' }]} />
               : <SelectField label="Dokumentart" value={docKind} onChange={(v) => v && setDocKind(v as 'AA' | 'VA')} options={[{ value: 'AA', label: 'Arbeitsanweisung (AA)' }, { value: 'VA', label: 'Verfahrensanweisung (VA)' }]} />}
             <Btn variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={busy || text.trim().length < 5} onClick={() => (mode === 'sim' ? void build() : setAsk(true))} data-testid="import-build">{busy ? 'Entwurf entsteht …' : 'Entwurf erzeugen'}</Btn>
           </div>
-          {busy && mode === 'ollama' && <p className="mt-2 text-[11px] text-slate-600" role="status">Die lokale KI rechnet – bei langen Texten bis zu 3 Minuten.</p>}
+          {busy && mode === 'ollama' && <p className="mt-2 text-xs text-slate-600" role="status">Die lokale KI rechnet – bei langen Texten bis zu 3 Minuten.</p>}
         </Card>
       )}
 
       {draft && (
         <Card tone="ai" title={`3 · Entwurf prüfen (${total} ${draft.target === 'checkliste' ? 'Prüfpunkte' : 'Schritte'})`} icon={<LuSparkles className="text-amber-500" />}>
           <div data-testid="import-draft">
-            <p className="mb-2 text-[11px] font-semibold text-slate-700">{draft.mode === 'sim' ? 'Regel-Entwurf ohne KI – ungeprüft.' : 'KI-Vorschlag (ungeprüft).'}</p>
-            {draft.note && <p className="mb-2 text-[11px] text-amber-900" data-testid="import-note">{draft.note}</p>}
+            <p className="mb-2 text-xs font-semibold text-slate-700">{draft.mode === 'sim' ? 'Regel-Entwurf ohne KI – ungeprüft.' : 'KI-Vorschlag (ungeprüft).'}</p>
+            {draft.note && <p className="mb-2 text-xs text-amber-900" data-testid="import-note">{draft.note}</p>}
             {draft.target === 'checkliste' && <ul className="max-h-[420px] space-y-1.5 overflow-auto">{draft.items.map((x, i) => row(i, x.text, x.hint))}</ul>}
             {draft.target === 'anleitung' && <ul className="max-h-[420px] space-y-1.5 overflow-auto">{draft.steps.map((x, i) => row(i, x.title, x.hint, x.level === 'info' ? undefined : LEVEL_LABEL[x.level]))}</ul>}
             {draft.target === 'prozess' && (

@@ -229,10 +229,10 @@ function WareneingangCard({ orders, protocols }: { orders: PruefAuftrag[]; proto
     <Card title="Wareneingang & Prüfung" icon={<LuPackageCheck />} right={<Link to="/pruef" className="text-xs font-semibold text-brand-700 hover:underline">Zu: {areaLabel('pruef', 'Prüf-Routing')}</Link>}>
       <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
         <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-[11px] font-semibold uppercase text-slate-500">Offene Prüfaufträge</div><div className="text-2xl font-extrabold">{open.length}</div></div>
-          <div className={'rounded-2xl p-3 ' + (late.length ? 'bg-red-50 text-red-700' : 'bg-slate-50')}><div className="text-[11px] font-semibold uppercase text-slate-600">Prüffrist überschritten</div><div className="text-2xl font-extrabold">{late.length}</div></div>
-          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-[11px] font-semibold uppercase text-slate-500">Sonderfälle (8D)</div><div className="text-2xl font-extrabold">{open.filter((o) => o.cat === 'S').length}</div></div>
-          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-[11px] font-semibold uppercase text-slate-500">NON-CONFORM-Maße</div><div className="text-2xl font-extrabold">{nokDims}</div></div>
+          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-xs font-semibold uppercase text-slate-500">Offene Prüfaufträge</div><div className="text-2xl font-extrabold">{open.length}</div></div>
+          <div className={'rounded-2xl p-3 ' + (late.length ? 'bg-red-50 text-red-700' : 'bg-slate-50')}><div className="text-xs font-semibold uppercase text-slate-600">Prüffrist überschritten</div><div className="text-2xl font-extrabold">{late.length}</div></div>
+          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-xs font-semibold uppercase text-slate-500">Sonderfälle (8D)</div><div className="text-2xl font-extrabold">{open.filter((o) => o.cat === 'S').length}</div></div>
+          <div className="rounded-2xl bg-slate-50 p-3"><div className="text-xs font-semibold uppercase text-slate-500">NON-CONFORM-Maße</div><div className="text-2xl font-extrabold">{nokDims}</div></div>
         </div>
         <div>
           <div className="mb-1.5 text-xs font-semibold text-slate-600">Prüfergebnisse je Lieferant</div>
@@ -265,7 +265,7 @@ function DataQualityCard({ rest, pct, total }: { rest: Defect[]; pct: number; to
           <ul className="space-y-1.5" data-testid="dq-list">
             {fixable.slice(0, 8).map(({ d, s }) => (
               <li key={d.id} data-suggestion className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 px-3 py-2 text-sm">
-                <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag</span>
+                <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag</span>
                 <Link to={`/fehler/${d.id}`} className="font-semibold text-brand-700 underline">{d.nr}</Link>
                 <span className="min-w-0 flex-1 truncate text-xs text-slate-600" title={d.description}>{d.description}</span>
                 <span className="text-xs">→ <b>{s!.type}</b> <span className="text-slate-500">({s!.hits.join(', ')})</span></span>
@@ -274,10 +274,10 @@ function DataQualityCard({ rest, pct, total }: { rest: Defect[]; pct: number; to
               </li>
             ))}
           </ul>
-          {fixable.length > 8 && <p className="text-[11px] text-slate-500">… und {fixable.length - 8} weitere – nach dem Übernehmen rücken sie nach.</p>}
+          {fixable.length > 8 && <p className="text-xs text-slate-500">… und {fixable.length - 8} weitere – nach dem Übernehmen rücken sie nach.</p>}
         </div>
       )}
-      {list.length > fixable.length && <p className="mt-2 text-[11px] text-slate-500">{list.length - fixable.length} Meldungen ohne verwertbare Beschreibung – hier hilft nur Rückfrage beim Melder.</p>}
+      {list.length > fixable.length && <p className="mt-2 text-xs text-slate-500">{list.length - fixable.length} Meldungen ohne verwertbare Beschreibung – hier hilft nur Rückfrage beim Melder.</p>}
     </Card>
   );
 }
@@ -306,7 +306,7 @@ function DetectionCard({ det, total }: { det: ReturnType<typeof detection>; tota
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[11px] text-slate-500">Reihenfolge = Prozessablauf · grün: früh entdeckt · gelb: spät (Endkontrolle/Versand) · rot: beim Kunden. {total} Meldungen. Hinweis: „Fehlerort“ ist der Entdeckungsort – der Entstehungsort ergibt sich erst aus der Ursachenanalyse.</p>
+      <p className="mt-2 text-xs text-slate-500">Reihenfolge = Prozessablauf · grün: früh entdeckt · gelb: spät (Endkontrolle/Versand) · rot: beim Kunden. {total} Meldungen. Hinweis: „Fehlerort“ ist der Entdeckungsort – der Entstehungsort ergibt sich erst aus der Ursachenanalyse.</p>
     </Card>
   );
 }

@@ -54,7 +54,7 @@ export function ArticlePicker({ label, value, articleRef, onPick, onText, live, 
         <span className="mb-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
           {label}
           {required && <span className="text-red-600" title="Pflichtfeld">*</span>}
-          {auto && <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700"><LuLink /> automatisch übernommen</span>}
+          {auto && <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><LuLink /> automatisch übernommen</span>}
           {disabled && auto && <LuLock className="text-slate-500" />}
         </span>
         <input
@@ -80,8 +80,8 @@ export function ArticlePicker({ label, value, articleRef, onPick, onText, live, 
             <li key={h.key} role="option" aria-selected={i === idx} data-article={h.articleNo}
               onMouseDown={(e) => { e.preventDefault(); pick(h); }} onMouseEnter={() => setIdx(i)}
               className={cx('cursor-pointer px-3 py-1.5 text-sm', i === idx ? 'bg-brand-50' : 'hover:bg-slate-50')}>
-              <div className="flex items-baseline gap-2"><b className="font-mono text-xs text-slate-900">{h.articleNo || '(Produktfamilie)'}</b><span className="min-w-0 flex-1 truncate text-slate-800">{h.name}</span><span className="shrink-0 rounded bg-slate-100 px-1.5 text-[10px] font-bold text-slate-600">{h.groupCode}</span></div>
-              {(h.drawingNo || h.kind === 'produkt' && includeProducts) && <div className="text-[11px] text-slate-500">{h.drawingNo ? `Zeichnung ${h.drawingNo}${h.drawingRev ? ` · Index ${h.drawingRev}` : ''}` : ''}</div>}
+              <div className="flex items-baseline gap-2"><b className="font-mono text-xs text-slate-900">{h.articleNo || '(Produktfamilie)'}</b><span className="min-w-0 flex-1 truncate text-slate-800">{h.name}</span><span className="shrink-0 rounded bg-slate-100 px-1.5 text-xs font-bold text-slate-600">{h.groupCode}</span></div>
+              {(h.drawingNo || h.kind === 'produkt' && includeProducts) && <div className="text-xs text-slate-500">{h.drawingNo ? `Zeichnung ${h.drawingNo}${h.drawingRev ? ` · Index ${h.drawingRev}` : ''}` : ''}</div>}
             </li>
           ))}
         </ul>
@@ -89,10 +89,10 @@ export function ArticlePicker({ label, value, articleRef, onPick, onText, live, 
       {open && !disabled && hits.length === 0 && t.trim() && (
         <div className="absolute z-30 mt-1 w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow">Kein Artikel gefunden – der Text wird als Freitext übernommen (Sonderteil).</div>
       )}
-      {error ? <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>
-        : free ? <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-700" data-testid={`${testId}-free`}><LuTriangleAlert /> Nicht im Artikelstamm – Freitext (z. B. Sonderteil)</span>
-        : known ? <span className="mt-1 flex items-center gap-1 text-[11px] text-slate-500" data-testid={`${testId}-known`}><LuBoxes className="text-brand-700" /> {known.groupCode} · {hitLabel(known)}{known.drawingNo ? ` · Zeichnung ${known.drawingNo}${known.drawingRev ? ` Index ${known.drawingRev}` : ''}` : ''}{known.active ? '' : ' · deaktiviert'}</span>
-        : hint ? <span className="mt-1 block text-[11px] text-slate-500">{hint}</span> : null}
+      {error ? <span className="mt-1 flex items-center gap-1 text-xs font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>
+        : free ? <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700" data-testid={`${testId}-free`}><LuTriangleAlert /> Nicht im Artikelstamm – Freitext (z. B. Sonderteil)</span>
+        : known ? <span className="mt-1 flex items-center gap-1 text-xs text-slate-500" data-testid={`${testId}-known`}><LuBoxes className="text-brand-700" /> {known.groupCode} · {hitLabel(known)}{known.drawingNo ? ` · Zeichnung ${known.drawingNo}${known.drawingRev ? ` Index ${known.drawingRev}` : ''}` : ''}{known.active ? '' : ' · deaktiviert'}</span>
+        : hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
     </div>
   );
 }

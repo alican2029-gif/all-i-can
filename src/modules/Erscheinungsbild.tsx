@@ -79,16 +79,16 @@ export function BrandingTab() {
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <div className="mb-3 flex items-center gap-3">
                 {shownLogo ? <img src={shownLogo} alt="Logo-Vorschau" style={{ height: 40, maxWidth: 128 }} className="object-contain" data-testid="branding-preview-logo" /> : <Logo size={40} sub={null} />}
-                <div className="min-w-0 leading-tight"><div className="truncate text-[15px] font-extrabold text-slate-900">{company?.name || 'Muster Fertigung GmbH'}</div><div className="text-[10.5px] text-slate-500">ALL I CAN · QM &amp; QS Suite</div></div>
+                <div className="min-w-0 leading-tight"><div className="truncate text-[15px] font-extrabold text-slate-900">{company?.name || 'Muster Fertigung GmbH'}</div><div className="text-xs text-slate-500">ALL I CAN · QM &amp; QS Suite</div></div>
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4" aria-label="Vorschau Ausdruck">
               <div className="mb-2 flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b-[3px] pb-2" style={{ borderColor: '#18181b' }}>
-                <div className="flex min-w-0 items-center gap-2">{shownLogo ? <img src={shownLogo} alt="" style={{ height: 32, maxWidth: 100 }} className="object-contain" /> : <Logo size={32} sub={null} />}<span className="text-[10px] font-semibold text-slate-700">{company?.name || 'Muster Fertigung GmbH'}</span></div>
-                <div className="min-w-0 text-right"><div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Dokument</div><div className="text-[14px] font-extrabold text-slate-900">Arbeitsanweisung</div></div>
+                <div className="flex min-w-0 items-center gap-2">{shownLogo ? <img src={shownLogo} alt="" style={{ height: 32, maxWidth: 100 }} className="object-contain" /> : <Logo size={32} sub={null} />}<span className="text-xs font-semibold text-slate-700">{company?.name || 'Muster Fertigung GmbH'}</span></div>
+                <div className="min-w-0 text-right"><div className="text-xs font-bold uppercase tracking-wider text-slate-500">Dokument</div><div className="text-[14px] font-extrabold text-slate-900">Arbeitsanweisung</div></div>
               </div>
-              <div className="grid grid-cols-2 gap-px text-[10px]"><span className="bg-slate-800 px-2 py-1 font-semibold text-white">Dokument-Nr.</span><span className="border border-slate-300 px-2 py-1">AA-2026-001</span></div>
-              <p className="mt-2 text-[10px] text-slate-500">So erscheinen Logo und Firmenname im Kopf von Ausdrucken und PDF.</p>
+              <div className="grid grid-cols-2 gap-px text-xs"><span className="bg-slate-800 px-2 py-1 font-semibold text-white">Dokument-Nr.</span><span className="border border-slate-300 px-2 py-1">AA-2026-001</span></div>
+              <p className="mt-2 text-xs text-slate-500">So erscheinen Logo und Firmenname im Kopf von Ausdrucken und PDF.</p>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-slate-500"><LuImage /> Ohne Logo erscheint die Marke von ALL I CAN.</div>
           </div>

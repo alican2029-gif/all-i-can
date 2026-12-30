@@ -58,7 +58,7 @@ export function QuizPanel({ quiz, busy, waiting, onStart, onOpen, onClose, onFin
           </li>
         ))}
       </ol>
-      <p className="break-all font-mono text-[11px] text-slate-500">SHA-256 {quiz.resultHash}</p>
+      <p className="break-all font-mono text-xs text-slate-500">SHA-256 {quiz.resultHash}</p>
     </div>
   );
 

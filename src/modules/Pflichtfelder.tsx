@@ -69,7 +69,7 @@ export function RequiredTab() {
               <tbody>
                 {f.fields.map((x) => (
                   <tr key={x.field} className="border-b border-slate-100">
-                    <td className="py-2 pr-2 font-medium text-slate-900">{x.label}{x.core && <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-[10px] font-bold text-slate-600">fest</span>}</td>
+                    <td className="py-2 pr-2 font-medium text-slate-900">{x.label}{x.core && <span className="ml-1 rounded-full bg-slate-100 px-1.5 text-xs font-bold text-slate-600">fest</span>}</td>
                     <td className="pr-2 text-xs text-slate-500">{x.cond ? (COND[x.cond] ?? x.cond) : 'immer'}</td>
                     <td><select className="rounded-lg border border-slate-300 px-2 py-1" value={x.core ? 'anlegen' : levelOf(f, x.field)} disabled={!edit || busy || x.core} aria-label={`Pflicht ${x.label}`} data-testid={`required-level-${f.form}-${x.field}`} onChange={(e) => setDraft((d) => ({ ...d, [f.form]: { ...d[f.form], [x.field]: e.target.value as RequiredLevel } }))}>
                       {x.allowed.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}</select></td>

@@ -48,7 +48,7 @@ export function SupplierPicker({ label, value, supplierId, onChange, live, requi
         <span className="mb-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
           {label}
           {required && <span className="text-red-600" title="Pflichtfeld">*</span>}
-          {auto && <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700"><LuLink /> automatisch übernommen</span>}
+          {auto && <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><LuLink /> automatisch übernommen</span>}
           {disabled && auto && <LuLock className="text-slate-500" />}
         </span>
         <input
@@ -74,8 +74,8 @@ export function SupplierPicker({ label, value, supplierId, onChange, live, requi
             <li key={h.id} role="option" aria-selected={i === idx} data-supplier={h.id}
               onMouseDown={(e) => { e.preventDefault(); pick(h); }} onMouseEnter={() => setIdx(i)}
               className={cx('cursor-pointer px-3 py-1.5 text-sm', i === idx ? 'bg-brand-50' : 'hover:bg-slate-50')}>
-              <div className="flex items-baseline gap-2"><b className="font-mono text-xs text-slate-900">{h.nr || '–'}</b><span className="min-w-0 flex-1 truncate text-slate-800">{h.name}</span>{h.city && <span className="shrink-0 text-[11px] text-slate-500">{h.city}</span>}</div>
-              {h.aliases.length > 0 && <div className="truncate text-[11px] text-slate-500">auch: {h.aliases.join(', ')}</div>}
+              <div className="flex items-baseline gap-2"><b className="font-mono text-xs text-slate-900">{h.nr || '–'}</b><span className="min-w-0 flex-1 truncate text-slate-800">{h.name}</span>{h.city && <span className="shrink-0 text-xs text-slate-500">{h.city}</span>}</div>
+              {h.aliases.length > 0 && <div className="truncate text-xs text-slate-500">auch: {h.aliases.join(', ')}</div>}
             </li>
           ))}
         </ul>
@@ -83,10 +83,10 @@ export function SupplierPicker({ label, value, supplierId, onChange, live, requi
       {open && !disabled && hits.length === 0 && t.trim() && (
         <div className="absolute z-30 mt-1 w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow">Kein Lieferant gefunden – der Text wird als Freitext übernommen.</div>
       )}
-      {error ? <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>
-        : free ? <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-700" data-testid={`${testId}-free`}><LuTriangleAlert /> Nicht im Lieferantenstamm – Freitext (Zuordnung später im Werkzeug „Lieferanten“)</span>
-        : known ? <span className="mt-1 flex items-center gap-1 text-[11px] text-slate-500" data-testid={`${testId}-known`}><LuTruck className="text-brand-700" /> {supplierLabel(known)}{known.city ? ` · ${known.city}` : ''}{known.active ? '' : ' · deaktiviert'}{known.name !== value.trim() && value.trim() ? ` · eingetragen als „${value.trim()}“` : ''}</span>
-        : hint ? <span className="mt-1 block text-[11px] text-slate-500">{hint}</span> : null}
+      {error ? <span className="mt-1 flex items-center gap-1 text-xs font-medium text-red-600" role="alert"><LuTriangleAlert /> {error}</span>
+        : free ? <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700" data-testid={`${testId}-free`}><LuTriangleAlert /> Nicht im Lieferantenstamm – Freitext (Zuordnung später im Werkzeug „Lieferanten“)</span>
+        : known ? <span className="mt-1 flex items-center gap-1 text-xs text-slate-500" data-testid={`${testId}-known`}><LuTruck className="text-brand-700" /> {supplierLabel(known)}{known.city ? ` · ${known.city}` : ''}{known.active ? '' : ' · deaktiviert'}{known.name !== value.trim() && value.trim() ? ` · eingetragen als „${value.trim()}“` : ''}</span>
+        : hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
     </div>
   );
 }

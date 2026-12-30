@@ -25,7 +25,7 @@ const STEPS: [string, string, string] = [
 const res = (r: Res) => { if (r.msg) toast(r.msg, r.ok ? 'ok' : 'warn'); return r.ok; };
 const pill = (on: boolean) => cx('inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold', on ? 'bg-brand-700 text-white' : 'bg-white text-slate-700 ring-1 ring-slate-200');
 const CLAIM_CLS: Record<string, string> = { offen: 'bg-amber-100 text-amber-900', belastet: 'bg-sky-100 text-sky-900', erstattet: 'bg-emerald-100 text-emerald-900', abgelehnt: 'bg-red-100 text-red-900' };
-export const ClaimBadge = ({ c }: { c: CostClaim }) => (c ? <span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', CLAIM_CLS[c])} data-claim={c}>{CLAIM_LABEL[c as Exclude<CostClaim, ''>]}</span> : null);
+export const ClaimBadge = ({ c }: { c: CostClaim }) => (c ? <span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', CLAIM_CLS[c])} data-claim={c}>{CLAIM_LABEL[c as Exclude<CostClaim, ''>]}</span> : null);
 const num = (v: string) => Number(v.replace(',', '.'));
 
 type Range = { key: string; label: string; from: string; to: string };
@@ -126,16 +126,16 @@ function Entries({ s, r }: { s: AppState; r: Range }) {
       {!list.length ? <Empty>Keine Buchungen im Zeitraum.</Empty> : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="cost-entries">
-            <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Datum</th><th className="pr-2">Meldung</th><th className="pr-2">Kostenart</th><th className="pr-2 text-right">Menge × Satz</th><th className="pr-2 text-right">Betrag</th><th className="pr-2">Lieferant / Forderung</th><th /></tr></thead>
+            <thead className="text-xs uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Datum</th><th className="pr-2">Meldung</th><th className="pr-2">Kostenart</th><th className="pr-2 text-right">Menge × Satz</th><th className="pr-2 text-right">Betrag</th><th className="pr-2">Lieferant / Forderung</th><th /></tr></thead>
             <tbody>
               {list.map((c) => (
                 <tr key={c.id} className={cx('border-t border-slate-100 align-top', c.removed && 'text-slate-400 line-through')} data-cost={c.id}>
                   <td className="py-1.5 pr-2 whitespace-nowrap">{fmtDate(c.date)}</td>
                   <td className="pr-2"><Link to={`/fehler/${c.refId}`} className="font-semibold text-brand-700">{defNr.get(c.refId) ?? '–'}</Link></td>
-                  <td className="pr-2">{c.typeLabel}{c.note && <div className="text-[11px] text-slate-500 no-underline">{c.note}</div>}{c.removed && <div className="text-[11px] text-red-700">storniert: {c.removedReason}</div>}</td>
+                  <td className="pr-2">{c.typeLabel}{c.note && <div className="text-xs text-slate-500 no-underline">{c.note}</div>}{c.removed && <div className="text-xs text-red-700">storniert: {c.removedReason}</div>}</td>
                   <td className="pr-2 text-right whitespace-nowrap">{c.basis === 'betrag' ? '–' : `${String(c.qty).replace('.', ',')} ${BASIS_UNIT[c.basis]} × ${eur(c.rate)}`}</td>
                   <td className="pr-2 text-right font-semibold">{eur(c.amount)}</td>
-                  <td className="pr-2">{c.chargeable ? <><span className="mr-1 text-xs">{c.supplier}</span><ClaimBadge c={c.claim} />{edit && !c.removed && <span className="ml-1 inline-flex gap-1">{CLAIM_NEXT[c.claim].map((n) => <button key={n} type="button" disabled={busy} className="rounded border border-slate-300 px-1.5 text-[11px] font-semibold text-slate-700 hover:border-brand-500" data-testid={`claim-${n}`} onClick={() => run(actCosts.setClaim(c.id, n))}>→ {CLAIM_LABEL[n as Exclude<CostClaim, ''>]}</button>)}</span>}</> : <span className="text-xs text-slate-400">nicht weiterbelastbar</span>}</td>
+                  <td className="pr-2">{c.chargeable ? <><span className="mr-1 text-xs">{c.supplier}</span><ClaimBadge c={c.claim} />{edit && !c.removed && <span className="ml-1 inline-flex gap-1">{CLAIM_NEXT[c.claim].map((n) => <button key={n} type="button" disabled={busy} className="rounded border border-slate-300 px-1.5 text-xs font-semibold text-slate-700 hover:border-brand-500" data-testid={`claim-${n}`} onClick={() => run(actCosts.setClaim(c.id, n))}>→ {CLAIM_LABEL[n as Exclude<CostClaim, ''>]}</button>)}</span>}</> : <span className="text-xs text-slate-400">nicht weiterbelastbar</span>}</td>
                   <td className="whitespace-nowrap">{edit && !c.removed && (stor?.id === c.id
                     ? <span className="inline-flex items-center gap-1"><input aria-label="Grund für das Storno" className="w-40 rounded border border-slate-300 px-1 text-xs" value={stor.why} onChange={(e) => setStor({ id: c.id, why: e.target.value })} placeholder="Grund" /><button type="button" className="text-xs font-semibold text-red-700" disabled={busy} data-testid="cost-storno-ok" onClick={async () => { if (await run(actCosts.storno(c.id, stor.why))) setStor(null); }}>stornieren</button><button type="button" className="text-xs" onClick={() => setStor(null)}>abbrechen</button></span>
                     : <button type="button" className="text-xs text-slate-500 hover:text-red-700" data-testid="cost-storno" onClick={() => setStor({ id: c.id, why: '' })}><LuUndo2 className="inline" /> Storno</button>)}</td>
@@ -179,11 +179,11 @@ function Savings({ s }: { s: AppState }) {
       <Card title="Einsparungen je Maßnahme" icon={<LuPiggyBank />}>
         {!sav.rows.length ? <Empty>Noch keine Einsparungen erfasst.</Empty> : (
           <table className="w-full text-left text-sm" data-testid="saving-table">
-            <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Maßnahme</th><th className="pr-2">Status</th><th className="pr-2 text-right">pro Jahr</th><th className="pr-2 text-right">Aufwand</th><th className="text-right">Amortisation</th></tr></thead>
+            <thead className="text-xs uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Maßnahme</th><th className="pr-2">Status</th><th className="pr-2 text-right">pro Jahr</th><th className="pr-2 text-right">Aufwand</th><th className="text-right">Amortisation</th></tr></thead>
             <tbody>{sav.rows.map((x) => (
               <tr key={x.measureId} className="border-t border-slate-100 align-top" data-saving={x.measure?.title ?? x.measureId}>
-                <td className="py-1.5 pr-2">{x.measure ? <Link to="/capa" className="font-semibold text-brand-700">{x.measure.title}</Link> : <span className="text-slate-500">Maßnahme nicht mehr vorhanden</span>}{x.entries.map((e) => e.note).filter(Boolean).map((n, i) => <div key={i} className="text-[11px] text-slate-500">{n}</div>)}</td>
-                <td className="pr-2"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', x.realized ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700')}>{x.realized ? 'realisiert' : 'geplant'}</span></td>
+                <td className="py-1.5 pr-2">{x.measure ? <Link to="/capa" className="font-semibold text-brand-700">{x.measure.title}</Link> : <span className="text-slate-500">Maßnahme nicht mehr vorhanden</span>}{x.entries.map((e) => e.note).filter(Boolean).map((n, i) => <div key={i} className="text-xs text-slate-500">{n}</div>)}</td>
+                <td className="pr-2"><span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', x.realized ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700')}>{x.realized ? 'realisiert' : 'geplant'}</span></td>
                 <td className="pr-2 text-right font-semibold">{eur(x.perYear)}</td>
                 <td className="pr-2 text-right">{x.invest ? eur(x.invest) : '–'}</td>
                 <td className="text-right">{x.paybackMonths === null ? '–' : `${String(x.paybackMonths).replace('.', ',')} Monate`}</td>
@@ -210,10 +210,10 @@ function TypesCard({ s }: { s: AppState }) {
       <p className="text-xs text-slate-600">Grundlage je Kostenart: Stunden × Stundensatz (Satz gilt verbindlich für neue Buchungen), Stück × Stückwert (Satz ist nur Vorschlag, der Stückwert wird je Buchung eingetragen) oder ein Betrag. Bestehende Buchungen behalten ihren Satz. Kostenarten werden deaktiviert, nie gelöscht; die Grundlage ist fest.</p>
       {!s.costRules && <Notice kind="info">Startwerte – noch nicht für die Firma gespeichert.</Notice>}
       <table className="mt-2 w-full text-left text-sm" data-testid="cost-types">
-        <thead className="text-[10px] uppercase text-slate-500"><tr><th className="py-1 pr-2">Bezeichnung</th><th className="pr-2">Grundlage</th><th className="pr-2">Satz (€)</th><th className="pr-2">Aktiv</th><th /></tr></thead>
+        <thead className="text-xs uppercase text-slate-500"><tr><th className="py-1 pr-2">Bezeichnung</th><th className="pr-2">Grundlage</th><th className="pr-2">Satz (€)</th><th className="pr-2">Aktiv</th><th /></tr></thead>
         <tbody>{rows.map((t, i) => (
           <tr key={t.code} className={cx('border-t border-slate-100', !t.active && 'opacity-60')} data-type={t.code}>
-            <td className="py-1 pr-2"><input aria-label="Bezeichnung" className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm disabled:bg-slate-50" value={t.label} disabled={!edit} onChange={(e) => set(i, { label: e.target.value })} /><div className="text-[10px] text-slate-400">{t.code}{savedCodes.has(t.code) ? '' : ' · neu'}</div></td>
+            <td className="py-1 pr-2"><input aria-label="Bezeichnung" className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm disabled:bg-slate-50" value={t.label} disabled={!edit} onChange={(e) => set(i, { label: e.target.value })} /><div className="text-xs text-slate-400">{t.code}{savedCodes.has(t.code) ? '' : ' · neu'}</div></td>
             <td className="pr-2 text-xs">{BASIS_LABEL[t.basis]}</td>
             <td className="w-32 pr-2">{t.basis === 'betrag' ? <span className="text-xs text-slate-500">–</span> : <input aria-label="Satz" inputMode="decimal" className="w-full rounded-lg border border-slate-200 px-2 py-1 text-right text-sm disabled:bg-slate-50" value={t.rateS} disabled={!edit} onChange={(e) => set(i, { rateS: e.target.value })} />}</td>
             <td className="pr-2"><input type="checkbox" aria-label="Aktiv" checked={t.active} disabled={!edit} onChange={(e) => set(i, { active: e.target.checked })} /></td>
@@ -243,7 +243,7 @@ function Assistant({ s }: { s: AppState }) {
   const sup = supplierDefectsWithoutCost(s, y, costs);
   const done = allMeasures(s).filter((m) => m.done && !costs.some((c) => c.kind === 'einsparung' && c.refId === m.id && !c.removed)).length;
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="cost-ai">
         {t.byType[0] && <li><b>Größter Kostenblock {y}:</b> {t.byType[0].label} mit {eur(t.byType[0].amount)} ({t.total ? Math.round((t.byType[0].amount / t.total) * 100) : 0} %).</li>}
         {old.length > 0 && <li className="text-amber-800"><b>{old.length} Forderungen</b> seit über 30 Tagen offen ({eur(old.reduce((a, c) => a + c.amount, 0))}) – Belastungsanzeige an den Lieferanten schicken.</li>}
@@ -279,7 +279,7 @@ export function DefectCosts({ defectId, bare }: { defectId: string; bare?: boole
     <>
       {list.length > 0 && (
         <ul className="mb-2 divide-y divide-slate-100 text-sm" data-testid="defect-costs">
-          {list.map((c) => <li key={c.id} className={cx('flex flex-wrap items-center gap-2 py-1', c.removed && 'text-slate-400 line-through')}><span>{c.typeLabel}</span><span className="text-xs text-slate-500">{c.basis === 'betrag' ? '' : `${String(c.qty).replace('.', ',')} ${BASIS_UNIT[c.basis]} × ${eur(c.rate)}`}</span><b>{eur(c.amount)}</b>{c.chargeable && <><span className="text-xs">weiterbelastbar</span><ClaimBadge c={c.claim} /></>}<span className="text-[11px] text-slate-400">{fmtDate(c.date)} · {c.by}</span></li>)}
+          {list.map((c) => <li key={c.id} className={cx('flex flex-wrap items-center gap-2 py-1', c.removed && 'text-slate-400 line-through')}><span>{c.typeLabel}</span><span className="text-xs text-slate-500">{c.basis === 'betrag' ? '' : `${String(c.qty).replace('.', ',')} ${BASIS_UNIT[c.basis]} × ${eur(c.rate)}`}</span><b>{eur(c.amount)}</b>{c.chargeable && <><span className="text-xs">weiterbelastbar</span><ClaimBadge c={c.claim} /></>}<span className="text-xs text-slate-400">{fmtDate(c.date)} · {c.by}</span></li>)}
         </ul>
       )}
       {edit ? (

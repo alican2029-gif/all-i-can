@@ -159,9 +159,9 @@ export function IntegrationCards() {
             <ul className="mb-2 list-disc pl-5 text-xs">
               {['pruefauftrag.angelegt', 'pruefauftrag.eingegangen (gebucht auf Prüfplatz)', 'pruefauftrag.angefordert (QS bestellt)', 'pruefauftrag.an_pruefstelle', 'pruefauftrag.in_pruefung', 'pruefauftrag.abgeschlossen (Ergebnis + Ziel-Lagerplatz)', 'pruefauftrag.skiplot (ohne Prüfung freigegeben)', 'pruefauftrag.umgebucht (Prüfhaken entfernen / bleibt)'].map((e) => <li key={e} className="font-mono">{e}</li>)}
             </ul>
-            <pre className="whitespace-pre-wrap text-[11px]">{'{ "app": "ALL I CAN", "event": "pruefauftrag.abgeschlossen", "ts": "…", "orgId": "…", "by": "A. Beispiel (QS)",\n  "auftrag": { "nr": "PA-2026-004", "cat": "G", "orderNo": "…", "articleNo": "…", "bookedPlace": "HRL-PRUEF-SP", "result": "io", "finalPlace": "HRL-FREI (Hochregallager)", … } }'}</pre>
+            <pre className="whitespace-pre-wrap text-xs">{'{ "app": "ALL I CAN", "event": "pruefauftrag.abgeschlossen", "ts": "…", "orgId": "…", "by": "A. Beispiel (QS)",\n  "auftrag": { "nr": "PA-2026-004", "cat": "G", "orderNo": "…", "articleNo": "…", "bookedPlace": "HRL-PRUEF-SP", "result": "io", "finalPlace": "HRL-FREI (Hochregallager)", … } }'}</pre>
           </Collapsible>
-          <Collapsible title="Schnittstelle KI-Zeichnungsanalyse (n8n für die KI, oben)"><pre className="whitespace-pre-wrap text-[11px]">{DRAWING_CONTRACT}</pre></Collapsible>
+          <Collapsible title="Schnittstelle KI-Zeichnungsanalyse (n8n für die KI, oben)"><pre className="whitespace-pre-wrap text-xs">{DRAWING_CONTRACT}</pre></Collapsible>
         </div>
       </Card>
 

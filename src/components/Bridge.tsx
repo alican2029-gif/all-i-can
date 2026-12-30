@@ -12,7 +12,7 @@ import { bridgeLinks, bridgeSummary, evidenceAction, evidenceOfRow, fieldEvidenc
 import { validRev } from '../lib/dokLogic';
 import { Btn, Card, Notice } from './ui';
 
-const apChip = (ap: 'H' | 'M' | 'L') => <span className={cx('rounded-md px-1.5 py-0.5 text-[10px] font-extrabold', AP_CLASS[ap])} title={`Aufgabenpriorität ${AP_LABEL[ap]}`}>AP {ap}</span>;
+const apChip = (ap: 'H' | 'M' | 'L') => <span className={cx('rounded-md px-1.5 py-0.5 text-xs font-extrabold', AP_CLASS[ap])} title={`Aufgabenpriorität ${AP_LABEL[ap]}`}>AP {ap}</span>;
 /** Eine Auswahlzeile je FMEA-Zeile: „PF-2026-001 / F-003 · Bohren – Bohrung zu tief (AP H)“ */
 const rowOption = (r: FmeaRow, d: FmeaDoc) => `${d.nr} / ${r.nr} · ${r.step || '–'} – ${r.failureMode || 'ohne Fehlerart'} (AP ${rowAp({ ...r, ruleVersion: ruleOfDoc(d) })})`;
 
@@ -53,7 +53,7 @@ function MerkmalLinks({ d, r, mid, nr, name, edit }: { d: Dokument; r: DokRevisi
       )}
       {edit && (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="block min-w-[220px] flex-1 text-[11px] font-semibold text-slate-600">FMEA-Zeile absichern
+          <label className="block min-w-[220px] flex-1 text-xs font-semibold text-slate-600">FMEA-Zeile absichern
             <select aria-label={`FMEA-Zeile für Merkmal ${nr} wählen`} value={pick} onChange={(e) => setPick(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-sm">
               <option value="">{options.length ? '– wählen –' : 'keine FMEA-Zeile vorhanden'}</option>
               {options.map((o) => <option key={o.f.id} value={o.f.id}>{rowOption(o.f, o.d)}</option>)}

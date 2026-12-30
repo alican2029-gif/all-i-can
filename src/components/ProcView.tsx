@@ -135,12 +135,12 @@ export function MiniSymbol({ kind, title, nr }: { kind: ProcKind; title: string;
 /** Ablaufbeschreibung: Symbol, S / D / E und Erläuterung je Element – die Kern-Tabelle des Dokuments */
 export function SopTable({ flow, compact }: { flow: ProcFlow; compact?: boolean }) {
   const rows = sopRows(flow);
-  const H = 'border border-slate-400 bg-slate-100 px-1.5 py-1 text-left text-[10px] font-bold uppercase tracking-wide text-slate-700';
+  const H = 'border border-slate-400 bg-slate-100 px-1.5 py-1 text-left text-xs font-bold uppercase tracking-wide text-slate-700';
   const T = 'border border-slate-400 px-1.5 py-1.5 align-top';
   return (
     <div>
       <div className="overflow-x-auto print:overflow-visible">
-      <table className={cx('w-full min-w-[560px] border-collapse bg-white text-slate-900', compact ? 'text-[10.5px]' : 'text-[11.5px]')} data-testid="sop-table">
+      <table className={cx('w-full min-w-[560px] border-collapse bg-white text-slate-900', compact ? 'text-xs' : 'text-xs')} data-testid="sop-table">
         <thead>
           <tr><th className={cx(H, 'w-9')}>Nr.</th><th className={cx(H, 'w-[170px]')}>Ablauf / Tätigkeit</th><th className={cx(H, 'w-10 text-center')} title="Ausführend (R)">S</th><th className={cx(H, 'w-10 text-center')} title="Verantwortlich (A)">D</th><th className={cx(H, 'w-16 text-center')} title="Mitwirkend (C) / Informiert (I)">E</th><th className={H}>Input / Output / Erläuterungen</th></tr>
         </thead>
@@ -164,7 +164,7 @@ export function SopTable({ flow, compact }: { flow: ProcFlow; compact?: boolean 
         </tbody>
       </table>
       </div>
-      <p className="mt-1.5 text-[10px] leading-snug text-slate-700" data-testid="sop-legend">
+      <p className="mt-1.5 text-xs leading-snug text-slate-700" data-testid="sop-legend">
         <b>S</b> = führt aus (R) · <b>D</b> = verantwortet und entscheidet (A, genau eine Stelle) · <b>E</b> = wirkt mit (C) oder wird informiert (I).{' '}
         <b>Rollen:</b> {flow.roles.length ? flow.roles.map((r) => `${r.short} = ${r.name}`).join(' · ') : '–'}
       </p>

@@ -39,11 +39,11 @@ function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
     <article data-chain={f.nr} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-sm font-extrabold text-brand-800">{f.nr}</span>
-        {f.sourceReportId && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-semibold text-brand-700">aus 8D</span>}
+        {f.sourceReportId && <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">aus 8D</span>}
         <FailureKindChip kind={f.failureKind} />
-        {f.blockId && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700">aus Baustein</span>}
-        {f.baseRowId && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">Variante</span>}
-        {stale && <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">Familie aktualisiert (Rev {f.baseRev ?? 1} → {base!.rev ?? 1}){!locked && <button type="button" data-testid={`sync-${f.nr}`} className="underline" onClick={() => { act.syncRowFromFamily(f.id); toast('Von Familie übernommen.'); }}>übernehmen</button>}</span>}
+        {f.blockId && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">aus Baustein</span>}
+        {f.baseRowId && <span className="rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700">Variante</span>}
+        {stale && <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900">Familie aktualisiert (Rev {f.baseRev ?? 1} → {base!.rev ?? 1}){!locked && <button type="button" data-testid={`sync-${f.nr}`} className="underline" onClick={() => { act.syncRowFromFamily(f.id); toast('Von Familie übernommen.'); }}>übernehmen</button>}</span>}
         {!locked && <button type="button" aria-label={`${f.nr} entfernen`} onClick={() => act.removeFmea(f.id)} className="ml-auto rounded-full p-1.5 text-slate-500 hover:bg-red-50 hover:text-red-600"><LuTrash2 /></button>}
       </div>
       <div className="grid gap-3 md:grid-cols-2">
@@ -122,13 +122,13 @@ export function Step4({ id }: { id: string }) {
             const effects = [...new Set(g.flatMap((r) => [r.effectOwn, r.effectCustomer, r.effectUser]).filter(Boolean))] as string[];
             return (
               <div key={i} className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
-                <div className="mb-2 text-[11px] font-semibold text-slate-500">{node?.name ?? '–'}{fn ? ` · ${fn.text}` : ''}</div>
+                <div className="mb-2 text-xs font-semibold text-slate-500">{node?.name ?? '–'}{fn ? ` · ${fn.text}` : ''}</div>
                 <div className="grid items-stretch gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr]">
-                  <div className="space-y-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Fehlerfolgen</div>{effects.length ? effects.map((e) => <div key={e} className="rounded-xl bg-red-50 px-2.5 py-1.5 text-xs text-red-900">{e}</div>) : <div className="text-xs text-slate-500">–</div>}</div>
+                  <div className="space-y-1.5"><div className="text-xs font-bold uppercase text-slate-500">Fehlerfolgen</div>{effects.length ? effects.map((e) => <div key={e} className="rounded-xl bg-red-50 px-2.5 py-1.5 text-xs text-red-900">{e}</div>) : <div className="text-xs text-slate-500">–</div>}</div>
                   <div aria-hidden className="hidden items-center text-slate-300 md:flex">◀</div>
-                  <div className="flex flex-col"><div className="text-[10px] font-bold uppercase text-slate-500">Fehlerart</div><div className="mt-1.5 flex flex-1 items-center rounded-xl bg-brand-600 px-3 py-2 text-sm font-bold text-white">{g[0].failureMode || '(ohne Fehlerart)'}</div></div>
+                  <div className="flex flex-col"><div className="text-xs font-bold uppercase text-slate-500">Fehlerart</div><div className="mt-1.5 flex flex-1 items-center rounded-xl bg-brand-600 px-3 py-2 text-sm font-bold text-white">{g[0].failureMode || '(ohne Fehlerart)'}</div></div>
                   <div aria-hidden className="hidden items-center text-slate-300 md:flex">◀</div>
-                  <div className="space-y-1.5"><div className="text-[10px] font-bold uppercase text-slate-500">Fehlerursachen</div>{g.map((r) => <div key={r.id} className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{r.cause || '(Ursache fehlt)'}{r.causeElement ? <span className="ml-1 text-[10px] text-amber-700">· {r.causeElement}</span> : null}</div>)}</div>
+                  <div className="space-y-1.5"><div className="text-xs font-bold uppercase text-slate-500">Fehlerursachen</div>{g.map((r) => <div key={r.id} className="rounded-xl bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">{r.cause || '(Ursache fehlt)'}{r.causeElement ? <span className="ml-1 text-xs text-amber-700">· {r.causeElement}</span> : null}</div>)}</div>
                 </div>
               </div>
             );
@@ -148,7 +148,7 @@ function CatalogCard({ id }: { id: string }) {
     <Card title="Bewertungskataloge (B / A / E)" icon={<LuBookOpen />}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Seg value={k} onChange={setK} items={[{ v: 'b', label: 'Bedeutung B' }, { v: 'a', label: 'Auftreten A' }, { v: 'e', label: 'Entdeckung E' }]} />
-        <span className="text-[11px] text-slate-500">Die Skalen sind in Alltagssprache gehalten und firmenspezifisch zu ergänzen (eigene Beispiele). B = 10: Sicherheit/Gesundheit · B = 9: Gesetz.</span>
+        <span className="text-xs text-slate-500">Die Skalen sind in Alltagssprache gehalten und firmenspezifisch zu ergänzen (eigene Beispiele). B = 10: Sicherheit/Gesundheit · B = 9: Gesetz.</span>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
@@ -170,8 +170,8 @@ export function Step5({ id }: { id: string }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {(['H', 'M', 'L'] as AP[]).map((k) => <div key={k} className="rounded-3xl border border-black/[0.04] bg-white p-3 text-center shadow-card"><div className="text-2xl font-extrabold"><APBadge ap={k} big /> <span className="ml-1">{counts[k]}</span></div><div className="mt-1 text-[11px] font-semibold uppercase text-slate-500">Priorität {AP_LABEL[k]}</div></div>)}
-        <div className={cx('rounded-3xl border p-3 text-center shadow-card', crit ? 'border-red-200 bg-red-50' : 'border-black/[0.04] bg-white')}><div className={cx('text-2xl font-extrabold', crit > 0 && 'text-red-600')}>{crit}</div><div className="mt-1 text-[11px] font-semibold uppercase text-slate-500">RPZ &gt; 100 (nur Zusatzinfo)</div></div>
+        {(['H', 'M', 'L'] as AP[]).map((k) => <div key={k} className="rounded-3xl border border-black/[0.04] bg-white p-3 text-center shadow-card"><div className="text-2xl font-extrabold"><APBadge ap={k} big /> <span className="ml-1">{counts[k]}</span></div><div className="mt-1 text-xs font-semibold uppercase text-slate-500">Priorität {AP_LABEL[k]}</div></div>)}
+        <div className={cx('rounded-3xl border p-3 text-center shadow-card', crit ? 'border-red-200 bg-red-50' : 'border-black/[0.04] bg-white')}><div className={cx('text-2xl font-extrabold', crit > 0 && 'text-red-600')}>{crit}</div><div className="mt-1 text-xs font-semibold uppercase text-slate-500">RPZ &gt; 100 (nur Zusatzinfo)</div></div>
       </div>
       <Notice kind="info">Die <b>Aufgabenpriorität (AP)</b> ersetzt die RPZ als Entscheidungsgrundlage: Sie gewichtet die Bedeutung stärker. Die klassische RPZ (B × A × E) bleibt als Zusatzinformation sichtbar.</Notice>
       <RuleHelp doc={doc} locked={locked} />
@@ -249,11 +249,11 @@ export function Step6({ id }: { id: string }) {
                 <div className="w-7 rounded-t-lg bg-slate-300" style={{ height: `${(before[k] / max) * 100}%`, minHeight: before[k] ? 6 : 2 }} title={`Vorher: ${before[k]}`} />
                 <div className={cx('w-7 rounded-t-lg', k === 'H' ? 'bg-red-500' : k === 'M' ? 'bg-amber-400' : 'bg-emerald-500')} style={{ height: `${(after[k] / max) * 100}%`, minHeight: after[k] ? 6 : 2 }} title={`Nachher: ${after[k]}`} />
               </div>
-              <div className="mt-1.5 text-xs font-bold">AP {AP_LABEL[k]}</div><div className="text-[11px] text-slate-500">{before[k]} → {after[k]}</div>
+              <div className="mt-1.5 text-xs font-bold">AP {AP_LABEL[k]}</div><div className="text-xs text-slate-500">{before[k]} → {after[k]}</div>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[11px] text-slate-500">Grau = Ursprungsbewertung (bleibt unverändert), farbig = nach Neubewertung. Maßnahmen müssen konkret, messbar und umsetzbar sein – keine „potenziellen“ Maßnahmen.</p>
+        <p className="mt-3 text-xs text-slate-500">Grau = Ursprungsbewertung (bleibt unverändert), farbig = nach Neubewertung. Maßnahmen müssen konkret, messbar und umsetzbar sein – keine „potenziellen“ Maßnahmen.</p>
       </Card>
       <div className="no-print"><Seg value={flt} onChange={setFlt} items={[{ v: 'pflicht', label: 'Maßnahmenpflicht & vorhandene' }, { v: 'offen', label: 'Offene Maßnahmen' }, { v: 'alle', label: 'Alle Ketten' }]} /></div>
       {list.length === 0 ? <Empty>Keine Fehlerketten in dieser Ansicht.</Empty> : (
@@ -267,7 +267,7 @@ export function Step6({ id }: { id: string }) {
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className="text-sm font-extrabold text-brand-800">{f.nr}</span><APBadge ap={rowAp(f)} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">{f.step} – {f.failureMode}</span>
-                  <span className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-bold', st === 'abgeschlossen' ? 'bg-emerald-100 text-emerald-800' : st === 'verworfen' ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-900')}>{ACTION_LABEL[st]}</span>
+                  <span className={cx('rounded-full px-2.5 py-0.5 text-xs font-bold', st === 'abgeschlossen' ? 'bg-emerald-100 text-emerald-800' : st === 'verworfen' ? 'bg-slate-200 text-slate-600' : 'bg-amber-100 text-amber-900')}>{ACTION_LABEL[st]}</span>
                 </div>
                 <p className="mb-2 text-xs text-slate-500">Ursache: {f.cause}</p>
                 <div className="mb-2"><RowMemory f={f} doc={doc} locked={locked} pots={['massnahme']} /></div>
@@ -278,7 +278,7 @@ export function Step6({ id }: { id: string }) {
                   <TextField label="Termin" type="date" value={f.due} disabled={locked} onCommit={(v) => upd({ due: v })} />
                   <SelectField label="Status" value={st} disabled={locked || !hasMeasure(f)} placeholder="" options={Object.entries(ACTION_LABEL).map(([value, label]) => ({ value, label }))} onCommit={(v) => upd({ actionStatus: v as ActionStatus })} />
                   <TextField label="Umgesetzt am" type="date" value={f.doneDate ?? ''} disabled={locked || !hasMeasure(f)} onCommit={(v) => upd({ doneDate: v })} />
-                  <div className="self-end text-[11px] text-slate-500">{hasMeasure(f) ? <>Im Maßnahmen-Cockpit sichtbar (Frist {fmtDate(f.due)}).</> : 'Erscheint nach vollständiger Eingabe im Cockpit.'}</div>
+                  <div className="self-end text-xs text-slate-500">{hasMeasure(f) ? <>Im Maßnahmen-Cockpit sichtbar (Frist {fmtDate(f.due)}).</> : 'Erscheint nach vollständiger Eingabe im Cockpit.'}</div>
                 </div>
                 {hasMeasure(f) && (
                   <div className="mt-3 space-y-3 rounded-2xl border border-dashed border-slate-300 p-3">

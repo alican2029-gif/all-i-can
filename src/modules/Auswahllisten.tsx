@@ -67,14 +67,14 @@ export function AuswahllistenPage({ param }: { param?: string }) {
         <nav aria-label="Auswahllisten" className="space-y-3">
           {modules.map((mod) => (
             <div key={mod}>
-              <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">{mod}</div>
+              <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">{mod}</div>
               <ul className="space-y-0.5">
                 {PICKLIST_DEFS.filter((d) => d.module === mod).map((d) => (
                   <li key={d.key}>
                     <Link to={`/auswahllisten/${d.key}`} data-testid={`pl-nav-${d.key}`}
                       className={cx('flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm', !isStamm && d.key === key ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100')}>
                       <span className="truncate">{d.title}</span>
-                      <span className={cx('ml-2 text-[11px]', !isStamm && d.key === key ? 'text-brand-100' : 'text-slate-400')}>{pickItems(d.key, s).filter((i) => i.active).length}</span>
+                      <span className={cx('ml-2 text-xs', !isStamm && d.key === key ? 'text-brand-100' : 'text-slate-400')}>{pickItems(d.key, s).filter((i) => i.active).length}</span>
                     </Link>
                   </li>
                 ))}
@@ -82,26 +82,26 @@ export function AuswahllistenPage({ param }: { param?: string }) {
             </div>
           ))}
           <div>
-            <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Stammdaten</div>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Stammdaten</div>
             <Link to="/auswahllisten/branche" data-testid="pl-nav-branche"
               className={cx('mb-0.5 flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm', isTpl ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100')}>
               <span className="truncate">Branchen-Vorlage</span>
-              <span className={cx('ml-2 truncate text-[11px]', isTpl ? 'text-brand-100' : 'text-slate-400')}>{industryLabel(s.industry) || '–'}</span>
+              <span className={cx('ml-2 truncate text-xs', isTpl ? 'text-brand-100' : 'text-slate-400')}>{industryLabel(s.industry) || '–'}</span>
             </Link>
             <Link to="/auswahllisten/pakete" data-testid="pl-nav-pakete"
               className={cx('mb-0.5 flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm', isPack ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100')}>
               <span className="truncate">Vorlagenpakete</span>
-              <span className={cx('ml-2 text-[11px]', isPack ? 'text-brand-100' : 'text-slate-400')}>{PACKS.length}</span>
+              <span className={cx('ml-2 text-xs', isPack ? 'text-brand-100' : 'text-slate-400')}>{PACKS.length}</span>
             </Link>
             <Link to="/auswahllisten/schichten" data-testid="pl-nav-schichten"
               className={cx('flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm', isShifts ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100')}>
               <span className="truncate">Schichten</span>
-              <span className={cx('ml-2 text-[11px]', isShifts ? 'text-brand-100' : 'text-slate-400')}>{allShifts(s).filter((x) => x.active).length}</span>
+              <span className={cx('ml-2 text-xs', isShifts ? 'text-brand-100' : 'text-slate-400')}>{allShifts(s).filter((x) => x.active).length}</span>
             </Link>
             <Link to="/auswahllisten/dokumentarten" data-testid="pl-nav-dokumentarten"
               className={cx('mt-0.5 flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm', isKinds ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100')}>
               <span className="truncate">Dokumentarten</span>
-              <span className={cx('ml-2 text-[11px]', isKinds ? 'text-brand-100' : 'text-slate-400')}>{DOK_KINDS.length}</span>
+              <span className={cx('ml-2 text-xs', isKinds ? 'text-brand-100' : 'text-slate-400')}>{DOK_KINDS.length}</span>
             </Link>
           </div>
         </nav>
@@ -145,17 +145,17 @@ function ListEditor({ def, items, used, edit }: { def: PickListDef; items: PickI
                 ) : (
                   <>
                     <span className={cx('font-medium', it.active ? 'text-slate-900' : 'line-through')}>{it.label}</span>
-                    {!it.active && <span className="ml-2 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-600">deaktiviert</span>}
-                    {(it.formerLabels?.length ?? 0) > 0 && <div className="text-[11px] text-slate-500">früher: {it.formerLabels!.join(', ')}</div>}
+                    {!it.active && <span className="ml-2 rounded-full bg-slate-200 px-1.5 text-xs font-bold text-slate-600">deaktiviert</span>}
+                    {(it.formerLabels?.length ?? 0) > 0 && <div className="text-xs text-slate-500">früher: {it.formerLabels!.join(', ')}</div>}
                   </>
                 )}
               </div>
               {def.flags?.map((f) => (
-                <label key={f.key} title={f.hint} className={cx('flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold', it.flags?.includes(f.key) ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-500')}>
+                <label key={f.key} title={f.hint} className={cx('flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold', it.flags?.includes(f.key) ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-500')}>
                   <input type="checkbox" className="h-3 w-3" disabled={!edit || !it.active} checked={!!it.flags?.includes(f.key)} onChange={(e) => actPL.setFlag(def.key, it.id, f.key, e.target.checked)} /> {f.label}
                 </label>
               ))}
-              <span className="w-20 text-right text-[11px] text-slate-500" title="Verwendung in bestehenden Datensätzen">{n ? `${n}× verwendet` : 'unbenutzt'}</span>
+              <span className="w-20 text-right text-xs text-slate-500" title="Verwendung in bestehenden Datensätzen">{n ? `${n}× verwendet` : 'unbenutzt'}</span>
               {edit && renaming?.id !== it.id && (
                 <span className="flex gap-1">
                   <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setRenaming({ id: it.id, label: it.label })}>Umbenennen</Btn>
@@ -196,7 +196,7 @@ function Assistant({ def, items, used, edit }: { def: PickListDef; items: PickIt
           const keep = (used.get(a.id) ?? 0) >= (used.get(b.id) ?? 0) ? a : b; const drop = keep === a ? b : a;
           return (
             <div key={a.id + b.id} data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5">
-              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
+              <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span>
               <p className="mt-1 text-xs">„{a.label}“ und „{b.label}“ klingen ähnlich. Doppelte Einträge verteilen gleiche Fehler auf zwei Zeilen. Vorschlag: „{drop.label}“ deaktivieren ({used.get(drop.id) ?? 0}× verwendet – bestehende Datensätze bleiben).</p>
               <div className="mt-1.5 flex gap-1.5">
                 <Btn small variant="success" icon={<LuCheck />} disabled={!edit || !!def.fixed} onClick={() => actPL.setActive(def.key, drop.id, false) && toast(`„${drop.label}“ deaktiviert.`)}>Prüfen & übernehmen</Btn>
@@ -227,8 +227,8 @@ function DayBar({ shifts }: { shifts: Shift[] }) {
       <div className="flex h-7 overflow-hidden rounded-lg border border-slate-200" role="img" aria-label="Schichten über 24 Stunden">
         {segs.map((c, i) => <div key={i} className={cx('h-full flex-1', c.length === 1 ? COLORS[act.indexOf(c[0]) % COLORS.length] : c.length ? 'bg-amber-400' : 'bg-red-200')} title={`${hhmm(i * 15)} ${c.length === 1 ? c[0].name : c.length ? 'Überschneidung' : 'Lücke'}`} />)}
       </div>
-      <div className="mt-0.5 flex justify-between text-[10px] text-slate-500">{[0, 6, 12, 18, 24].map((h) => <span key={h}>{h}</span>)}</div>
-      <div className="mt-1 flex flex-wrap gap-3 text-[11px] text-slate-600">{act.map((x, i) => <span key={x.code} className="flex items-center gap-1"><span className={cx('h-2.5 w-2.5 rounded', COLORS[i % COLORS.length])} />{x.name || '(ohne Name)'} {shiftRange(x)}</span>)}</div>
+      <div className="mt-0.5 flex justify-between text-xs text-slate-500">{[0, 6, 12, 18, 24].map((h) => <span key={h}>{h}</span>)}</div>
+      <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-600">{act.map((x, i) => <span key={x.code} className="flex items-center gap-1"><span className={cx('h-2.5 w-2.5 rounded', COLORS[i % COLORS.length])} />{x.name || '(ohne Name)'} {shiftRange(x)}</span>)}</div>
     </div>
   );
 }
@@ -266,10 +266,10 @@ function ShiftEditor({ s, edit }: { s: AppState; edit: boolean }) {
             {d.map((x, i) => (
               <tr key={x.code} className={cx('border-t border-slate-100', !x.active && 'text-slate-400')} data-shift={x.code}>
                 <td className="py-1.5"><span className="flex gap-0.5"><button type="button" disabled={!edit || i === 0} onClick={() => move(i, -1)} aria-label="nach oben" className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><LuArrowUp /></button><button type="button" disabled={!edit || i === d.length - 1} onClick={() => move(i, 1)} aria-label="nach unten" className="rounded p-1 hover:bg-slate-100 disabled:opacity-30"><LuArrowDown /></button></span></td>
-                <td className="py-1.5 pr-2"><input value={x.name} disabled={!edit} maxLength={30} onChange={(e) => set(i, { name: e.target.value })} aria-label="Name der Schicht" className={sel + ' w-full'} />{isNew(x.code) && <span className="text-[10px] font-semibold text-brand-700">neu</span>}</td>
+                <td className="py-1.5 pr-2"><input value={x.name} disabled={!edit} maxLength={30} onChange={(e) => set(i, { name: e.target.value })} aria-label="Name der Schicht" className={sel + ' w-full'} />{isNew(x.code) && <span className="text-xs font-semibold text-brand-700">neu</span>}</td>
                 <td className="py-1.5 pr-2"><select value={x.start} disabled={!edit} onChange={(e) => set(i, { start: Number(e.target.value) })} aria-label={`Beginn ${x.name}`} className={sel}>{TIME_OPTIONS.map((m) => <option key={m} value={m}>{hhmm(m)}</option>)}</select></td>
                 <td className="py-1.5 pr-2"><select value={x.end} disabled={!edit} onChange={(e) => set(i, { end: Number(e.target.value) })} aria-label={`Ende ${x.name}`} className={sel}>{TIME_OPTIONS.map((m) => <option key={m} value={m}>{hhmm(m)}</option>)}</select></td>
-                <td className="py-1.5 pr-2 text-xs">{x.start === x.end ? '–' : `${Math.floor(shiftLength(x) / 60)}:${String(shiftLength(x) % 60).padStart(2, '0')} h`}{crossesMidnight(x) && <span className="block text-[10px] text-slate-500">über Mitternacht</span>}</td>
+                <td className="py-1.5 pr-2 text-xs">{x.start === x.end ? '–' : `${Math.floor(shiftLength(x) / 60)}:${String(shiftLength(x) % 60).padStart(2, '0')} h`}{crossesMidnight(x) && <span className="block text-xs text-slate-500">über Mitternacht</span>}</td>
                 <td className="py-1.5"><input type="checkbox" checked={x.active} disabled={!edit} onChange={(e) => set(i, { active: e.target.checked })} aria-label={`${x.name} aktiv`} className="h-4 w-4 accent-brand-700" /></td>
               </tr>
             ))}
@@ -294,9 +294,9 @@ function ShiftAssistant({ shifts }: { shifts: Shift[] }) {
   if (act.some((x) => x.start % 60) || act.some((x) => x.end % 60)) tips.push('Schichtwechsel nicht zur vollen Stunde: Meldungen kurz vor/nach dem Wechsel landen in der jeweils laufenden Schicht.');
   if (!tips.length) tips.push(`${act.length} Schichten decken den Tag ab: ${act.map((x) => `${x.name} ${shiftRange(x)}`).join(', ')}.`);
   return (
-    <Card tone="ai" title="Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-1.5 text-xs text-slate-700" data-testid="shift-ai">{tips.map((x) => <li key={x}>{x}</li>)}</ul>
-      <p className="mt-2 text-[11px] text-slate-500">Gesamt {DAY / 60} h · {act.length} von höchstens {MAX_ACTIVE} Schichten aktiv.</p>
+      <p className="mt-2 text-xs text-slate-500">Gesamt {DAY / 60} h · {act.length} von höchstens {MAX_ACTIVE} Schichten aktiv.</p>
     </Card>
   );
 }
@@ -326,9 +326,9 @@ function KindEditor({ s, edit }: { s: AppState; edit: boolean }) {
           <tbody>
             {DOK_KINDS.map((k) => { const used = kindUsage(k, s); return (
               <tr key={k} className="border-t border-slate-100 align-top" data-kind={k}>
-                <td className="py-1.5 pr-2"><span className="font-mono text-xs font-bold text-slate-500">{k}</span><span className="block max-w-[180px] text-[10.5px] leading-tight text-slate-500" title="Verhalten fest">{DOK_KIND_HINT[k]}</span></td>
+                <td className="py-1.5 pr-2"><span className="font-mono text-xs font-bold text-slate-500">{k}</span><span className="block max-w-[180px] text-xs leading-tight text-slate-500" title="Verhalten fest">{DOK_KIND_HINT[k]}</span></td>
                 <td className="py-1.5 pr-2"><input value={d[k].label} maxLength={40} disabled={!edit} onChange={(e) => set(k, { label: e.target.value })} aria-label={`Bezeichnung ${k}`} className={inp} /></td>
-                <td className="py-1.5 pr-2"><input value={d[k].short} maxLength={6} disabled={!edit || used > 0} onChange={(e) => set(k, { short: e.target.value.toUpperCase() })} aria-label={`Kürzel ${k}`} className={inp + ' font-mono'} />{used > 0 && <span className="mt-0.5 flex items-center gap-1 text-[10px] text-slate-500"><LuLock aria-hidden />fest, {used} Dok.</span>}</td>
+                <td className="py-1.5 pr-2"><input value={d[k].short} maxLength={6} disabled={!edit || used > 0} onChange={(e) => set(k, { short: e.target.value.toUpperCase() })} aria-label={`Kürzel ${k}`} className={inp + ' font-mono'} />{used > 0 && <span className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><LuLock aria-hidden />fest, {used} Dok.</span>}</td>
                 <td className="py-1.5 pr-2"><input value={d[k].prefix} maxLength={12} disabled={!edit} onChange={(e) => set(k, { prefix: e.target.value.toUpperCase() })} aria-label={`Präfix ${k}`} className={inp + ' font-mono'} /></td>
                 <td className="py-1.5 pr-2"><select value={d[k].digits} disabled={!edit} onChange={(e) => set(k, { digits: Number(e.target.value) })} aria-label={`Stellen ${k}`} className={inp}>{Array.from({ length: DIGITS_MAX - DIGITS_MIN + 1 }, (_, i) => DIGITS_MIN + i).map((n) => <option key={n} value={n}>{n}</option>)}</select></td>
                 <td className="py-1.5 font-mono text-xs font-bold text-brand-800" data-testid={`kind-next-${k}`}>{next(k)}</td>
@@ -355,7 +355,7 @@ function KindAssistant({ s }: { s: AppState }) {
   });
   if (!tips.length) tips.push('Alle Nummernkreise passen zu den bestehenden Dokumenten.');
   return (
-    <Card tone="ai" title="Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-1.5 text-xs text-slate-700" data-testid="kind-ai">{tips.map((x) => <li key={x}>{x}</li>)}</ul>
     </Card>
   );
@@ -415,7 +415,7 @@ function TemplateEditor({ s, edit, ind, setInd }: { s: AppState; edit: boolean; 
             <tr className={cx('border-t border-slate-200', !withShifts && 'text-slate-400')} data-list="schichten">
               <td className="py-1.5"><input type="checkbox" checked={withShifts} disabled={!edit} onChange={() => setShiftsOn(!withShifts)} aria-label="Schichtmodell übernehmen" className="h-4 w-4 accent-brand-700" /></td>
               <td className="py-1.5 pr-2 font-medium">Schichten</td>
-              <td className="py-1.5">{!sh.changed ? 'keine Änderung' : sh.problems.length ? <span className="text-red-700">{sh.problems.join(' · ')}</span> : sh.lines.join(' · ')}{mode === 'ergaenzen' && shiftsOn === null && sh.changed && <span className="block text-[11px] text-slate-500">Beim Ergänzen nicht vorausgewählt – das Schichtmodell wird immer als Ganzes übernommen.</span>}</td>
+              <td className="py-1.5">{!sh.changed ? 'keine Änderung' : sh.problems.length ? <span className="text-red-700">{sh.problems.join(' · ')}</span> : sh.lines.join(' · ')}{mode === 'ergaenzen' && shiftsOn === null && sh.changed && <span className="block text-xs text-slate-500">Beim Ergänzen nicht vorausgewählt – das Schichtmodell wird immer als Ganzes übernommen.</span>}</td>
             </tr>
           </tbody>
         </table>
@@ -450,14 +450,14 @@ function TemplateAi({ s, edit, ind, setInd }: { s: AppState; edit: boolean; ind:
   const groups = res ? TEMPLATE_LISTS.map((k) => ({ k, items: res.suggestions.map((x, i) => ({ x, i })).filter((y) => y.x.key === k) })).filter((g) => g.items.length) : [];
   const flagLabel = (k: TplListKey, f: string) => plDef(k).flags?.find((x) => x.key === f)?.label ?? f;
   return (
-    <Card tone="ai" title="KI-Vorschlag aus Firmenbeschreibung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">Entwurf</span>}>
+    <Card tone="ai" title="KI-Vorschlag aus Firmenbeschreibung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">Entwurf</span>}>
       <p className="mb-2 text-xs text-slate-600">Beschreibe euer Unternehmen in 1–3 Sätzen. Die KI schlägt zusätzliche Einträge für die Listen vor – nur neue, nichts wird umbenannt oder deaktiviert. Keine Personen- oder Kundennamen eingeben; die Beschreibung geht nur an die eingestellte KI und wird nicht gespeichert.</p>
       <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={600} rows={3} disabled={!edit || busy} placeholder="z. B. Wir spritzen technische Teile für Haushaltsgeräte, mit Ultraschallschweißen und Bedrucken." aria-label="Firmenbeschreibung" className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm disabled:bg-slate-50" data-testid="tpl-ai-text" />
       {edit && <Btn small icon={<LuSparkles />} className="mt-1.5" disabled={busy || text.trim().length < 10} onClick={run} data-testid="tpl-ai-run">{busy ? 'Vorschlag wird erstellt …' : 'Vorschlag erstellen'}</Btn>}
-      {!edit && <p className="mt-1 text-[11px] text-slate-500">Nur Host, Administrator und QM-Leitung.</p>}
+      {!edit && <p className="mt-1 text-xs text-slate-500">Nur Host, Administrator und QM-Leitung.</p>}
       {res && (
         <div className="mt-3 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5 text-xs" data-testid="tpl-ai-result">
-          <div className="flex flex-wrap items-center gap-1.5"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span><span className="text-[10.5px] text-slate-600">Quelle: {res.mode === 'sim' ? 'eingebaute Regeln' : AI_SHORT[res.mode]}</span></div>
+          <div className="flex flex-wrap items-center gap-1.5"><span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">KI-Vorschlag (ungeprüft)</span><span className="text-xs text-slate-600">Quelle: {res.mode === 'sim' ? 'eingebaute Regeln' : AI_SHORT[res.mode]}</span></div>
           {res.note && <p className="mt-1 text-slate-600">{res.note}</p>}
           {res.industry && res.industry !== ind && <p className="mt-1.5">Passt am ehesten zur Vorlage <b>{industryLabel(res.industry)}</b>. <button type="button" className="font-semibold text-brand-700 underline" onClick={() => setInd(res.industry!)}>Links auswählen</button></p>}
           {res.industry && res.industry === ind && <p className="mt-1.5">Die gewählte Vorlage <b>{industryLabel(ind)}</b> passt zur Beschreibung.</p>}
@@ -467,7 +467,7 @@ function TemplateAi({ s, edit, ind, setInd }: { s: AppState; edit: boolean; ind:
                 <div key={g.k}><div className="font-bold text-slate-800">{plDef(g.k).title}</div>
                   <ul className="mt-0.5 space-y-0.5">{g.items.map(({ x, i }) => (
                     <li key={i}><label className="flex items-start gap-1.5"><input type="checkbox" checked={pick.has(i)} disabled={!edit} onChange={() => toggle(i)} className="mt-0.5 h-3.5 w-3.5 accent-brand-700" data-testid="tpl-ai-pick" />
-                      <span><b className="text-slate-900">{x.label}</b>{x.flags.length > 0 && <span className="ml-1 text-[10px] text-brand-800">({x.flags.map((f) => flagLabel(g.k, f)).join(', ')})</span>}{x.reason && <span className="block text-[10.5px] text-slate-500">{x.reason}</span>}</span></label></li>
+                      <span><b className="text-slate-900">{x.label}</b>{x.flags.length > 0 && <span className="ml-1 text-xs text-brand-800">({x.flags.map((f) => flagLabel(g.k, f)).join(', ')})</span>}{x.reason && <span className="block text-xs text-slate-500">{x.reason}</span>}</span></label></li>
                   ))}</ul>
                 </div>
               ))}
@@ -476,7 +476,7 @@ function TemplateAi({ s, edit, ind, setInd }: { s: AppState; edit: boolean; ind:
           )}
         </div>
       )}
-      <p className="mt-3 text-[11px] text-slate-500">{s.industry ? <>Aktuelle Branche: <b>{industryLabel(s.industry)}</b>. </> : 'Noch keine Branchen-Vorlage angewendet. '}Erst „Ergänzen“ wählen und die Vorschau prüfen; einzelne Einträge passt du danach in der jeweiligen Liste an.</p>
+      <p className="mt-3 text-xs text-slate-500">{s.industry ? <>Aktuelle Branche: <b>{industryLabel(s.industry)}</b>. </> : 'Noch keine Branchen-Vorlage angewendet. '}Erst „Ergänzen“ wählen und die Vorschau prüfen; einzelne Einträge passt du danach in der jeweiligen Liste an.</p>
     </Card>
   );
 }
@@ -526,7 +526,7 @@ function PackEditor({ s, edit }: { s: AppState; edit: boolean }) {
                   <label className={cx('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs', i.status === 'neu' ? (on ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-white text-slate-400 line-through') : 'border-slate-200 bg-slate-100 text-slate-500')} data-status={i.status}>
                     {i.status === 'neu' && <input type="checkbox" checked={on} disabled={!edit || busy} onChange={() => flip(sel)} aria-label={`${i.label} übernehmen`} className="h-3.5 w-3.5 accent-brand-700" />}
                     <span>{i.label}</span>
-                    <span className="text-[10px] uppercase tracking-wide">{STATUS_TXT[i.status]}{i.status === 'vorhanden' && i.existing && i.existing.trim() !== i.label ? ` als „${i.existing.trim()}“` : ''}</span>
+                    <span className="text-xs uppercase tracking-wide">{STATUS_TXT[i.status]}{i.status === 'vorhanden' && i.existing && i.existing.trim() !== i.label ? ` als „${i.existing.trim()}“` : ''}</span>
                   </label>
                 </li>;
               })}

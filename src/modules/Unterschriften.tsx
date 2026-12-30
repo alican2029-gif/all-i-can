@@ -17,7 +17,7 @@ import { QuizProtocol } from '../components/QuizProtocol';
 const W = 600;
 const H = 200;
 const TD = 'border border-slate-300 px-2 py-1 align-middle';
-const TH = 'border border-slate-300 bg-slate-100 px-2 py-1 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-600';
+const TH = 'border border-slate-300 bg-slate-100 px-2 py-1 text-left text-xs font-semibold uppercase tracking-wide text-slate-600';
 
 function useSession(id: string) {
   const session = useStore((s) => (s.trainingSessions ?? []).find((x) => x.id === id));
@@ -151,14 +151,14 @@ export function SignProtocol({ id }: { id: string }) {
         meta={[['Ort', session.location], ['Trainer', session.trainer], ['Dauer', `${session.durationMin} min`], ['Status', done ? 'durchgeführt' : session.status], ['Hinweis', session.note]]}
         signatures={[{ role: 'Schulungsleitung', name: session.trainer, at: session.doneAt }, { role: 'Verantwortlich', name: null, at: null }]}>
         <DocSection title="Teilnahme und Unterschriften">
-          <table className="w-full border-collapse text-[11px]" data-testid="protocol-table">
+          <table className="w-full border-collapse text-xs" data-testid="protocol-table">
             <thead><tr><th className={TH}>Person</th><th className={TH}>Teilnahme</th><th className={TH}>Unterschrift</th><th className={TH}>Bestätigung</th></tr></thead>
             <tbody>{people.map((x) => (
               <tr key={x.id} className="avoid-break">
                 <td className={TD}><b>{x.name}</b></td>
                 <td className={TD}>{x.state}</td>
                 <td className={TD}>{x.sig ? <img src={x.sig.image} alt={`Unterschrift ${x.name}`} className="h-12 w-36 object-contain" /> : '–'}</td>
-                <td className={cx(TD, 'text-[10px]')}>{x.sig ? <>{METHOD_LABEL[x.sig.method]}<br />{fmtDateTime(x.sig.signedAt)} · {x.sig.witness}<br />
+                <td className={cx(TD, 'text-xs')}>{x.sig ? <>{METHOD_LABEL[x.sig.method]}<br />{fmtDateTime(x.sig.signedAt)} · {x.sig.witness}<br />
                   <span className={cx('break-all font-mono text-[8.5px]', !x.sig.intact && 'font-bold text-red-800')}>SHA-256 {x.sig.hash.slice(0, 24)}… {x.sig.intact ? '(geprüft)' : '(STIMMT NICHT)'}</span></> : 'nicht unterschrieben'}</td>
               </tr>
             ))}</tbody>

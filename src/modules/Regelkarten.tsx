@@ -76,7 +76,7 @@ function ControlChartView({ c, series, unit }: { c: Chart; series: PkRecord[]; u
       <p className={cx('rounded-xl border px-3 py-2 text-sm font-bold', STATE[state].cls)} data-testid="spc-state">{STATE[state].text}</p>
       {c.provisional && <Notice kind="info">Erst {c.n} von {MIN_N} Werten: Die Eingriffsgrenzen sind vorläufig, Cp/Cpk werden noch nicht berechnet.</Notice>}
       {c.tolChanged && <Notice kind="warn">Die Toleranz wurde im Zeitraum geändert. Gezeigt ist die neueste; jeder Wert wird gegen seine damalige Toleranz geprüft. Cp/Cpk entfallen.</Notice>}
-      <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">{stats.map(([k, v]) => <div key={k} className="rounded-xl bg-slate-50 px-2 py-1.5"><dt className="text-[11px] font-semibold text-slate-600">{k}</dt><dd className="text-sm font-bold text-slate-900">{v}</dd></div>)}</dl>
+      <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">{stats.map(([k, v]) => <div key={k} className="rounded-xl bg-slate-50 px-2 py-1.5"><dt className="text-xs font-semibold text-slate-600">{k}</dt><dd className="text-sm font-bold text-slate-900">{v}</dd></div>)}</dl>
       <Series title={`Einzelwerte (x) in ${unit}`} height={260} values={c.values} bad={c.flags.map((f) => f.some((x) => x !== 'sprung'))} tip={tip}
         lines={[{ v: c.ucl, label: 'OEG', color: '#475569', dash: '6 4' }, { v: c.mean, label: 'x̄', color: '#475569' }, { v: c.lcl, label: 'UEG', color: '#475569', dash: '6 4' }, ...tol]} />
       <Series title={`Gleitende Spannweite (mR) in ${unit}`} height={150} values={c.ranges} bad={c.flags.map((f) => f.includes('sprung'))} tip={(i) => `${fmtDateTime(series[i].at)} · Spannweite ${num(c.ranges[i] ?? 0)} ${unit}`}

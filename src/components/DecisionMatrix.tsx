@@ -33,7 +33,7 @@ export function DecisionMatrix({ value, locked, onChange }: { value: DM; locked:
             </tr>
           </thead>
           <tbody>
-            <tr><td colSpan={5} className="bg-brand-50/60 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-brand-800">MUSS-Kriterien (erfüllt ja / nein)</td></tr>
+            <tr><td colSpan={5} className="bg-brand-50/60 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide text-brand-800">MUSS-Kriterien (erfüllt ja / nein)</td></tr>
             {value.must.map((m, r) => (
               <tr key={r} className="border-t border-slate-100">
                 <td className="px-3 py-1.5" colSpan={2}><input value={m.text} disabled={locked} onChange={(e) => setMust(r, { text: e.target.value })} placeholder={`MUSS-Kriterium ${r + 1}`} aria-label={`MUSS-Kriterium ${r + 1}`} className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm" /></td>
@@ -45,7 +45,7 @@ export function DecisionMatrix({ value, locked, onChange }: { value: DM; locked:
                 ))}
               </tr>
             ))}
-            <tr><td colSpan={5} className="bg-brand-50/60 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wide text-brand-800">SOLL-Kriterien (Erfüllungsgrad 0–10, Punkte = Gewicht × Grad)</td></tr>
+            <tr><td colSpan={5} className="bg-brand-50/60 px-3 py-1.5 text-xs font-extrabold uppercase tracking-wide text-brand-800">SOLL-Kriterien (Erfüllungsgrad 0–10, Punkte = Gewicht × Grad)</td></tr>
             {value.soll.map((m, r) => (
               <tr key={r} className="border-t border-slate-100">
                 <td className="px-3 py-1.5"><input value={m.text} disabled={locked} onChange={(e) => setSoll(r, { text: e.target.value })} placeholder={`SOLL-Kriterium ${r + 1}`} aria-label={`SOLL-Kriterium ${r + 1}`} className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm" /></td>
@@ -53,7 +53,7 @@ export function DecisionMatrix({ value, locked, onChange }: { value: DM; locked:
                 {[0, 1, 2].map((i) => (
                   <td key={i} className="px-2 py-1.5 text-center">
                     <input type="number" min={0} max={10} value={m.scores[i]} disabled={locked} onChange={(e) => { const sc = [...m.scores] as typeof m.scores; sc[i] = num(e.target.value, 0, 10); setSoll(r, { scores: sc }); }} className="w-16 rounded-lg border border-slate-200 px-2 py-1.5 text-center text-sm" aria-label={`Erfüllungsgrad ${value.variants[i]}`} />
-                    <div className="mt-0.5 text-[10px] text-slate-500">{m.weight * (m.scores[i] || 0)} P.</div>
+                    <div className="mt-0.5 text-xs text-slate-500">{m.weight * (m.scores[i] || 0)} P.</div>
                   </td>
                 ))}
               </tr>
@@ -65,7 +65,7 @@ export function DecisionMatrix({ value, locked, onChange }: { value: DM; locked:
                   <div className={cx('inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-extrabold', winner === x.i ? 'bg-emerald-700 text-white' : !x.ok ? 'bg-red-50 text-red-700' : 'bg-white text-slate-800 ring-1 ring-slate-200')}>
                     {winner === x.i && <LuTrophy />}{x.t}
                   </div>
-                  {!x.ok && <div className="mt-0.5 text-[10px] font-semibold text-red-600">MUSS nicht erfüllt</div>}
+                  {!x.ok && <div className="mt-0.5 text-xs font-semibold text-red-600">MUSS nicht erfüllt</div>}
                 </td>
               ))}
             </tr>

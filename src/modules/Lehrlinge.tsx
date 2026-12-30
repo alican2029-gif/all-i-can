@@ -108,7 +108,7 @@ function Plan({ a, s }: { a: Apprenticeship; s: AppState }) {
     <ToolFrame title={a.employeeName} icon={<LuGraduationCap />} back={{ to: '/lehrlinge', label: 'Alle Lehrlinge' }} subtitle={`${a.occupation} · ${fmtDate(a.start)} bis ${fmtDate(a.end)} · Ausbildung: ${a.trainerName}`} steps={STEPS}
       audit={{ type: 'lehrling', id: a.id }}
       ai={write ? (
-        <Card tone="ai" title="KI-Assistent: Gesprächsvorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="KI-Assistent: Gesprächsvorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           <p className="text-xs text-slate-700">{p.talkDue ? `Das Gespräch ist seit ${fmtDate(p.next)} fällig.` : `Nächstes Gespräch bis ${fmtDate(p.next)}.`}</p>
           {draft ? <><p className="mt-2 rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-900">{draft}</p><Btn small variant="success" className="mt-1" icon={<LuCheck />} onClick={() => setT((v) => ({ ...v, goals: draft }))}>Prüfen &amp; übernehmen</Btn></> : <p className="mt-2 text-xs text-slate-600">Keine offenen oder bald fälligen Meilensteine.</p>}
         </Card>

@@ -215,7 +215,7 @@ function ReviewWork({ s, d, r, ai, setAi, busy, onStart, prefill }: { prefill: {
           <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200" data-testid="mr-decisions">
             {r.decisions.map((x) => { const m = ms.find((y) => y.id === x.measureId); return (
               <li key={x.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-800">{x.kind === 'verbesserung' ? 'Verbesserung' : x.kind === 'aenderung' ? 'Änderung QMS' : 'Ressourcen'}</span>
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-800">{x.kind === 'verbesserung' ? 'Verbesserung' : x.kind === 'aenderung' ? 'Änderung QMS' : 'Ressourcen'}</span>
                 <span className="min-w-0 flex-1">{x.text}</span>
                 <span className="text-xs text-slate-700">{x.owner} · {fmtDate(x.due)}{m?.done && ' · erledigt'}</span>
                 {draft && perm.editDok && <button type="button" className="text-xs font-semibold text-red-700 underline" onClick={() => actR.removeDecision(r.id, x.id)}>entfernen</button>}

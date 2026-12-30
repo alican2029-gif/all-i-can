@@ -223,7 +223,7 @@ export function useScanStage(p: MassProtokoll, soll: DxfDoc | null, editable: bo
     finally { setBusy(false); }
   };
 
-  const tools = scans.length > 0 ? <span className="flex items-center gap-1.5 text-[11px] font-semibold"><span className="h-2 w-4 rounded" style={{ background: SOLL_GREEN }} />SOLL<span className="ml-1 h-2 w-4 rounded" style={{ background: IST_RED }} />IST</span> : null;
+  const tools = scans.length > 0 ? <span className="flex items-center gap-1.5 text-xs font-semibold"><span className="h-2 w-4 rounded" style={{ background: SOLL_GREEN }} />SOLL<span className="ml-1 h-2 w-4 rounded" style={{ background: IST_RED }} />IST</span> : null;
 
   const panel = (
     <div className="no-print mt-3 rounded-2xl border border-slate-200 bg-slate-50/60 p-3" data-testid="scans">
@@ -250,12 +250,12 @@ export function useScanStage(p: MassProtokoll, soll: DxfDoc | null, editable: bo
               <li key={s.id} className={cx('flex flex-wrap items-center gap-2 rounded-xl bg-white px-2.5 py-2 text-xs ring-1', aligning ? 'ring-2 ring-violet-500' : 'ring-slate-200')} data-scan={s.name}>
                 <button type="button" onClick={() => { const n = new Set(hidden); if (on) n.add(s.id); else n.delete(s.id); setHidden(n); }} aria-label={on ? 'ausblenden' : 'einblenden'} className="rounded p-1 text-slate-600 hover:bg-slate-100">{on ? <LuEye /> : <LuEyeOff />}</button>
                 <span className="font-semibold text-slate-900">{s.name}</span>
-                {s.sample && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">{s.sample}</span>}
+                {s.sample && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{s.sample}</span>}
                 {typeof d === 'string' && <span className="text-red-700">{d}</span>}
                 {s.align
-                  ? <span className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', (s.align.method === 'fit' ? (s.align.max ?? 0) > FIT_WARN_MM : Math.abs(s.align.dl ?? 0) > 0.5) ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800')} data-aligned={s.align.method ?? 'two'} title={alignText(s.align)}>
+                  ? <span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', (s.align.method === 'fit' ? (s.align.max ?? 0) > FIT_WARN_MM : Math.abs(s.align.dl ?? 0) > 0.5) ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800')} data-aligned={s.align.method ?? 'two'} title={alignText(s.align)}>
                       {s.align.method === 'fit' ? `Best-Fit · ${s.align.soll.length} Paare · RMS ${fmtNum(s.align.rms ?? 0, 3)} mm · max ${fmtNum(s.align.max ?? 0, 3)} mm` : `ausgerichtet${typeof s.align.dl === 'number' ? ` · Δ Bezugsstrecke ${fmtNum(s.align.dl, 3)} %` : ''}`}{s.alignedBy ? ` · ${s.alignedBy}` : ''}</span>
-                  : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">nicht ausgerichtet</span>}
+                  : <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">nicht ausgerichtet</span>}
                 <span className="ml-auto flex gap-1">
                   {editable && typeof d === 'object' && !aligning && <Btn small variant="soft" icon={<LuCrosshair />} onClick={() => { const n = new Set(hidden); n.delete(s.id); setHidden(n); setAl({ scanId: s.id, step: 0, soll: [], ist: [], mirror: !!s.align?.mirror, mode: s.align?.method === 'fit' ? 'fit' : 'two' }); }} data-testid="scan-align">{s.align ? 'Neu ausrichten' : 'Ausrichten'}</Btn>}
                   {editable && s.align && !aligning && <Btn small variant="secondary" icon={<LuRotateCcw />} onClick={() => actP.updateScan(p.id, s.id, { align: null })}>Zurücksetzen</Btn>}
@@ -268,7 +268,7 @@ export function useScanStage(p: MassProtokoll, soll: DxfDoc | null, editable: bo
                       <span className="inline-flex overflow-hidden rounded-lg ring-1 ring-violet-300" role="group" aria-label="Verfahren">
                         {(['two', 'fit'] as const).map((m) => (
                           <button key={m} type="button" aria-pressed={al.mode === m} data-testid={`align-mode-${m}`} onClick={() => al.mode !== m && setAl({ ...al, mode: m, step: 0, soll: [], ist: [] })}
-                            className={cx('px-2.5 py-1 text-[11px] font-semibold', al.mode === m ? 'bg-violet-600 text-white' : 'bg-white text-violet-800 hover:bg-violet-100')}>{m === 'two' ? '2 Punkte (schnell)' : `Best-Fit (${FIT_MIN}–${FIT_MAX} Punktpaare)`}</button>
+                            className={cx('px-2.5 py-1 text-xs font-semibold', al.mode === m ? 'bg-violet-600 text-white' : 'bg-white text-violet-800 hover:bg-violet-100')}>{m === 'two' ? '2 Punkte (schnell)' : `Best-Fit (${FIT_MIN}–${FIT_MAX} Punktpaare)`}</button>
                         ))}
                       </span>
                     </div>
@@ -290,7 +290,7 @@ export function useScanStage(p: MassProtokoll, soll: DxfDoc | null, editable: bo
                               const r = preview && 'fit' in preview && preview.fit ? preview.fit.res[i] : undefined;
                               const bad = fitOut.has(i) || (r ?? 0) > FIT_WARN_MM;
                               return (
-                                <li key={i} className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] ring-1', bad ? 'bg-amber-100 text-amber-900 ring-amber-300' : 'bg-white text-slate-700 ring-violet-200')} data-pair={i + 1} data-outlier={fitOut.has(i) || undefined}>
+                                <li key={i} className={cx('flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-xs ring-1', bad ? 'bg-amber-100 text-amber-900 ring-amber-300' : 'bg-white text-slate-700 ring-violet-200')} data-pair={i + 1} data-outlier={fitOut.has(i) || undefined}>
                                   {i + 1}{r != null && `: ${fmtNum(r, 4)} mm`}{fitOut.has(i) && ' · auffällig'}
                                   <button type="button" aria-label={`Paar ${i + 1} entfernen`} onClick={() => dropPair(i)} className="rounded-full p-0.5 text-slate-500 hover:bg-red-100 hover:text-red-700"><LuX /></button>
                                 </li>

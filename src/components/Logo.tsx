@@ -39,7 +39,7 @@ export function Logo({ size = 36, sub = 'QMS', dark = false, mono = false }: { s
       <LogoMark size={size} className="shrink-0" mono={mono} />
       <div className="leading-none">
         <Wordmark className="text-[17px]" dark={dark} mono={mono} />
-        {sub && <div className={`mt-1.5 text-[10.5px] font-semibold tracking-[0.16em] ${dark ? 'text-white/70' : 'text-slate-500'}`}>{sub}</div>}
+        {sub && <div className={`mt-1.5 text-xs font-semibold tracking-[0.16em] ${dark ? 'text-white/70' : 'text-slate-500'}`}>{sub}</div>}
       </div>
     </div>
   );

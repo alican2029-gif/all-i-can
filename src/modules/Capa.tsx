@@ -103,7 +103,7 @@ export function CapaPage() {
       {lateOrders.length > 0 && (
         <Card title="Überfällige Prüfaufträge (Wareneingang)" icon={<LuTriangleAlert className="text-red-600" />}>
           <ul className="space-y-1.5 text-sm" data-testid="late-orders">
-            {lateOrders.map((o) => <li key={o.id} className="flex flex-wrap items-center gap-2"><span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">Kat. {o.cat}</span><Link to={`/pruef/${o.id}`} className="font-semibold text-brand-700 underline">{o.nr}</Link> {o.article} <span className="text-xs text-red-700">Frist {fmtDate(o.due)}</span></li>)}
+            {lateOrders.map((o) => <li key={o.id} className="flex flex-wrap items-center gap-2"><span className="rounded bg-red-600 px-1.5 py-0.5 text-xs font-bold text-white">Kat. {o.cat}</span><Link to={`/pruef/${o.id}`} className="font-semibold text-brand-700 underline">{o.nr}</Link> {o.article} <span className="text-xs text-red-700">Frist {fmtDate(o.due)}</span></li>)}
           </ul>
         </Card>
       )}
@@ -130,7 +130,7 @@ export function CapaPage() {
               return (
                 <li key={m.id} data-measure={m.id} className={cx('flex flex-wrap items-center gap-3 rounded-xl border p-3', m.done ? 'border-emerald-200 bg-emerald-50/40' : st.overdue ? (st.level >= 2 ? 'border-red-400 bg-red-50' : 'border-red-300 bg-red-50/60') : 'border-slate-200 bg-white')}>
                   <div className="min-w-[220px] flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="rounded bg-slate-800 px-1.5 py-0.5 font-bold text-white">{m.phase}</span>
                       <Link to={r.to} className="font-bold text-brand-700 underline">{r.label}</Link>
                       {m.refType === '8d' && (() => { const rep = reports.find((x) => x.id === m.refId); const x = rep?.supplierId ? (suppliers ?? []).find((y) => y.id === rep.supplierId) : undefined; return x ? <Link to={`/lieferanten/${x.id}`} className="font-semibold text-slate-700 underline" data-testid="capa-supplier">Lieferant {x.name}</Link> : null; })()}
@@ -139,10 +139,10 @@ export function CapaPage() {
                       <MeasureBadges m={m} />
                     </div>
                     <div className={cx('mt-1 text-sm font-semibold', m.done ? 'text-slate-500 line-through' : 'text-slate-900')}>{m.title}</div>
-                    {st.overdue && <div className="mt-0.5 text-[11px] font-bold text-red-700">{escalationLabel(st.level)}</div>}
+                    {st.overdue && <div className="mt-0.5 text-xs font-bold text-red-700">{escalationLabel(st.level)}</div>}
                   </div>
-                  <div className="text-sm"><div className="text-[11px] font-semibold uppercase text-slate-500">Verantwortlich</div>{m.owner}</div>
-                  <div className="text-sm"><div className="text-[11px] font-semibold uppercase text-slate-500">Frist</div>{fmtDate(m.due)}</div>
+                  <div className="text-sm"><div className="text-xs font-semibold uppercase text-slate-500">Verantwortlich</div>{m.owner}</div>
+                  <div className="text-sm"><div className="text-xs font-semibold uppercase text-slate-500">Frist</div>{fmtDate(m.due)}</div>
                   <Btn small variant={m.done ? 'secondary' : 'success'} icon={<LuCheck />} disabled={!perm.editCapa || (!m.done && !mayComplete(m)) || (m.done && verifyClosed(m))}
                     title={!m.done && !mayComplete(m) ? 'Eine Änderung gilt erst nach der Freigabe als erledigt.' : m.done && verifyClosed(m) ? 'Die Wirksamkeit ist geprüft – die Maßnahme bleibt erledigt.' : undefined}
                     onClick={() => act.toggleMeasure(m.id)}>{m.done ? 'Wieder öffnen' : 'Erledigt'}</Btn>

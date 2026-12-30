@@ -134,11 +134,11 @@ export function FehlerList({ initialFilter = 'alle' }: { initialFilter?: ListFil
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-extrabold text-brand-800">{d.nr}</span>
                         <Ampel status={d.status} label={d.status === 'freigegeben' ? 'Abgeschlossen' : undefined} />
-                        {d.blocked && <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white"><LuPackageX /> GESPERRT</span>}
-                        <span data-testid="direction-chip" className={cx('rounded-full px-2 py-0.5 text-[10px] font-bold', d.direction ? 'bg-brand-50 text-brand-800' : 'bg-amber-100 text-amber-900')}>{directionLabel(d.direction)}</span>
-                        {needsCompletion(d, isRestType(d)) && <span data-testid="gaps-chip" className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Angaben ergänzen</span>}
-                        {inFirstReview(d, rcl.flagOn) && <span data-testid="review-chip" className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">Zur Erstprüfung</span>}
-                        {an && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700">Analyse {an.nr}</span>}
+                        {d.blocked && <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white"><LuPackageX /> GESPERRT</span>}
+                        <span data-testid="direction-chip" className={cx('rounded-full px-2 py-0.5 text-xs font-bold', d.direction ? 'bg-brand-50 text-brand-800' : 'bg-amber-100 text-amber-900')}>{directionLabel(d.direction)}</span>
+                        {needsCompletion(d, isRestType(d)) && <span data-testid="gaps-chip" className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Angaben ergänzen</span>}
+                        {inFirstReview(d, rcl.flagOn) && <span data-testid="review-chip" className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Zur Erstprüfung</span>}
+                        {an && <span className="rounded bg-violet-50 px-1.5 py-0.5 text-xs font-semibold text-violet-700">Analyse {an.nr}</span>}
                       </div>
                       <div className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-800 [overflow-wrap:anywhere]" title={d.article} data-testid="defect-title">{d.article || <span className="font-normal text-slate-500">(ohne Artikel)</span>}</div>
                       <div className="truncate text-xs text-slate-500" title={`${d.errorType} · ${d.location} · ${d.batch}`}>{d.errorType} · {d.location} · {d.batch || 'ohne Charge'} · {fmtDate(d.createdAt)}</div>
@@ -284,7 +284,7 @@ function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locke
         <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2.5 text-sm">
           <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-amber-900">{sug.mode === 'sim' ? 'Vorschlag nach Stichwörtern (ungeprüft)' : 'KI-Vorschlag (ungeprüft)'}</span>
           <p className="mt-1"><b>{sug.name}</b> · Übereinstimmung {Math.round(sug.score * 100)} % · {AI_SHORT[sug.mode as AiMode] ?? 'Simulation'}</p>
-          <p className="text-[11px] text-slate-600">{sug.why}</p>
+          <p className="text-xs text-slate-600">{sug.why}</p>
           <div className="mt-1.5 flex gap-2">
             <Btn small variant="success" icon={<LuCheck />} data-testid="classify-accept" onClick={() => { setOther(false); setField('fehlerbild', sug.name); if (v.fehlerbildProposal) setField('fehlerbildProposal', ''); setSug(null); }}>Prüfen & übernehmen</Btn>
             <Btn small variant="secondary" icon={<LuX />} onClick={() => setSug(null)}>Verwerfen</Btn>
@@ -297,8 +297,8 @@ function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locke
           <Btn variant="secondary" disabled={locked || prop.trim().length < 4} onClick={() => { setField('fehlerbild', ''); setField('fehlerbildProposal', prop.trim()); toast(isNew ? 'Vorschlag wird mit der Meldung gespeichert.' : 'Vorschlag an die QM übermittelt.'); }}>Vorschlag übernehmen</Btn>
         </div>
       )}
-      {err && <p className="text-[11px] font-medium text-red-600" role="alert">{err}</p>}
-      {v.fehlerbildProposal && <p className="text-[11px] font-semibold text-amber-700">Offener Vorschlag an die QM: „{v.fehlerbildProposal}“</p>}
+      {err && <p className="text-xs font-medium text-red-600" role="alert">{err}</p>}
+      {v.fehlerbildProposal && <p className="text-xs font-semibold text-amber-700">Offener Vorschlag an die QM: „{v.fehlerbildProposal}“</p>}
     </div>
   );
 }
@@ -322,7 +322,7 @@ function ChipChoice({ label, options, value, onChange, disabled, error, required
           );
         })}
       </div>
-      {error && <p className="mt-1 text-[11px] font-medium text-red-600" role="alert">{error}</p>}
+      {error && <p className="mt-1 text-xs font-medium text-red-600" role="alert">{error}</p>}
     </div>
   );
 }
@@ -642,9 +642,9 @@ export function FehlerEditor({ id }: { id?: string }) {
           <div className="no-print mt-3">
             <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} data-testid="photo-input" aria-label="Foto aufnehmen oder hochladen" />
             <Btn variant="soft" icon={<LuCamera />} onClick={() => fileRef.current?.click()} disabled={busy || v.photos.length >= 5}>{busy ? 'Foto wird verarbeitet …' : 'Foto aufnehmen / hochladen'}</Btn>
-            <span className="ml-3 whitespace-nowrap text-[11px] text-slate-500">{v.photos.length} von 5 Fotos</span>
-            <p className="mt-2 text-[11px] text-slate-500">Pflicht: Mindestens ein Foto – es belegt den Fehler und hilft bei der Ursachensuche.</p>
-            {eff('photos') && <p className="mt-2 text-[11px] font-medium text-red-600" role="alert">{eff('photos')}</p>}
+            <span className="ml-3 whitespace-nowrap text-xs text-slate-500">{v.photos.length} von 5 Fotos</span>
+            <p className="mt-2 text-xs text-slate-500">Pflicht: Mindestens ein Foto – es belegt den Fehler und hilft bei der Ursachensuche.</p>
+            {eff('photos') && <p className="mt-2 text-xs font-medium text-red-600" role="alert">{eff('photos')}</p>}
             {photoErrs.length > 0 && <div className="mt-2"><Notice kind="err"><ul className="space-y-0.5" role="alert">{photoErrs.map((m) => <li key={m}>{m}</li>)}</ul></Notice></div>}
           </div>
         )}
@@ -872,15 +872,15 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
         <p className="text-sm text-slate-700">Nicht jede Meldung braucht einen 8D-Report. Wähle den Weg, der zum Problem passt – alle Daten werden übernommen.</p>
         <div className="mt-2 flex items-start gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2.5 text-sm" data-testid="triage-hint">
           <LuSparkles className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
-          <p><span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">Empfehlung</span> <b>{OPTS.find((o) => o.k === t.path)!.t}</b> – {t.reasons.join('; ')}. <span className="text-slate-600">Du entscheidest.</span></p>
+          <p><span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">Empfehlung</span> <b>{OPTS.find((o) => o.k === t.path)!.t}</b> – {t.reasons.join('; ')}. <span className="text-slate-600">Du entscheidest.</span></p>
         </div>
         <div className="mt-3 grid gap-2 md:grid-cols-3" role="radiogroup" aria-label="Weg wählen">
           {OPTS.map((o, i) => (
             <button key={o.k} type="button" role="radio" aria-checked={pick === o.k} data-path={o.k} onClick={() => setPick(o.k)}
               className={cx('rounded-2xl border-2 p-3 text-left transition', pick === o.k ? 'border-brand-700 bg-brand-50' : 'border-slate-200 bg-white hover:border-slate-300')}>
-              <span className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-extrabold text-white">{i + 1}</span><span className="font-bold text-slate-900">{o.t}</span>{t.path === o.k && <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">empfohlen</span>}</span>
+              <span className="flex items-center gap-2"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-xs font-extrabold text-white">{i + 1}</span><span className="font-bold text-slate-900">{o.t}</span>{t.path === o.k && <span className="rounded-full bg-amber-200 px-1.5 py-0.5 text-xs font-bold text-amber-900">empfohlen</span>}</span>
               <span className="mt-1.5 block text-xs leading-snug text-slate-700">{o.d}</span>
-              <span className="mt-1.5 block text-[11px] font-semibold text-slate-600">Passt bei: {o.when}</span>
+              <span className="mt-1.5 block text-xs font-semibold text-slate-600">Passt bei: {o.when}</span>
             </button>
           ))}
         </div>

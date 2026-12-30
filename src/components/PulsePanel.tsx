@@ -38,7 +38,7 @@ function Result({ r }: { r: PulseResult }) {
           ))}
         </ul>
       )}
-      <p className={`mt-1 break-all font-mono text-[10px] ${r.intact ? 'text-slate-500' : 'font-bold text-red-700'}`}>{r.intact ? 'SHA-256' : 'Prüfsumme stimmt nicht!'} {r.hash}</p>
+      <p className={`mt-1 break-all font-mono text-xs ${r.intact ? 'text-slate-500' : 'font-bold text-red-700'}`}>{r.intact ? 'SHA-256' : 'Prüfsumme stimmt nicht!'} {r.hash}</p>
     </li>
   );
 }

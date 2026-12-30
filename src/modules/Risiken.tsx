@@ -154,22 +154,22 @@ function RiskGrid({ m, kind, list, pos, moves, sel, onCell, impactLbl }: { m: Re
         <div className="grid grid-cols-[3.2rem_repeat(5,minmax(0,1fr))] gap-1">
           {m.map((row) => (
             <RowFrag key={row[0].likelihood}>
-              <div className="flex flex-col items-end justify-center pr-1 text-right"><b className="text-sm text-slate-900">{row[0].likelihood}</b><span className="hidden text-[10px] leading-tight text-slate-600 sm:block">{LIKELIHOOD_LABEL[row[0].likelihood]}</span></div>
+              <div className="flex flex-col items-end justify-center pr-1 text-right"><b className="text-sm text-slate-900">{row[0].likelihood}</b><span className="hidden text-xs leading-tight text-slate-600 sm:block">{LIKELIHOOD_LABEL[row[0].likelihood]}</span></div>
               {row.map((c) => { const active = sel && sel.i === c.impact && sel.l === c.likelihood; return (
                 <div key={c.impact} className={cx('relative aspect-square rounded-lg p-1', CELL[kind][c.band], active && 'ring-4 ring-slate-900')} data-testid="rk-cell" data-i={c.impact} data-l={c.likelihood} data-n={c.items.length}>
-                  <button type="button" onClick={() => onCell(c.impact, c.likelihood)} className="absolute inset-0 rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-900" aria-label={`Feld Auswirkung ${c.impact}, Wahrscheinlichkeit ${c.likelihood}, Wert ${c.score}: ${c.items.length} Einträge`}><span className="absolute right-1 top-0.5 text-[10px] font-bold text-slate-900/60" aria-hidden>{c.score}</span></button>
+                  <button type="button" onClick={() => onCell(c.impact, c.likelihood)} className="absolute inset-0 rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-slate-900" aria-label={`Feld Auswirkung ${c.impact}, Wahrscheinlichkeit ${c.likelihood}, Wert ${c.score}: ${c.items.length} Einträge`}><span className="absolute right-1 top-0.5 text-xs font-bold text-slate-900/60" aria-hidden>{c.score}</span></button>
                   <div className="pointer-events-none relative flex h-full flex-wrap content-end gap-0.5">
                     {c.items.slice(0, c.items.length > MAX ? MAX - 1 : MAX).map((r) => (
-                      <Link key={r.id} to={`/risiken/matrix/${r.id}`} className="pointer-events-auto rounded-md border border-slate-900/20 bg-white px-1 py-0.5 text-[10px] font-black leading-none text-slate-900 shadow-sm hover:bg-slate-900 hover:text-white sm:text-[11px]" title={`${r.nr} ${r.title}`} aria-label={`${r.nr} ${r.title} öffnen`} data-testid="rk-dot" data-risk={r.id}>{r.nr.slice(2)}</Link>
+                      <Link key={r.id} to={`/risiken/matrix/${r.id}`} className="pointer-events-auto rounded-md border border-slate-900/20 bg-white px-1 py-0.5 text-xs font-black leading-none text-slate-900 shadow-sm hover:bg-slate-900 hover:text-white sm:text-xs" title={`${r.nr} ${r.title}`} aria-label={`${r.nr} ${r.title} öffnen`} data-testid="rk-dot" data-risk={r.id}>{r.nr.slice(2)}</Link>
                     ))}
-                    {c.items.length > MAX && <span className="rounded-md bg-slate-900 px-1 py-0.5 text-[10px] font-black leading-none text-white">+{c.items.length - (MAX - 1)}</span>}
+                    {c.items.length > MAX && <span className="rounded-md bg-slate-900 px-1 py-0.5 text-xs font-black leading-none text-white">+{c.items.length - (MAX - 1)}</span>}
                   </div>
                 </div>
               ); })}
             </RowFrag>
           ))}
           <div />
-          {[1, 2, 3, 4, 5].map((i) => <div key={i} className="text-center"><b className="text-sm text-slate-900">{i}</b><span className="hidden text-[10px] leading-tight text-slate-600 sm:block">{impactLbl[i]}</span></div>)}
+          {[1, 2, 3, 4, 5].map((i) => <div key={i} className="text-center"><b className="text-sm text-slate-900">{i}</b><span className="hidden text-xs leading-tight text-slate-600 sm:block">{impactLbl[i]}</span></div>)}
         </div>
         <div className="mt-1 text-center text-xs font-bold uppercase tracking-wide text-slate-700">{kind === 'chance' ? 'Nutzen →' : 'Auswirkung →'}</div>
         {arrows.length > 0 && (
@@ -359,7 +359,7 @@ function RiskAi({ s, onTake }: { s: AppState; onTake: (x: RiskSuggestion) => voi
   const sug = useMemo(() => riskSuggestions(s), [s]);
   const todo = activeRisks(s).map((r) => ({ r, is: riskIssues(s, r) })).filter((x) => x.is.length).sort((a, b) => currentScore(b.r) - currentScore(a.r)).slice(0, 6);
   return (
-    <Card tone="ai" title={<span className="inline-flex items-center gap-2"><LuSparkles className="text-amber-600" aria-hidden /> KI-Assistent: Risiken</span>} right={<span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">regelbasiert</span>}>
+    <Card tone="ai" title={<span className="inline-flex items-center gap-2"><LuSparkles className="text-amber-600" aria-hidden /> KI-Assistent: Risiken</span>} right={<span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">regelbasiert</span>}>
       <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-700">Neue Risiken aus den Live-Daten</h3>
       {!sug.length ? <p className="mb-3 text-sm text-slate-700">Keine neuen Auffälligkeiten in Anlagen, Wareneingang, Qualifikation, Fehlertrends und Prozessverantwortung.</p> : (
         <ul className="mb-3 space-y-2" data-testid="rk-sug">

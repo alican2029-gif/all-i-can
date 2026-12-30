@@ -125,8 +125,8 @@ export function AssetLabels({ kind = 'maschine', preset }: { kind?: AssetKind; p
                   <input type="number" min={0} max={perPage - 1} value={skip} onChange={(e) => setPref({ ...pref, skip: Math.max(0, Math.min(perPage - 1, Math.round(Number(e.target.value) || 0))) })} className="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" data-testid="label-skip" /></label>}
                 <label className="inline-flex items-center gap-2 pb-2 text-sm text-slate-800"><input type="checkbox" checked={pref.due} onChange={(e) => setPref({ ...pref, due: e.target.checked })} className="h-4 w-4 accent-brand-700" data-testid="label-due" /> Fälligkeit aufdrucken</label>
               </div>
-              {pref.due && <p className="text-[11px] text-slate-600">Mit Fälligkeit muss das Etikett nach jeder Prüfung neu gedruckt werden. Ohne Fälligkeit zeigt der QR-Code immer den aktuellen Stand.</p>}
-              {f.cols && <p className="text-[11px] text-slate-600">Beim Drucken „Tatsächliche Größe / 100 %“ wählen, nicht „An Seite anpassen“. Vor dem ersten Bogen einmal auf Normalpapier testen und gegen das Etikettenblatt halten.</p>}
+              {pref.due && <p className="text-xs text-slate-600">Mit Fälligkeit muss das Etikett nach jeder Prüfung neu gedruckt werden. Ohne Fälligkeit zeigt der QR-Code immer den aktuellen Stand.</p>}
+              {f.cols && <p className="text-xs text-slate-600">Beim Drucken „Tatsächliche Größe / 100 %“ wählen, nicht „An Seite anpassen“. Vor dem ersten Bogen einmal auf Normalpapier testen und gegen das Etikettenblatt halten.</p>}
             </div>
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-2">
               <div className="mb-2 flex items-center gap-2">

@@ -75,7 +75,7 @@ export function ArtikelstammPage({ param, sub }: { param?: string; sub?: string 
       {aktes ? <ArtikelAkte id={param!} s={s} /> : q.trim() ? <SearchResults q={q} s={s} used={used.m} /> : tab === 'import' ? <ImportCard /> : (
         <div className="grid gap-4 md:grid-cols-[230px_minmax(0,1fr)]">
           <nav aria-label="Produktgruppen" className="space-y-1">
-            <div className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Produktgruppen</div>
+            <div className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500">Produktgruppen</div>
             <ul className="space-y-0.5" data-testid="art-groups">
               {groups.map((g) => {
                 const n = products.filter((p) => p.groupCode === g.code && p.active).length;
@@ -84,7 +84,7 @@ export function ArtikelstammPage({ param, sub }: { param?: string; sub?: string 
                     <Link to={`/artikel/${g.code}`} data-testid={`art-group-${g.code}`}
                       className={cx('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm', g.code === group ? 'bg-brand-700 font-semibold text-white' : 'text-slate-700 hover:bg-slate-100', g.active === false && g.code !== group && 'text-slate-400 line-through')}>
                       <b className="w-9 shrink-0 font-mono text-xs">{g.code}</b><span className="min-w-0 flex-1 truncate">{g.name}</span>
-                      <span className={cx('text-[11px]', g.code === group ? 'text-brand-100' : 'text-slate-400')}>{n}</span>
+                      <span className={cx('text-xs', g.code === group ? 'text-brand-100' : 'text-slate-400')}>{n}</span>
                     </Link>
                   </li>
                 );
@@ -121,7 +121,7 @@ function GroupPanel({ code, products, variants, used, edit }: { code: string; pr
   const list = showOff ? products : products.filter((p) => p.active);
   const hidden = products.length - list.length;
   return (
-    <Card title={<span className="flex items-center gap-2"><span className="rounded bg-slate-100 px-1.5 font-mono text-xs">{g.code}</span>{g.name}{off && <span className="rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-600">deaktiviert</span>}</span>}
+    <Card title={<span className="flex items-center gap-2"><span className="rounded bg-slate-100 px-1.5 font-mono text-xs">{g.code}</span>{g.name}{off && <span className="rounded-full bg-slate-200 px-1.5 text-xs font-bold text-slate-600">deaktiviert</span>}</span>}
       right={<label className="flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} /> Deaktivierte zeigen{hidden ? ` (${hidden})` : ''}</label>}>
       {edit && (
         <div className="mb-3 flex flex-wrap items-end gap-2">
@@ -135,7 +135,7 @@ function GroupPanel({ code, products, variants, used, edit }: { code: string; pr
             <>
               <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setRenaming(g.name)}>Gruppe umbenennen</Btn>
               <Btn small variant="secondary" data-testid="art-group-toggle" onClick={() => res(actArticles.setGroupActive(code, off))}>{off ? 'Gruppe aktivieren' : 'Gruppe deaktivieren'}</Btn>
-              <span className="text-[11px] text-slate-500">Das Kürzel bleibt fest – Meldungen, Liefermengen und Pareto bleiben zugeordnet.</span>
+              <span className="text-xs text-slate-500">Das Kürzel bleibt fest – Meldungen, Liefermengen und Pareto bleiben zugeordnet.</span>
             </>
           )}
         </div>
@@ -150,7 +150,7 @@ function GroupPanel({ code, products, variants, used, edit }: { code: string; pr
         : (
           <div className="mt-3 rounded-xl border border-dashed border-slate-300 p-3" data-testid="art-product-form">
             <ArticleForm kind="produkt" value={np} onChange={(v) => setNp({ ...np, ...v })} />
-            <p className="mt-1 text-[11px] text-slate-500">Artikelnummer leer lassen, wenn das Produkt Varianten mit eigenen Nummern bekommt.</p>
+            <p className="mt-1 text-xs text-slate-500">Artikelnummer leer lassen, wenn das Produkt Varianten mit eigenen Nummern bekommt.</p>
             <div className="mt-2 flex gap-1.5">
               <Btn small icon={<LuPlus />} data-testid="art-product-add" onClick={() => { const r = actArticles.addProduct(np); if (res(r)) setNp(null); }}>Produkt anlegen</Btn>
               <Btn small variant="secondary" onClick={() => setNp(null)}>Abbrechen</Btn>
@@ -191,15 +191,15 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
         <div className="flex flex-wrap items-center gap-2">
           <div className="min-w-[240px] flex-1">
             <div className={cx('font-semibold', p.active ? 'text-slate-900' : 'line-through')}>{p.name}
-              {!p.active && <span className="ml-2 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-600">deaktiviert</span>}
-              {p.source === 'csv' && <span className="ml-2 rounded bg-sky-50 px-1.5 text-[10px] font-semibold text-sky-800">aus CSV</span>}
+              {!p.active && <span className="ml-2 rounded-full bg-slate-200 px-1.5 text-xs font-bold text-slate-600">deaktiviert</span>}
+              {p.source === 'csv' && <span className="ml-2 rounded bg-sky-50 px-1.5 text-xs font-semibold text-sky-800">aus CSV</span>}
             </div>
             <div className="text-xs text-slate-600">
               {p.articleNo ? <>Art.-Nr. <b className="font-mono">{p.articleNo}</b></> : variants.length ? 'Artikelnummern je Variante' : <span className="font-semibold text-amber-700">ohne Artikelnummer – nicht wählbar</span>}
               {p.drawingNo && <> · Zeichnung {p.drawingNo}{p.drawingRev && ` Index ${p.drawingRev}`}</>}
             </div>
           </div>
-          <span className="text-[11px] text-slate-500" title="Verwendung in Datensätzen (inkl. Varianten)">{n ? `${n}× verwendet` : 'unbenutzt'}</span>
+          <span className="text-xs text-slate-500" title="Verwendung in Datensätzen (inkl. Varianten)">{n ? `${n}× verwendet` : 'unbenutzt'}</span>
           <Link to={`/artikel/${p.id}/akte`} className="text-xs font-semibold text-brand-700 hover:underline" data-testid={`art-akte-${p.id}`}>Akte</Link>
           {edit && (
             <span className="flex flex-wrap gap-1">
@@ -213,7 +213,7 @@ function ProductRow({ p, variants, used, edit, groupOff }: { p: Product; variant
           )}
         </div>
       )}
-      {noNumber && p.active && !ed && <p className="mt-1 text-[11px] text-amber-700">Bitte eine Artikelnummer eintragen oder Varianten anlegen.</p>}
+      {noNumber && p.active && !ed && <p className="mt-1 text-xs text-amber-700">Bitte eine Artikelnummer eintragen oder Varianten anlegen.</p>}
       {variants.length > 0 && (
         <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-100 bg-white" data-testid={`art-variants-${p.id}`}>
           {variants.map((v) => <VariantRow key={v.id} v={v} p={p} used={used.get(v.id) ?? 0} edit={edit} />)}
@@ -241,9 +241,9 @@ function VariantRow({ v, p, used, edit }: { v: ProductVariant; p: Product; used:
   return (
     <li className={cx('flex flex-wrap items-center gap-x-3 gap-y-1 px-2.5 py-1.5 text-sm', !v.active && 'text-slate-400')} data-variant={v.articleNo}>
       <b className="w-20 shrink-0 font-mono text-xs">{v.articleNo}</b>
-      <span className="min-w-[200px] flex-1"><span className={cx(!v.active && 'line-through')}>{v.name}</span>{!v.active && <span className="ml-2 rounded-full bg-slate-200 px-1.5 text-[10px] font-bold text-slate-600">deaktiviert</span>}</span>
-      <span className="whitespace-nowrap text-[11px] text-slate-500">{own ? `Zeichnung ${v.drawingNo}${v.drawingRev ? ` Index ${v.drawingRev}` : ''}` : p.drawingNo ? `Zeichnung vom Produkt (${p.drawingNo})` : ''}</span>
-      <span className="w-20 text-right text-[11px] text-slate-500">{used ? `${used}× verwendet` : 'unbenutzt'}</span>
+      <span className="min-w-[200px] flex-1"><span className={cx(!v.active && 'line-through')}>{v.name}</span>{!v.active && <span className="ml-2 rounded-full bg-slate-200 px-1.5 text-xs font-bold text-slate-600">deaktiviert</span>}</span>
+      <span className="whitespace-nowrap text-xs text-slate-500">{own ? `Zeichnung ${v.drawingNo}${v.drawingRev ? ` Index ${v.drawingRev}` : ''}` : p.drawingNo ? `Zeichnung vom Produkt (${p.drawingNo})` : ''}</span>
+      <span className="w-20 text-right text-xs text-slate-500">{used ? `${used}× verwendet` : 'unbenutzt'}</span>
       <Link to={`/artikel/${v.id}/akte`} className="text-xs font-semibold text-brand-700 hover:underline" data-testid={`art-akte-${v.id}`}>Akte</Link>
       {edit && <span className="flex gap-1">
         <Btn small variant="secondary" icon={<LuPencil />} onClick={() => setEd({ name: v.name, articleNo: v.articleNo, drawingNo: v.drawingNo, drawingRev: v.drawingRev })}>Bearbeiten</Btn>
@@ -272,10 +272,10 @@ function SearchResults({ q, s, used }: { q: string; s: AppState; used: Map<strin
           {hits.map((h: ArticleHit) => (
             <li key={h.key} className="flex flex-wrap items-center gap-2 py-1.5 text-sm">
               <b className="w-24 font-mono text-xs">{h.articleNo || '–'}</b><span className="min-w-0 flex-1">{h.name}</span>
-              <span className="text-[11px] text-slate-500">{h.drawingNo && `Zeichnung ${h.drawingNo}${h.drawingRev ? ` Index ${h.drawingRev}` : ''}`}</span>
-              <span className="w-20 text-right text-[11px] text-slate-500">{used.get(h.key) ?? 0}× verwendet</span>
+              <span className="text-xs text-slate-500">{h.drawingNo && `Zeichnung ${h.drawingNo}${h.drawingRev ? ` Index ${h.drawingRev}` : ''}`}</span>
+              <span className="w-20 text-right text-xs text-slate-500">{used.get(h.key) ?? 0}× verwendet</span>
               <Link to={`/artikel/${h.key}/akte`} className="text-xs font-semibold text-brand-700 hover:underline">Akte</Link>
-              <Link to={`/artikel/${h.groupCode}`} className="rounded bg-slate-100 px-1.5 text-[11px] font-bold text-slate-700 hover:bg-brand-50">{h.groupCode}</Link>
+              <Link to={`/artikel/${h.groupCode}`} className="rounded bg-slate-100 px-1.5 text-xs font-bold text-slate-700 hover:bg-brand-50">{h.groupCode}</Link>
             </li>
           ))}
         </ul>
@@ -316,12 +316,12 @@ function ImportCard() {
           </div>
           <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200">
             <table className="w-full text-left text-xs" data-testid="art-import-preview">
-              <thead className="sticky top-0 bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th className="px-2 py-1.5">Zeile</th><th className="px-2">Status</th><th className="px-2">Artikel</th><th className="px-2">Hinweis</th></tr></thead>
+              <thead className="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="px-2 py-1.5">Zeile</th><th className="px-2">Status</th><th className="px-2">Artikel</th><th className="px-2">Hinweis</th></tr></thead>
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.row} className="border-t border-slate-100" data-kind={l.kind}>
                     <td className="px-2 py-1 font-mono">{l.row}</td>
-                    <td className="px-2"><span className={cx('rounded px-1.5 py-0.5 text-[10px] font-bold', { neu: 'bg-emerald-100 text-emerald-800', geaendert: 'bg-sky-100 text-sky-800', gleich: 'bg-slate-100 text-slate-600', fehler: 'bg-red-100 text-red-800' }[l.kind])}>{{ neu: 'Neu', geaendert: 'Geändert', gleich: 'Unverändert', fehler: 'Fehler' }[l.kind]}</span></td>
+                    <td className="px-2"><span className={cx('rounded px-1.5 py-0.5 text-xs font-bold', { neu: 'bg-emerald-100 text-emerald-800', geaendert: 'bg-sky-100 text-sky-800', gleich: 'bg-slate-100 text-slate-600', fehler: 'bg-red-100 text-red-800' }[l.kind])}>{{ neu: 'Neu', geaendert: 'Geändert', gleich: 'Unverändert', fehler: 'Fehler' }[l.kind]}</span></td>
                     <td className="px-2">{l.text}</td><td className="px-2 text-slate-600">{l.msg}</td>
                   </tr>
                 ))}
@@ -353,7 +353,7 @@ function Assistant({ s, used, edit }: { s: AppState; used: ReturnType<typeof usa
         {inactiveUsed.length > 0 && <Notice kind="info">Deaktiviert, aber in Datensätzen vorhanden: {inactiveUsed.map((h) => `${hitLabel(h)} (${used.m.get(h.key)}×)`).join(', ')}. Diese bleiben in Auswertungen sichtbar.</Notice>}
         {topFree.length > 0 && (
           <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5" data-testid="art-free-texts">
-            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-amber-900">Hinweis (ungeprüft)</span>
+            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase text-amber-900">Hinweis (ungeprüft)</span>
             <p className="mt-1 text-xs">Häufigste Freitexte, die keinem Artikel zugeordnet sind – Kandidaten für den Stamm{edit ? ' (anlegen oder per CSV laden)' : ''}:</p>
             <ul className="mt-1 list-disc pl-5 text-xs">{topFree.map(([t, n]) => <li key={t}>„{t}“ – {n}×</li>)}</ul>
           </div>

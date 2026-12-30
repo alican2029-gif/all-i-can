@@ -127,8 +127,8 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
     <>
       <Btn small variant={ballooning ? 'primary' : 'secondary'} icon={<LuCircleDot />} onClick={() => setBalloonMode(!balloonMode)} aria-pressed={ballooning} data-testid="balloon-mode">{ballooning ? 'Ballon setzen: an' : 'Ballon setzen'}</Btn>
       {doc && free.length > 0 && <Btn small variant="secondary" icon={<LuListPlus />} onClick={() => addAllDims(p, doc)} data-testid="all-dims">Alle Bemaßungen übernehmen ({free.length})</Btn>}
-      {ballooning ? <span className="text-[11px] text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : pdf ? 'Maßtext (blau umrandet), anderen Text oder freie Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>
-        : p.rows.some((r) => r.balloon) && <span className="text-[11px] text-slate-500">Ballon ziehen = verschieben · ausgewählten Ballon: Spitze ziehen</span>}
+      {ballooning ? <span className="text-xs text-slate-600">{doc ? 'Bemaßung (blau umrandet) oder beliebige Stelle anklicken → Ballon + Maßzeile' : pdf ? 'Maßtext (blau umrandet), anderen Text oder freie Stelle anklicken → Ballon + Maßzeile' : 'Stelle im Bild anklicken → Ballon + Maßzeile'}</span>
+        : p.rows.some((r) => r.balloon) && <span className="text-xs text-slate-500">Ballon ziehen = verschieben · ausgewählten Ballon: Spitze ziehen</span>}
     </>
   );
   const scan = useScanStage(p, doc, canScan);
@@ -166,7 +166,7 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
           {open && (dxf ? (
             error ? <p className="text-xs text-red-700">{error}</p> : !doc ? <p className="text-xs text-slate-500">DXF wird gelesen …</p> : (
               <>
-                {doc.warnings.length > 0 && <p className="mb-2 flex items-start gap-1.5 text-[11px] text-amber-800"><LuTriangleAlert className="mt-0.5 shrink-0" />{doc.warnings.join(' · ')}</p>}
+                {doc.warnings.length > 0 && <p className="mb-2 flex items-start gap-1.5 text-xs text-amber-800"><LuTriangleAlert className="mt-0.5 shrink-0" />{doc.warnings.join(' · ')}</p>}
                 <DxfViewer layers={layers} fitKey={p.file.id + scan.layers.map((l) => l.key).join(',') + (stage?.extra?.map((l) => l.key).join(',') ?? '')}
                   overlay={(api) => <>{stage?.overlay?.(api)}{mk.overlay(api.toScreen)}{dxfBalloonOverlay(api, p, doc, sel, onSel, ballooning, !disabled && !mk.active)}{scan.overlay(api)}{meas.overlay(api)}</>}
                   onDraw={mk.viewerDraw}

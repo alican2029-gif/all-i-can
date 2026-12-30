@@ -68,8 +68,8 @@ export function PersonField({ label, value, onChange, onCommit, required, error,
         }}
       />
       <datalist id={listId}>{names.map((n) => <option key={n} value={n} />)}</datalist>
-      {fragment && <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-amber-700" role="status" data-testid={testId ? `${testId}-fragment` : undefined}><LuTriangleAlert aria-hidden /> Nicht gespeichert – bitte einen Namen aus der Liste wählen oder den vollständigen Namen eingeben.</span>}
-      {note && !error && <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${note.cls}`} data-testid={testId ? `${testId}-note` : undefined}>{note.icon} {note.text}</span>}
+      {fragment && <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700" role="status" data-testid={testId ? `${testId}-fragment` : undefined}><LuTriangleAlert aria-hidden /> Nicht gespeichert – bitte einen Namen aus der Liste wählen oder den vollständigen Namen eingeben.</span>}
+      {note && !error && <span className={`mt-1 flex items-center gap-1 text-xs font-semibold ${note.cls}`} data-testid={testId ? `${testId}-note` : undefined}>{note.icon} {note.text}</span>}
       {load && st === 'ok' && <LoadLine name={shown} periodDate={periodDate} testId={testId} />}
     </div>
   );
@@ -82,7 +82,7 @@ export function PersonNote({ name, testId }: { name: string; testId?: string }) 
   const st = personStatus({ users, employees }, name);
   if (st !== 'unbekannt' && st !== 'inaktiv' && st !== 'leser') return null;
   const n = NOTE[st];
-  return <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold ${n.cls}`} data-testid={testId}>{n.icon} {n.text}</span>;
+  return <span className={`mt-1 flex items-center gap-1 text-xs font-semibold ${n.cls}`} data-testid={testId}>{n.icon} {n.text}</span>;
 }
 
 /** Vorschlagsliste für vorhandene, schmale Eingabefelder (z. B. Tabellenzellen): <input list={id}> + <PersonList id={id} /> */

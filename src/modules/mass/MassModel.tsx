@@ -232,11 +232,11 @@ export function ModelView({ mesh, height = 460 }: { mesh: Mesh; height?: number 
           <span className="font-mono">{fmtNum(mesh.min[cut.axis === 'x' ? 0 : cut.axis === 'y' ? 1 : 2] + size[cut.axis === 'x' ? 0 : cut.axis === 'y' ? 1 : 2] * cut.t, 2)} mm</span>
         </span>}
         <Btn small variant={measure ? 'primary' : 'secondary'} icon={<LuRuler />} aria-pressed={measure} onClick={() => { setMeasure(!measure); setPts([]); }} data-testid="model-measure">Messen</Btn>
-        {measure && <span className="text-[11px] text-slate-600" data-testid="model-measure-info">
+        {measure && <span className="text-xs text-slate-600" data-testid="model-measure-info">
           {res ? <b className="text-slate-900">Abstand {fmtNum(res.d, 3)} mm · ΔX {fmtNum(res.dx, 3)} · ΔY {fmtNum(res.dy, 3)} · ΔZ {fmtNum(res.dz, 3)}</b> : `${pts.length ? 'zweiten' : 'ersten'} Punkt anklicken (grün = Eckpunkt gefangen)`}
           {pts.some((q) => !q.vertex) && res && ' · Punkt auf der Fläche (kein Eckpunkt)'}
         </span>}
-        <span className="ml-auto text-[11px] text-slate-500">Außenmaße {size.map((v) => fmtNum(v, 2)).join(' × ')} mm · Ziehen dreht, rechte Maus/zwei Finger verschieben, Rad/Pinch zoomt</span>
+        <span className="ml-auto text-xs text-slate-500">Außenmaße {size.map((v) => fmtNum(v, 2)).join(' × ')} mm · Ziehen dreht, rechte Maus/zwei Finger verschieben, Rad/Pinch zoomt</span>
       </div>
       <div className={cx('relative overflow-hidden rounded-2xl border border-slate-200 bg-white', full && 'min-h-0 flex-1')} style={full ? undefined : { height }}>
         <div ref={box} className="absolute inset-0" onPointerDown={onPointerDown} onPointerUp={onPointerUp} style={{ cursor: measure ? 'crosshair' : 'grab' }} data-ready={ready || undefined} />

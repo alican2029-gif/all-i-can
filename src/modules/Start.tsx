@@ -207,7 +207,7 @@ export function StartPage() {
           ].map(([k, t, d], i, arr) => (
             <li key={t} className="relative">
               <div className={cx('h-full rounded-2xl border p-3', TONE[k as StageKey].soft, TONE[k as StageKey].border)}>
-                <div className="flex items-center gap-2"><span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white', TONE[k as StageKey].dot)}>{i + 1}</span><span className={cx('text-sm font-extrabold', TONE[k as StageKey].text)}>{t}</span></div>
+                <div className="flex items-center gap-2"><span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white', TONE[k as StageKey].dot)}>{i + 1}</span><span className={cx('text-sm font-extrabold', TONE[k as StageKey].text)}>{t}</span></div>
                 <p className="mt-1.5 text-xs leading-snug text-slate-700">{d}</p>
               </div>
               {i < arr.length - 1 && <LuArrowRight aria-hidden className="absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-white text-slate-500 md:block" />}
@@ -295,7 +295,7 @@ function QmHome({ s, counts, can }: { s: AppState; counts: Parameters<typeof qmJ
 }
 
 const TaskNum = ({ n, label, cls }: { n: number; label: string; cls: string }) => (
-  <div className={cx('rounded-2xl px-2 py-2', cls)}><div className="text-2xl font-extrabold leading-none">{n}</div><div className="mt-1 text-[11px] font-semibold">{label}</div></div>
+  <div className={cx('rounded-2xl px-2 py-2', cls)}><div className="text-2xl font-extrabold leading-none">{n}</div><div className="mt-1 text-xs font-semibold">{label}</div></div>
 );
 
 const Legend = ({ icon, title, text }: { icon: ReactNode; title: string; text: string }) => (
@@ -316,8 +316,8 @@ function ModCard({ a, s, me, tone, compact, tag }: { a: Area; s: AppState; me: s
         <div className="flex items-start gap-3">
           <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl', t ? cx(t.soft, t.text) : 'bg-slate-100 text-slate-700')} aria-hidden>{m.icon}</span>
           <div className="min-w-0 flex-1">
-            {tag && <div className={cx('mb-0.5 text-[11px] font-bold uppercase tracking-wider', t ? t.text : 'text-slate-600')}>{tag}</div>}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-bold text-slate-900">{m.title}</span>{c && <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-bold', c.alert ? 'bg-red-600 text-white' : c.n ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-800')}>{c.n ? `${c.n} ${c.label}` : <><LuCircleCheck className="-mt-0.5 mr-0.5 inline" aria-hidden />alles erledigt</>}</span>}</div>
+            {tag && <div className={cx('mb-0.5 text-xs font-bold uppercase tracking-wider', t ? t.text : 'text-slate-600')}>{tag}</div>}
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-bold text-slate-900">{m.title}</span>{c && <span className={cx('rounded-full px-2 py-0.5 text-xs font-bold', c.alert ? 'bg-red-600 text-white' : c.n ? 'bg-slate-100 text-slate-700' : 'bg-emerald-50 text-emerald-800')}>{c.n ? `${c.n} ${c.label}` : <><LuCircleCheck className="-mt-0.5 mr-0.5 inline" aria-hidden />alles erledigt</>}</span>}</div>
             <p className="mt-1 text-sm leading-snug text-slate-700">{m.what}</p>
           </div>
         </div>
@@ -350,7 +350,7 @@ function Loop({ stages, sel, onSel, open }: { stages: StageKey[]; sel?: StageKey
         <div className="absolute left-1/2 top-1/2 flex w-[44%] -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
           <LogoMark size={56} />
           <p className="mt-2 text-sm font-extrabold text-slate-900">Ständige Verbesserung</p>
-          <p className="mt-0.5 text-[11px] leading-snug text-slate-600">Jede Runde macht den Betrieb ein Stück besser.</p>
+          <p className="mt-0.5 text-xs leading-snug text-slate-600">Jede Runde macht den Betrieb ein Stück besser.</p>
         </div>
         {stages.map((k, i) => {
           const [x, y] = pt(ang(i));
@@ -362,7 +362,7 @@ function Loop({ stages, sel, onSel, open }: { stages: StageKey[]; sel?: StageKey
               style={{ left: `${(x / 400) * 100}%`, top: `${(y / 400) * 100}%`, borderColor: sel === k ? TONE[k].ring : undefined }}>
               <span className={cx('flex h-8 w-8 items-center justify-center rounded-full text-sm font-extrabold text-white', TONE[k].dot)}>{STAGES.indexOf(st) + 1}</span>
               <span className={cx('mt-1 text-sm font-extrabold', TONE[k].text)}>{st.verb}</span>
-              <span className="text-[11px] font-semibold text-slate-600">{n ? `${n} offen` : 'alles ruhig'}</span>
+              <span className="text-xs font-semibold text-slate-600">{n ? `${n} offen` : 'alles ruhig'}</span>
             </button>
           );
         })}
