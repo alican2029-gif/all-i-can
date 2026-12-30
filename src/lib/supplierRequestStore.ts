@@ -164,7 +164,8 @@ export async function storeAnswerFile(f: File): Promise<{ ok: true; file: Answer
 
 // ---------- Meine Aufgaben (5.2): läuft unter der bestehenden Quelle „8D“ ----------
 registerTaskProvider(({ s, mine, withDone, today }) => {
-  if (!st.loaded && !st.loading && !st.error) void loadS8d();
+  // Läuft im Selektor der Navigation (Render-Phase): Laden und Store-Benachrichtigung erst nach dem Rendern, sonst „Cannot update a component while rendering“
+  if (!st.loaded && !st.loading && !st.error) queueMicrotask(() => { void loadS8d(); });
   return s8dTasks(st.requests, { suppliers: s.suppliers ?? [], mine, withDone, today });
 });
 export { ACTION_LABEL, EVENT_LABEL };
