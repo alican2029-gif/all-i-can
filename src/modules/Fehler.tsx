@@ -1,4 +1,4 @@
-import { AI_SHORT, type AiMode } from '../lib/aiBackend';
+import { AI_SHORT, aiMode, type AiMode } from '../lib/aiBackend';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { LuArrowRight, LuCamera, LuEuro, LuCheck, LuCircle, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSend, LuSparkles, LuX } from 'react-icons/lu';
 import type { ArticleRef, Defect, Direction } from '../types';
@@ -33,7 +33,7 @@ import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
 import { Ampel, Btn, Card, Collapsible, Dialog, Empty, FoldCard, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
-import { planSections } from '../lib/defectDetailLogic';
+import { closedFacts, closedSummary, planSections } from '../lib/defectDetailLogic';
 import { isOverdue as s8dOverdue } from '../lib/supplierRequestLogic';
 import { requestsOfDefect, useS8d } from '../lib/supplierRequestStore';
 import { costsOf } from '../lib/costs';
@@ -73,19 +73,20 @@ function ReviewDirections({ defects }: { defects: Defect[] }) {
 }
 
 // ---- Liste ------------------------------------------------------------------------------
-type ListFilter = 'alle' | 'offen' | 'in_arbeit' | 'freigegeben' | 'ergaenzen';
-const FILTERS = (toComplete: number): [ListFilter, string][] => [['alle', 'Alle'], ['offen', 'Offen'], ['in_arbeit', 'In Arbeit'], ['freigegeben', 'Abgeschlossen'], ...(toComplete > 0 ? [['ergaenzen', `Angaben ergänzen (${toComplete})`] as [ListFilter, string]] : [])];
-export function FehlerList() {
+type ListFilter = 'alle' | 'offen' | 'in_arbeit' | 'freigegeben' | 'ergaenzen' | 'gesperrt';
+const FILTERS = (toComplete: number, blocked: number): [ListFilter, string][] => [['alle', 'Alle'], ['offen', 'Offen'], ['in_arbeit', 'In Arbeit'], ['freigegeben', 'Abgeschlossen'], ...(toComplete > 0 ? [['ergaenzen', `Angaben ergänzen (${toComplete})`] as [ListFilter, string]] : []), ...(blocked > 0 ? [['gesperrt', `Gesperrt (${blocked})`] as [ListFilter, string]] : [])];
+export function FehlerList({ initialFilter = 'alle' }: { initialFilter?: ListFilter }) {
   const perm = usePerm();
   const rcl = useReviewCtx();
   const all = useStore((s) => s.defects);
   const analyses = useStore((s) => s.analyses);
   const [q, setQ] = useState('');
-  const [f, setF] = useState<ListFilter>('alle');
+  const [f, setF] = useState<ListFilter>(initialFilter);
 
   const rows = useMemo(() => {
     let r = perm.seeOnlyOwn ? all.filter((d) => d.reporterRole === 'melder') : all;
     if (f === 'ergaenzen') r = r.filter((d) => needsCompletion(d, isRestType(d)));
+    else if (f === 'gesperrt') r = r.filter((d) => d.blocked && d.status !== 'freigegeben');
     else if (f !== 'alle') r = r.filter((d) => d.status === f);
     const t = q.trim().toLowerCase();
     if (t) r = r.filter((d) => [d.nr, d.article, d.batch, d.errorType, d.location].join(' ').toLowerCase().includes(t));
@@ -93,6 +94,7 @@ export function FehlerList() {
   }, [all, perm.seeOnlyOwn, f, q]);
   /** Schnell erfasste Meldungen, denen Artikel oder Charge fehlt – fallen der QM im Eingang auf, bis sie nachgepflegt sind */
   const toComplete = useMemo(() => all.filter((d) => needsCompletion(d, isRestType(d))).length, [all]);
+  const blockedOpenN = useMemo(() => all.filter((d) => d.blocked && d.status !== 'freigegeben').length, [all]);
 
   return (
     <ToolFrame
@@ -112,7 +114,7 @@ export function FehlerList() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Suchen: Nummer, Artikel, Charge …" aria-label="Meldungen durchsuchen" className="w-full rounded-lg border border-slate-300 py-2.5 pl-9 pr-3 text-sm" />
           </label>
           <div className="flex gap-1.5" role="group" aria-label="Statusfilter">
-            {FILTERS(perm.editDefect ? toComplete : 0).map(([k, l]) => (
+            {FILTERS(perm.editDefect ? toComplete : 0, perm.editDefect ? blockedOpenN : 0).map(([k, l]) => (
               <button key={k} type="button" onClick={() => setF(k)} data-testid={`filter-${k}`} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', f === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{l}</button>
             ))}
           </div>
@@ -231,7 +233,7 @@ export function MicButton({ onText }: { onText: (t: string) => void }) {
   );
 }
 
-/** KI-Vorschlag Fehlerart aus dem Freitext – live, als Entwurf, Übernahme nur per Klick */
+/** Vorschlag Fehlerart aus dem Freitext – feste Stichwort-Regeln (keine KI), live, als Entwurf, Übernahme nur per Klick */
 function ErrorTypeHint({ text, current, onApply }: { text: string; current: string; onApply: (t: string) => void }) {
   const [dismissed, setDismissed] = useState('');
   const s = text.trim().length >= 15 ? classifyErrorType(text) : null;
@@ -239,7 +241,7 @@ function ErrorTypeHint({ text, current, onApply }: { text: string; current: stri
   const rest = !!current && isRestType({ errorType: current });
   return (
     <div data-suggestion data-testid="type-hint" className={cx('flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed px-3 py-2 text-sm', rest ? 'border-red-300 bg-red-50/60' : 'border-amber-300 bg-amber-50/60')}>
-      <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+      <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-amber-900">Vorschlag nach Stichwörtern (ungeprüft)</span>
       <span>Fehlerart: <b>{s.type}</b> <span className="text-xs text-slate-500">(erkannt: {s.hits.join(', ')})</span></span>
       {rest && <span className="text-xs font-semibold text-red-700">„{restTypeLabel()}“ verschlechtert die Auswertung.</span>}
       <Btn small variant="success" icon={<LuCheck />} data-testid="type-accept" onClick={() => onApply(s.type)}>Prüfen & übernehmen</Btn>
@@ -276,11 +278,11 @@ function FehlerbildPicker({ v, locked, setField, isNew, err }: { v: Draft; locke
         <Btn variant="soft" icon={busy ? <LuLoader className="animate-spin" /> : <LuSparkles />} disabled={locked || busy || !v.productGroup || v.description.trim().length < 10} data-testid="classify" onClick={async () => {
           setBusy(true); const r = await classify(cat, { description: v.description, article: v.article, group: v.productGroup }); setBusy(false);
           if (r.entry) setSug({ name: r.entry.name, score: r.score, why: r.why, mode: r.mode }); else { setSug(null); toast(r.why, 'warn'); }
-        }}>KI: Fehlerbild vorschlagen</Btn>
+        }}>{aiMode() === 'sim' ? 'Fehlerbild vorschlagen' : 'KI: Fehlerbild vorschlagen'}</Btn>
       </div>
       {sug && !locked && (
         <div data-suggestion className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2.5 text-sm">
-          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-900">KI-Vorschlag (ungeprüft)</span>
+          <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold tracking-wide text-amber-900">{sug.mode === 'sim' ? 'Vorschlag nach Stichwörtern (ungeprüft)' : 'KI-Vorschlag (ungeprüft)'}</span>
           <p className="mt-1"><b>{sug.name}</b> · Übereinstimmung {Math.round(sug.score * 100)} % · {AI_SHORT[sug.mode as AiMode] ?? 'Simulation'}</p>
           <p className="text-[11px] text-slate-600">{sug.why}</p>
           <div className="mt-1.5 flex gap-2">
@@ -746,18 +748,35 @@ export function FehlerEditor({ id }: { id?: string }) {
         </>
       ) : (
         <>
-          <Card title="Fehlerdaten" icon={<LuClipboardList />}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {articleF}
-              {batchF}
-              {descF}
-              {errF}
-              {locF}
-              {blockedF}
-              {qtyF}
-              {supF}
-            </div>
-          </Card>
+          {(() => {
+            const fields = (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {articleF}
+                {batchF}
+                {descF}
+                {errF}
+                {locF}
+                {blockedF}
+                {qtyF}
+                {supF}
+              </div>
+            );
+            if (!closedCase || !defect) return <Card title="Fehlerdaten" icon={<LuClipboardList />}>{fields}</Card>;
+            // Abgeschlossen: kompakte Zusammenfassung, jede Angabe in einer eigenen Zeile (390 px: nichts nebeneinander gequetscht); Felder dahinter
+            const facts = closedFacts(defect);
+            return (
+              <FoldCard title="Fehlerdaten" icon={<LuClipboardList />} summary={closedSummary(defect)} tone={gaps?.open ? 'warn' : 'neutral'} autoOpen={!!gaps?.open} testId="fold-fehlerdaten"
+                preview={(
+                  <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2" data-testid="closed-facts">
+                    {facts.map((x) => (
+                      <div key={x.label} className="flex min-w-0 flex-col sm:flex-row sm:gap-2"><dt className="shrink-0 text-xs font-semibold text-slate-600 sm:w-32 sm:pt-0.5">{x.label}</dt><dd className="min-w-0 break-words font-medium text-slate-900">{x.value}</dd></div>
+                    ))}
+                  </dl>
+                )}>
+                {fields}
+              </FoldCard>
+            );
+          })()}
           {directionFold}
 
           {!isNew && defect && defect.supplierId && perm.editDefect && (
@@ -882,6 +901,8 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
 
 export function FehlerPage({ param }: { param?: string }) {
   if (!param) return <FehlerList />;
+  // Sprungziele der Startseite: Liste gleich im passenden Filter
+  if (param === 'ergaenzen' || param === 'gesperrt') return <FehlerList key={param} initialFilter={param} />;
   // key: jede Meldung und jede neue Erfassung bekommt einen frischen Editor (sonst blieben Entwurf-ID und „fertig“-Marke der letzten Erfassung hängen)
   if (param === 'neu') return <FehlerEditor key="neu" />;
   return <FehlerEditor key={param} id={param} />;

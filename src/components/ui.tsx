@@ -84,7 +84,7 @@ export function Card({ title, icon, right, children, className, id, tone }: { ti
 
 /** Einklappbare Karte mit Kurzstatus im Kopf (Stufe B2a). Der Inhalt bleibt immer eingehängt (Entwürfe, Deep-Links, Tests),
  *  geschlossen ist er nur ausgeblendet – im Druck erscheint er immer. Öffnet sich von selbst, wenn `autoOpen` wahr wird; schließt nie von selbst. */
-export function FoldCard({ title, icon, summary, tone = 'neutral', autoOpen, applicable = true, children, className, id, testId }: { title: ReactNode; icon?: ReactNode; summary?: ReactNode; tone?: 'neutral' | 'warn' | 'ok'; autoOpen: boolean; applicable?: boolean; children: ReactNode; className?: string; id?: string; testId?: string }) {
+export function FoldCard({ title, icon, summary, preview, tone = 'neutral', autoOpen, applicable = true, children, className, id, testId }: { title: ReactNode; icon?: ReactNode; summary?: ReactNode; /** Kurzfassung unter dem Kopf, nur solange die Karte zu ist */ preview?: ReactNode; tone?: 'neutral' | 'warn' | 'ok'; autoOpen: boolean; applicable?: boolean; children: ReactNode; className?: string; id?: string; testId?: string }) {
   const [open, setOpen] = useState(autoOpen);
   useEffect(() => { if (autoOpen) setOpen(true); }, [autoOpen]);
   const bodyId = useId();
@@ -107,6 +107,7 @@ export function FoldCard({ title, icon, summary, tone = 'neutral', autoOpen, app
           <div className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2.5 opacity-80">{head}</div>
         )}
       </h2>
+      {applicable && !open && preview && <div className="border-t border-black/[0.04] px-5 py-3 print:hidden" data-testid={testId ? `${testId}-preview` : undefined}>{preview}</div>}
       {applicable && <div id={bodyId} className={cx('border-t border-black/[0.04] px-5 pb-5 pt-3', !open && 'hidden print:block')}>{children}</div>}
     </section>
   );

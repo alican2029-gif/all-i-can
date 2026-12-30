@@ -8,7 +8,7 @@ import { canAccess, usePerm, type Area } from '../lib/perm';
 import { featureOn } from '../lib/featureLogic';
 import { aiMode } from '../lib/aiBackend';
 import { useCurrentUser } from '../lib/auth';
-import { bucketOf, defaultMe, tasksFor } from '../lib/tasks';
+import { bucketOf, defaultMe, personKey, tasksFor } from '../lib/tasks';
 import { isOpen } from '../lib/pruefLogic';
 import { mustRead } from '../lib/dokLogic';
 import { assetAmpel } from '../lib/assetLogic';
@@ -22,6 +22,14 @@ import { type AppState } from '../types';
 import { cx, todayISO } from '../lib/util';
 import { LogoMark } from '../components/Logo';
 import { START_TOP_N, pickTop } from '../lib/startLogic';
+import { blockedOpen, calmText, peekDraft, qmJumps, startModeOf, toCompleteCount } from '../lib/startRoleLogic';
+import { useOfficialDefects } from '../lib/useOfficial';
+import { isRestType } from '../lib/picklists';
+import { DRAFT_MAX_AGE_MS, DRAFT_VERSION, draftKeyFor } from '../lib/draftLogic';
+import { useCloud } from '../lib/db/cloudAuth';
+import { cloudEnabled } from '../lib/db/env';
+import { getActiveOrg } from '../lib/db/adapter';
+import type { Task } from '../lib/tasks';
 
 // =====================================================================================================
 // Startseite: freundlicher Einstieg – wer bin ich, was steht heute an, wie hängt alles zusammen?
@@ -91,6 +99,10 @@ export function StartPage() {
   const late = tasks.filter((t) => bucketOf(t) === 'ueberfaellig').length;
   const today = tasks.filter((t) => bucketOf(t) === 'heute').length;
   const week = tasks.filter((t) => bucketOf(t) === 'woche').length;
+  const mode = startModeOf(role);
+  const officialDefs = useOfficialDefects();
+  const blockedN = useMemo(() => blockedOpen(officialDefs), [officialDefs]);
+  const completeN = useMemo(() => toCompleteCount(officialDefs, (d) => isRestType(d)), [officialDefs]);
   const stageOpen = (k: StageKey) => (STAGES.find((x) => x.k === k)?.areas.filter(can) ?? []).filter((a) => a !== 'pareto').reduce((n, a) => n + (MODS[a]?.count?.(s, me).n ?? 0), 0);
   const toolCards = useMemo(() => {
     const all: { a: Area; tone?: StageKey; tag: string }[] = [
@@ -110,32 +122,13 @@ export function StartPage() {
 
   return (
     <div className="space-y-6" data-testid="start">
-      {/* ---------- Begrüßung ---------- */}
-      <section className="brand-hero relative overflow-hidden rounded-[28px] p-6 shadow-pop sm:p-8" data-testid="start-hero" aria-labelledby="start-title">
-        <svg className="pointer-events-none absolute -right-16 -top-10 h-80 w-80 opacity-[0.08]" viewBox="0 0 64 64" aria-hidden><path d="M16 34 L27.5 45.5 L45 22.5" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><circle cx="52" cy="13.2" r="5.2" fill="currentColor" /></svg>
-        <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div>
-            <p className="text-sm font-semibold">{dateLine}</p>
-            <h1 id="start-title" className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{greeting()}{user ? `, ${user.firstName}` : ''}<span className="hero-dot">.</span></h1>
-            <p className="mt-2 max-w-xl text-[15px] leading-relaxed">Ich kann. Alles im Blick. Alles geprüft. Alles verbessert. – Hier siehst du, was heute ansteht und wie die Werkzeuge zusammenspielen.</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {can('fehler') && <button type="button" onClick={() => go('/fehler/neu')} className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100" data-testid="quick-defect"><span className="flex h-6 w-6 items-center justify-center rounded bg-brand-600 text-white"><LuPlus aria-hidden /></span>Fehler melden</button>}
-              {can('sfm') && <Link to="/sfm" className="inline-flex items-center gap-2 rounded-full border border-current/40 bg-current/10 px-4 py-2.5 text-sm font-semibold hover:bg-current/20"><LuUsers aria-hidden /> {perm.raiseSfm ? 'Shopfloor-Punkt' : 'Shopfloor-Liste'}</Link>}
-              {can('pruef') && <Link to="/pruef" className="inline-flex items-center gap-2 rounded-full border border-current/40 bg-current/10 px-4 py-2.5 text-sm font-semibold hover:bg-current/20"><LuPackageCheck aria-hidden /> Wareneingang</Link>}
-            </div>
-          </div>
-          {can('aufgaben') && (
-            <Link to="/aufgaben" className="group block rounded-3xl bg-white/95 p-4 text-slate-900 shadow-xl transition hover:-translate-y-0.5 lg:w-80" data-testid="today-card">
-              <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-slate-600">Deine Aufgaben</span><LuArrowRight className="text-slate-500 transition group-hover:translate-x-0.5" aria-hidden /></div>
-              <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                <TaskNum n={late} label="überfällig" cls={late ? 'bg-red-50 text-red-700' : 'bg-slate-50 text-slate-700'} />
-                <TaskNum n={today} label="heute" cls={today ? 'bg-amber-50 text-amber-800' : 'bg-slate-50 text-slate-700'} />
-                <TaskNum n={week} label="14 Tage" cls="bg-slate-50 text-slate-700" />
-              </div>
-              <p className="mt-3 text-xs text-slate-600">{late + today === 0 ? 'Nichts Dringendes – stark!' : 'Tipp: Überfälliges zuerst, dann „heute“.'}</p>
-            </Link>
-          )}
-        </div>
+      {/* ---------- Begrüßung und Rolle: knapp, ruhig, ein Weg ---------- */}
+      <section className="rounded-2xl border border-black/5 bg-white p-5 shadow-card sm:p-6" data-testid="start-hero" aria-labelledby="start-title">
+        <p className="text-sm font-semibold text-slate-600">{dateLine}</p>
+        <h1 id="start-title" className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{greeting()}{user ? `, ${user.firstName}` : ''}<span className="hero-dot">.</span></h1>
+        {mode === 'melder' && <MelderHome s={s} me={me} tasks={tasks} can={can} />}
+        {mode === 'qm' && <QmHome s={s} counts={{ overdue: late, today, blocked: blockedN, toComplete: completeN }} can={can} />}
+        {mode === 'leser' && can('aufgaben') && <p className="mt-3 text-sm text-slate-700"><Link to="/aufgaben" className="font-semibold text-brand-800 underline" data-testid="today-card">Deine Aufgaben</Link>: {late} überfällig, {today} heute, {week} in 14 Tagen.</p>}
       </section>
 
       <FirstSteps uid={user?.id} can={can} host={user?.level === 'host' || user?.level === 'admin'} />
@@ -230,6 +223,72 @@ export function StartPage() {
       </section>
         </div>}
       </section>
+    </div>
+  );
+}
+
+const TONE_CLS = { red: 'border-red-300 bg-red-50 text-red-800', amber: 'border-amber-300 bg-amber-50 text-amber-900', neutral: 'border-slate-200 bg-white text-slate-800' } as const;
+
+/** Der große Fast-Schwarz-Knopf: eine Aktion, am Handy volle Breite */
+function ReportButton({ big }: { big?: boolean }) {
+  return (
+    <button type="button" onClick={() => go('/fehler/neu')} data-testid="quick-defect"
+      className={cx('inline-flex w-full items-center justify-center gap-3 rounded-xl bg-brand-600 px-6 text-lg font-extrabold text-white shadow-card hover:bg-brand-700 sm:w-auto', big ? 'min-h-16' : 'min-h-12')}>
+      <LuPlus aria-hidden className="text-2xl" /> Fehler melden
+    </button>
+  );
+}
+
+/** Melder: Fehler melden, offener Entwurf auf diesem Gerät, eigene Aufgaben */
+function MelderHome({ s, me, tasks, can }: { s: AppState; me: string; tasks: Task[]; can: (a: Area) => boolean }) {
+  const cloudUser = useCloud().userId;
+  const key = draftKeyFor('defect', cloudEnabled, getActiveOrg(), cloudEnabled ? cloudUser : (s.me ?? null));
+  const draft = useMemo(() => { try { return key ? peekDraft(window.localStorage.getItem(key), Date.now(), DRAFT_MAX_AGE_MS, DRAFT_VERSION) : null; } catch { return null; } }, [key]);
+  const open = tasks.filter((t) => !t.done).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const mine = s.defects.filter((d) => d.reporterRole === 'melder' && personKey(d.reporter) === personKey(me) && d.status !== 'freigegeben').length;
+  return (
+    <div className="mt-4 space-y-4" data-testid="home-melder">
+      {can('fehler') && <ReportButton big />}
+      {draft && can('fehler') && (
+        <Link to="/fehler/neu" data-testid="draft-open" className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">
+          <span>Entwurf nicht gesendet{draft.photos ? ` (${draft.photos} ${draft.photos === 1 ? 'Foto' : 'Fotos'})` : ''} – fortsetzen</span><LuArrowRight aria-hidden />
+        </Link>
+      )}
+      {can('aufgaben') && (
+        <div>
+          <h2 className="text-sm font-bold uppercase tracking-wide text-slate-600">Meine Aufgaben</h2>
+          {open.length === 0 ? <p className="mt-1 text-sm text-slate-700" data-testid="home-no-tasks">Keine offenen Aufgaben.</p> : (
+            <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200" data-testid="home-tasks">
+              {open.slice(0, 5).map((t) => (
+                <li key={t.id}><Link to={t.to} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2 text-sm"><span className="min-w-0 font-semibold text-slate-900 [overflow-wrap:anywhere]">{t.title}</span><span className={cx('shrink-0 text-xs font-semibold', bucketOf(t) === 'ueberfaellig' ? 'text-red-700' : 'text-slate-600')}>{t.due ? new Date(t.due + 'T00:00:00').toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric' }) : ''}</span></Link></li>
+              ))}
+            </ul>
+          )}
+          {open.length > 5 && <p className="mt-2"><Link to="/aufgaben" className="inline-flex min-h-12 items-center text-sm font-semibold text-brand-800 underline">Alle {open.length} Aufgaben</Link></p>}
+        </div>
+      )}
+      {can('fehler') && mine > 0 && <p className="text-sm text-slate-700"><Link to="/fehler" className="inline-flex min-h-12 items-center font-semibold text-brand-800 underline" data-testid="home-mine">Meine Meldungen: {mine} offen</Link></p>}
+    </div>
+  );
+}
+
+/** QM/Admin: nur, was offen ist – mit direktem Sprung; sonst ein ruhiger Satz */
+function QmHome({ s, counts, can }: { s: AppState; counts: Parameters<typeof qmJumps>[0]; can: (a: Area) => boolean }) {
+  const jumps = qmJumps(counts, { aufgaben: can('aufgaben'), fehler: can('fehler') });
+  return (
+    <div className="mt-4 space-y-4" data-testid="home-qm">
+      {jumps.length > 0 ? (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="home-jumps">
+          {jumps.map((j) => (
+            <li key={j.key}>
+              <Link to={j.to} data-testid={`jump-${j.key}`} className={cx('flex min-h-16 items-center gap-3 rounded-xl border px-4 py-3', TONE_CLS[j.tone])}>
+                <span className="text-3xl font-extrabold tabular-nums">{j.n}</span><span className="min-w-0 flex-1 text-sm font-bold">{j.label}</span><LuArrowRight aria-hidden className="shrink-0" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-sm text-slate-700" data-testid="home-calm">{calmText({ empty: s.defects.length === 0, canReport: can('fehler') })}</p>}
+      {can('fehler') && <div><ReportButton /></div>}
     </div>
   );
 }

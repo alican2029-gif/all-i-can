@@ -83,3 +83,21 @@ export function planSections(i: PlanInput): Record<SectionId, SectionPlan> {
 
   return { richtung, lieferant8d, rekla, fotos, kosten };
 }
+
+// ---------- Abgeschlossener Fall: „Fehlerdaten“ als kompakte Zusammenfassung ----------
+export interface FactsInput { article: string; batch: string; errorType: string; location: string; qty: number | null | undefined; blocked: boolean | null | undefined; description: string }
+export interface Fact { label: string; value: string }
+/** Kernangaben einer Meldung, untereinander lesbar (am Handy je Zeile eine Angabe, nie nebeneinander gequetscht); Leeres entfällt */
+export function closedFacts(d: FactsInput): Fact[] {
+  const out: Fact[] = [];
+  const add = (label: string, value: string | null | undefined) => { const v = (value ?? '').trim(); if (v) out.push({ label, value: v }); };
+  add('Artikel', d.article); add('Charge / Auftrag', d.batch); add('Fehlerart', d.errorType); add('Fehlerort', d.location);
+  if (d.qty != null) add('Menge', `${d.qty} Stück`);
+  out.push({ label: 'Sofort-Sperre', value: d.blocked ? 'ja' : 'nein' });
+  return out;
+}
+/** Kurzstatus im Kopf der eingeklappten Karte: Fehlerart, sonst der Hinweis, dass sie noch fehlt (höchstens 32 Zeichen) */
+export function closedSummary(d: Pick<FactsInput, 'errorType'>): string {
+  const t = d.errorType.trim();
+  return t ? (t.length > 32 ? `${t.slice(0, 31)}…` : t) : 'Fehlerart offen';
+}

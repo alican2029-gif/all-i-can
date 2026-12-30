@@ -65,3 +65,15 @@ test('Kosten: offen sobald Einträge da sind, Kopf mit Summe', () => {
   assert.equal(k.kosten.open, true); assert.equal(k.kosten.summary, '2 Einträge · 120,00 €');
   assert.equal(plan({ costCount: 1 }).kosten.summary, '1 Eintrag');
 });
+
+test('Abgeschlossener Fall: Fehlerdaten als untereinander lesbare Zusammenfassung', async () => {
+  const { closedFacts, closedSummary } = await import('./defectDetailLogic.ts');
+  const f = closedFacts({ article: 'Gehäuse GH-4020', batch: '', errorType: 'Kratzer', location: 'Montage', qty: 3, blocked: true, description: 'x' });
+  assert.deepEqual(f.map((x) => x.label), ['Artikel', 'Fehlerart', 'Fehlerort', 'Menge', 'Sofort-Sperre'], 'leere Charge entfällt');
+  assert.equal(f.find((x) => x.label === 'Menge')?.value, '3 Stück');
+  assert.equal(f.at(-1)?.value, 'ja');
+  assert.equal(closedFacts({ article: ' ', batch: '', errorType: '', location: '', qty: null, blocked: false, description: '' }).length, 1, 'nur die Sperre bleibt');
+  assert.equal(closedSummary({ errorType: 'Kratzer' }), 'Kratzer');
+  assert.equal(closedSummary({ errorType: '' }), 'Fehlerart offen');
+  assert.equal(closedSummary({ errorType: 'A'.repeat(50) }).length, 32);
+});
