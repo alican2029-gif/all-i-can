@@ -1,4 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { isValidElement, useState, type ReactNode } from 'react';
+import { AiPanel } from './AiPanel';
+import { aiMode } from '../lib/aiBackend';
+import { aiPanelVisible } from '../lib/aiPanelLogic';
+import { useStore } from '../lib/store';
 import { Wordmark } from './Logo';
 import { OrgMark } from './OrgMark';
 import { usePrintRunning } from './PrintDoc';
@@ -35,7 +39,10 @@ interface Props {
 /** Das feste ALL-I-CAN-Layout: Kopfzeile mit „?“ (Kurzanleitung) + Ampel + PDF + Verlauf | Arbeitsbereich 65 % | KI & Audit 35 % */
 export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit }: Props) {
   const [asideOpen, setAsideOpen] = useState(false);
-  const hasAside = !!ai;
+  useStore((s) => s.settings);
+  useStore((s) => s.aiConfig);
+  // Das echte KI-Panel gibt es nur mit eingestellter KI; im Simulationsmodus entfällt die ganze rechte Spalte (aiPanelLogic)
+  const hasAside = !!ai && !(isValidElement(ai) && ai.type === AiPanel && !aiPanelVisible(aiMode()));
   usePrintRunning(`${title}`, `ALL I CAN · Arbeitsstand · Ausdruck ${fmtDateTime(new Date().toISOString())} · ${currentName() ?? '–'}`);
 
   const [helpOpen, setHelpOpen] = useState(false);

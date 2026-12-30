@@ -258,7 +258,7 @@ function PointAi({ draft, all, onApply, disabled }: { draft: Pick<SfmPoint, 'id'
   const sim = similarPoints(all, draft);
   const show = (s: SfmSuggestion) => (s.key === 'cat' ? SFM_CAT_LABEL[s.value as SfmCat] : s.value);
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">Simulationsmodus</span>}>
+    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Liest Thema und Beschreibung mit und schlägt Kategorie, Bereich, Priorität und Maßnahmen vor – bevorzugt Maßnahmen, die bei ähnlichen Punkten schon gewirkt haben.</p>
       {draft.title.trim().length + draft.description.trim().length < 6 ? <p className="text-xs text-slate-500">Erst Thema eintragen – dann kommen Vorschläge.</p> : list.length === 0 ? <p className="text-xs text-slate-500">Keine weiteren Vorschläge.</p> : (
         <ul className="space-y-2" data-testid="sfm-ai">
