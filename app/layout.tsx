@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: [{ url: '/apple-touch-icon.png', sizes: '180x180' }] },
   appleWebApp: { capable: true, title: 'ALL I CAN', statusBarStyle: 'default' },
   applicationName: 'ALL I CAN',
+  robots: { index: false, follow: false },
   formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { themeColor: '#18181b', width: 'device-width', initialScale: 1, viewportFit: 'cover' };

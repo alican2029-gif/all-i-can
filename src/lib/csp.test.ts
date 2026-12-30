@@ -38,6 +38,6 @@ test('feste Header: HSTS nur im Produktivbetrieb', () => {
   const names = (prod: boolean) => securityHeaders(prod).map((h) => h.key);
   assert.ok(names(true).includes('Strict-Transport-Security'));
   assert.ok(!names(false).includes('Strict-Transport-Security'));
-  for (const k of ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy']) assert.ok(names(false).includes(k), k);
+  for (const k of ['X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy', 'Permissions-Policy', 'X-Robots-Tag']) assert.ok(names(false).includes(k), k);
   assert.match(securityHeaders(true).find((h) => h.key === 'Permissions-Policy')!.value, /camera=\(self\)/);
 });
