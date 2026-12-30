@@ -61,7 +61,7 @@ export function Hint({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative inline-block align-middle">
-      <button type="button" onClick={() => setOpen(!open)} className="ml-1 h-5 w-5 rounded-full bg-brand-50 text-xs font-bold text-brand-700" aria-label="Hinweis">?</button>
+      <button type="button" onClick={() => setOpen(!open)} className="relative ml-1 h-5 w-5 rounded-full before:absolute before:-inset-3.5 before:content-[''] sm:before:hidden bg-brand-50 text-xs font-bold text-brand-700" aria-label="Hinweis">?</button>
       {open && <span className="absolute left-0 top-6 z-10 w-64 rounded-xl border border-slate-200 bg-white p-3 text-xs font-normal text-slate-700 shadow-pop">{children}</span>}
     </span>
   );

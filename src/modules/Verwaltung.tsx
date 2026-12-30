@@ -113,7 +113,7 @@ function Users() {
                   {canTouch(u) && <Btn small variant="secondary" icon={<LuKeyRound />} onClick={() => { const pw = actU.resetPassword(u.id); if (pw) setTmp({ name: fullName(u), pw }); }}>Passwort</Btn>}
                   {canTouch(u) && locked && <Btn small variant="secondary" icon={<LuLockOpen />} onClick={() => actU.unlock(u.id)}>Entsperren</Btn>}
                   {canTouch(u) && <Btn small variant={u.active ? 'danger' : 'success'} icon={u.active ? <LuUserX /> : <LuUserCheck />} onClick={() => actU.setActive(u.id, !u.active)} data-testid="user-toggle">{u.active ? 'Deaktivieren' : 'Aktivieren'}</Btn>}
-                  {canTouch(u) && !u.lastLogin && <button type="button" aria-label="Löschen" title="Löschen (nur nie angemeldete Konten)" onClick={() => { if (confirm(`${fullName(u)} endgültig löschen?`)) actU.remove(u.id); }} className="px-1 text-red-600"><LuTrash2 /></button>}
+                  {canTouch(u) && !u.lastLogin && <button type="button" aria-label="Konto entfernen" title="Konto entfernen (nur nie angemeldet, im Audit-Trail vermerkt)" onClick={() => { if (confirm(`${fullName(u)} aus der Liste entfernen? (Nur nie angemeldete Konten, der Vorgang steht im Audit-Trail.)`)) actU.remove(u.id); }} className="px-1 text-red-600"><LuTrash2 /></button>}
                 </div>
               </li>
             ); })}

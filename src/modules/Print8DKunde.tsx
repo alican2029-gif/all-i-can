@@ -35,7 +35,7 @@ export function Print8DKunde({ id, version }: { id: string; version?: string }) 
   );
   return (
     <div className={showDraft ? 'watermark' : ''} data-print-doc>
-      <style>{'@page{size:A4 portrait;margin:14mm 12mm 16mm 12mm}.watermark::before{content:"' + WATERMARK + '" !important;font-size:34px !important;letter-spacing:2px !important;white-space:nowrap}'}</style>
+      <style>{'@page{size:A4 portrait;margin:14mm 12mm 16mm 12mm}.watermark::before{content:"' + WATERMARK + '" !important;font-size:34px !important;letter-spacing:2px !important;white-space:nowrap;color:rgba(24,24,27,.2) !important}.draft-banner{border:3px solid #18181b;padding:6px 10px;margin-bottom:10px;text-align:center;font-weight:800;letter-spacing:.08em;font-size:13px;color:#18181b;background:#fff}'}</style>
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <Link to={`/8d/${id}`} className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"><LuArrowLeft /> Zurück zum Report</Link>
         <div className="ml-auto flex items-center gap-2">
@@ -44,6 +44,7 @@ export function Print8DKunde({ id, version }: { id: string; version?: string }) 
         </div>
       </div>
       <article className="paper print-area text-[12px] leading-snug text-slate-900" data-testid="print-kunde">
+        {showDraft && <div className="draft-banner avoid-break" data-testid="draft-banner">ENTWURF – NICHT FREIGEGEBEN · nicht an Kunden weitergeben</div>}
         <header className="mb-4 flex items-start justify-between gap-6 border-b-[3px] pb-3" style={{ borderColor: '#18181b' }}>
           <div className="flex items-center gap-3"><OrgMark size={44} /><div className="text-[11px] font-medium text-slate-700">{orgLine() || company?.name || ''}</div></div>
           <div className="text-right">

@@ -151,6 +151,7 @@ function ParetoMain({ param }: { param?: string }) {
       }
       banner={role === 'leser' ? <LockBanner>Rolle <b>Leser</b>: Auswertung im Lese-Modus.</LockBanner> : undefined}>
 
+      <div data-pareto-print><style>{'@media print{[data-pareto-print] table{min-width:0 !important}[data-pareto-print] .overflow-x-auto{overflow:visible !important}[data-pareto-print] .pareto-svg{width:100% !important;height:auto !important}[data-pareto-print] table{width:100% !important}[data-pareto-print] td,[data-pareto-print] th{white-space:normal !important;overflow-wrap:anywhere;font-size:10px !important;padding-top:2px !important;padding-bottom:2px !important}[data-pareto-print] button,[data-pareto-print] input,[data-pareto-print] select,[data-pareto-print] textarea{display:none !important}}'}</style>
       {/* Filterleiste */}
       <div className="no-print z-20 -mx-1 rounded-2xl lg:sticky lg:top-[57px] border border-slate-200 bg-white/90 p-3 shadow-sm backdrop-blur" data-testid="filterbar">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -197,15 +198,18 @@ function ParetoMain({ param }: { param?: string }) {
 
       <Card title={<>Top 5 – Maßnahmen-Pflicht <span className={cx('ml-2 rounded-full px-2 py-0.5 text-xs font-bold', done === top.length && top.length ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700')} data-testid="top5-progress">{done}/{top.length} vollständig</span></>} icon={<LuListChecks />}>
         {top.length === 0 ? <Empty>Keine Fehlerbilder.</Empty> : (
-          <div className="space-y-3" data-testid="top5">
+          <><table className="print-only w-full border-collapse text-[11px]" data-testid="top5-print"><thead><tr>{['#', 'Fehlerbild', 'Maßnahme', 'Verbesserung', 'Verursacher', 'Status', 'Verantwortlich', 'Frist'].map((h) => <th key={h} className="border border-slate-500 px-1.5 py-1 text-left">{h}</th>)}</tr></thead>
+            <tbody>{top.map((r, i) => { const it = sheet?.items[r.key]; return <tr key={r.key} className="avoid-break"><td className="border border-slate-400 px-1.5 py-1">{i + 1}</td><td className="border border-slate-400 px-1.5 py-1 font-semibold">{r.key} ({fmtN(r.n)})</td><td className="border border-slate-400 px-1.5 py-1">{it?.measure || '–'}</td><td className="border border-slate-400 px-1.5 py-1">{it?.improvement != null ? `${it.improvement} %` : '–'}</td><td className="border border-slate-400 px-1.5 py-1">{it?.cause || '–'}</td><td className="border border-slate-400 px-1.5 py-1">{it?.status || '–'}</td><td className="border border-slate-400 px-1.5 py-1">{it?.owner || '–'}</td><td className="border border-slate-400 px-1.5 py-1">{it?.due ? fmtDate(it.due) : '–'}</td></tr>; })}</tbody></table>
+          <div className="no-print space-y-3" data-testid="top5">
             {top.map((r, i) => <TopRow key={`${sheetId(year, group)}-${r.key}`} rank={i + 1} row={r} year={year} group={group} item={sheet?.items[r.key]} sug={sugs[r.key]} onSugDone={() => setSugs((s) => { const n = { ...s }; delete n[r.key]; return n; })} canEdit={canEdit} capa={measures.find((m) => m.id === sheet?.items[r.key]?.measureId)} />)}
-          </div>
+          </div></>
         )}
         {top.length > 0 && done < top.length && <div className="mt-3"><Notice kind="err">Pflicht: Für jeden der Top-5-Fehler Maßnahme, Verbesserungsstufe, Verursacher, Status, Verantwortlich und Frist festlegen. Erst dann ist der Export kein Entwurf mehr.</Notice></div>}
       </Card>
 
-      <EffectCard eff={eff} year={year} group={group} canEdit={(role === 'bearbeiter' || role === 'leitung') && !isAggregateGroup(group)} />
+      <div className="no-print"><EffectCard eff={eff} year={year} group={group} canEdit={(role === 'bearbeiter' || role === 'leitung') && !isAggregateGroup(group)} /></div>
 
+      <div className="no-print">
       <Card title="Abschluss & Freigabe (revisionssicher)" icon={<LuShieldCheck />}>
         {rels.length > 0 && (
           <ul className="mb-3 space-y-1 text-sm" data-testid="releases">
@@ -225,6 +229,7 @@ function ParetoMain({ param }: { param?: string }) {
         </div>
         <p className="mt-2 text-xs text-slate-500">Nur die QM-Leitung gibt frei. Der Stand wird mit Prüfsumme eingefroren; der Excel-Export kommt dann aus dieser Version. Nachmeldungen verändern ihn nicht, sondern erscheinen als Differenz.</p>
       </Card>
+      </div>
 
       <Card title="Pareto-Tabelle">
         <ParetoTable res={res} sheet={sheet} year={year} group={group} canEdit={canEdit} />
@@ -240,15 +245,19 @@ function ParetoMain({ param }: { param?: string }) {
           <Info k="Reklamationsquote Elemente [Stk.]" v={fmtPct(res.year.quoteStk, 2)} />
           <Info k="Zu erwartende Rückläufer Folgejahr [Stk.]" v={`${fmtN(fc.expected, 1)} · ${fmtPct(fc.expQuote, 2)}`} />
           <Info k="Erwartete Verbesserung (Elemente)" v={fmtPct(fc.gain, 2)} />
+          <p className="print-only text-sm sm:col-span-3">Soll / festgelegtes Limit: <b>{sheet?.limit != null ? `${String(sheet.limit).replace('.', ',')} %` : '–'}</b> · Folgetermin: <b>{sheet?.followUp ? fmtDate(sheet.followUp) : '–'}</b>{sheet?.comment ? <> · Kommentar: {sheet.comment}</> : null}</p>
+          <div className="no-print contents">
           <TextField label="Soll / festgelegtes Limit [%]" value={sheet?.limit != null ? String(sheet.limit).replace('.', ',') : ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { limit: v.trim() ? Number(v.replace(',', '.')) : null })} placeholder="z. B. 1,5" />
           <TextField label="Folgetermin" type="date" value={sheet?.followUp ?? ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { followUp: v })} />
           <div className="sm:col-span-3"><TextField label="Kommentar" multiline rows={2} value={sheet?.comment ?? ''} disabled={!canEdit || isAggregateGroup(group)} onCommit={(v) => actPareto.setMeta(year, group, { comment: v })} /></div>
+          </div>
         </div>
         {isAggregateGroup(group) && <p className="mt-2 text-xs text-slate-500">Bewertung, Limit und Folgetermin werden je Produktgruppe geführt (eine Auswertung je Produktgruppe). Wähle oben eine Produktgruppe.</p>}
       </Card>
 
-      <DeliveriesCard year={year} group={group} canEdit={canEdit} />
-      <GroupsCard />
+      <div className="no-print"><DeliveriesCard year={year} group={group} canEdit={canEdit} />
+      <GroupsCard /></div>
+      </div>
     </ToolFrame>
   );
 }
@@ -263,7 +272,7 @@ const Info = ({ k, v }: { k: string; v: string }) => <div className="rounded-2xl
 // ---- Diagramm (SVG) -------------------------------------------------------------------------
 function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | null; onSel: (k: string) => void }) {
   const bars = [...res.rows, ...(res.rest ? [res.rest] : [])];
-  const W = chartWidth(bars.length); const H = 330; const L = 44; const R = 46; const T = 16; const B = 112;
+  const W = chartWidth(bars.length); const H = 330; const PAD = 76; const L = 44; const R = 46; const T = 16; const B = 112;
   const iw = W - L - R; const ih = H - T - B; const bw = iw / bars.length;
   const max = Math.max(1, ...bars.map((b) => b.n));
   const ticks = Array.from(new Set(Array.from({ length: 5 }, (_, i) => Math.round((max * (i + 1)) / 5))));
@@ -272,14 +281,14 @@ function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | nul
   const pts = bars.map((b, i) => `${L + i * bw + bw / 2},${yp(b.cumPct)}`).join(' ');
   return (
     <div className="-mx-2 overflow-x-auto px-2" data-testid="pareto-chart">
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="Pareto-Diagramm" className="max-w-none">
-        {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#e2e8f0" /><text x={L - 6} y={y(t) + 4} fontSize="10" textAnchor="end" fill="#64748b">{t}</text></g>)}
+      <svg viewBox={`${-PAD} 0 ${W + PAD} ${H}`} width={W + PAD} height={H} role="img" aria-label="Pareto-Diagramm" className="pareto-svg max-w-none">
+        {ticks.map((t) => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#cbd5e1" /><text x={L - 6} y={y(t) + 4} fontSize="10" textAnchor="end" fill="#3f3f46">{t}</text></g>)}
         {[0, 20, 40, 60, 80, 100].map((p) => <text key={p} x={W - R + 6} y={yp(p) + 4} fontSize="10" fill="#3f3f46">{p} %</text>)}
         <line x1={L} x2={W - R} y1={yp(80)} y2={yp(80)} stroke="#52525b" strokeDasharray="5 4" strokeOpacity=".7" />
         <text x={W - R - 4} y={yp(80) - 4} fontSize="10" textAnchor="end" fill="#3f3f46">80 %</text>
         {bars.map((b, i) => {
           const { x, w } = barBox(i, bars.length, iw, L);
-          const fill = b.top ? '#dc2626' : b === res.rest ? '#94a3b8' : '#52525b';
+          const fill = b.top ? '#dc2626' : b === res.rest ? '#71717a' : '#52525b';
           return (
             <g key={b.key} onClick={() => onSel(b.key)} className="cursor-pointer" data-bar={b.key}>
               <rect x={x} y={y(b.n)} width={w} height={T + ih - y(b.n)} rx="5" fill={fill} opacity={sel && sel !== b.key ? 0.35 : 1} />
@@ -290,9 +299,9 @@ function ParetoChart({ res, sel, onSel }: { res: ParetoResult; sel: string | nul
         })}
         <polyline points={pts} fill="none" stroke="#18181b" strokeWidth="2.5" />
         {bars.map((b, i) => <circle key={b.key} cx={L + i * bw + bw / 2} cy={yp(b.cumPct)} r="3.5" fill="#fff" stroke="#18181b" strokeWidth="2" />)}
-        <line x1={L} x2={L} y1={T} y2={T + ih} stroke="#94a3b8" /><line x1={L} x2={W - R} y1={T + ih} y2={T + ih} stroke="#94a3b8" />
+        <line x1={L} x2={L} y1={T} y2={T + ih} stroke="#52525b" /><line x1={L} x2={W - R} y1={T + ih} y2={T + ih} stroke="#52525b" />
       </svg>
-      <p className="mt-1 text-xs text-slate-500">Balken antippen = zugehörige Meldungen anzeigen. Graue Säule = Sonstiges / Einzelfehler (wird nicht gerankt). Kulanz und verrechnete Reklamationen sind nicht enthalten.</p>
+      <p className="no-print mt-1 text-xs text-slate-500">Balken antippen = zugehörige Meldungen anzeigen. Graue Säule = Sonstiges / Einzelfehler (wird nicht gerankt). Kulanz und verrechnete Reklamationen sind nicht enthalten.</p>
     </div>
   );
 }
@@ -600,7 +609,7 @@ export function FaultCatalogPage() {
         )}
       </Card>
 
-      <Card title="Katalog" right={<select aria-label="Produktgruppe Katalog" value={g} onChange={(e) => setG(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm">{groups.map((x) => <option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}</select>}>
+      <Card title="Katalog" right={<select aria-label="Produktgruppe Katalog" value={g} onChange={(e) => setG(e.target.value)} className="max-w-[10rem] truncate rounded-lg border border-slate-200 px-2 py-1 text-sm sm:max-w-none">{groups.map((x) => <option key={x.code} value={x.code}>{x.name} ({x.code})</option>)}</select>}>
         <div className="-mx-2 overflow-x-auto px-2">
           <table className="w-full min-w-[640px] text-left text-sm" data-testid="catalog">
             <thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-2">Fehlerbild</th><th className="pr-2">Gilt für</th><th className="pr-2">Varianten (Komma-getrennt)</th><th className="pr-2 text-right">Meldungen</th><th>aktiv</th></tr></thead>

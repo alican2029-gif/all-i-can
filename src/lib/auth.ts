@@ -234,7 +234,7 @@ export const actU = {
   remove(id: string): boolean {
     const u = getState().users.find((x) => x.id === id);
     if (!u || !isAdmin() || u.level === 'host' || u.lastLogin || u.id === session?.uid) return false;
-    commit((s) => ({ ...s, users: s.users.filter((x) => x.id !== id) }), { entityType: 'system', entityId: id, ref: 'Verwaltung', text: `Benutzer gelöscht (nie angemeldet): ${fullName(u)} (${u.personalNr})` });
+    commit((s) => ({ ...s, users: s.users.filter((x) => x.id !== id) }), { entityType: 'system', entityId: id, ref: 'Verwaltung', text: `Konto entfernt (nie angemeldet): ${fullName(u)} (${u.personalNr})` });
     return true;
   },
   /** Host-Rolle übertragen: der bisherige Host wird Administrator */

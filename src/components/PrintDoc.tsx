@@ -102,7 +102,7 @@ export function PrintDoc(p: Props) {
             <tr><td className={cx(TD, 'whitespace-nowrap font-mono font-semibold')}>{p.docNo}</td><td className={TD}>{rev}</td><td className={TD}>{statusText}</td><td className={TD}>{p.validFrom ? fmtDate(p.validFrom) : p.released?.at ? fmtDate(p.released.at) : '– (nicht freigegeben)'}</td><td className={TD}>{p.classification ?? 'Intern'}</td></tr>
             <tr><th className={TH}>Erstellt von</th><th className={TH}>Erstellt am</th><th className={TH}>Freigegeben von</th><th className={TH}>Freigegeben am</th><th className={TH}>Integritätsnachweis</th></tr>
             <tr><td className={TD}>{createdBy || '–'}</td><td className={TD}>{p.created.at ? fmtDate(p.created.at) : '–'}</td><td className={TD}>{p.released?.by || '–'}</td><td className={TD}>{p.released?.at ? fmtDateTime(p.released.at) : '–'}</td>
-              <td className={cx(TD, 'break-all font-mono text-[10.5px]')}>{p.released?.hash ? `SHA-256 ${p.released.hash.slice(0, 32)}…` : last ? `Audit-Trail #${entries.length} · ${last.hash}` : '–'}{p.entity && <div className="font-sans text-[9px] text-slate-500">{chainText}</div>}</td></tr>
+              <td className={cx(TD, 'break-all font-mono text-[10.5px]')}>{p.released?.hash ? `SHA-256 ${p.released.hash}` : last ? `Audit-Trail #${entries.length} · ${last.hash}` : '–'}{p.entity && <div className="font-sans text-[9px] text-slate-500">{chainText}</div>}</td></tr>
           </tbody>
         </table>
 

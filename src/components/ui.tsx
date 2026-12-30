@@ -147,7 +147,7 @@ export function Hint({ term, className }: { term: GlossaryKey; className?: strin
   return (
     <>
       <button ref={ref} type="button" onClick={toggle} onMouseDown={(e) => e.stopPropagation()} aria-expanded={!!pos} aria-label={`Erklärung: ${g.term}`} title={g.term + ': ' + g.text} data-hint={term}
-        className={cx('tap-off inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-xs font-bold leading-none text-slate-600 hover:border-brand-400 hover:text-brand-700', className)}>?</button>
+        className={cx('tap-off relative inline-flex h-6 w-6 shrink-0 before:absolute before:-inset-[13px] before:content-[\'\'] sm:before:hidden items-center justify-center rounded-full border border-slate-300 bg-white text-xs font-bold leading-none text-slate-600 hover:border-brand-400 hover:text-brand-700', className)}>?</button>
       {pos && createPortal(
         <span role="tooltip" style={{ position: 'fixed', left: pos.left, top: pos.top, width: Math.min(288, window.innerWidth - 16) }} onMouseDown={(e) => e.stopPropagation()}
           className="z-50 block rounded-xl border border-slate-200 bg-white p-3 text-left text-xs font-normal normal-case leading-snug tracking-normal text-slate-700 shadow-xl">

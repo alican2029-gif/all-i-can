@@ -9,7 +9,7 @@ import { DEFAULT_RATING, rate, type RatingResult, type RatingRule } from '../lib
 import { PrintDoc, DocSection } from '../components/PrintDoc';
 import { CertKpiCard } from './Zeugnisse';
 import { ToolFrame } from '../components/ToolFrame';
-import { Btn, Card, Empty, Hint, Notice, SelectField, TextField } from '../components/ui';
+import { Btn, Card, Empty, Hint, LinkBtn, Notice, SelectField, TextField } from '../components/ui';
 import {
   actSuppliers, auditResultOf, canEditSuppliers, checklistOf, rulesOf, scorecardSealOk, scorecardSnapFor, scorecardsOf, emptySupplier, mapSupplierHeader, MODULE_LABEL, openSupplierTexts, planSupplierImport, SUPPLIER_FIELDS, SUPPLIER_TEMPLATE,
   supplierLabel, supplierNorm, usageOf, type Res, type SupplierImportPlan, type SupplierInput, type SupplierModule,
@@ -91,7 +91,22 @@ function ListCard({ s }: { s: AppState }) {
         {q && <button type="button" aria-label="Suche leeren" onClick={() => setQ('')}><LuX /></button>}
       </label>
       {!rows.length ? <Empty>{q ? 'Kein Lieferant gefunden.' : 'Noch keine Lieferanten – anlegen oder per CSV laden.'}</Empty> : (
-        <div className="overflow-x-auto">
+        <>
+        <ul className="space-y-3 sm:hidden" data-testid="sup-cards">
+          {rows.map((x) => {
+            const u = usageOf(x, s);
+            return (
+              <li key={x.id} className={cx('rounded-2xl border border-slate-200 p-3', !x.active && 'text-slate-400')}>
+                <Link to={`/lieferanten/${x.id}`} className="block min-h-12 text-base font-bold text-brand-700">{x.name}{!x.active && <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs font-bold text-slate-600">deaktiviert</span>}</Link>
+                <div className="text-xs text-slate-600">{[x.nr, [x.zip, x.city].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || '–'}</div>
+                {x.aliases.length > 0 && <div className="text-xs text-slate-500">auch: {x.aliases.join(', ')}</div>}
+                {usageText(u) && <div className="mt-0.5 text-xs text-slate-600">{usageText(u)}</div>}
+                <LinkBtn to={`/lieferanten/${x.id}/akte`} variant="secondary" size="lg" className="mt-2 w-full">Akte</LinkBtn>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-left text-sm" data-testid="sup-list">
             <thead className="text-xs uppercase text-slate-500"><tr><th className="py-1.5 pr-2">Nr.</th><th className="pr-2">Name</th><th className="pr-2">Ort</th><th className="pr-2">Verwendet in</th><th /></tr></thead>
             <tbody>
@@ -112,6 +127,7 @@ function ListCard({ s }: { s: AppState }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </Card>
   );
@@ -515,7 +531,7 @@ export function ScorecardPrint({ id }: { id: string }) {
       status="freigegeben" rev={c.version} created={{ by: c.by, at: c.releasedAt }} released={{ by: c.by, at: c.releasedAt, hash: c.hash }} validFrom={new Date(c.releasedAt).toLocaleDateString('sv-SE')} classification="vertraulich – an den Lieferanten"
       back={{ to: `/lieferanten/${c.supplierId}`, label: 'Zurück zum Lieferanten' }}
       signatures={[{ role: 'Freigegeben (QM-Leitung)', name: c.by, at: c.releasedAt, electronic: true }]}
-      meta={[['Lieferant', `${d.supplier.nr ? d.supplier.nr + ' – ' : ''}${d.supplier.name}`], ['Siegel', scorecardSealOk(c) ? `gültig · SHA-256 ${c.hash.slice(0, 16)}…` : 'UNGÜLTIG'], ...(c.reason ? [['Grund der Version', c.reason] as [string, string]] : [])]}>
+      meta={[['Lieferant', `${d.supplier.nr ? d.supplier.nr + ' – ' : ''}${d.supplier.name}`], ['Siegel', scorecardSealOk(c) ? 'gültig · vollständiger SHA-256 im Integritätsnachweis' : 'UNGÜLTIG'], ...(c.reason ? [['Grund der Version', c.reason] as [string, string]] : [])]}>
       <DocSection k="1" title={`Ergebnis: Klasse ${r.class ?? '–'}${r.total !== null ? ` (${String(r.total).replace('.', ',')} Punkte)` : ' – nicht bewertbar'}`}>
         <table className="w-full border-collapse text-[11px]"><tbody>
           {row(`Qualität / PPM (Gewicht ${r.weights.quality} %)`, pts(r.quality))}
