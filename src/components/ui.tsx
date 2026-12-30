@@ -4,6 +4,7 @@ import { LuCheck, LuChevronDown, LuEllipsis, LuLink, LuLock, LuX, LuTriangleAler
 import type { Status } from '../types';
 import { createPortal } from 'react-dom';
 import { cx } from '../lib/util';
+import { Link } from '../lib/router';
 import { onToast, type ToastMsg } from '../lib/toast';
 import { GLOSSARY, STATUS_GLOSSARY, type GlossaryKey } from '../lib/glossary';
 
@@ -64,6 +65,17 @@ export function Btn({ variant = 'primary', size, icon, small, className, childre
       {icon}
       {children}
     </button>
+  );
+}
+
+/** Link im Aussehen einer Btn (gleiche Varianten/Größen und Mindesthöhen über data-btn, siehe app/globals.css) – für Navigation statt Aktion */
+export function LinkBtn({ to, variant = 'secondary', size, small, icon, className, children, ...p }: { to: string; variant?: Variant; size?: Size; small?: boolean; icon?: ReactNode; className?: string; children: ReactNode; title?: string; [data: `data-${string}`]: string | undefined }) {
+  const sz: Size = size ?? (small ? 'sm' : 'md');
+  return (
+    <Link to={to} data-btn={sz} {...p} className={cx('inline-flex items-center justify-center gap-2 rounded-md font-semibold transition', SIZE[sz], VAR[variant], className)}>
+      {icon}
+      {children}
+    </Link>
   );
 }
 

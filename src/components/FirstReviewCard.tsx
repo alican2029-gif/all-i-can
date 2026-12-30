@@ -10,7 +10,7 @@ import { fmtDate } from '../lib/util';
 import { toast } from '../lib/toast';
 import { Btn, Card, Notice, TextField } from './ui';
 
-const TAP = 'tap !min-h-12 sm:!min-h-10';
+const TAP = 'tap';
 
 export function FirstReviewCard({ defect }: { defect: Defect }) {
   const { flagOn, viewer, today, cloud } = useReviewCtx();

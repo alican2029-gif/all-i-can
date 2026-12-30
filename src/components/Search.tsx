@@ -40,7 +40,7 @@ export function GlobalSearch({ tools = [], compact = false, side = false, focusS
           else if (e.key === 'Escape') { setOpen(false); ref.current?.blur(); }
         }}
         role="combobox" aria-expanded={open && q.trim().length >= 2} aria-controls="global-search-list" aria-label="Suche über alle Werkzeuge"
-        placeholder="Suchen: Nummer, Artikel, Lieferant, Werkzeug …" className="w-full rounded-full border border-slate-200 bg-white/90 py-1.5 pl-9 pr-14 text-sm shadow-sm placeholder:text-slate-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/60" data-testid="global-search-input" />
+        placeholder="Suchen: Nummer, Artikel, Lieferant, Werkzeug …" className="w-full rounded-full border border-slate-200 bg-white/90 py-1.5 pl-9 min-h-12 xl:min-h-0 pr-14 text-sm shadow-sm placeholder:text-slate-500 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/60" data-testid="global-search-input" />
       {q ? <button type="button" onMouseDown={(e) => { e.preventDefault(); reset(); }} aria-label="Suche leeren" className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><LuX aria-hidden /></button>
         : !compact && <kbd className={cx('pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-slate-200 px-1.5 text-[10px] text-slate-500', !side && 'hidden lg:block')}>{side ? kbdHint : '⌘K'}</kbd>}
       {open && q.trim().length >= 2 && (

@@ -486,7 +486,7 @@ function ScorecardBox({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean 
               <span className="font-semibold">Version {c.version}</span><ClassBadge r={{ class: c.cls, total: c.score, missing: c.snap.rating.missing }} />
               <span className="text-slate-500">{fmtDate(c.releasedAt)} · {c.by}{c.reason ? ` · Grund: ${c.reason}` : ''}</span>
               <span className={cx('inline-flex items-center gap-1 font-semibold', scorecardSealOk(c) ? 'text-emerald-700' : 'text-red-700')} data-testid="sup-sc-seal"><LuShieldCheck /> {scorecardSealOk(c) ? 'Siegel gültig' : 'Siegel ungültig'}</span>
-              <Link to={`/lieferanten/${c.id}/scorecard`} className="inline-flex items-center gap-1 font-semibold text-brand-700"><LuFileDown /> Scorecard (PDF)</Link>
+              <Link to={`/lieferanten/${c.id}/scorecard`} className="inline-flex min-h-12 items-center gap-1 font-semibold text-brand-700 sm:min-h-0"><LuFileDown /> Scorecard (PDF)</Link>
             </li>
           ))}
         </ul>

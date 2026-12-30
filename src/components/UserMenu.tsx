@@ -22,7 +22,7 @@ export function UserMenu({ place = 'bar', tip }: { place?: 'bar' | 'rail' | 'pan
   return (
     <div className={cx('relative', place === 'panel' && 'min-w-0 flex-1')} ref={ref}>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="user-menu-panel" data-testid="user-menu" aria-label={place === 'bar' ? undefined : `Benutzermenü ${fullName(u)}`} {...(tip?.(`${fullName(u)} · ${LEVEL_LABEL[u.level]}`) ?? {})}
-        className={cx('flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 shadow-sm hover:border-slate-300', place === 'rail' ? 'pr-1' : 'pr-2.5', place === 'panel' && 'w-full')}>
+        className={cx('flex min-h-12 items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 shadow-sm xl:min-h-0 hover:border-slate-300', place === 'rail' ? 'pr-1' : 'pr-2.5', place === 'panel' && 'w-full')}>
         <span className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold text-white" style={{ background: u.color }}>{initials(u)}</span>
         <span className={cx('text-left leading-tight', place === 'bar' ? 'hidden sm:block' : place === 'rail' ? 'hidden' : 'min-w-0 flex-1')}><span className="block truncate text-[13px] font-semibold text-slate-900">{fullName(u)}</span><span className="block text-[10.5px] font-medium text-slate-500">{LEVEL_LABEL[u.level]}</span></span>
         {place !== 'rail' && <LuChevronDown className="shrink-0 text-slate-500" aria-hidden />}

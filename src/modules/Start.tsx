@@ -20,6 +20,7 @@ import { Link, go } from '../lib/router';
 import { isApHigh, withRule } from '../lib/fmeaLogic';
 import { type AppState } from '../types';
 import { cx, todayISO } from '../lib/util';
+import { Btn } from '../components/ui';
 import { LogoMark } from '../components/Logo';
 import { START_TOP_N, pickTop } from '../lib/startLogic';
 import { blockedOpen, calmText, peekDraft, qmJumps, showFirstSteps, startModeOf, toCompleteCount } from '../lib/startRoleLogic';
@@ -143,9 +144,9 @@ export function StartPage() {
             <p className="text-sm text-slate-600">Wozu es da ist, wann du es brauchst – und was gerade offen ist.</p>
           </div>
           {toolCards.length > START_TOP_N && (
-            <button type="button" onClick={() => setAllTools(!allTools)} aria-expanded={allTools} data-testid="tools-toggle" className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-              <LuChevronDown className={cx('transition', allTools && 'rotate-180')} aria-hidden />{allTools ? 'Nur die wichtigsten' : `Alle Werkzeuge (${toolCards.length})`}
-            </button>
+            <Btn variant="secondary" onClick={() => setAllTools(!allTools)} aria-expanded={allTools} data-testid="tools-toggle" icon={<LuChevronDown className={cx('transition', allTools && 'rotate-180')} aria-hidden />}>
+              {allTools ? 'Nur die wichtigsten' : `Alle Werkzeuge (${toolCards.length})`}
+            </Btn>
           )}
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="tools">
@@ -411,7 +412,7 @@ function FirstSteps({ uid, can, host }: { uid?: string; can: (a: Area) => boolea
           <h2 id="first-title" className="text-xl font-extrabold tracking-tight text-slate-900">Neu hier? In {steps.length} Schritten startklar</h2>
           <p className="mt-1 text-sm text-slate-700">Du musst nicht alles auf einmal kennen. Fang mit dem ersten Punkt an – der Rest erklärt sich unterwegs. Bei jedem Werkzeug öffnet das „?“ oben rechts eine Kurzanleitung in 3 Punkten.</p>
         </div>
-        <button type="button" onClick={() => save({ ...st, hidden: true })} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" data-testid="first-hide">Ausblenden</button>
+        <Btn small variant="secondary" onClick={() => save({ ...st, hidden: true })} data-testid="first-hide">Ausblenden</Btn>
       </div>
       <ol className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {steps.map((x, i) => (

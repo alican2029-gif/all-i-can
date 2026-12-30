@@ -22,7 +22,7 @@ import { toast } from '../lib/toast';
 import { erpName } from '../lib/masterData';
 import { Redirect } from '../components/Redirect';
 import { ToolFrame } from '../components/ToolFrame';
-import { Btn, Card, Collapsible, Empty, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
+import { Btn, Card, Collapsible, Empty, LinkBtn, LockBanner, Notice, SelectField, Stat, TextField } from '../components/ui';
 import { pickLabels, pickOptions, restTypeLabel } from '../lib/picklists';
 import { articleHits, groupOfArticleNo, hitLabel } from '../lib/articles';
 
@@ -162,7 +162,7 @@ function ParetoMain({ param }: { param?: string }) {
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {canEdit && <Btn small variant="soft" icon={<LuUpload />} data-testid="open-import" onClick={() => setShowImport(!showImport)}>Liefermengen importieren</Btn>}
-          <Link to="/fehlerbilder" className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200" data-testid="to-catalog"><LuBookOpen /> Fehlerbild-Katalog{issues.v + issues.p > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-amber-950">{issues.v + issues.p}</span>}</Link>
+          <LinkBtn to="/fehlerbilder" small variant="soft" icon={<LuBookOpen aria-hidden />} data-testid="to-catalog">Fehlerbild-Katalog{issues.v + issues.p > 0 && <span className="rounded-full bg-amber-500 px-1.5 text-xs font-bold text-amber-950">{issues.v + issues.p}</span>}</LinkBtn>
           {rel && (
             <span className="ml-auto inline-flex rounded-full bg-slate-100 p-0.5 text-xs font-semibold" role="group" aria-label="Ansicht">
               <button type="button" onClick={() => setView('frei')} data-testid="view-frei" className={cx('rounded-full px-3 py-1', frozen ? 'bg-white shadow' : 'text-slate-500')}>Freigegeben V{rel.version}</button>

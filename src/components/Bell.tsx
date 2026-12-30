@@ -70,7 +70,7 @@ export function Bell() {
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => { setOpen(!open); if (!open) void actN.check(); }} aria-expanded={open} aria-controls="bell-panel" data-testid="bell"
         aria-label={n ? `Benachrichtigungen, ${n} neu` : 'Benachrichtigungen'} title="Benachrichtigungen"
-        className={cx('relative flex h-10 w-10 items-center justify-center rounded-full border bg-white text-xl shadow-sm', n ? 'border-amber-300 text-amber-700' : 'border-slate-200 text-slate-600 hover:border-slate-300')}>
+        className={cx('relative flex h-12 w-12 items-center justify-center rounded-full border bg-white text-xl shadow-sm xl:h-10 xl:w-10', n ? 'border-amber-300 text-amber-700' : 'border-slate-200 text-slate-600 hover:border-slate-300')}>
         {n ? <LuBellRing aria-hidden /> : <LuBell aria-hidden />}
         {n > 0 && <span className="absolute -right-1 -top-1 min-w-[20px] rounded-full bg-red-600 px-1.5 py-0.5 text-center text-[10px] font-bold text-white" data-testid="bell-count">{n > 99 ? '99+' : n}</span>}
       </button>

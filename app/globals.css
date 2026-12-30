@@ -63,8 +63,8 @@ body { -webkit-tap-highlight-color: transparent; padding-bottom: env(safe-area-i
    <Btn> groß 56 px (data-btn="lg") – ein Selektor mit höherer Spezifität statt !important. Breite Desktop-Fenster bleiben kompakt. */
 @media (max-width: 1279px), (pointer: coarse) {
   main button:not(.tap-off), main a.inline-flex:not(.tap-off):not(td a):not(th a):not(li a), main select, main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]) { min-height: 48px; }
-  main button[data-btn="md"] { min-height: 48px; }
-  main button[data-btn="lg"] { min-height: 56px; }
+  main :is(button, a)[data-btn="md"] { min-height: 48px; }
+  main :is(button, a)[data-btn="lg"] { min-height: 56px; }
   .tap { min-height: 48px; display: inline-flex; align-items: center; }
   main [role=tab] { min-height: 48px; }
   /* Ausnahme (WCAG 2.5.8 „Inline“): unterstrichene Link-Knöpfe im Fließtext, in Listen und Tabellenzellen bleiben so hoch wie ihre Zeile. */

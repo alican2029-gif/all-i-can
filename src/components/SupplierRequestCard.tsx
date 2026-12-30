@@ -74,7 +74,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
       {!d.supplierId && <p className="text-xs text-slate-700">Zum Einfordern zuerst den Verursacher (Lieferant) an der Fehlermeldung wählen.</p>}
 
       {!cur && d.supplierId && perm.editDefect && mode !== 'create' && (
-        <Btn variant="soft" className="!min-h-12" disabled={busy} data-testid="s8d-create" onClick={() => { setMode('create'); setDueV(plus(14)); setText(''); }}>Lieferanten-8D anfordern</Btn>
+        <Btn variant="soft" disabled={busy} data-testid="s8d-create" onClick={() => { setMode('create'); setDueV(plus(14)); setText(''); }}>Lieferanten-8D anfordern</Btn>
       )}
 
       {cur && (
@@ -101,10 +101,10 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
 
           {mode === null && acts.main && (
             <div className="flex flex-wrap items-center gap-2">
-              <Btn className="!min-h-12" disabled={busy} data-testid={`s8d-main-${acts.main}`} onClick={() => open(acts.main!)}>{ACTION_LABEL[acts.main]}</Btn>
+              <Btn disabled={busy} data-testid={`s8d-main-${acts.main}`} onClick={() => open(acts.main!)}>{ACTION_LABEL[acts.main]}</Btn>
               {acts.more.length > 0 && (
                 <div className="relative">
-                  <button type="button" aria-haspopup="menu" aria-expanded={menu} aria-label="Weitere Aktionen" data-testid="s8d-more" onClick={() => setMenu(!menu)} className="flex min-h-12 min-w-12 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800"><LuEllipsis /></button>
+                  <Btn variant="secondary" aria-haspopup="menu" aria-expanded={menu} aria-label="Weitere Aktionen" data-testid="s8d-more" onClick={() => setMenu(!menu)} className="min-w-12" icon={<LuEllipsis aria-hidden />} />
                   {menu && (
                     <ul role="menu" className="absolute left-0 z-20 mt-1 min-w-56 rounded-2xl border border-slate-200 bg-white p-1 shadow-lg">
                       {acts.more.map((a) => <li key={a} role="none"><button role="menuitem" type="button" data-testid={`s8d-menu-${a}`} onClick={() => open(a)} className="flex min-h-12 w-full items-center rounded-xl px-3 text-left text-sm font-semibold text-slate-900 hover:bg-slate-50">{ACTION_LABEL[a]}</button></li>)}
@@ -141,8 +141,8 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
           {mode === 'note' && <TextField label="Interne Notiz" multiline rows={3} value={text} onChange={setText} />}
           {mode === 'cancel' && <TextField label="Begründung der Stornierung (mind. 15 Zeichen)" multiline rows={2} value={text} onChange={setText} />}
           <div className="flex flex-wrap gap-2">
-            <Btn className="!min-h-12" disabled={busy} data-testid="s8d-submit" onClick={mode === 'create' ? () => void run(() => createRequest(defectId, due, text), 'Lieferanten-8D angefordert.') : submit}>{mode === 'create' ? 'Anfordern' : 'Speichern'}</Btn>
-            <Btn variant="soft" className="!min-h-12" onClick={close}>Abbrechen</Btn>
+            <Btn disabled={busy} data-testid="s8d-submit" onClick={mode === 'create' ? () => void run(() => createRequest(defectId, due, text), 'Lieferanten-8D angefordert.') : submit}>{mode === 'create' ? 'Anfordern' : 'Speichern'}</Btn>
+            <Btn variant="soft" onClick={close}>Abbrechen</Btn>
           </div>
         </div>
       )}
@@ -155,7 +155,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
               <li key={e.id} className="py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2"><b>{EVENT_LABEL[e.kind]}</b><span className="text-xs text-slate-600">Runde {e.round} · {fmtDateTime(e.createdAt)} · {e.byName}{e.channel === 'lieferant_erfasst' ? ' · von Hand erfasst' : ''}</span></div>
                 {e.body && <p className="mt-0.5 whitespace-pre-wrap text-slate-800">{e.body}</p>}
-                {e.fileKey && <button type="button" className="tap mt-1 !min-h-12 gap-1 text-sm font-semibold text-brand-700 underline sm:!min-h-9" onClick={() => void openFile(e.fileKey)}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
+                {e.fileKey && <button type="button" className="tap mt-1 gap-1 text-sm font-semibold text-brand-700 underline" onClick={() => void openFile(e.fileKey)}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
               </li>
             ))}
           </ul>

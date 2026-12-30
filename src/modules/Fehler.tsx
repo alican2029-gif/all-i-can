@@ -220,8 +220,8 @@ export function MicButton({ onText }: { onText: (t: string) => void }) {
         <p className="mt-2 text-sm leading-relaxed text-slate-700">Für die Spracheingabe schickt Ihr Browser die Tonaufnahme an seinen Spracherkennungsdienst (z. B. Google bei Chrome, Apple bei Safari). Dabei ist eine Übermittlung außerhalb der EU möglich. Ohne Zustimmung wird nichts übertragen – Sie können den Text einfach tippen.</p>
         <p className="mt-2 text-xs text-slate-600">Mehr dazu in der <a href="#/datenschutz" className="font-semibold text-brand-700 underline">Datenschutzerklärung</a>. Die Zustimmung können Sie unter „Mein Profil“ jederzeit widerrufen.</p>
         <div className="mt-5 grid grid-cols-2 gap-2">
-          <button type="button" data-testid="speech-deny" onClick={() => setAsk(false)} className="rounded-full border-2 border-slate-700 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">Nicht erlauben</button>
-          <button type="button" data-testid="speech-allow" onClick={() => { setSpeechConsent(true); setAsk(false); start(); }} className="rounded-full border-2 border-slate-700 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">Erlauben</button>
+          <Btn variant="secondary" data-testid="speech-deny" onClick={() => setAsk(false)}>Nicht erlauben</Btn>
+          <Btn variant="secondary" data-testid="speech-allow" onClick={() => { setSpeechConsent(true); setAsk(false); start(); }}>Erlauben</Btn>
         </div>
       </Dialog>
     )}

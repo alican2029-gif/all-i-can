@@ -28,7 +28,7 @@ import { ProcAiCard, ProcEditor } from './Prozess';
 import { FlowDiagram, SopTable } from '../components/ProcView';
 import { DocSection, PrintDoc } from '../components/PrintDoc';
 import { PkCard, PkEditor, PkRegister, PkResults, PkSide, PkSpecTable, Scaled, usePhotoUrl } from './Pruefkarte';
-import { Btn, Card, Dialog, Empty, LockBanner, MoreMenu, Notice, SelectField, TextField } from '../components/ui';
+import { Btn, Card, LinkBtn, Dialog, Empty, LockBanner, MoreMenu, Notice, SelectField, TextField } from '../components/ui';
 import { backendOf } from '../lib/db/adapter';
 import { NR_SERVER_NOTE, nrPreview } from '../lib/dokNrPreview';
 import { kindCfg } from '../lib/dokKinds';
@@ -88,7 +88,7 @@ async function download(d: Dokument, r: DokRevision) {
 function RowActions({ d, r }: { d: Dokument; r: DokRevision }) {
   return (
     <span className="flex flex-col items-stretch gap-1.5 sm:items-end">
-      <Link to={openTo(d, r)} className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50" data-testid="dok-open"><LuEye aria-hidden /> Öffnen</Link>
+      <LinkBtn to={openTo(d, r)} small variant="secondary" icon={<LuEye aria-hidden />} data-testid="dok-open">Öffnen</LinkBtn>
       <Btn small variant="secondary" icon={<LuDownload aria-hidden />} onClick={() => void download(d, r)} data-testid="dok-download" aria-label={`${d.nr} Rev. ${r.rev} herunterladen`}>Herunterladen</Btn>
     </span>
   );
@@ -98,11 +98,14 @@ function RowActions({ d, r }: { d: Dokument; r: DokRevision }) {
 function MobileCard({ d, r, to, chips, lines, noActions }: { d: Dokument; r: DokRevision; to: string; chips: ReactNode; lines: string[]; noActions?: boolean }) {
   return (
     <li className="rounded-2xl border border-slate-200 bg-white p-3">
-      <div className="flex flex-wrap items-center gap-2"><Link to={to} className="font-mono text-[13px] font-bold text-brand-700 underline">{d.nr}</Link><KindTag k={d.kind} /></div>
-      <Link to={to} className="mt-1 block text-sm font-semibold text-slate-900">{d.title || '(ohne Titel)'}</Link>
+      {/* Nummer und Titel sind EIN Tippziel (≥ 48 px, keine Überlagerung der Zeilen) */}
+      <div className="flex items-start justify-between gap-2">
+        <Link to={to} className="block min-h-12 min-w-0 flex-1 py-1"><span className="font-mono text-[13px] font-bold text-brand-700 underline">{d.nr}</span><span className="mt-0.5 block break-words text-sm font-semibold text-slate-900">{d.title || '(ohne Titel)'}</span></Link>
+        <span className="shrink-0 pt-1"><KindTag k={d.kind} /></span>
+      </div>
       <div className="mt-1.5">{chips}</div>
       {lines.filter(Boolean).map((l) => <p key={l} className="mt-1 text-xs text-slate-600">{l}</p>)}
-      {!noActions && <div className="mt-2.5 flex flex-wrap gap-1.5"><Link to={openTo(d, r)} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-semibold text-slate-700 ring-1 ring-slate-200"><LuEye aria-hidden /> Öffnen</Link><Btn small variant="secondary" icon={<LuDownload aria-hidden />} onClick={() => void download(d, r)}>Herunterladen</Btn></div>}
+      {!noActions && <div className="mt-2.5 flex flex-wrap gap-1.5"><LinkBtn to={openTo(d, r)} small variant="secondary" icon={<LuEye aria-hidden />}>Öffnen</LinkBtn><Btn small variant="secondary" icon={<LuDownload aria-hidden />} onClick={() => void download(d, r)}>Herunterladen</Btn></div>}
     </li>
   );
 }
@@ -181,7 +184,7 @@ function Register({ tab }: { tab: Tab }) {
         { label: 'Prüfkarten an der Maschine', icon: <LuMonitor />, onClick: () => go('/karten/auswahl'), testId: 'dok-werker' },
         { label: 'Als PDF exportieren', icon: <LuDownload />, onClick: () => window.print() },
       ]} /></> : <Btn variant="secondary" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
-      banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> {toRead.map((d, i) => <span key={d.id}>{i > 0 && ', '}<Link to={`/dokumente/${d.id}`} className="font-semibold underline">{d.nr} {d.title}</Link></span>)}</Notice> : undefined}
+      banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> <span className="mt-1 flex flex-col sm:mt-0 sm:inline-flex sm:flex-row sm:flex-wrap sm:gap-x-2">{toRead.map((d) => <Link key={d.id} to={`/dokumente/${d.id}`} className="flex min-h-12 items-center font-semibold underline sm:inline sm:min-h-0">{d.nr} {d.title}</Link>)}</span></Notice> : undefined}
       ai={perm.editDok ? (<>
         <Card tone="ai" title="KI-Assistent: Steuerungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-2 text-xs text-slate-600">Wo die Dokumentensteuerung gerade Aufmerksamkeit braucht. Hinweise, keine automatischen Änderungen.</p>

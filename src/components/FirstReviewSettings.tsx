@@ -10,7 +10,7 @@ import { displayName, fullName } from '../lib/auth';
 import { fmtDate } from '../lib/util';
 import { Btn, Card, SelectField } from './ui';
 
-const TAP = 'tap !min-h-12 sm:!min-h-10';
+const TAP = 'tap';
 const DAY_OPTS = Array.from({ length: DAYS_MAX - DAYS_MIN + 1 }, (_, i) => DAYS_MIN + i).map((n) => ({ value: String(n), label: `${n} Tage` }));
 
 export function FirstReviewSettings() {
@@ -31,7 +31,7 @@ export function FirstReviewSettings() {
           {deps.map((d) => (
             <li key={d.code} className="flex flex-wrap items-center gap-3 py-2">
               <span className="min-w-[10rem] flex-1 text-sm"><span className="font-mono font-bold">{d.code}</span> · {d.name}</span>
-              <label className="flex !min-h-12 items-center gap-2 text-sm sm:!min-h-10"><input type="checkbox" className="h-5 w-5" data-testid={`fr-on-${d.code}`} checked={!!d.firstReview} onChange={(e) => actM.setFirstReview(d.code, e.target.checked, clampDays(d.firstReviewDays))} /> Erstprüfung</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5" data-testid={`fr-on-${d.code}`} checked={!!d.firstReview} onChange={(e) => actM.setFirstReview(d.code, e.target.checked, clampDays(d.firstReviewDays))} /> Erstprüfung</label>
               <div className="w-32"><SelectField label="Frist" value={String(clampDays(d.firstReviewDays))} options={DAY_OPTS} disabled={!d.firstReview} onChange={(v) => actM.setFirstReview(d.code, true, Number(v))} /></div>
             </li>
           ))}
