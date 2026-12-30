@@ -1,5 +1,6 @@
 // Logik-Tests Paket 5.1b: Lieferanten-8D (Aktionen je Status, Eingabeprüfungen, Kennzahlen als Zählwerte, Überfälligkeit)
 import { test } from 'node:test';
+import { readFileSync as readSrc } from 'node:fs';
 import assert from 'node:assert/strict';
 import { LOAD_BACKOFF_MS, isTransientLoadError, mayLoad, notifiesStore, s8dTasks, actionsFor, cancelError, createError, daysLate, isOverdue, receiveError, reworkError, s8dKpi, s8dKpiText, waiting, type S8dEvent, type S8dRequest } from './supplierRequestLogic.ts';
 
@@ -116,4 +117,12 @@ test('loadS8d nach Netzfehler: Wartezeit, begrenzte Versuche, Klick und Netz-zur
   assert.equal(mayLoad(g(9, 0), 'online', 0), true);
   assert.equal(mayLoad(gate({ error: 'Keine Berechtigung.', failures: 1, lastFailAt: 0 }), 'online', 1e9), false, 'Netz zurück hilft bei abgelehnten Anfragen nicht');
   assert.equal(mayLoad(gate({ loaded: true }), 'online', 0), false, 'ohne Fehler kein Neuladen beim Netz-zurück');
+});
+
+test('loadS8d: Wartezeit ist ein Zeitvergleich (kein Timer); Wechsel von Firma/Nutzer setzt Stand und Fehlerzähler zurück und verwirft späte Antworten', () => {
+  const src = readSrc('src/lib/supplierRequestStore.ts', 'utf8');
+  assert.equal(/setTimeout|setInterval/.test(src), false, 'keine laufenden Timer, die beim Abmelden nachlaufen könnten');
+  assert.match(src, /if \(key !== ctx\) \{ ctx = key; resetS8d\(\); \}/);
+  assert.equal((src.match(/contextKey\(\) !== key/g) ?? []).length, 2, 'Erfolg und Fehler einer Antwort aus altem Kontext werden verworfen');
+  assert.match(readSrc('src/lib/db/lieferant8d.ts', 'utf8'), /org: \(\) => getActiveOrg\(\)/);
 });

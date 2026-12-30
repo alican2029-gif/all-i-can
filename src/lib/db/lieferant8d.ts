@@ -20,6 +20,7 @@ const call = async (fn: string, args: Record<string, unknown>) => { const { erro
 
 registerS8dCloud({
   active: () => backendOf('fehler') === 'supabase',
+  org: () => getActiveOrg(),
   load: async () => {
     const org = orgOrThrow();
     const [a, b] = await Promise.all([

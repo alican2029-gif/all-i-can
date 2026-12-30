@@ -1,7 +1,7 @@
 // Logik-Tests Stufe B2b: rollenabhängige Startseite
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockedOpen, calmText, peekDraft, qmJumps, startModeOf, toCompleteCount } from './startRoleLogic.ts';
+import { blockedOpen, calmText, peekDraft, qmJumps, showFirstSteps, startModeOf, toCompleteCount } from './startRoleLogic.ts';
 
 test('Modus je Rolle', () => {
   assert.equal(startModeOf('melder'), 'melder');
@@ -39,4 +39,10 @@ test('Entwurf lesen: gültig, abgelaufen, fremdes Format, defekt', () => {
   assert.equal(peekDraft(ok, 2000, 5000, 2), null, 'andere Version');
   assert.equal(peekDraft('{kaputt', 0, 1, 1), null);
   assert.equal(peekDraft(null, 0, 1, 1), null);
+});
+
+test('„Neu hier?“ nur für QM und Leser, nie für reine Melder', () => {
+  assert.equal(showFirstSteps('melder'), false);
+  assert.equal(showFirstSteps('qm'), true);
+  assert.equal(showFirstSteps('leser'), true);
 });

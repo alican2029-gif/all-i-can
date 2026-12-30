@@ -20,6 +20,8 @@ export interface AnswerFile { key: string; sha: string; name: string }
 
 export interface S8dCloud {
   active(): boolean;
+  /** Firma, für die geladen wird (Wechsel ⇒ Zustand zurücksetzen) */
+  org?(): string | null;
   load(): Promise<{ requests: S8dRequest[]; events: S8dEvent[] }>;
   create(defectId: string, due: string, note: string): Promise<void>;
   receive(id: string, text: string, received: string | null, file: AnswerFile | null): Promise<void>;
@@ -48,17 +50,22 @@ export const eventsOf = (es: S8dEvent[], requestId: string) => es.filter((e) => 
  * Laden. Ohne Angabe (Ansicht öffnet sich) nur, wenn noch nichts geladen ist – nach einem Fehler mit Wartezeit und begrenzten Versuchen.
  * `force` (Klick „Erneut laden“, Neuladen nach einer Änderung) lädt immer; Netz-zurück lädt nach einem Verbindungsfehler sofort.
  */
+/** Wer/was geladen hat: Firma + Nutzer. Bei Wechsel (Abmelden, anderer Nutzer, andere Firma) gilt der alte Stand samt Fehlerzähler nicht mehr. */
+const contextKey = (): string => `${cloud?.active() ? cloud.org?.() ?? '' : 'lokal'}|${currentName() ?? ''}`;
+let ctx = '';
 export async function loadS8d(force = false, trigger: LoadTrigger = force ? 'manual' : 'mount'): Promise<void> {
+  const key = contextKey();
+  if (key !== ctx) { ctx = key; resetS8d(); }
   if (!mayLoad(st, trigger, Date.now())) return;
   set({ loading: true });
   try {
     const c = cl();
-    if (c) { const d = await c.load(); set({ requests: d.requests, events: d.events, loaded: true, loading: false, error: '', failures: 0, lastFailAt: null }); touchState(); return; }
+    if (c) { const d = await c.load(); if (contextKey() !== key) { set({ loading: false }); return; } set({ requests: d.requests, events: d.events, loaded: true, loading: false, error: '', failures: 0, lastFailAt: null }); touchState(); return; }
     let d: { requests?: S8dRequest[]; events?: S8dEvent[] } = {};
     try { d = JSON.parse(localStorage.getItem(LKEY) ?? '{}'); } catch { /* leer */ }
     set({ requests: d.requests ?? [], events: d.events ?? [], loaded: true, loading: false, error: '', failures: 0, lastFailAt: null });
     touchState();
-  } catch (e) { set({ loading: false, error: errText(e), failures: st.failures + 1, lastFailAt: Date.now() }); }
+  } catch (e) { if (contextKey() !== key) { set({ loading: false }); return; } set({ loading: false, error: errText(e), failures: st.failures + 1, lastFailAt: Date.now() }); }
 }
 /** Netz wieder da: nach einem Verbindungsfehler beim Laden sofort noch einmal (kein Dauerlauf: nur auf das Ereignis) */
 if (typeof window !== 'undefined') window.addEventListener('online', () => { void loadS8d(false, 'online'); });

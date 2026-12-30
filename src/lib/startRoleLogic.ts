@@ -45,3 +45,6 @@ export function peekDraft(raw: string | null, now: number, maxAgeMs: number, ver
     return { savedAt: s.savedAt, photos: Array.isArray(s.photos) ? s.photos.length : 0 };
   } catch { return null; }
 }
+
+/** „Neu hier?“ (FirstSteps) nur für Rollen mit Werkzeugen jenseits des Meldens – Melder sehen auf dem Start nur „Fehler melden“, Entwurf und eigene Aufgaben */
+export const showFirstSteps = (mode: StartMode): boolean => mode !== 'melder';

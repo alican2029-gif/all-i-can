@@ -22,7 +22,7 @@ import { type AppState } from '../types';
 import { cx, todayISO } from '../lib/util';
 import { LogoMark } from '../components/Logo';
 import { START_TOP_N, pickTop } from '../lib/startLogic';
-import { blockedOpen, calmText, peekDraft, qmJumps, startModeOf, toCompleteCount } from '../lib/startRoleLogic';
+import { blockedOpen, calmText, peekDraft, qmJumps, showFirstSteps, startModeOf, toCompleteCount } from '../lib/startRoleLogic';
 import { useOfficialDefects } from '../lib/useOfficial';
 import { isRestType } from '../lib/picklists';
 import { DRAFT_MAX_AGE_MS, DRAFT_VERSION, draftKeyFor } from '../lib/draftLogic';
@@ -131,7 +131,7 @@ export function StartPage() {
         {mode === 'leser' && can('aufgaben') && <p className="mt-3 text-sm text-slate-700"><Link to="/aufgaben" className="font-semibold text-brand-800 underline" data-testid="today-card">Deine Aufgaben</Link>: {late} überfällig, {today} heute, {week} in 14 Tagen.</p>}
       </section>
 
-      <FirstSteps uid={user?.id} can={can} host={user?.level === 'host' || user?.level === 'admin'} />
+      {showFirstSteps(mode) && <FirstSteps uid={user?.id} can={can} host={user?.level === 'host' || user?.level === 'admin'} />}
 
       <TeamTeaser />
 
