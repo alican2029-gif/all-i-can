@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { LuBoxes, LuCalendarDays, LuGitBranch, LuPlus, LuSave, LuTrash2, LuUsers, LuWorkflow } from 'react-icons/lu';
 import { TEAM_ROLE_LABEL, type FmeaNode, type TeamRole } from '../../types';
 import { act, useStore } from '../../lib/store';
+import { useOfficialDefects } from '../../lib/useOfficial';
 import { SCOPE_SOURCES, STRUCT_KINDS } from '../../lib/fmeaLogic';
 import { uid, fmtDate, todayISO } from '../../lib/util';
 import { toast } from '../../lib/toast';
@@ -15,7 +16,7 @@ import { defectTypeLabel } from '../../lib/picklists';
 export function Step1({ id }: { id: string }) {
   const { doc, locked } = useDocCtx(id);
   const reports = useStore((s) => s.reports);
-  const defects = useStore((s) => s.defects);
+  const defects = useOfficialDefects();
   const sc = doc.scope;
   const setScope = (p: Partial<typeof sc>, text?: string) => act.updateDoc(id, { scope: { ...sc, ...p } }, text);
   const topTypes = Object.entries(defects.reduce<Record<string, number>>((m, d) => { const t = defectTypeLabel(d); m[t] = (m[t] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 4);

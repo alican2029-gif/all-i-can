@@ -12,6 +12,7 @@ import { resolveSupplier, supplierLabel } from '../lib/suppliers';
 import { allMeasures } from '../lib/measureSource';
 import { Link } from '../lib/router';
 import { useStore } from '../lib/store';
+import { supplierDefectsWithoutCost } from '../lib/officialFiguresLogic';
 import { toast } from '../lib/toast';
 import { cx, fmtDate, todayISO } from '../lib/util';
 import type { AppState, CostBasis, CostClaim, CostType, QualityCost } from '../types';
@@ -239,7 +240,7 @@ function Assistant({ s }: { s: AppState }) {
   const y = todayISO().slice(0, 4);
   const t = costTotals(costs, `${y}-01-01`, `${y}-12-31`);
   const old = costs.filter((c) => !c.removed && c.claim === 'offen' && c.date < new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
-  const sup = s.defects.filter((d) => (d.supplier || d.supplierId) && d.createdAt.slice(0, 4) === y && !costs.some((c) => c.refId === d.id && !c.removed)).length;
+  const sup = supplierDefectsWithoutCost(s, y, costs);
   const done = allMeasures(s).filter((m) => m.done && !costs.some((c) => c.kind === 'einsparung' && c.refId === m.id && !c.removed)).length;
   return (
     <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>

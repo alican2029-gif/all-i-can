@@ -3,6 +3,7 @@ import { PersonField } from '../../components/PersonField';
 import { LuNetwork, LuPlus, LuTrash2, LuTriangleAlert, LuBookOpen, LuTrendingDown } from 'react-icons/lu';
 import { ACTION_LABEL, type ActionStatus, type FmeaRow } from '../../types';
 import { act, useStore } from '../../lib/store';
+import { useOfficialDefects } from '../../lib/useOfficial';
 import { AP_LABEL, AP_RULE, CATALOG, CAUSE_ELEMENTS, apOf, badWord, hasMeasure, needsAction, rowAp, rowAp2, type AP } from '../../lib/fmeaLogic';
 import { cx, fmtDate } from '../../lib/util';
 import { toast } from '../../lib/toast';
@@ -71,7 +72,7 @@ function Chain({ f, locked }: { f: FmeaRow; locked: boolean }) {
 
 export function Step4({ id }: { id: string }) {
   const { doc, rows, locked } = useDocCtx(id);
-  const defects = useStore((s) => s.defects);
+  const defects = useOfficialDefects();
   const [view, setView] = useState<'ketten' | 'netz'>('ketten');
   const [nodeSel, setNodeSel] = useState('');
   const top = useMemo(() => Object.entries(defects.reduce<Record<string, number>>((m, d) => { const t = defectTypeLabel(d); m[t] = (m[t] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 5), [defects]);

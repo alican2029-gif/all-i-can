@@ -11,6 +11,7 @@ import { checklistError, checklistToRow, cleanChecklist, DEFAULT_CHECKLIST, isSu
 import { DEFAULT_RULES, repeatRuleError, repeatToRow, supplierKpis } from './supplierKpi';
 import { buildScorecardSnap, DEFAULT_RATING, rate, ratingRuleError, ratingToRow, scorecardSealInput } from './supplierRating';
 import { currentName } from './auth';
+import { scorecardSnapOf } from './officialFiguresLogic';
 import { importRow, type SupplierImportRow } from './supplierDb';
 import { background, lieferantenCloud, type LieferantenWriter } from './cloudWrite';
 import { commit, getState, setSlices } from './store';
@@ -111,13 +112,7 @@ export const scorecardsOf = (supplierId: string, year?: number) => (st() as Part
 /** Siegel einer Scorecard nachrechnen (gleiche Formel wie die Datenbank) */
 export const scorecardSealOk = (c: SupplierScorecard) => sha256(scorecardSealInput(c)) === c.hash;
 /** Live-Stand einer Jahres-Scorecard (vor der Freigabe) */
-export function scorecardSnapFor(x: Supplier, year: number, s: AppState = getState()) {
-  const from = `${year}-01-01`, to = `${year}-12-31`;
-  const rule = s.supplierRules?.rating ?? DEFAULT_RATING;
-  const k = supplierKpis({ suppliers: (s.suppliers ?? []).map((y) => (y.id === x.id ? { ...y, active: true } : y)), orders: s.orders, defects: s.defects, reports: s.reports, from, to, today: todayISO() < to ? todayISO() : to, rules: s.supplierRules ?? DEFAULT_RULES }).find((y) => y.supplier.id === x.id)!;
-  const audit = supplierAuditResult(s.audits ?? [], x, s.suppliers ?? [], to);
-  return buildScorecardSnap(x, year, k, rate(k, audit?.pct ?? null, rule), rule, s.defects, from, to, audit);
-}
+export const scorecardSnapFor = (x: Supplier, year: number, s: AppState = getState()) => scorecardSnapOf(s, x, year, todayISO());   // nur offizielle Meldungen
 /** Audit-Checkliste der Firma (Startwerte, solange nichts gespeichert ist) */
 export const checklistOf = (): SupplierAuditItem[] => rulesOf().checklist ?? DEFAULT_CHECKLIST;
 /** Ergebnis des letzten freigegebenen Lieferantenaudits bis `to` (Kriterium „Audit“) */

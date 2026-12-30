@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { LuArrowLeft, LuCalendarClock, LuCheck, LuCircleCheck, LuClipboardCheck, LuClipboardList, LuFileText, LuGrid3X3, LuLightbulb, LuPlay, LuPlus, LuPrinter, LuSend, LuShieldCheck, LuSparkles, LuTriangleAlert, LuUndo2, LuUsers, LuX } from 'react-icons/lu';
 import { AUDIT_EXEC_LABEL, AUDIT_KIND_LABEL, AUDIT_STATUS_LABEL, AUDIT_TEAM_ROLE_LABEL, EVENT_LABEL, EXTERN_LABEL, FINDING_LABEL, RATING_LABEL, type AuditEventType, type AuditExecMode, type AuditFinding, type AuditTeamRole, type AuditKind, type AuditQuestion, type AuditRating, type ExternType, type FindingKind, type QAudit } from '../types';
 import { getState, useStore } from '../lib/store';
+import { reklamationDefects } from '../lib/officialFiguresLogic';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays, todayISO } from '../lib/util';
@@ -198,7 +199,7 @@ function Programm() {
   const Y = new Date().getFullYear();
   const [kind, setKind] = useState<'system' | 'prozess' | 'produkt'>('system');
   const years = [Y - 2, Y - 1, Y, Y + 1];
-  const groups = Array.from(new Set([...s.audits.filter((a) => a.kind === 'produkt').map((a) => a.productGroup ?? ''), ...s.defects.filter((d) => d.origin === 'reklamation').map((d) => d.productGroup ?? '')])).filter(Boolean).sort();
+  const groups = Array.from(new Set([...s.audits.filter((a) => a.kind === 'produkt').map((a) => a.productGroup ?? ''), ...reklamationDefects(s).map((d) => d.productGroup ?? '')])).filter(Boolean).sort();
   const rows = coverage(s.audits, years, kind, groups, s.mapProcesses);
   const gaps = rows.filter((r) => r.gap);
   const gName = (c: string) => s.productGroups.find((g) => g.code === c)?.name ?? c;
@@ -762,7 +763,7 @@ function AuditAi({ a }: { a: QAudit }) {
   const sameSupplier = (x: QAudit) => isSupplierAudit(a) && isSupplierAudit(x) && (a.supplierId ? x.supplierId === a.supplierId : !!a.body && x.body === a.body);
   const prev = s.audits.filter((x) => x.id !== a.id && x.kind === a.kind && (sameProc(x) || sameSupplier(x) || (a.productGroup && x.productGroup === a.productGroup) || (a.kind === 'system' && x.chapters.some((c) => a.chapters.includes(c))))).sort((x, y) => y.date.localeCompare(x.date))[0];
   const sfm = s.sfmPoints.filter((p) => !p.closedAt && area && (proc?.locations.includes(p.area) || p.area === area || p.area.startsWith(area.split(' ')[0])));
-  const rk = a.productGroup ? s.defects.filter((d) => d.origin === 'reklamation' && d.productGroup === a.productGroup) : [];
+  const rk = a.productGroup ? reklamationDefects(s).filter((d) => d.productGroup === a.productGroup) : [];
   const openPrev = prev?.findings.filter((f) => !f.closedAt && f.kind !== 'positiv') ?? [];
   return (
     <Card tone="ai" title="KI-Assistent: Vorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">regelbasiert</span>}>

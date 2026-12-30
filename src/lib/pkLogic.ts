@@ -3,6 +3,7 @@
 // Auswertung der Prüfergebnisse (Verlauf, Cp/Cpk) und regelbasierte KI-Hinweise.
 import { type AppState, type Dokument, type PkIntervall, type PkMark, type PkMerkmal, type PkMittel, type PkMittelId, type PkPruefmittel, type PkPsa, type PkReaktion, type PkRecord, type Pruefkarte, type Workplace } from '../types';
 import { lookupTol } from './pruefLogic';
+import { recentArticleDefects } from './officialFiguresLogic';
 import { daysBetween, todayISO, uid } from './util';
 import { activeItems, pickOptions } from './picklists';
 
@@ -278,7 +279,7 @@ export function cardHints(s: AppState, d: Dokument, c: Pruefkarte): PkHint[] {
   // 8) Daten aus der Fehleraufnahme: Häufen sich Meldungen zu diesem Artikel?
   const art = c.article.trim().toLowerCase();
   if (art) {
-    const recent = (s.defects ?? []).filter((x) => x.article.trim().toLowerCase().includes(art) && daysBetween(x.createdAt.slice(0, 10), todayISO()) <= 90);
+    const recent = recentArticleDefects(s, art, todayISO());
     if (recent.length >= 2) {
       const dense = c.merkmale.find((m) => m.intervall === 'n' && m.n > 2);
       add('Fehlermeldungen zu diesem Artikel', `In den letzten 90 Tagen gab es ${recent.length} Fehlermeldungen zu ${c.article} (${recent.slice(0, 3).map((x) => x.nr).join(', ')}${recent.length > 3 ? ' …' : ''}). ${dense ? `Prüfintervall von „${dense.merkmal}“ vorübergehend verdichten: jedes ${Math.max(2, Math.floor(dense.n / 2))}. statt jedes ${dense.n}. Teil?` : 'Prüfintervall und Merkmale überprüfen.'}`, dense ? setM(dense.id, { n: Math.max(2, Math.floor(dense.n / 2)) }) : undefined);

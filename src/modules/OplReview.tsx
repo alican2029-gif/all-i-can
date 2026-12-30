@@ -5,6 +5,7 @@ import { useMemo, type ReactNode } from 'react';
 import { LuArrowLeft, LuCalendarCheck, LuListChecks, LuPrinter, LuTriangleAlert, LuUsers } from 'react-icons/lu';
 import { SFM_CAT_LABEL, type SfmPoint } from '../types';
 import { useStore } from '../lib/store';
+import { useOfficialDefects } from '../lib/useOfficial';
 import { Link, go } from '../lib/router';
 import { cx, fmtDate, todayISO } from '../lib/util';
 import { currentName } from '../lib/auth';
@@ -46,7 +47,7 @@ function useReview(days: ReviewDays, area: string): Review {
   const points = useStore((s) => s.sfmPoints);
   const meetings = useStore((s) => s.sfmMeetings);
   const measures = useStore((s) => s.measures);
-  const defects = useStore((s) => s.defects);
+  const defects = useOfficialDefects();
   return useMemo(() => buildReview({ points, meetings, today: todayISO(), days, area, ports: makePorts(points, { measures, defects }) }), [points, meetings, measures, defects, days, area]);
 }
 const areaText = (area: string) => (area === ALL_AREAS ? 'Alle Bereiche' : area);

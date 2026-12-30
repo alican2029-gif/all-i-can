@@ -5,6 +5,7 @@ import { allSystemRefs, CHAPTERS } from './auditCatalog';
 import { measureState } from './store';
 import { isOpen, isOverdue } from './pruefLogic';
 import { sfmDue } from './sfmLogic';
+import { defectEvidence, producerDefectCount } from './officialFiguresLogic';
 import { todayISO } from './util';
 import { allMeasures } from './measureSource';
 import { answersPct, isSupplierAudit } from './supplierAudit';
@@ -110,18 +111,12 @@ export function evidenceFor(ref: string, s: AppState): string[] {
     out.push(`Wareneingang: ${fin.length} Prüfentscheidungen, n.i.O.-Quote ${fin.length ? Math.round((fin.filter((o) => o.result === 'nio').length / fin.length) * 100) : 0} %`);
     out.push(`${s.orders.filter((o) => isOpen(o)).length} offene Prüfaufträge, ${s.orders.filter((o) => isOverdue(o, today)).length} überfällig`);
   }
-  if (ref.startsWith('8.7') || ref === 'P10') {
-    out.push(`${s.defects.filter((d) => d.blocked).length} Meldungen mit Sofort-Sperre, ${s.defects.filter((d) => d.status === 'offen').length} noch ohne Analyse`);
-  }
-  if (ref.startsWith('9.1.2') || ref.startsWith('5.1.2') || ref.startsWith('8.5.5')) {
-    const rk = s.defects.filter((d) => d.origin === 'reklamation');
-    out.push(`${rk.length} Kundenreklamationen erfasst (${rk.filter((d) => d.createdAt.slice(0, 10) >= `${new Date().getFullYear()}-01-01`).length} im laufenden Jahr)`);
-  }
+  out.push(...defectEvidence(ref, s, `${new Date().getFullYear()}-01-01`));   // nur offizielle Meldungen (ohne Erstprüfung)
   if (ref.startsWith('9.1.3')) out.push(`Produkt-Pareto: ${s.paretoReleases.length} freigegebene Quartalsauswertungen`);
   if (ref.startsWith('8.6') || ref.startsWith('7.1.5') || ref === 'P6' || ref === 'PA2') out.push(`${s.protocols.length} Maßprotokolle, davon ${s.protocols.filter((p) => p.status === 'freigegeben').length} abgeschlossen`);
   if (ref.startsWith('9.2')) out.push(`${s.audits.filter((a) => a.kind !== 'extern').length} interne Audits im Programm, ${s.audits.filter((a) => a.status === 'abgeschlossen').length} abgeschlossen`);
   if (ch === '4' || ch === '5') {
-    if (ref === '5.1.1') out.push(`Qualitätskultur-Indikator: ${s.defects.filter((d) => d.reporterRole === 'melder').length} Meldungen direkt aus der Produktion, ${s.sfmPoints.length} Shopfloor-Punkte eingebracht`);
+    if (ref === '5.1.1') out.push(`Qualitätskultur-Indikator: ${producerDefectCount(s)} Meldungen direkt aus der Produktion, ${s.sfmPoints.length} Shopfloor-Punkte eingebracht`);
   }
   return out;
 }

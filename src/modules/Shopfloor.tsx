@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LuArrowUpRight, LuCheck, LuCircleCheck, LuClock, LuListChecks, LuPlay, LuPlus, LuRepeat, LuSparkles, LuSquareCheck, LuTriangleAlert, LuUsers, LuX } from 'react-icons/lu';
 import { SFM_CAT_LABEL, SFM_PRIO_LABEL, type Defect, type Measure, type SfmCat, type SfmMeeting, type SfmPoint, type SfmPrio, type ArticleRef } from '../types';
 import { act, getState, useStore } from '../lib/store';
+import { useOfficialDefects } from '../lib/useOfficial';
 import { usePerm } from '../lib/perm';
 import { go, Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime, addDays } from '../lib/util';
@@ -53,13 +54,14 @@ function SfmList() {
   const measures = useStore((s) => s.measures);
   const meetings = useStore((s) => s.sfmMeetings);
   const defects = useStore((s) => s.defects);
+  const officialDefs = useOfficialDefects();
   const [f, setF] = useState<Filter>('offen');
   const [area, setArea] = useState('');
   const [cat, setCat] = useState('');
   const [owner, setOwner] = useState('');
   const [q, setQ] = useState('');
 
-  const rows = useMemo(() => points.map((p) => ({ p, st: sfmStatus(p), due: sfmDue(p, measures), esc: escalationReasons(p, points, measures, defects) })), [points, measures, defects]);
+  const rows = useMemo(() => points.map((p) => ({ p, st: sfmStatus(p), due: sfmDue(p, measures), esc: escalationReasons(p, points, measures, officialDefs) })), [points, measures, officialDefs]);
   const open = rows.filter((r) => r.st !== 'erledigt');
   const late = open.filter((r) => r.due.late);
   const noAction = open.filter((r) => r.st === 'offen');
@@ -360,6 +362,7 @@ function SfmDetail({ id, from }: { id: string; from?: { days: Parameters<typeof 
   const all = useStore((s) => s.sfmPoints);
   const measures = useStore((s) => s.measures);
   const defects = useStore((s) => s.defects);
+  const officialDefs = useOfficialDefects();
   const analyses = useStore((s) => s.analyses);
   const meetings = useStore((s) => s.sfmMeetings);
   const p = all.find((x) => x.id === id);
@@ -371,7 +374,7 @@ function SfmDetail({ id, from }: { id: string; from?: { days: Parameters<typeof 
   const u = (patch: Parameters<typeof actS.update>[1]) => actS.update(p.id, patch);
   const defect = p.defectId ? defects.find((d) => d.id === p.defectId) : undefined;
   const analysis = p.analysisId ? analyses.find((a) => a.id === p.analysisId) : undefined;
-  const esc = escalationReasons(p, all, measures, defects);
+  const esc = escalationReasons(p, all, measures, officialDefs);
   const blockers = closeBlockers(p, measures);
   const hist = meetings.flatMap((m) => m.discussed.filter((d) => d.pointId === p.id).map((d) => ({ m, d }))).sort((a, b) => b.d.at.localeCompare(a.d.at));
 
@@ -539,7 +542,7 @@ function SfmMeetingPage({ id }: { id: string }) {
   const meetings = useStore((s) => s.sfmMeetings);
   const points = useStore((s) => s.sfmPoints);
   const measures = useStore((s) => s.measures);
-  const defects = useStore((s) => s.defects);
+  const officialDefs = useOfficialDefects();
   const m = meetings.find((x) => x.id === id);
   if (!m) return <ToolFrame title="Shopfloor-Meeting" icon={<LuUsers />} steps={STEPS} back={{ to: '/sfm', label: 'Zur Punkteliste' }}><Empty>Meeting nicht gefunden.</Empty></ToolFrame>;
   const running = !m.closedAt;
@@ -548,7 +551,7 @@ function SfmMeetingPage({ id }: { id: string }) {
   const total = sections.reduce((a, s) => a + s.items.length, 0);
   const done = new Set(m.discussed.map((d) => d.pointId));
   const ed = running && perm.editSfm;
-  const escRows = points.filter((p) => !p.closedAt).map((p) => ({ p, esc: escalationReasons(p, points, measures, defects) })).filter((r) => r.esc.length);
+  const escRows = points.filter((p) => !p.closedAt).map((p) => ({ p, esc: escalationReasons(p, points, measures, officialDefs) })).filter((r) => r.esc.length);
   const noOwner = points.filter((p) => !p.closedAt && (!p.sofort.trim() || !p.sofortOwner.trim()));
 
   return (
