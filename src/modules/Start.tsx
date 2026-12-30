@@ -350,7 +350,7 @@ function FirstSteps({ uid, can, host }: { uid?: string; can: (a: Area) => boolea
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="first-title" className="text-xl font-extrabold tracking-tight text-slate-900">Neu hier? In {steps.length} Schritten startklar</h2>
-          <p className="mt-1 text-sm text-slate-700">Du musst nicht alles auf einmal kennen. Fang mit dem ersten Punkt an – der Rest erklärt sich unterwegs. Jedes Werkzeug hat oben eine Kurzanleitung in 3 Punkten.</p>
+          <p className="mt-1 text-sm text-slate-700">Du musst nicht alles auf einmal kennen. Fang mit dem ersten Punkt an – der Rest erklärt sich unterwegs. Bei jedem Werkzeug öffnet das „?“ oben rechts eine Kurzanleitung in 3 Punkten.</p>
         </div>
         <button type="button" onClick={() => save({ ...st, hidden: true })} className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" data-testid="first-hide">Ausblenden</button>
       </div>

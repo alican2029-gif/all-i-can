@@ -4,12 +4,12 @@ import { OrgMark } from './OrgMark';
 import { usePrintRunning } from './PrintDoc';
 import { orgLine } from '../lib/brand';
 import { currentName } from '../lib/auth';
-import { LuArrowLeft, LuFileDown, LuInfo, LuSparkles } from 'react-icons/lu';
+import { LuArrowLeft, LuCircleHelp, LuFileDown, LuSparkles } from 'react-icons/lu';
 import type { AuditEntry, Status } from '../types';
 import { Link } from '../lib/router';
 import { cx, fmtDate, fmtDateTime } from '../lib/util';
 import { AuditTable, VerlaufButton } from './AuditTrail';
-import { Ampel, Btn, Collapsible } from './ui';
+import { Ampel, Btn, Dialog } from './ui';
 
 interface Props {
   title: string;
@@ -28,26 +28,37 @@ interface Props {
   ai?: ReactNode;
   /** Audit-Trail für dieses Dokument (rechts kompakt + unten komplett) */
   audit?: { type: AuditEntry['entityType']; id: string };
-  /** Kurzanleitung unter dem Arbeitsbereich statt darüber (Listen: erst der Inhalt) */
+  /** (veraltet seit B2a) Die Kurzanleitung steht hinter dem „?“ in der Kopfzeile; der Wert wird ignoriert */
   stepsLast?: boolean;
 }
 
-/** Das feste ALL-I-CAN-Layout: Kopfzeile + 3-Punkte-Kurzanleitung + Ampel + PDF | Arbeitsbereich 65 % | KI & Audit 35 % */
-export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit, stepsLast }: Props) {
+/** Das feste ALL-I-CAN-Layout: Kopfzeile mit „?“ (Kurzanleitung) + Ampel + PDF + Verlauf | Arbeitsbereich 65 % | KI & Audit 35 % */
+export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit }: Props) {
   const [asideOpen, setAsideOpen] = useState(false);
   const hasAside = !!ai;
   usePrintRunning(`${title}`, `ALL I CAN · Arbeitsstand · Ausdruck ${fmtDateTime(new Date().toISOString())} · ${currentName() ?? '–'}`);
 
-  const guide = (
-        <div className={cx('no-print', stepsLast && 'mt-4')}>
-          <Collapsible title="Kurzanleitung in 3 Punkten" icon={<LuInfo />}>
-            <ol className="space-y-1.5">
-              <li><b>1. Wozu dient dieses Werkzeug?</b> {steps[0]}</li>
-              <li><b>2. Was muss ich eintragen?</b> {steps[1]}</li>
-              <li><b>3. Was passiert danach automatisch mit den Daten?</b> {steps[2]}</li>
+  const [helpOpen, setHelpOpen] = useState(false);
+  // Die Kurzanleitung (3 Punkte) steht nicht mehr dauerhaft über dem Inhalt, sondern hinter dem „?“ in der Kopfzeile – derselbe Text, bei Bedarf
+  const help = (
+    <>
+      <button type="button" onClick={() => setHelpOpen(true)} aria-haspopup="dialog" aria-label="Kurzanleitung in 3 Punkten" title="Kurzanleitung in 3 Punkten" data-testid="help-open"
+        className="no-print tap inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-slate-300 bg-white text-xl text-slate-700 hover:bg-slate-50 sm:h-11 sm:w-11"><LuCircleHelp aria-hidden /></button>
+      {helpOpen && (
+        <Dialog label="Kurzanleitung in 3 Punkten" onClose={() => setHelpOpen(false)}>
+          <div data-testid="help-dialog">
+            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold text-slate-900"><LuCircleHelp aria-hidden /> Kurzanleitung in 3 Punkten</h2>
+            <p className="mb-3 text-sm text-slate-600">{title}</p>
+            <ol className="space-y-3 text-sm text-slate-800">
+              <li><b>1. Wozu dient dieses Werkzeug?</b><br />{steps[0]}</li>
+              <li><b>2. Was muss ich eintragen?</b><br />{steps[1]}</li>
+              <li><b>3. Was passiert danach automatisch mit den Daten?</b><br />{steps[2]}</li>
             </ol>
-          </Collapsible>
-        </div>
+            <div className="mt-5 flex justify-end"><Btn variant="secondary" onClick={() => setHelpOpen(false)}>Schließen</Btn></div>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 
   return (
@@ -64,6 +75,7 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
             {headerExtra}
             {audit && <VerlaufButton type={audit.type} id={audit.id} />}
             {onExport && <Btn variant="secondary" icon={<LuFileDown />} onClick={onExport}>{exportLabel}</Btn>}
+            {help}
           </div>
         </div>
         <div className="print-only border-b-[3px] pb-2" style={{ borderColor: '#18181b' }}>
@@ -73,7 +85,6 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
           </div>
           <div className="mt-2 text-lg font-bold">{title}{subtitle ? ' – ' : ''}{typeof subtitle === 'string' ? subtitle : ''}{status ? ` · Status: ${statusLabel ?? status}` : ''}</div>
         </div>
-        {!stepsLast && guide}
         {banner}
       </header>
 
@@ -95,7 +106,6 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
           </aside>
         )}
       </div>
-      {stepsLast && guide}
     </div>
   );
 }
