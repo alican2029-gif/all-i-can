@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { LuCalendarDays, LuCheck, LuListTodo, LuSparkles, LuTriangleAlert, LuUsers } from 'react-icons/lu';
+import { LuCalendarDays, LuCheck, LuFileDown, LuListFilter, LuListTodo, LuSparkles, LuTriangleAlert, LuUsers } from 'react-icons/lu';
 import { act, useStore } from '../lib/store';
 import { usePerm } from '../lib/perm';
 import { Link } from '../lib/router';
@@ -12,7 +12,8 @@ import { COUNT_RULES, LOAD_NOTE, SOURCE_AREA, countTasks, findUnassigned, hidden
 import { gateOf, loadIndexFor } from '../lib/loadIndex';
 import { personOptions, personStatus } from '../lib/people';
 import { ToolFrame } from '../components/ToolFrame';
-import { Btn, Card, Empty, Notice, Stat } from '../components/ui';
+import { Btn, Card, Empty, MoreMenu, Notice, Stat } from '../components/ui';
+import { TAB_BUCKETS, TAB_LABEL, activeFilters, defaultTab, tabCounts, type TaskTab } from '../lib/taskTabsLogic';
 import { toast } from '../lib/toast';
 import { AbsenceCard } from './Vertretung';
 import { useDeputies } from '../lib/vertretungStore';
@@ -26,7 +27,6 @@ const STEPS: [string, string, string] = [
   'Erledigt-Haken wirken sofort im Ursprung (Maßnahmen-Cockpit, Shopfloor-OPL, Termine) und werden dort im Audit-Trail protokolliert. Überfälliges eskaliert wie im Cockpit. Fristen lassen sich als Kalenderdatei (.ics) in Outlook oder aufs Handy übernehmen.',
 ];
 const SRC_CLS: Record<TaskSource, string> = { Maßnahme: 'bg-brand-50 text-brand-800', Wirksamkeit: 'bg-emerald-50 text-emerald-900', Shopfloor: 'bg-sky-50 text-sky-800', Audit: 'bg-violet-50 text-violet-800', Feststellung: 'bg-violet-50 text-violet-800', Termin: 'bg-amber-50 text-amber-900', '8D': 'bg-slate-100 text-slate-700', Prüfauftrag: 'bg-emerald-50 text-emerald-800', Projekt: 'bg-indigo-50 text-indigo-800', Dokument: 'bg-teal-50 text-teal-800', Anlage: 'bg-rust-50 text-rust-900', Prüfmittel: 'bg-rust-50 text-rust-900', Schulung: 'bg-sky-50 text-sky-900', Erstprüfung: 'bg-amber-50 text-amber-900' };
-const ORDER: Bucket[] = ['ueberfaellig', 'heute', 'woche', 'spaeter', 'ohne'];
 
 export function AufgabenPage() {
   const s = useStore((x) => x);
@@ -38,6 +38,8 @@ export function AufgabenPage() {
   const people = useMemo(() => { const l = allPeople(s); return l.some((p) => personKey(p) === personKey(person)) ? l : [person, ...l]; }, [s, person]);
   const [src, setSrc] = useState<TaskSource | ''>('');
   const [showDone, setShowDone] = useState(false);
+  const [tab, setTab] = useState<TaskTab | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   // Eigene Liste: nichts verschwindet still (auch Aufgaben aus Bereichen ohne eigenes Leserecht bleiben sichtbar, mit Hinweis).
   // Liste einer anderen Person: nur Bereiche, die man selbst sehen darf – ohne zu verraten, ob dort etwas liegt.
   const gate = useMemo(() => gateOf(s), [s]);
@@ -52,6 +54,9 @@ export function AufgabenPage() {
   const by = (b: Bucket) => list.filter((t) => bucketOf(t) === b).sort((a, c) => (a.due || '9').localeCompare(c.due || '9'));
   const late = open.filter((t) => bucketOf(t) === 'ueberfaellig');
   const week = open.filter((t) => ['heute', 'woche'].includes(bucketOf(t)));
+  const counts = tabCounts(list.map((t) => bucketOf(t)));
+  const shownTab: TaskTab = tab && (tab !== 'erledigt' || showDone) ? tab : defaultTab(counts);
+  const nFilters = activeFilters({ src, showDone, otherPerson: !mine });
   const sources = Array.from(new Set(open.map((t) => t.source)));
   // Vertretung (E3-4): Aufgaben der heute vertretenen Personen zusätzlich, nur in der eigenen Liste; Rechte bleiben die eigenen
   const dep = useDeputies();
@@ -88,17 +93,13 @@ export function AufgabenPage() {
     <ToolFrame
       title="Meine Aufgaben" icon={<LuListTodo />}
       subtitle={<span>Persönliche offene Punkteliste von <b data-testid="me-name">{person}</b></span>}
-      steps={STEPS} status={cnt.late ? 'offen' : cnt.open ? 'in_arbeit' : 'freigegeben'} statusLabel={cnt.late ? `${cnt.late} überfällig` : cnt.open ? `${cnt.open} offen` : 'Alles erledigt'}
-      onExport={() => window.print()}
+      steps={STEPS}
       headerExtra={<>
-        {perm.editCapa && !mine && <Btn variant="secondary" onClick={() => actA.setMe(defaultMe(s))}>Zu meiner Liste</Btn>}
-        {perm.editCapa && <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-          <span className="hidden sm:inline">Person:</span>
-          <select data-testid="me-switch" value={people.find((p) => personKey(p) === personKey(person)) ?? person} onChange={(e) => actA.setMe(e.target.value)} className="max-w-[14rem] rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 shadow-sm">
-            {people.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
-        </label>}
-        <Btn variant="secondary" icon={<LuCalendarDays />} onClick={ics} disabled={!open.some((t) => t.due)} data-testid="ics">In Kalender (.ics)</Btn>
+        <Btn variant="secondary" icon={<LuListFilter />} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} data-testid="task-filter-toggle">{nFilters ? `Filter (${nFilters})` : 'Filter'}</Btn>
+        <MoreMenu items={[
+          { label: 'In Kalender (.ics)', icon: <LuCalendarDays />, onClick: () => (open.some((t) => t.due) ? ics() : toast('Keine Aufgabe mit Frist für den Kalender.', 'warn')), testId: 'ics' },
+          { label: 'Als PDF exportieren', icon: <LuFileDown />, onClick: () => window.print() },
+        ]} />
       </>}
       ai={<FocusCard tasks={open} />}
     >
@@ -115,14 +116,36 @@ export function AufgabenPage() {
       </div>
 
       <Card>
-        <div className="no-print mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quelle">
-          <button type="button" onClick={() => setSrc('')} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', !src ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>Alle ({open.length})</button>
-          {sources.map((x) => <button key={x} type="button" onClick={() => setSrc(x)} className={cx('rounded-full border px-3 py-1.5 text-xs font-bold', src === x ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{x} ({open.filter((t) => t.source === x).length})</button>)}
-          <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-slate-600"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Erledigte (30 Tage) zeigen</label>
+        <div className="no-print mb-3 flex gap-1.5" role="tablist" aria-label="Fälligkeit">
+          {(['jetzt', 'woche', 'spaeter', ...(showDone ? ['erledigt'] : [])] as TaskTab[]).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={shownTab === k} onClick={() => setTab(k)} data-testid={`task-tab-${k}`}
+              className={cx('flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border px-2 text-sm font-semibold xl:min-h-10', shownTab === k ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50')}>
+              <span className="truncate">{TAB_LABEL[k]}</span>
+              <span className={cx('rounded-full px-1.5 text-xs', shownTab === k ? 'bg-white/20' : k === 'jetzt' && counts.jetzt ? 'bg-red-100 text-red-800' : 'bg-slate-100')}>{counts[k]}</span>
+            </button>
+          ))}
         </div>
-        {list.length === 0 ? <Empty>Keine Aufgaben – gute Arbeit.</Empty> : (
+        {filtersOpen && (
+          <div className="no-print mb-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="task-filters">
+            {perm.editCapa && (
+              <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-700">
+                <span>Person:</span>
+                <select data-testid="me-switch" value={people.find((p) => personKey(p) === personKey(person)) ?? person} onChange={(e) => actA.setMe(e.target.value)} className="min-h-12 max-w-full rounded-full border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 xl:min-h-10">
+                  {people.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+                {!mine && <Btn small variant="secondary" onClick={() => actA.setMe(defaultMe(s))}>Zu meiner Liste</Btn>}
+              </label>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quelle">
+              <button type="button" onClick={() => setSrc('')} className={cx('min-h-12 rounded-full border px-3 text-xs font-bold xl:min-h-9', !src ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>Alle ({open.length})</button>
+              {sources.map((x) => <button key={x} type="button" onClick={() => setSrc(x)} className={cx('min-h-12 rounded-full border px-3 text-xs font-bold xl:min-h-9', src === x ? 'border-brand-700 bg-brand-700 text-white' : 'border-slate-300 bg-white text-slate-600')}>{x} ({open.filter((t) => t.source === x).length})</button>)}
+            </div>
+            <label className="flex min-h-12 items-center gap-2 text-sm font-semibold text-slate-700 xl:min-h-9"><input type="checkbox" className="h-5 w-5" checked={showDone} onChange={(e) => { setShowDone(e.target.checked); if (!e.target.checked && tab === 'erledigt') setTab(null); }} /> Erledigte (30 Tage) zeigen</label>
+          </div>
+        )}
+        {list.length === 0 ? <Empty>Keine Aufgaben – gute Arbeit.</Empty> : counts[shownTab] === 0 ? <Empty>In „{TAB_LABEL[shownTab]}“ steht nichts an.</Empty> : (
           <div className="space-y-5" data-testid="task-list">
-            {[...ORDER, ...(showDone ? (['erledigt'] as Bucket[]) : [])].map((b) => {
+            {TAB_BUCKETS[shownTab].map((b) => {
               const items = by(b);
               if (!items.length) return null;
               return (
