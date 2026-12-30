@@ -4,7 +4,7 @@ import type { Bucket } from './tasks.ts';
 
 export type TaskTab = 'jetzt' | 'woche' | 'spaeter' | 'erledigt';
 
-export const TAB_LABEL: Record<TaskTab, string> = { jetzt: 'Jetzt fällig', woche: 'Bis 14 Tage', spaeter: 'Später', erledigt: 'Erledigt' };
+export const TAB_LABEL: Record<TaskTab, string> = { jetzt: 'Jetzt', woche: '14 Tage', spaeter: 'Später', erledigt: 'Erledigt' };
 
 /** Gruppen je Reiter; „Ohne Frist“ gehört zu „Später“, damit keine Aufgabe in keinem Reiter fehlt. */
 export const TAB_BUCKETS: Record<TaskTab, Bucket[]> = {

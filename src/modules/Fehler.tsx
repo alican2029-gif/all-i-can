@@ -778,7 +778,7 @@ export function FehlerEditor({ id }: { id?: string }) {
               </FoldCard>
             );
           })()}
-          {directionFold}
+          {(perm.editDefect || !unclassified) && directionFold}
 
           {!isNew && defect && defect.supplierId && perm.editDefect && (
             <FoldCard title="Lieferanten-8D" icon={<LuClipboardList />} summary={plan.lieferant8d.summary} tone={plan.lieferant8d.tone} autoOpen={plan.lieferant8d.open} className="no-print" testId="fold-lieferant8d"><SupplierRequestCard defectId={defect.id} /></FoldCard>
