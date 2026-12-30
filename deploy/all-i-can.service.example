@@ -8,6 +8,10 @@
 # scripts/copy-vendor.mjs nach public/vendor; beim Start über node direkt entfällt der prestart-Schritt, das ist ok, solange der Build lief.
 # Die Umgebungsdatei im <APP_DIR> (Rechte 600, siehe deploy/ Vorlage für Produktion) liest `next start` selbst;
 # NEXT_PUBLIC_* werden beim BUILD eingebaut.
+# Welche Variablen gesetzt sein müssen (nur Namen): docs/GOLIVE.md Abschnitt 1; Proxy und Bremsen: docs/BETRIEB.md.
+# Node.js: 22 LTS (docs/BETRIEB.md Abschnitt 2; Next 15.5 braucht mindestens 18.18, @types/node steht auf 22). `package.json` hat kein "engines".
+# Pfad prüfen: `command -v node` (NodeSource/apt: /usr/bin/node; bei nvm einen festen Pfad eintragen, nie "npx").
+# Nach dem Start: bash deploy/check-live.sh https://<DOMAIN>
 
 [Unit]
 Description=ALL I CAN (Next.js, ein Prozess)
