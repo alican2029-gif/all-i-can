@@ -687,7 +687,8 @@ export function FehlerEditor({ id }: { id?: string }) {
       steps={STEPS}
       status={isNew ? undefined : status}
       statusLabel={status === 'freigegeben' ? 'Abgeschlossen' : undefined}
-      onExport={() => window.print()}
+      onExport={isNew ? undefined : () => window.print()}
+      noHelp={isNew}
       back={{ to: '/fehler', label: 'Zur Meldungsliste' }}
       banner={locked && !isNew ? <LockBanner>{perm.role === 'leser' ? 'Rolle Leser: nur Lesezugriff.' : own ? 'Diese Meldung wird bereits bearbeitet und ist für dich gesperrt.' : 'Für deine Rolle ist die Bearbeitung gesperrt.'}</LockBanner> : undefined}
       ai={
@@ -724,6 +725,7 @@ export function FehlerEditor({ id }: { id?: string }) {
 
       {isNew ? (
         <>
+          {photoCard}
           <Card title={quick ? 'Schnellmeldung' : 'Fehlerdaten'} icon={<LuClipboardList />}>
             <div className="grid gap-4 sm:grid-cols-2">
               {quick ? <div className="sm:col-span-2">{locQ}</div> : locF}
@@ -731,7 +733,6 @@ export function FehlerEditor({ id }: { id?: string }) {
               {descF}
             </div>
           </Card>
-          {photoCard}
           <Collapsible title="Weitere Angaben (optional, sonst QM)" defaultOpen={!quick} forceOpen={showErr && hiddenHasError(Object.keys(errors))} testId="more-toggle">
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -798,7 +799,7 @@ export function FehlerEditor({ id }: { id?: string }) {
       )}
 
       {isNew ? (
-        <div className="no-print sticky bottom-20 z-10 space-y-2 md:bottom-4">
+        <div className="no-print sticky bottom-4 z-10 space-y-2">
           <div className="flex flex-wrap gap-2">
             <Btn icon={send.state === 'sending' ? <LuLoader className="animate-spin" /> : send.state === 'failed' ? <LuSend /> : <LuSave />} onClick={save} disabled={send.state === 'sending'} className="flex-1 sm:flex-none" data-testid={send.state === 'failed' ? 'resend-defect' : 'save-defect'}>
               {send.state === 'sending' ? 'Wird gesendet …' : send.state === 'failed' ? 'Erneut senden' : 'Meldung speichern'}

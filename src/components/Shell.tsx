@@ -14,7 +14,7 @@ import { Bell } from './Bell';
 import { LiveBadge } from './LiveBadge';
 import { UserMenu } from './UserMenu';
 import { GlassSidebar, PINNED_PAD, RAIL_PAD } from './GlassSidebar';
-import { BADGE_CLS, MOBILE_TABS, NAV, isActive, useNavModel } from './navShared';
+import { BADGE_CLS, MOBILE_TABS, NAV, isActive, isComposePath, useNavModel } from './navShared';
 
 export { NAV };
 
@@ -36,6 +36,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => { setMoreOpen(false); }, [path]);
   useEffect(() => { if (!moreOpen) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, [moreOpen]);
+  const compose = isComposePath(path);
   const moreDot = allowed.some((n) => !tabs.includes(n) && badgeOf(n.area));
 
   return (
@@ -51,14 +52,14 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="hidden min-w-0 flex-1 md:flex"><GlobalSearch tools={tools} /></div>
             <div className="flex shrink-0 items-center gap-2">{user?.kind !== 'device' && <LiveBadge />}<Bell /><UserMenu /></div>
           </div>
-          <div className="border-t border-slate-100 px-4 py-1.5 md:hidden"><GlobalSearch tools={tools} compact /></div>
+          <div className={cx('border-t border-slate-100 px-4 py-1.5 md:hidden', compose && 'hidden')}><GlobalSearch tools={tools} compact /></div>
         </div>
 
-        <main className="mx-auto max-w-[1400px] px-4 py-5 pb-28 md:px-6 md:pb-10">{children}<LegalFooter className="mt-10 border-t border-black/5 pt-3" /></main>
+        <main className={cx('mx-auto max-w-[1400px] px-4 py-5 md:px-6 md:pb-10', compose ? 'pb-6' : 'pb-28')}>{children}<LegalFooter className="mt-10 border-t border-black/5 pt-3" /></main>
       </div>
 
       {/* Untere Navigationsleiste (Handy): vier Haupt-Tabs + „Mehr“ */}
-      <nav className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-black/5 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" aria-label="Hauptnavigation mobil">
+      <nav className={cx('no-print fixed inset-x-0 bottom-0 z-40 border-t border-black/5 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden', compose ? 'hidden' : 'flex')} aria-label="Hauptnavigation mobil">
         {tabs.map((n) => (
           <Link key={n.to} to={n.to} className={cx('relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-xs font-bold', isActive(path, n.to) ? 'text-brand-600' : 'text-slate-600')}>
             {isActive(path, n.to) && <span aria-hidden className="absolute left-1/2 top-0 h-[3px] w-9 -translate-x-1/2 bg-accent" />}

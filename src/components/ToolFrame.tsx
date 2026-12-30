@@ -34,10 +34,12 @@ interface Props {
   audit?: { type: AuditEntry['entityType']; id: string };
   /** (veraltet seit B2a) Die Kurzanleitung steht hinter dem „?“ in der Kopfzeile; der Wert wird ignoriert */
   stepsLast?: boolean;
+  /** Neuanlage am Handy: keine Hilfe-Schaltfläche über dem ersten Feld */
+  noHelp?: boolean;
 }
 
 /** Das feste ALL-I-CAN-Layout: Kopfzeile mit „?“ (Kurzanleitung) + Ampel + PDF + Verlauf | Arbeitsbereich 65 % | KI & Audit 35 % */
-export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit }: Props) {
+export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, onExport, exportLabel = 'Als PDF exportieren', headerExtra, back, banner, children, ai, audit, noHelp }: Props) {
   const [asideOpen, setAsideOpen] = useState(false);
   useStore((s) => s.settings);
   useStore((s) => s.aiConfig);
@@ -82,7 +84,7 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
             {headerExtra}
             {audit && <VerlaufButton type={audit.type} id={audit.id} />}
             {onExport && <Btn variant="secondary" icon={<LuFileDown />} onClick={onExport}>{exportLabel}</Btn>}
-            {help}
+            {!noHelp && help}
           </div>
         </div>
         <div className="print-only border-b-[3px] pb-2" style={{ borderColor: '#18181b' }}>
@@ -103,7 +105,7 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
 
         {hasAside && (
           <aside className="no-print order-first min-w-0 min-[1440px]:order-none" data-zone="ki-audit" aria-label="Hinweise und Verlauf">
-            <button type="button" className="mb-2 flex w-full items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900 min-[1440px]:hidden" onClick={() => setAsideOpen(!asideOpen)} aria-expanded={asideOpen}>
+            <button type="button" className="mb-2 flex w-full items-center justify-between rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-800 min-[1440px]:hidden" onClick={() => setAsideOpen(!asideOpen)} aria-expanded={asideOpen}>
               <span className="flex items-center gap-2"><LuSparkles /> Hinweise &amp; Verlauf</span>
               <span className="text-xs">{asideOpen ? 'einklappen' : 'ausklappen'}</span>
             </button>

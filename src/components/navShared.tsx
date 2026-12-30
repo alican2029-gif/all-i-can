@@ -19,6 +19,9 @@ export const MOBILE_TABS: { area: Area; label: string }[] = [
   { area: 'karten', label: 'Prüfkarten' }, { area: 'pruef', label: 'Wareneingang' }, { area: 'sfm', label: 'Shopfloor' },
 ];
 
+/** Erfassungsformulare am Handy zeigen keine untere Leiste und keine Suchzeile: Speichern/Abbrechen bleiben die einzige feste Leiste. */
+export const isComposePath = (path: string) => /^\/fehler\/neu\/?$/.test(path);
+
 export const NAV: { area: Area; to: string; label: string; icon: ReactNode; group: string }[] = [
   { group: 'Überblick', area: 'start', to: '/start', label: 'Start', icon: <LuHouse /> },
   { group: 'Überblick', area: 'team', to: '/team', label: 'Team-Board', icon: <LuTrophy /> },
