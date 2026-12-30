@@ -100,12 +100,12 @@ function ListCard({ s }: { s: AppState }) {
                 return (
                   <tr key={x.id} className={cx('border-t border-slate-100', !x.active && 'text-slate-400')} data-supplier={x.name}>
                     <td className="py-1.5 pr-2 font-mono text-xs">{x.nr || '–'}</td>
-                    <td className="pr-2"><Link to={`/lieferanten/${x.id}`} className="font-semibold text-brand-700 hover:underline">{x.name}</Link>
+                    <td className="pr-2"><Link to={`/lieferanten/${x.id}`} className="relative inline-flex min-h-12 items-center font-semibold text-brand-700 hover:underline sm:min-h-0">{x.name}</Link>
                       {x.aliases.length > 0 && <div className="text-xs text-slate-500">auch: {x.aliases.join(', ')}</div>}
                       {!x.active && <span className="ml-1 rounded bg-slate-100 px-1.5 text-xs font-bold text-slate-600">deaktiviert</span>}</td>
                     <td className="pr-2 text-xs">{[x.zip, x.city].filter(Boolean).join(' ') || '–'}</td>
                     <td className="pr-2 text-xs text-slate-600">{usageText(u) || '–'}</td>
-                    <td className="whitespace-nowrap text-right"><Link to={`/lieferanten/${x.id}/akte`} className="mr-3 text-xs font-semibold text-brand-700" data-testid="sup-akte-link">Akte</Link><Link to={`/lieferanten/${x.id}`} className="text-xs font-semibold text-brand-700">Öffnen</Link></td>
+                    <td className="whitespace-nowrap text-right"><Link to={`/lieferanten/${x.id}/akte`} className="relative mr-3 text-xs font-semibold text-brand-700 before:absolute before:-inset-x-1.5 before:-inset-y-[17px] before:content-['']" data-testid="sup-akte-link">Akte</Link><Link to={`/lieferanten/${x.id}`} className="relative text-xs font-semibold text-brand-700 before:absolute before:-inset-x-1.5 before:-inset-y-[17px] before:content-['']">Öffnen</Link></td>
                   </tr>
                 );
               })}
@@ -139,7 +139,7 @@ function Detail({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean }) {
         <SupplierAkteTeaser x={x} s={s} />{row('Herkunft', x.source === 'csv' ? `CSV-Import aus ${erpName()}` : 'manuell angelegt')}
         {x.note && <div className="mt-2 whitespace-pre-line rounded-xl bg-slate-50 p-2 text-xs text-slate-700">{x.note}</div>}
       </div>
-      <div className="mt-3"><Link to="/lieferanten" className="text-xs font-semibold text-brand-700">← Zur Liste</Link></div>
+      <div className="mt-3"><Link to="/lieferanten" className="inline-flex min-h-12 items-center text-xs font-semibold text-brand-700 sm:min-h-0">← Zur Liste</Link></div>
     </Card>
   );
 }
@@ -477,7 +477,7 @@ function ScorecardBox({ x, s, edit }: { x: Supplier; s: AppState; edit: boolean 
         <b className="text-sm">Jahres-Scorecard</b>
         <select aria-label="Jahr" value={year} onChange={(e) => setYear(Number(e.target.value))} className="rounded-lg border border-slate-200 px-2 py-1 text-sm" data-testid="sup-sc-year">{[now, now - 1, now - 2].map((y) => <option key={y} value={y}>{y}</option>)}</select>
         <span className="text-xs text-slate-500">Live-Stand:</span><ClassBadge r={live.rating} />
-        <span className="text-xs text-slate-500">Qualität {live.rating.quality ?? '–'} · Audit {live.rating.audit ?? '–'}{live.audit ? <> (<Link to={`/audit/${live.audit.id}`} className="text-brand-700">{live.audit.nr}</Link>)</> : ''} · Liefertreue {live.rating.delivery ?? '–'}</span>
+        <span className="text-xs text-slate-500">Qualität {live.rating.quality ?? '–'} · Audit {live.rating.audit ?? '–'}{live.audit ? <> (<Link to={`/audit/${live.audit.id}`} className="relative text-brand-700 before:absolute before:-inset-x-2 before:-inset-y-4 before:content-[''] sm:before:-inset-y-1">{live.audit.nr}</Link>)</> : ''} · Liefertreue {live.rating.delivery ?? '–'}</span>
       </div>
       {cards.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs" data-testid="sup-sc-list">

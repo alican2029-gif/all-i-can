@@ -51,7 +51,7 @@ export function AmpelPill({ a }: { a: Akte }) {
 function RowItem({ r, costs }: { r: AkteRow; costs?: boolean }) {
   return (
     <li className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-sm" data-testid="akte-row">
-      {r.to ? <Link to={r.to} className="font-semibold text-brand-700 hover:underline">{r.nr}</Link> : <span className="font-semibold text-slate-600">{r.nr}</span>}
+      {r.to ? <Link to={r.to} className="inline-flex min-h-12 items-center font-semibold text-brand-700 hover:underline sm:min-h-0">{r.nr}</Link> : <span className="font-semibold text-slate-600">{r.nr}</span>}
       <span className="min-w-0 [overflow-wrap:anywhere]">{r.title}</span>
       {r.date && <span className="text-xs text-slate-500">{fmtDate(r.date)}</span>}
       {costs && r.amount !== undefined && <b className="tabular-nums">{akteEur(r.amount)}</b>}
@@ -68,7 +68,7 @@ function Group({ g, costs }: { g: AkteGroup; costs: boolean }) {
   const sum = g.key === 'costs' ? g.rows.reduce((a, r) => a + (r.amount ?? 0), 0) : 0;
   return (
     <details className="group rounded-2xl border border-slate-200 bg-white" data-testid={`akte-${g.key}`}>
-      <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-900">
+      <summary className="flex min-h-12 cursor-pointer flex-wrap items-center gap-2 px-4 py-3 text-sm font-semibold text-slate-900">
         <span>{g.label}</span>
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">{g.rows.length}</span>
         {g.key === 'costs' && costs && <span className="text-xs font-normal text-slate-600">Summe {akteEur(sum)}</span>}
@@ -95,7 +95,7 @@ function Timeline({ a }: { a: Akte }) {
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="text-xs font-semibold text-slate-500">{fmtDate(e.date)}</span>
               <span className={cx('rounded-full px-2 py-0.5 text-xs font-semibold', KIND[e.kind].cls)}>{TIMELINE_LABEL[e.kind]}</span>
-              {e.to ? <Link to={e.to} className="min-w-0 text-sm font-semibold text-slate-900 hover:text-brand-700 hover:underline [overflow-wrap:anywhere]" data-testid="akte-event">{e.title}</Link> : <span className="min-w-0 text-sm font-semibold text-slate-600 [overflow-wrap:anywhere]" data-testid="akte-event">{e.title}</span>}
+              {e.to ? <Link to={e.to} className="inline-flex min-h-12 min-w-0 items-center text-sm font-semibold text-slate-900 hover:text-brand-700 hover:underline [overflow-wrap:anywhere] sm:min-h-0" data-testid="akte-event">{e.title}</Link> : <span className="min-w-0 text-sm font-semibold text-slate-600 [overflow-wrap:anywhere]" data-testid="akte-event">{e.title}</span>}
               {e.sub && <Chip b={{ text: e.sub, tone: e.tone }} />}
             </div>
           </li>
@@ -147,7 +147,7 @@ export function AkteView({ a, printTo, backTo, backLabel, actions }: { a: Akte; 
         </>
       )}
       {actions}
-      <div><Link to={backTo} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700"><LuArrowLeft /> {backLabel}</Link></div>
+      <div><Link to={backTo} className="inline-flex min-h-12 items-center gap-1 text-xs font-semibold text-brand-700 sm:min-h-0"><LuArrowLeft /> {backLabel}</Link></div>
     </div>
   );
 }

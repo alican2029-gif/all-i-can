@@ -162,10 +162,10 @@ function TaskRow({ t, canTick, onTick }: { t: Task; canTick: boolean; onTick: ()
       <div className="min-w-0 flex-[1_1_14rem]">
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className={cx('rounded px-1.5 py-0.5 font-bold', SRC_CLS[t.source])}>{t.source}</span>
-          <Link to={t.to} className="font-semibold text-brand-700 hover:underline">{t.origin}</Link>
+          <Link to={t.to} className="inline-flex min-h-12 items-center font-semibold text-brand-700 hover:underline sm:min-h-0">{t.origin}</Link>
           {late > 0 && <span className="rounded bg-red-600 px-1.5 py-0.5 font-bold text-white">{late} T ÜBERFÄLLIG{late > 14 ? ' · ESKALATION' : ''}</span>}
         </div>
-        <Link to={t.to} className={cx('mt-0.5 block break-words text-sm font-semibold hover:underline', t.done ? 'text-slate-500 line-through' : 'text-slate-900')}>{t.title}</Link>
+        <Link to={t.to} className={cx('mt-0.5 flex min-h-12 items-center break-words text-sm font-semibold hover:underline sm:block sm:min-h-0', t.done ? 'text-slate-500 line-through' : 'text-slate-900')}>{t.title}</Link>
         {t.sub && <div className="mt-0.5 line-clamp-2 text-xs text-slate-500">{t.sub}</div>}
       </div>
       <div className="text-right text-xs"><div className="font-semibold uppercase text-slate-500">Frist</div><div className={cx('font-semibold', late ? 'text-red-700' : 'text-slate-800')}>{t.due ? fmtDate(t.due) : '–'}</div></div>
@@ -244,7 +244,7 @@ function TeamOverview({ current }: { current: string }) {
               return (
                 <tr key={r.key} className={cx(r.key === personKey(current) && 'bg-brand-50/60')} data-testid={`team-row-${r.key}`}>
                   <td className="py-2 pr-3">
-                    <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => { actA.setMe(r.name); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{r.name}</button>
+                    <button type="button" className="tap font-semibold text-brand-700 hover:underline" onClick={() => { actA.setMe(r.name); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>{r.name}</button>
                     {ctx.length > 0 && <div className="text-xs text-slate-500" data-testid="role-context">Stelle: {ctx.join(', ')}</div>}
                   </td>
                   <td className="py-2 pr-3 text-right">{r.open}</td>
@@ -267,7 +267,7 @@ function TeamOverview({ current }: { current: string }) {
             {un.groups.map((g) => (
               <li key={g.key} data-testid="unassigned-group" className="rounded-xl border border-amber-200 bg-amber-50/60 p-2.5">
                 <span className="font-semibold">{g.name}</span> – {STATUS_TEXT[g.status]} ({g.items.length} {g.items.length === 1 ? 'Eintrag' : 'Einträge'})
-                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{g.items.slice(0, 4).map((it, i) => <Link key={i} to={it.to} className="font-semibold text-brand-700 hover:underline">{it.label}</Link>)}{g.items.length > 4 && <span className="text-slate-500">+{g.items.length - 4} weitere</span>}</div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">{g.items.slice(0, 4).map((it, i) => <Link key={i} to={it.to} className="inline-flex min-h-12 items-center font-semibold text-brand-700 hover:underline sm:min-h-0">{it.label}</Link>)}{g.items.length > 4 && <span className="text-slate-500">+{g.items.length - 4} weitere</span>}</div>
               </li>
             ))}
             {un.variants.map((v) => (
