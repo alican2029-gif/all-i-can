@@ -60,7 +60,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
   return (
     <div className="space-y-3" data-testid="supplier-8d-card">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-bold text-slate-900">Lieferanten-8D</h3>
+        <h3 className="sr-only">Lieferanten-8D</h3>
         {sup && <Link to={`/lieferanten/${sup.id}`} className="relative text-xs font-semibold text-brand-700 underline before:absolute before:-inset-x-2 before:-inset-y-4 before:content-[''] sm:before:-inset-y-1">{sup.name}</Link>}
         {cur && <Chip r={cur} today={today} />}
       </div>

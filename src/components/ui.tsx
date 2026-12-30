@@ -1,5 +1,5 @@
 import { fieldLimit, showCounter } from '../lib/fieldLimits';
-import { useEffect, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type ButtonHTMLAttributes } from 'react';
 import { LuCheck, LuChevronDown, LuEllipsis, LuLink, LuLock, LuX, LuTriangleAlert, LuInfo } from 'react-icons/lu';
 import type { Status } from '../types';
 import { createPortal } from 'react-dom';
@@ -78,6 +78,36 @@ export function Card({ title, icon, right, children, className, id, tone }: { ti
         </header>
       )}
       <div className="px-5 pb-5 pt-3">{children}</div>
+    </section>
+  );
+}
+
+/** Einklappbare Karte mit Kurzstatus im Kopf (Stufe B2a). Der Inhalt bleibt immer eingehängt (Entwürfe, Deep-Links, Tests),
+ *  geschlossen ist er nur ausgeblendet – im Druck erscheint er immer. Öffnet sich von selbst, wenn `autoOpen` wahr wird; schließt nie von selbst. */
+export function FoldCard({ title, icon, summary, tone = 'neutral', autoOpen, applicable = true, children, className, id, testId }: { title: ReactNode; icon?: ReactNode; summary?: ReactNode; tone?: 'neutral' | 'warn' | 'ok'; autoOpen: boolean; applicable?: boolean; children: ReactNode; className?: string; id?: string; testId?: string }) {
+  const [open, setOpen] = useState(autoOpen);
+  useEffect(() => { if (autoOpen) setOpen(true); }, [autoOpen]);
+  const bodyId = useId();
+  const chipCls = tone === 'warn' ? 'bg-amber-100 text-amber-900' : tone === 'ok' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-700';
+  const head = (
+    <>
+      <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold tracking-tight text-slate-900"><span className="text-brand-700">{icon}</span><span className="min-w-0 [overflow-wrap:anywhere]">{title}</span></span>
+      <span className="flex shrink-0 items-center gap-2">
+        {summary && <span className={cx('rounded-full px-2.5 py-1 text-xs font-semibold', chipCls)} data-testid={testId ? `${testId}-summary` : undefined}>{summary}</span>}
+        {applicable && <LuChevronDown aria-hidden className={cx('text-slate-600 transition no-print', open && 'rotate-180')} />}
+      </span>
+    </>
+  );
+  return (
+    <section id={id} data-testid={testId} className={cx('avoid-break scroll-mt-28 rounded-xl border border-black/[0.04] bg-white shadow-card', className)}>
+      <h2 className="m-0">
+        {applicable ? (
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={bodyId} className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl px-5 py-2.5 text-left">{head}</button>
+        ) : (
+          <div className="flex min-h-12 w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2.5 opacity-80">{head}</div>
+        )}
+      </h2>
+      {applicable && <div id={bodyId} className={cx('border-t border-black/[0.04] px-5 pb-5 pt-3', !open && 'hidden print:block')}>{children}</div>}
     </section>
   );
 }

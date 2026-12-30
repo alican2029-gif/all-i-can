@@ -255,7 +255,7 @@ function Assistant({ s }: { s: AppState }) {
 }
 
 /** Karte in der Fehlermeldung: Fehlerkosten buchen und anzeigen */
-export function DefectCosts({ defectId }: { defectId: string }) {
+export function DefectCosts({ defectId, bare }: { defectId: string; bare?: boolean }) {
   const s = useStore((x) => x);
   const d = s.defects.find((x) => x.id === defectId);
   const types = costTypes(s).filter((t) => t.active);
@@ -274,8 +274,8 @@ export function DefectCosts({ defectId }: { defectId: string }) {
     setBusy(false);
     if (ok) setF({ ...f, qty: '', rate: '', note: '' });
   };
-  return (
-    <Card title={<>Fehlerkosten {sum > 0 && <span className="ml-1 text-sm font-bold text-red-700" data-testid="defect-cost-sum">{eur(sum)}</span>}</>} icon={<LuEuro />} className="no-print">
+  const body = (
+    <>
       {list.length > 0 && (
         <ul className="mb-2 divide-y divide-slate-100 text-sm" data-testid="defect-costs">
           {list.map((c) => <li key={c.id} className={cx('flex flex-wrap items-center gap-2 py-1', c.removed && 'text-slate-400 line-through')}><span>{c.typeLabel}</span><span className="text-xs text-slate-500">{c.basis === 'betrag' ? '' : `${String(c.qty).replace('.', ',')} ${BASIS_UNIT[c.basis]} × ${eur(c.rate)}`}</span><b>{eur(c.amount)}</b>{c.chargeable && <><span className="text-xs">weiterbelastbar</span><ClaimBadge c={c.claim} /></>}<span className="text-[11px] text-slate-400">{fmtDate(c.date)} · {c.by}</span></li>)}
@@ -292,6 +292,12 @@ export function DefectCosts({ defectId }: { defectId: string }) {
         </div>
       ) : !list.length ? <p className="text-xs text-slate-500">Keine Kosten gebucht.</p> : null}
       <div className="mt-2 text-xs"><Link to="/kosten" className="font-semibold text-brand-700">Zur Kostenübersicht</Link></div>
+    </>
+  );
+  if (bare) return body;
+  return (
+    <Card title={<>Fehlerkosten {sum > 0 && <span className="ml-1 text-sm font-bold text-red-700" data-testid="defect-cost-sum">{eur(sum)}</span>}</>} icon={<LuEuro />} className="no-print">
+      {body}
     </Card>
   );
 }

@@ -1,6 +1,6 @@
 import { AI_SHORT, type AiMode } from '../lib/aiBackend';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { LuArrowRight, LuCamera, LuCheck, LuCircle, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSend, LuSparkles, LuX } from 'react-icons/lu';
+import { LuArrowRight, LuCamera, LuEuro, LuCheck, LuCircle, LuClipboardList, LuLoader, LuPackageX, LuPlus, LuSave, LuMic, LuSearch, LuSend, LuSparkles, LuX } from 'react-icons/lu';
 import type { ArticleRef, Defect, Direction } from '../types';
 import { DIRECTIONS, DIRECTION_REASON_MIN, closeReasonMin, directionError, directionLabel, originOf, suggestDirection } from '../lib/directionLogic';
 import { akteOfArticle } from '../lib/akteLogic';
@@ -32,7 +32,12 @@ import { toast } from '../lib/toast';
 import type { Suggestion } from '../lib/ai';
 import { AiPanel } from '../components/AiPanel';
 import { ToolFrame } from '../components/ToolFrame';
-import { Ampel, Btn, Card, Collapsible, Dialog, Empty, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
+import { Ampel, Btn, Card, Collapsible, Dialog, Empty, FoldCard, LockBanner, Notice, PhotoGrid, SelectField, TextField, YesNo } from '../components/ui';
+import { planSections } from '../lib/defectDetailLogic';
+import { isOverdue as s8dOverdue } from '../lib/supplierRequestLogic';
+import { requestsOfDefect, useS8d } from '../lib/supplierRequestStore';
+import { costsOf } from '../lib/costs';
+import { eur } from '../lib/qualityCost';
 import { useRequiredInfo } from '../lib/requiredStore';
 import { isRequired, missingRequired } from '../lib/requiredLogic';
 import { setSpeechConsent, speechConsent } from '../lib/legal';
@@ -400,6 +405,23 @@ export function FehlerEditor({ id }: { id?: string }) {
   const v: Draft = { ...v0, origin: originOf(v0.direction) };
   const unclassified = !isNew && !!defect && !defect.direction;
   const closedCase = !isNew && defect?.status === 'freigegeben';
+  // Karten-Plan (B2a): was ist offen, was eingeklappt, was steht im Kopf
+  const s8d = useS8d();
+  const defectCosts = useStore((st) => (id ? costsOf(st).filter((c) => c.kind === 'fehler' && c.refId === id && !c.removed) : []));
+  const plan = (() => {
+    const mine = id ? requestsOfDefect(s8d.requests, id).filter((r) => r.status !== 'storniert') : [];
+    const live = mine.filter((r) => r.status !== 'akzeptiert');
+    const today = todayISO();
+    const kunde = defect?.direction === 'kunde';
+    const paretoMissing = kunde && defect ? [!(defect.productGroup ?? '').trim(), !defect.deliveryDate, !(defect.fehlerbild ?? '').trim()].filter(Boolean).length : 0;
+    const sum = defectCosts.reduce((a, c) => a + c.amount, 0);
+    return planSections({
+      direction: defect?.direction, supplierId: defect?.supplierId, supplierName: defect?.supplier, customer: defect?.customer,
+      s8dActive: live.length, s8dDone: mine.length - live.length, s8dOverdue: live.filter((r) => s8dOverdue(r, today)).length,
+      paretoMissing, photoCount: defect?.photos?.length ?? 0, photoLost: id ? lostPhotos.length : 0,
+      costCount: defectCosts.length, costSumText: sum > 0 ? eur(sum) : '',
+    });
+  })();
 
   const setField = <K extends keyof Draft>(k: K, val: Draft[K]) => {
     if (isNew) setDraft((d) => ({ ...d, [k]: val }));
@@ -569,8 +591,8 @@ export function FehlerEditor({ id }: { id?: string }) {
           <SupplierPicker label={v.direction === 'lieferant' ? 'Lieferant (Pflicht)' : 'Lieferant / Verursacher (bei Zukaufteilen)'} value={v.supplier} supplierId={v.supplierId} disabled={locked} live={isNew} testId="defect-supplier" hint={v.direction === 'lieferant' ? 'Pflicht bei Richtung „Lieferant“ – zählt für PPM und Lieferantenbewertung.' : 'Optional – zählt für PPM und Lieferantenbewertung.'}
             onChange={(name, supplierId) => { if (isNew) setDraft((d) => ({ ...d, supplier: name, supplierId })); else act.updateDefect(defect!.id, { supplier: name, supplierId }); }} />
   );
-  const directionCard = (
-      <Card title="Wer ist betroffen?" icon={<LuClipboardList />} id="RICHTUNG">
+  const directionBody = (
+    <>
         <DirectionPicker value={unclassified ? null : v.direction} disabled={isNew ? locked : !perm.editDefect} closedCase={closedCase} suggestion={unclassified && defect ? suggestDirection(defect) : null} supplierId={v.supplierId}
           onPick={(dir, reason) => setDirection(dir, reason)} />
         {v.direction === 'kunde' && (
@@ -580,10 +602,15 @@ export function FehlerEditor({ id }: { id?: string }) {
         )}
         {v.direction === 'lieferant' && !v.supplierId && <div className="mt-3"><Notice kind="warn">Bei Richtung „Lieferant“ ist der Lieferant Pflicht – bitte oben bei den Fehlerdaten wählen.</Notice></div>}
         {v.direction === 'kunde' && v.supplierId && <p className="mt-2 text-xs text-slate-700">Der Lieferant (Verursacher) bleibt zusätzlich erfasst – er zählt weiter für PPM und Lieferantenbewertung.</p>}
+    </>
+  );
+  const directionCard = (
+      <Card title="Wer ist betroffen?" icon={<LuClipboardList />} id="RICHTUNG">
+        {directionBody}
       </Card>
   );
-  const reklaCard = (
-      <Card title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />}>
+  const reklaBody = (
+    <>
         {!isNew && v.direction === 'kunde' && (() => {
           const miss = [!v.productGroup.trim() && 'Produktgruppe (zählt im Pareto unter „Nicht zugeordnet“)', !v.deliveryDate && 'Lieferdatum (ersatzweise gilt das Meldedatum)', !v.fehlerbild.trim() && 'Fehlerbild (ersatzweise zählt die Fehlerart)'].filter(Boolean) as string[];
           return miss.length ? <div className="mb-3" data-testid="pareto-missing"><Notice kind="warn">Für das Produkt-Pareto fehlt noch: {miss.join('; ')}. Kein Muss – die Auswertung läuft auch so, wird mit den Angaben aber genauer.</Notice></div> : null;
@@ -596,10 +623,18 @@ export function FehlerEditor({ id }: { id?: string }) {
             <SelectField label="Abrechnung" value={v.settlement} placeholder="" disabled={locked} options={[{ value: '', label: 'normal bewerten' }, { value: 'kulanz', label: 'Kulanz (nicht bewertet)' }, { value: 'verrechnet', label: 'Reklamation verrechnet (nicht bewertet)' }]} onChange={(x) => setField('settlement', x as Draft['settlement'])} />
           </>}
         </div>
+    </>
+  );
+  const directionFold = (
+      <FoldCard title="Wer ist betroffen?" icon={<LuClipboardList />} summary={plan.richtung.summary} tone={plan.richtung.tone} autoOpen={plan.richtung.open} id="RICHTUNG" testId="fold-richtung">{directionBody}</FoldCard>
+  );
+  const reklaCard = (
+      <Card title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />}>
+        {reklaBody}
       </Card>
   );
-  const photoCard = (
-      <Card title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />}>
+  const photoBody = (
+    <>
         <PhotoGrid photos={v.photos} onRemove={!locked && (isNew || v.photos.length > 1) ? (i) => setField('photos', v.photos.filter((_, j) => j !== i)) : undefined} />
         {!locked && (
           <div className="no-print mt-3">
@@ -621,6 +656,11 @@ export function FehlerEditor({ id }: { id?: string }) {
           </div>
         )}
         {isNew && showErr && errCount > 0 && <div className="mt-3"><Notice kind="err">Es fehlen noch {errCount} Pflichtangabe{errCount === 1 ? '' : 'n'} – rot markiert.</Notice></div>}
+    </>
+  );
+  const photoCard = (
+      <Card title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />}>
+        {photoBody}
       </Card>
   );
   const locQ = (
@@ -678,6 +718,8 @@ export function FehlerEditor({ id }: { id?: string }) {
         <div data-testid="send-failed"><Notice kind="err"><span><b>{send.transient ? 'Nicht gespeichert – Verbindung prüfen.' : 'Nicht gespeichert.'}</b> {send.transient ? 'Deine Eingaben sind erhalten (auch nach einem Neuladen der Seite). Sobald die Verbindung steht, unten „Erneut senden“ – es entsteht kein zweiter Eintrag.' : `Der Server hat die Meldung abgelehnt: ${send.msg} Deine Eingaben sind erhalten – bitte anpassen und erneut senden.`}</span></Notice></div>
       )}
 
+      {!isNew && <NextStep defect={defect!} analysis={analysis} />}
+
       {isNew ? (
         <>
           <Card title={quick ? 'Schnellmeldung' : 'Fehlerdaten'} icon={<LuClipboardList />}>
@@ -716,19 +758,21 @@ export function FehlerEditor({ id }: { id?: string }) {
               {supF}
             </div>
           </Card>
-      {!isNew && defect && defect.supplierId && perm.editDefect && (
-        <Card title="Lieferanten-8D" icon={<LuClipboardList />} className="no-print"><SupplierRequestCard defectId={defect.id} /></Card>
-      )}
+          {directionFold}
 
-          {directionCard}
+          {!isNew && defect && defect.supplierId && perm.editDefect && (
+            <FoldCard title="Lieferanten-8D" icon={<LuClipboardList />} summary={plan.lieferant8d.summary} tone={plan.lieferant8d.tone} autoOpen={plan.lieferant8d.open} className="no-print" testId="fold-lieferant8d"><SupplierRequestCard defectId={defect.id} /></FoldCard>
+          )}
 
-          {reklaCard}
+          <FoldCard title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />} summary={plan.rekla.summary} tone={plan.rekla.tone} autoOpen={plan.rekla.open} applicable={plan.rekla.applicable} testId="fold-rekla">{reklaBody}</FoldCard>
 
-          {photoCard}
+          <FoldCard title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />} summary={plan.fotos.summary} tone={plan.fotos.tone} autoOpen={plan.fotos.open} testId="fold-fotos">{photoBody}</FoldCard>
+
+          {!isNew && defect && canAccess(perm.role, 'kosten') && (
+            <FoldCard title="Fehlerkosten" icon={<LuEuro />} summary={plan.kosten.summary} tone={plan.kosten.tone} autoOpen={plan.kosten.open} className="no-print" testId="fold-kosten"><DefectCosts defectId={defect.id} bare /></FoldCard>
+          )}
         </>
       )}
-
-      {!isNew && defect && canAccess(perm.role, 'kosten') && <DefectCosts defectId={defect.id} />}
 
       {isNew && draftHasContent && !lockedBySend && send.state !== 'sending' && (
         <div className="no-print"><button type="button" onClick={discardDraft} data-testid="draft-discard" className="text-xs font-semibold text-slate-600 underline">Eingaben verwerfen und leeres Formular</button></div>
@@ -743,9 +787,7 @@ export function FehlerEditor({ id }: { id?: string }) {
             <Btn variant="secondary" onClick={() => go('/fehler')}>Abbrechen</Btn>
           </div>
         </div>
-      ) : (
-        <NextStep defect={defect!} analysis={analysis} />
-      )}
+      ) : null}
     </ToolFrame>
   );
 }
@@ -784,7 +826,7 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
   );
 
   if (analysis) return (
-    <Card title="Nächster Schritt" icon={<LuArrowRight />} className="no-print">
+    <Card title="Nächster Schritt" icon={<LuArrowRight />} className="no-print" id="NAECHSTER-SCHRITT">
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-slate-700">{report ? <>Für diese Meldung läuft der 8D-Report <b>{report.nr}</b>.</> : analysis.shortClosed ? <>Ursache ist geklärt – die Maßnahmen aus <b>{analysis.nr}</b> laufen. Sind alle erledigt, schließt sich die Meldung von selbst.</> : <>Für diese Meldung läuft die Ursachenanalyse <b>{analysis.nr}</b>.</>}</p>
         {report && perm.edit8D ? <Btn icon={<LuArrowRight />} onClick={() => go(`/8d/${report.id}`)}>8D-Report öffnen</Btn>
@@ -794,7 +836,7 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
   );
 
   if (!perm.editAnalysis) return (
-    <Card title="Nächster Schritt" icon={<LuArrowRight />} className="no-print">
+    <Card title="Nächster Schritt" icon={<LuArrowRight />} className="no-print" id="NAECHSTER-SCHRITT">
       <Notice kind="ok">Die Meldung ist gespeichert – danke! Das QS-Team entscheidet jetzt, wie es weitergeht. Du musst nichts weiter tun.</Notice>
     </Card>
   );
@@ -806,7 +848,7 @@ function NextStep({ defect, analysis }: { defect: Defect; analysis?: { id: strin
   ];
   const start = (to8d: boolean) => { const a = act.startAnalysis(defect.id); trackNr('fehler', a.id); void savedNr('fehler', () => getState().analyses.find((x) => x.id === a.id)?.nr, a.nr).then((nr) => toast(`Analyse ${nr} gestartet – alle Daten sind übernommen.${to8d ? ' Danach geht es in den 8D-Report.' : ''}`)).catch(() => undefined); go(`/analyse/${a.id}`); };
   return (
-    <Card title="Wie geht es weiter?" icon={<LuArrowRight />} className="no-print">
+    <Card title="Nächster Schritt: wie geht es weiter?" icon={<LuArrowRight />} className="no-print" id="NAECHSTER-SCHRITT">
       <div data-testid="triage">
         <p className="text-sm text-slate-700">Nicht jede Meldung braucht einen 8D-Report. Wähle den Weg, der zum Problem passt – alle Daten werden übernommen.</p>
         <div className="mt-2 flex items-start gap-2 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 p-2.5 text-sm" data-testid="triage-hint">
