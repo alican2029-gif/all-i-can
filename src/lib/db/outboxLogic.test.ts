@@ -108,3 +108,10 @@ test('Duplikat zählt nur bei Konflikt auf dem Primärschlüssel dieser Tabelle 
   assert.equal(isDuplicateOn({ code: '23514', message: 'Pflichtfeld fehlt: Artikel' }, 'defects_pkey'), false);
   assert.equal(isDuplicateOn(null, 'defects_pkey'), false);
 });
+
+test('Verworfene Nachfolger werden benannt (ein einzelner abgelehnter Vorgang braucht keinen Zusatz)', async () => {
+  const { droppedText } = await import('./outboxLogic.ts');
+  assert.equal(droppedText(0), null);
+  assert.equal(droppedText(1), null);
+  assert.match(droppedText(3)!, /3 wartende Änderungen.*2 davon abhängige/);
+});

@@ -81,6 +81,12 @@ export function createOutbox() {
 }
 export type Outbox = ReturnType<typeof createOutbox>;
 
+/** Meldung, wenn beim „Erneut senden“ mehr als der abgelehnte Vorgang verworfen wurde (die Nachfolger bauen darauf auf); sonst null */
+export function droppedText(dropped: number): string | null {
+  if (dropped < 2) return null;
+  return `${dropped} wartende Änderungen wurden verworfen (die abgelehnte und ${dropped - 1} davon abhängige) – bitte neu eingeben.`;
+}
+
 /** Text für die Verbindungsleiste: wie viele Änderungen warten */
 export function heldText(count: number): string {
   return count === 1 ? 'Nicht gespeichert – 1 Änderung wartet. Verbindung prüfen, dann „Erneut senden“.' : `Nicht gespeichert – ${count} Änderungen warten. Verbindung prüfen, dann „Erneut senden“.`;

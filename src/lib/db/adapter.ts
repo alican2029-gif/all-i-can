@@ -10,7 +10,7 @@ import { AREA_REQUIRES, DATA_AREAS, wantedBackend, type Backend, type DataArea }
 import { dbMessage } from './client';
 import { connectionRecovered, PartialSaveError, type Conn, type ConnState } from './connLogic';
 import { nrPending, resolveNr } from './nrLogic';
-import { createOutbox, heldText, isTransientMessage, type ResendReport, type SendOutcome } from './outboxLogic';
+import { createOutbox, droppedText, heldText, isTransientMessage, type ResendReport, type SendOutcome } from './outboxLogic';
 import { cloudEnabled } from './env';
 
 export interface AreaAdapter {
@@ -180,11 +180,12 @@ export function resendArea(area: DataArea): Promise<ResendReport> {
         const msg = dbMessage(e);
         if (e instanceof PartialSaveError) { toast(msg, 'err'); return 'ok'; }   // gespeichert, nur ein Foto fehlt (eigener Weg an der Meldung)
         if (isNetwork(msg)) return 'transient';
-        toast(`Nicht gespeichert: ${msg}`, 'err');
+        toast(`Nicht gespeichert (${job.label}): ${msg}`, 'err');
         return 'rejected';
       } finally { setConn({ pending: Math.max(0, conn.pending - 1) }); }
     });
     if (rep.busy) return rep;
+    const lost = droppedText(rep.dropped); if (lost) toast(lost, 'err');
     if (!outbox.has(area)) {
       if (rep.sent || rep.dropped) await reloadArea(area).catch(() => undefined);
       if (conn.state === 'error') setConn({ state: 'ok', text: '' });
