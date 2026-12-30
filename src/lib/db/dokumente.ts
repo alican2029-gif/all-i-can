@@ -12,6 +12,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { insertOnce } from './insertOnce';
 import { pageAll } from './paging';
 
 const AREA = 'dokumente' as const;
@@ -60,8 +61,7 @@ registerDokumenteWriter({
     return runQueued(AREA, async () => {
       for (const op of ops) {
         if (op.kind === 'insert') {
-          const { error } = await sb().from(op.table).insert(op.rows);
-          if (error) throw error;
+          await insertOnce(op.table, op.rows);
         } else {
           let qb = sb().from(op.table).update(op.patch).eq('org_id', o);
           for (const [k, v] of Object.entries(op.match)) qb = qb.eq(k, v);
@@ -70,7 +70,7 @@ registerDokumenteWriter({
           if (!r.data?.length) throw new Error('Keine Berechtigung für diese Änderung (oder Entwurf nicht gefunden).');
         }
       }
-    });
+    }, { resendable: true, label: 'Dokument-Änderung' });
   },
 
   submit: (id) => rpc('dok_submit', { p_doc: id }).then(() => undefined),

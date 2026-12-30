@@ -12,8 +12,9 @@ import {
   type AuditPlanEventRow, type AuditPlanMemberRow, type AuditPlanRow, type AuditAnswerRow, type AuditEventRow, type AuditFindingRow, type AuditRow, type AuditTeamRow,
 } from '../qauditDb';
 import { uuid } from '../util';
-import { backendOf, getActiveOrg, queueOf, registerAdapter, runQueued } from './adapter';
+import { afterArea, backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { insertOnce } from './insertOnce';
 import { pageAll } from './paging';
 
 const AREA = 'audits' as const;
@@ -83,11 +84,10 @@ registerAuditsWriter({
     if (!ops.length) return Promise.resolve();
     return runQueued(AREA, async () => {
       // Feststellungen verweisen auf Maßnahmen im Bestand measures: erst deren Speichern abwarten
-      await queueOf('massnahmen').catch(() => undefined);
+      await afterArea('massnahmen');
       for (const op of ops) {
         if (op.kind === 'insert') {
-          const { error } = await sb().from(op.table).insert(op.rows);
-          if (error) throw error;
+          await insertOnce(op.table, op.rows);
         } else {
           let qb = sb().from(op.table).update(op.patch).eq('org_id', o);
           for (const [k, v] of Object.entries(op.match)) qb = qb.eq(k, v);
@@ -96,7 +96,7 @@ registerAuditsWriter({
           if (!r.data?.length) throw new Error('Keine Berechtigung für diese Änderung (oder Eintrag nicht gefunden).');
         }
       }
-    });
+    }, { resendable: true, label: 'Audit-Änderung' });   // feste IDs, Felder wiederholbar; Statuswechsel (RPC) bleiben bewusst ohne Ausgang
   },
 
   setStatus: (auditId, action, reason) => rpc('qaudit_set_status', { p_audit: auditId, p_action: action, p_reason: reason ?? '' }),

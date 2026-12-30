@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { LuCloudOff, LuLoaderCircle, LuLogIn, LuRefreshCw, LuSend, LuTriangleAlert } from 'react-icons/lu';
 import { cloudEnabled } from '../lib/db/env';
-import { clearConnection, discardHeld, getActiveOrg, loadAreas, resendArea, useConnection, useOutbox } from '../lib/db/adapter';
+import { clearConnection, discardHeld, getActiveOrg, loadAreas, outbox, resendArea, useConnection, useOutbox } from '../lib/db/adapter';
 import type { DataArea } from '../lib/db/backends';
 import { heldText } from '../lib/db/outboxLogic';
 import { logout } from '../lib/auth';
@@ -20,7 +20,14 @@ export function ConnectionBanner() {
   const retry = async () => { const org = getActiveOrg(); if (!org) return; try { await loadAreas(org); clearConnection(); } catch { /* Hinweis bleibt */ } };
   const resend = async () => {
     setBusy(true);
-    try { for (const a of new Set(held.map((j) => j.area))) await resendArea(a as DataArea); } finally { setBusy(false); }
+    try {
+      // Bereiche können aufeinander warten (Verweise): bis zu drei Durchgänge, solange noch etwas hinausgeht
+      for (let pass = 0; pass < 3; pass++) {
+        let sent = 0;
+        for (const a of new Set(outbox.snapshot().map((j) => j.area))) sent += (await resendArea(a as DataArea)).sent;
+        if (!sent || !outbox.count()) break;
+      }
+    } finally { setBusy(false); }
   };
   const discard = async () => { setBusy(true); try { await discardHeld(); } finally { setBusy(false); setAskDiscard(false); } };
   const offline = c.state === 'offline';

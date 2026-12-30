@@ -1,7 +1,7 @@
 // Logik-Tests Paket 5.1b: Lieferanten-8D (Aktionen je Status, Eingabeprüfungen, Kennzahlen als Zählwerte, Überfälligkeit)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { notifiesStore, s8dTasks, actionsFor, cancelError, createError, daysLate, isOverdue, receiveError, reworkError, s8dKpi, s8dKpiText, waiting, type S8dEvent, type S8dRequest } from './supplierRequestLogic.ts';
+import { LOAD_BACKOFF_MS, isTransientLoadError, mayLoad, notifiesStore, s8dTasks, actionsFor, cancelError, createError, daysLate, isOverdue, receiveError, reworkError, s8dKpi, s8dKpiText, waiting, type S8dEvent, type S8dRequest } from './supplierRequestLogic.ts';
 
 const req = (o: Partial<S8dRequest> = {}): S8dRequest => ({ id: 'r1', defectId: 'd1', defectNr: 'F-2026-001', reportId: null, supplierId: 's1', round: 1, status: 'angefordert', requestedAt: '2026-12-01T08:00:00Z',
   responseDue: '2026-12-15', receivedAt: null, acceptedBy: '', acceptedAt: null, selfReleased: false, cancelReason: '', note: '', requestedBy: 'A', createdAt: '2026-12-01T08:00:00Z', updatedAt: '2026-12-01T08:00:00Z', ...o });
@@ -92,4 +92,28 @@ test('Kennzahl-Text: unter 5 Fällen nur Zählwerte, ab 5 Antwortzeit und Nachbe
   const k5 = s8dKpiText(s8dKpi(rs5, evs, '2026-12-19'));
   assert.equal(k5.value, '5'); assert.match(k5.sub, /Ø Antwortzeit 4 Tage/); assert.match(k5.sub, /Nachbesserungsquote 20 %/);
   assert.equal(s8dKpiText(s8dKpi([], [], '2026-12-19')).value, '–');
+});
+
+// ---------- Laden nach Netzfehler (B2b) ----------
+const gate = (o: Partial<Parameters<typeof mayLoad>[0]> = {}) => ({ loaded: false, loading: false, error: '', failures: 0, lastFailAt: null as number | null, ...o });
+test('loadS8d: erster Aufruf lädt, geladen oder laufend = kein zweiter Aufruf', () => {
+  assert.equal(mayLoad(gate(), 'mount', 0), true);
+  assert.equal(mayLoad(gate({ loaded: true }), 'mount', 0), false);
+  assert.equal(mayLoad(gate({ loading: true }), 'manual', 0), false, 'nie zwei Ladevorgänge gleichzeitig');
+  assert.equal(mayLoad(gate({ loaded: true }), 'manual', 0), true, 'Neuladen nach einer Änderung');
+});
+test('loadS8d nach Netzfehler: Wartezeit, begrenzte Versuche, Klick und Netz-zurück gehen immer', () => {
+  const err = 'Keine Verbindung zum Server – bitte Internetverbindung prüfen.';
+  assert.equal(isTransientLoadError(err), true);
+  assert.equal(isTransientLoadError('Keine Berechtigung für diese Ansicht.'), false);
+  const g = (failures: number, lastFailAt: number | null) => gate({ error: err, failures, lastFailAt });
+  assert.equal(mayLoad(g(1, 1000), 'mount', 1000 + LOAD_BACKOFF_MS[0] - 1), false, 'zu früh nach dem ersten Fehlschlag');
+  assert.equal(mayLoad(g(1, 1000), 'mount', 1000 + LOAD_BACKOFF_MS[0]), true);
+  assert.equal(mayLoad(g(2, 1000), 'mount', 1000 + LOAD_BACKOFF_MS[1] - 1), false);
+  assert.equal(mayLoad(g(3, 1000), 'mount', 1000 + LOAD_BACKOFF_MS[2]), true);
+  assert.equal(mayLoad(g(LOAD_BACKOFF_MS.length + 1, 0), 'mount', 1e12), false, 'keine Endlosschleife: danach nur noch per Klick/Netz-zurück');
+  assert.equal(mayLoad(g(9, 0), 'manual', 0), true);
+  assert.equal(mayLoad(g(9, 0), 'online', 0), true);
+  assert.equal(mayLoad(gate({ error: 'Keine Berechtigung.', failures: 1, lastFailAt: 0 }), 'online', 1e9), false, 'Netz zurück hilft bei abgelehnten Anfragen nicht');
+  assert.equal(mayLoad(gate({ loaded: true }), 'online', 0), false, 'ohne Fehler kein Neuladen beim Netz-zurück');
 });

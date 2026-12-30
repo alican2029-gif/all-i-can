@@ -17,6 +17,7 @@ import {
 } from '../pruefDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { insertOnce } from './insertOnce';
 import { pageAll } from './paging';
 
 const AREA = 'pruefen' as const;
@@ -86,7 +87,7 @@ const checked = (r: { data: unknown[] | null; error: unknown }) => {
   if (!r.data?.length) throw new Error('Keine Berechtigung für diese Änderung (oder Eintrag nicht gefunden).');
 };
 const update = async (table: string, id: string, patch: Record<string, unknown>) => checked(await sb().from(table).update(patch).eq('org_id', org()).eq('id', id).select('id'));
-const insert = async (table: string, row: Record<string, unknown>) => { const { error } = await sb().from(table).insert(row); if (error) throw error; };
+const insert = (table: string, row: Record<string, unknown>) => insertOnce(table, row);
 const rpc = async (fn: string, args: Record<string, unknown>) => { const { data, error } = await sb().rpc(fn, args); if (error) throw error; return data as unknown; };
 
 registerPruefenWriter({
@@ -114,7 +115,7 @@ registerPruefenWriter({
           case 'norm_update': await update('norm_tables', op.id, op.patch); break;
         }
       }
-    });
+    }, { resendable: true, label: 'Prüf-Änderung' });
   },
 
   advance: (id, action, data) => runQueued(AREA, async () => { await rpc('order_advance', { p_order: id, p_action: action, p_data: data }); }),

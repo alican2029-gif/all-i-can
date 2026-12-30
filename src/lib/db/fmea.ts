@@ -17,6 +17,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { uuid } from '../util';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { insertOnce } from './insertOnce';
 
 const AREA = 'fmea' as const;
 const AUDIT_LIMIT = 800;
@@ -81,15 +82,14 @@ registerFmeaWriter({
     return runQueued(AREA, async () => {
       for (const op of ops) {
         if (op.kind === 'insert') {
-          const { error } = await sb().from(op.table).insert(op.rows);
-          if (error) throw error;
+          await insertOnce(op.table, op.rows);
         } else {
           const r = await sb().from(op.table).update(op.patch).eq('org_id', org()).eq('id', op.id).select('id');
           if (r.error) throw r.error;
           if (!r.data?.length) throw new Error('Keine Berechtigung für diese Änderung (oder Eintrag nicht gefunden).');
         }
       }
-    });
+    }, { resendable: true, label: 'FMEA-Änderung' });
   },
 
   confirm: (docId, memberId, ch) => rpc('fmea_confirm', { p_doc: docId, p_member: memberId, p_ch: ch }),

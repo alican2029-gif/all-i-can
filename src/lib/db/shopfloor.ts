@@ -11,6 +11,7 @@ import type { AuditTrailRow } from '../masterDataDb';
 import { diffShopfloor, meetingFromRow, meetingToInsert, pointFromRow, pointToInsert, sfmAuditEntries, type SfmMeetingRow, type SfmPointRow } from '../sfmDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { insertOnce } from './insertOnce';
 import { pageAll } from './paging';
 
 const AREA = 'shopfloor' as const;
@@ -53,7 +54,7 @@ const changed = (r: { data: unknown[] | null; error: unknown }) => {
   if (!r.data?.length) throw new Error('Keine Berechtigung für diese Änderung (oder Eintrag nicht gefunden).');
 };
 const update = async (table: string, id: string, patch: Record<string, unknown>) => changed(await sb().from(table).update(patch).eq('org_id', org()).eq('id', id).select('id'));
-const insert = async (table: string, row: Record<string, unknown>) => { const { error } = await sb().from(table).insert(row); if (error) throw error; };
+const insert = (table: string, row: Record<string, unknown>) => insertOnce(table, row);
 const rpc = async (fn: string, args: Record<string, unknown>) => { const { error } = await sb().rpc(fn, args); if (error) throw error; };
 
 registerShopfloorWriter({
@@ -70,7 +71,7 @@ registerShopfloorWriter({
         else if (op.kind === 'point_insert') await insert('sfm_points', pointToInsert(op.p, o));
         else await update('sfm_points', op.id, op.patch);
       }
-    });
+    }, { resendable: true, label: 'Shopfloor-Änderung' });
   },
 
   close: (id, note) => runQueued(AREA, () => rpc('sfm_close', { p_point: id, p_note: note.trim() })),

@@ -10,6 +10,7 @@ import { getState } from '../store';
 import { diffMeasures, measureAuditEntry, measureFromRow, measureToInsert, type MeasureRefType, type MeasureRow } from '../measureDb';
 import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { insertOnce } from './insertOnce';
 import { pageAll } from './paging';
 
 const AREA = 'massnahmen' as const;
@@ -74,10 +75,10 @@ registerMassnahmenWriter({
     return runQueued(AREA, async () => {
       const o = org();
       for (const op of ops) {
-        if (op.kind === 'insert') { const { error } = await sb().from('measures').insert(measureToInsert(op.m, o)); if (error) throw error; }
+        if (op.kind === 'insert') await insertOnce('measures', measureToInsert(op.m, o));
         else if (op.kind === 'update') changed(await sb().from('measures').update(op.patch).eq('org_id', o).eq('id', op.id).select('id'));
         else changed(await sb().from('measures').update({ removed: true }).eq('org_id', o).eq('id', op.id).select('id'));
       }
-    });
+    }, { resendable: true, label: 'Maßnahmen-Änderung' });
   },
 });

@@ -90,6 +90,14 @@ export async function reloadArea(area: DataArea): Promise<void> {
 const queues = new Map<DataArea, Promise<unknown>>();
 /** Laufende Schreibvorgänge eines anderen Bereichs abwarten (z. B. Verweis auf einen gerade angelegten Datensatz) */
 export const queueOf = (area: DataArea): Promise<unknown> => queues.get(area) ?? Promise.resolve();
+/**
+ * Einen anderen Bereich abwarten, auf dessen Datensätze dieser Vorgang verweist (Fremdschlüssel). Liegt dort noch etwas im Ausgang,
+ * bleibt auch dieser Vorgang liegen (Meldung wie ein Verbindungsfehler) – so wird nie ein Verweis auf einen noch fehlenden Datensatz geschrieben.
+ */
+export async function afterArea(area: DataArea): Promise<void> {
+  await queueOf(area).catch(() => undefined);
+  if (outbox.has(area)) throw new Error(`Keine Verbindung zum Server – Änderungen im Bereich „${area}“ warten noch im Ausgang.`);
+}
 /** Nach dem Anlegen: Nummer vom Server abwarten (Überschrift zeigt bis dahin „wird vergeben“) und als Text liefern */
 export const trackNr = (area: DataArea, id: string): void => { if (backendOf(area) === 'supabase') nrPending.track(id, queueOf(area)); };
 export const savedNr = (area: DataArea, find: () => string | undefined, provisional: string): Promise<string> =>

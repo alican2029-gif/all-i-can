@@ -64,7 +64,12 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
         {sup && <Link to={`/lieferanten/${sup.id}`} className="relative text-xs font-semibold text-brand-700 underline before:absolute before:-inset-x-2 before:-inset-y-4 before:content-[''] sm:before:-inset-y-1">{sup.name}</Link>}
         {cur && <Chip r={cur} today={today} />}
       </div>
-      {error && <Notice kind="err">{error}</Notice>}
+      {error && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Notice kind="err">{error}</Notice>
+          <button type="button" onClick={() => void loadS8d(true)} data-testid="s8d-reload" className="inline-flex min-h-12 items-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800">Erneut laden</button>
+        </div>
+      )}
       {!loaded && <p className="text-xs text-slate-600">Wird geladen …</p>}
       {!d.supplierId && <p className="text-xs text-slate-700">Zum Einfordern zuerst den Verursacher (Lieferant) an der Fehlermeldung wählen.</p>}
 

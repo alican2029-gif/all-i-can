@@ -114,3 +114,26 @@ export function s8dTasks(requests: S8dRequest[], o: { suppliers: { id: string; n
 
 /** Ändert ein Teil-Update Anforderungen oder Verlauf, muss der zentrale Store neu melden (Aufgaben-Zähler, Lastanzeige 5.2). */
 export const notifiesStore = (p: { requests?: unknown; events?: unknown; loaded?: unknown; loading?: unknown; error?: unknown }): boolean => p.requests !== undefined || p.events !== undefined;
+
+// ---------- Laden nach Netzfehler (Stufe B2b) ----------
+/** Wartezeit vor dem nächsten selbstständigen Versuch (nach 1., 2., 3. Fehlschlag); danach nur noch auf Klick oder bei Netz-zurück */
+export const LOAD_BACKOFF_MS = [5_000, 15_000, 60_000] as const;
+export type LoadTrigger = 'mount' | 'online' | 'manual';
+export interface LoadGate { loaded: boolean; loading: boolean; error: string; failures: number; lastFailAt: number | null }
+/** Verbindungs- und Serverstörungen (Wiederholen sinnvoll); alles andere hat der Server bewusst abgelehnt */
+export const isTransientLoadError = (msg: string): boolean => /Keine Verbindung|Zeitüberschreitung|Serverfehler|Failed to fetch|NetworkError|Load failed/i.test(msg);
+/**
+ * Darf jetzt (erneut) geladen werden? Läuft schon ein Laden: nie. Klick: immer. Netz wieder da: nach einem Verbindungsfehler sofort.
+ * Seitenwechsel/Öffnen der Ansicht: nur wenn noch nichts geladen ist, mit Wartezeit nach Fehlschlägen und höchstens so vielen
+ * selbstständigen Versuchen, wie `LOAD_BACKOFF_MS` Stufen hat – so entsteht nie eine Endlosschleife.
+ */
+export function mayLoad(g: LoadGate, trigger: LoadTrigger, now: number): boolean {
+  if (g.loading) return false;
+  if (trigger === 'manual') return true;
+  if (trigger === 'online') return !!g.error && isTransientLoadError(g.error);
+  if (g.loaded) return false;
+  if (!g.error) return true;
+  if (g.failures > LOAD_BACKOFF_MS.length) return false;
+  const wait = LOAD_BACKOFF_MS[Math.min(g.failures, LOAD_BACKOFF_MS.length) - 1] ?? 0;
+  return g.lastFailAt === null || now - g.lastFailAt >= wait;
+}

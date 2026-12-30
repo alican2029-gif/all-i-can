@@ -97,3 +97,9 @@ export function isDuplicateOn(e: unknown, constraint: string): boolean {
   if (!(x.code === '23505' || /duplicate key value violates unique constraint/i.test(text))) return false;
   return new RegExp(`unique constraint "${constraint}"`).test(text);
 }
+
+/** Einfügen mit fester ID wiederholbar machen: ein Konflikt auf dem angegebenen Primärschlüssel heißt „war schon gespeichert“ (Stufe B2b) */
+export async function insertIdempotent(run: () => PromiseLike<{ error: unknown }>, constraint: string): Promise<void> {
+  const { error } = await run();
+  if (error && !isDuplicateOn(error, constraint)) throw error;
+}

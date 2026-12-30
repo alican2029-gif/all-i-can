@@ -3,7 +3,7 @@
 //   Lokaler Prototyp-Modus: dieselben Regeln aus supplierRequestLogic.ts; Daten im Browser dieses Geräts.
 // Kein externer Zugang: die QS erfasst, was der Lieferant geschickt hat (Originaltext, optional Datei). Die Lieferantennote bleibt unberührt.
 import { useSyncExternalStore } from 'react';
-import { notifiesStore, ACTION_LABEL, EVENT_LABEL, cancelError, createError, receiveError, reworkError, s8dTasks, type S8dEvent, type S8dRequest } from './supplierRequestLogic';
+import { notifiesStore, mayLoad, type LoadTrigger, ACTION_LABEL, EVENT_LABEL, cancelError, createError, receiveError, reworkError, s8dTasks, type S8dEvent, type S8dRequest } from './supplierRequestLogic';
 import { currentName } from './auth';
 import { getState, touchState } from './store';
 import { personKey } from './people';
@@ -33,29 +33,35 @@ let cloud: S8dCloud | null = null;
 export const registerS8dCloud = (c: S8dCloud) => { cloud = c; };
 const cl = () => (cloud?.active() ? cloud : null);
 
-interface S8dState { requests: S8dRequest[]; events: S8dEvent[]; loaded: boolean; loading: boolean; error: string }
+interface S8dState { requests: S8dRequest[]; events: S8dEvent[]; loaded: boolean; loading: boolean; error: string; failures: number; lastFailAt: number | null }
 const LKEY = 'allican.lieferant8d.v1';
-let st: S8dState = { requests: [], events: [], loaded: false, loading: false, error: '' };
+let st: S8dState = { requests: [], events: [], loaded: false, loading: false, error: '', failures: 0, lastFailAt: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<S8dState>) => { st = { ...st, ...p }; subs.forEach((f) => f()); if (notifiesStore(p)) touchState(); };
 export const useS8d = (): S8dState => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => st, () => st);
 const persist = () => { if (!cl()) { try { localStorage.setItem(LKEY, JSON.stringify({ requests: st.requests, events: st.events })); } catch { /* Speicher voll */ } } };
-export const resetS8d = () => { st = { requests: [], events: [], loaded: false, loading: false, error: '' }; subs.forEach((f) => f()); };
+export const resetS8d = () => { st = { requests: [], events: [], loaded: false, loading: false, error: '', failures: 0, lastFailAt: null }; subs.forEach((f) => f()); };
 export const requestsOfDefect = (rs: S8dRequest[], defectId: string) => rs.filter((r) => r.defectId === defectId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 export const eventsOf = (es: S8dEvent[], requestId: string) => es.filter((e) => e.requestId === requestId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-export async function loadS8d(force = false): Promise<void> {
-  if (st.loading || (st.loaded && !force)) return;
+/**
+ * Laden. Ohne Angabe (Ansicht öffnet sich) nur, wenn noch nichts geladen ist – nach einem Fehler mit Wartezeit und begrenzten Versuchen.
+ * `force` (Klick „Erneut laden“, Neuladen nach einer Änderung) lädt immer; Netz-zurück lädt nach einem Verbindungsfehler sofort.
+ */
+export async function loadS8d(force = false, trigger: LoadTrigger = force ? 'manual' : 'mount'): Promise<void> {
+  if (!mayLoad(st, trigger, Date.now())) return;
   set({ loading: true });
   try {
     const c = cl();
-    if (c) { const d = await c.load(); set({ requests: d.requests, events: d.events, loaded: true, loading: false, error: '' }); touchState(); return; }
+    if (c) { const d = await c.load(); set({ requests: d.requests, events: d.events, loaded: true, loading: false, error: '', failures: 0, lastFailAt: null }); touchState(); return; }
     let d: { requests?: S8dRequest[]; events?: S8dEvent[] } = {};
     try { d = JSON.parse(localStorage.getItem(LKEY) ?? '{}'); } catch { /* leer */ }
-    set({ requests: d.requests ?? [], events: d.events ?? [], loaded: true, loading: false, error: '' });
+    set({ requests: d.requests ?? [], events: d.events ?? [], loaded: true, loading: false, error: '', failures: 0, lastFailAt: null });
     touchState();
-  } catch (e) { set({ loading: false, error: errText(e) }); }
+  } catch (e) { set({ loading: false, error: errText(e), failures: st.failures + 1, lastFailAt: Date.now() }); }
 }
+/** Netz wieder da: nach einem Verbindungsfehler beim Laden sofort noch einmal (kein Dauerlauf: nur auf das Ereignis) */
+if (typeof window !== 'undefined') window.addEventListener('online', () => { void loadS8d(false, 'online'); });
 
 const who = () => currentName() ?? (getState().role === 'leitung' ? 'QM-Leitung' : 'Bearbeitung');
 const canEdit = () => ['bearbeiter', 'leitung'].includes(getState().role);

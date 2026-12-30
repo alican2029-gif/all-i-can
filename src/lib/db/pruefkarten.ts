@@ -9,8 +9,10 @@ import type { AppState, PkRecord } from '../../types';
 import { registerPruefkartenWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
 import { diffPruefkarten, gaugeFromRow, pkAuditEntry, recordFromRow, recordToRpc, workplaceFromRow, type GaugeRow, type PkRecordRow, type WorkplaceRow } from '../pkDb';
-import { backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
+import { afterArea, backendOf, getActiveOrg, registerAdapter, runQueued } from './adapter';
 import { sb } from './client';
+import { insertOnce } from './insertOnce';
+import { isDuplicateOn } from './outboxLogic';
 import { pageAll } from './paging';
 import { loadBulkAuditCloud } from './massenbearbeitung';
 
@@ -65,18 +67,20 @@ registerPruefkartenWriter({
     return runQueued(AREA, async () => {
       for (const op of ops) {
         if (op.kind === 'wp_insert' || op.kind === 'gauge_insert') {
-          const { error } = await sb().from(op.kind === 'wp_insert' ? 'workplaces' : 'pk_gauges').insert(op.row);
-          if (error) throw error;
+          // Prüfmittel tragen keine eigene ID, sondern ihren festen Schlüssel (gauge_key): der gilt beim Wiederholen als Identität
+          if (op.kind === 'wp_insert') await insertOnce('workplaces', op.row); else await insertOnce('pk_gauges', op.row, 'pk_gauges_org_id_gauge_key_key');
         } else if (op.kind === 'wp_update') checked(await sb().from('workplaces').update(op.patch).eq('org_id', org()).eq('id', op.id).select('id'));
         else checked(await sb().from('pk_gauges').update(op.patch).eq('org_id', org()).eq('gauge_key', op.key).select('id'));
       }
-    });
+    }, { resendable: true, label: 'Prüfkarten-Stamm' });
   },
 
   saveRecords: (dokId, card, batch, recs: PkRecord[], defectId) => runQueued(AREA, async () => {
     // die Fehlermeldung legt der Bereich „fehler“ an – erst nach deren Speichern kennt der Server sie
-    if (defectId) await runQueued('fehler', async () => undefined, { reload: false });
+    // wartet sie noch im Ausgang, bleibt auch dieses Ergebnis liegen (Reihenfolge: erst Meldung, dann Prüfergebnis)
+    if (defectId) { await afterArea('fehler'); await runQueued('fehler', async () => undefined, { reload: false }); }
     const { error } = await sb().rpc('pk_records_save', { p_org: org(), p_dok: dokId, p_card: card, p_batch: batch, p_rows: recs.map(recordToRpc), p_defect: defectId });
-    if (error) throw error;
-  }),
+    // feste Ergebnis-IDs: hat der Server sie schon gespeichert, gilt der zweite Versuch als erledigt (alles oder nichts in einer Transaktion)
+    if (error && !isDuplicateOn(error, 'pk_records_pkey')) throw error;
+  }, { resendable: true, label: 'Prüfergebnis' }),
 });
