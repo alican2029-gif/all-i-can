@@ -90,3 +90,10 @@ test('scanText: Wortgrenzen wie PostgreSQL – Umlaute neben EUR/intern zählen 
   assert.equal(terms('USD-Preis'), 'USD');
   assert.equal(terms('Neuro'), '');
 });
+
+test('Druck-Wasserzeichen des Kunden-8D bricht um statt abgeschnitten zu werden', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../modules/Print8DKunde.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /white-space:nowrap/);
+  assert.match(src, /white-space:normal !important;width:80% !important/);
+});

@@ -1,0 +1,22 @@
+# ALL I CAN – täglicher Wartungslauf OHNE n8n (Vorlage). Gehört zu all-i-can-cron.timer.example.
+# Installieren nach /etc/systemd/system/allican-wartung.service
+#
+# Echte Route im Repo: POST /api/maintenance mit Header  Authorization: Bearer <CRON_SECRET>  und Body {"action":"daily"}
+# (app/api/maintenance/route.ts; Prüfung in src/lib/server/cronAuth.ts: mindestens 24 Zeichen, timingSafeEqual).
+# Einzige Aktion: "daily" (Anlagen-KI-Protokoll nach 90 Tagen schwärzen, abgelaufene Live-Sitzungen beenden).
+#
+# Header-Datei einmalig anlegen (Wert = CRON_SECRET aus der App-Umgebung; nie ins Repo):
+#   sudo install -d -m 700 /etc/allican
+#   sudo sh -c 'umask 077; printf "Authorization: Bearer %s\n" "<CRON_SECRET>" > /etc/allican/cron.header'
+# curl liest den Header per -H @Datei: das Secret erscheint nicht in der Prozessliste.
+
+[Unit]
+Description=ALL I CAN Wartungslauf (daily)
+After=allican.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/bin/curl -fsS -X POST http://127.0.0.1:<PORT>/api/maintenance -H @/etc/allican/cron.header -H "Content-Type: application/json" -d '{"action":"daily"}'
+# Antwort enthält nur Zähler, z. B. {"firmen":N,"geschwaerzt":N,"live_geschlossen":N,"fehler":N}.
+# Bei fehler > 0: journalctl -u allican

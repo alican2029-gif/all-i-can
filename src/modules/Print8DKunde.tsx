@@ -35,7 +35,7 @@ export function Print8DKunde({ id, version }: { id: string; version?: string }) 
   );
   return (
     <div className={showDraft ? 'watermark' : ''} data-print-doc>
-      <style>{'@page{size:A4 portrait;margin:14mm 12mm 16mm 12mm}.watermark::before{content:"' + WATERMARK + '" !important;font-size:34px !important;letter-spacing:2px !important;white-space:nowrap;color:rgba(24,24,27,.2) !important}.draft-banner{border:3px solid #18181b;padding:6px 10px;margin-bottom:10px;text-align:center;font-weight:800;letter-spacing:.08em;font-size:13px;color:#18181b;background:#fff}'}</style>
+      <style>{'@page{size:A4 portrait;margin:14mm 12mm 16mm 12mm}.watermark::before{content:"' + WATERMARK + '" !important;font-size:34px !important;letter-spacing:2px !important;white-space:normal !important;width:80% !important;text-align:center !important;line-height:1.15 !important;overflow:visible !important;color:rgba(24,24,27,.22) !important}.draft-banner{border:3px solid #18181b;padding:6px 10px;margin-bottom:10px;text-align:center;font-weight:800;letter-spacing:.08em;font-size:13px;color:#18181b;background:#fff}'}</style>
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <Link to={`/8d/${id}`} className="inline-flex min-h-12 items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"><LuArrowLeft /> Zurück zum Report</Link>
         <div className="ml-auto flex items-center gap-2">

@@ -1,0 +1,20 @@
+# ALL I CAN – Timer für den täglichen Wartungslauf (Vorlage).
+# Installieren nach /etc/systemd/system/allican-wartung.timer, dann:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now allican-wartung.timer
+# Prüfen: systemctl list-timers allican-wartung.timer ; manuell testen: sudo systemctl start allican-wartung.service
+#
+# NICHT für Benachrichtigungen: POST /api/notify liefert nur die Mail-Inhalte und erwartet danach die Rückmeldung
+# {"action":"mark",...}. Der Mailversand (eigener SMTP) läuft über n8n (n8n/ALL-I-CAN_Benachrichtigungen_n8n.json, alle 15 min).
+# Ein reiner Cronjob würde Mails nur abholen, nie senden und nie als versendet markieren; darum hier bewusst keine Vorlage.
+# Weitere Hintergrund-Routen mit CRON_SECRET gibt es im Repo nicht.
+
+[Unit]
+Description=ALL I CAN Wartungslauf täglich 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

@@ -35,5 +35,24 @@ Mail: nur über n8n mit eigenem SMTP (`/api/notify`); die App selbst kennt keine
 - Eingaben bleiben erhalten: Entwurf einer Meldung liegt lokal, nicht gesendete Änderungen warten im Ausgang („Erneut senden“).
 - **Lücke:** die Anmeldeseite sagt dem Werker nicht, dass das Tablet neu gekoppelt werden muss. Ein Hinweis auf der Anmeldeseite wäre ein kleiner Folgeschritt (nach dem Piloten).
 
-## 5. Wartet auf den Inhaber
+## 5. Server-Basis und Vorlagen (`deploy/`)
+Fertige Vorlagen ohne Geheimnisse mit `<PLATZHALTER>`: `deploy/Caddyfile.example` (Proxy, `X-Real-IP` hart gesetzt; **nur bei direktem Zugriff auf Caddy richtig**, nicht hinter Cloudflare oder einem zweiten Proxy), `deploy/all-i-can.service.example` (systemd, `next start -H 127.0.0.1`, `Restart=on-failure`, `MemoryHigh`/`MemoryMax`), `deploy/all-i-can-cron.service.example` + `.timer.example` (täglicher Wartungslauf). Die Namen der Umgebungsvariablen stehen in Abschnitt 1; eine eigene Vorlagendatei dafür fehlt, weil der Projekt-Hook solche Dateinamen sperrt.
+- **Einzige echte Cron-Route:** `POST /api/maintenance`, Header `Authorization: Bearer <CRON_SECRET>`, Body `{"action":"daily"}`. `POST /api/notify` braucht Mailversand und Rückmeldung (`mark`) und läuft über n8n, nicht über reinen Cron. Keine andere Route unter `app/api/` nutzt `CRON_SECRET`.
+- **Automatische Sicherheitsupdates** einschalten (Debian/Ubuntu: `unattended-upgrades`), SSH nur mit Schlüssel.
+- **Firewall nur 22, 80, 443.** Der Node-Port (3001) und n8n (5678) sind nie von außen offen; beide lauschen nur auf `127.0.0.1`.
+- **Externer Uptime-Check** (HTTPS-Aufruf von `https://<DOMAIN>/` alle 1–5 Minuten, Alarm per Mail) von einem anderen Anbieter als dem Hoster.
+- `MemoryMax` gilt nur für die App. n8n und ein optionales lokales Modell brauchen eigene Dienste und eigenen Speicher; ein Modell gehört nicht auf einen kleinen VPS neben die App.
+
+## 6. Rechtliches vor dem ersten echten Mitarbeiter
+Impressum, Datenschutz und Lizenzen sind erreichbar (auch ohne Anmeldung), aber **noch Platzhalter**: `src/lib/legal.ts` hat 19 Stellen `[PLATZHALTER: …]` (Anbieter, Rechtsform, Anschrift, E-Mail, Telefon, Firmenbuch, UID, Gegenstand, Gewerbe, Kammer, Vertretung, Medieninhaber, Blattlinie, Verantwortlicher, Datenschutzbeauftragter, Hoster, Kontakt für Betroffene, Stand). In `src/modules/Legal.tsx` kommen die Rechtsgrundlage je Verarbeitung (mit Anwalt), die Aufbewahrungsfristen (Konten, Audit, Fachdaten, Schulungsnachweise, Live-Sitzungen, Erinnerungen), die Angaben zu n8n und KI-Anbieter (Standort, Speicherdauer, Drittland-Grundlage) und der Betriebsrats-Hinweis hinzu. Die Seiten markieren offene Stellen gelb. Die Lizenzliste (`LICENSES`) ist ausgefüllt.
+- **Auftragsverarbeitungsverträge (AVV/DPA)** abschließen und eintragen: Supabase, Hoster/VPS, SMTP-Anbieter, bei Nutzung n8n-Betreiber und KI-Anbieter.
+- Platzhalter ersetzen ist eine Textänderung am Code (ein kleiner Commit); danach neu bauen.
+
+## 7. Schicht-Tablet-Regel
+Nach abgelaufener Sitzung des Gerätekontos das Tablet **immer mit demselben Gerätekonto** neu koppeln (`#/geraet/koppeln`). Mit einem anderen Konto bleiben Offline-Entwürfe und der Ausgang des alten Kontos unsichtbar im Browser-Speicher liegen.
+
+## 8. Supabase-CLI: Warnung
+`supabase config diff` (und `config push`) nie ausführen: `config diff` schreibt `supabase/.temp/linked-project.json` neu, `config push` ändert Projekteinstellungen. In `supabase/.temp` soll nur `cli-latest` liegen.
+
+## 9. Wartet auf den Inhaber
 Hosting-Domain und Server, Staging-Projekt (Spickzettel: `~/Desktop/all-i-can-cli-staging/START_STAGING.md`), 2-Konten-Test, Site-URL und Redirects im Supabase-Dashboard, SMTP/n8n, echter Restore-Test.

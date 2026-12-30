@@ -1,0 +1,31 @@
+# ALL I CAN – Caddy als Reverse-Proxy (Vorlage, keine Geheimnisse)
+# Ersetze <DOMAIN> (z. B. app.meine-firma.example) und <PORT> (Standard der App: 3001).
+# Installieren nach /etc/caddy/Caddyfile, dann: sudo systemctl reload caddy
+#
+# ACHTUNG – nur richtig bei DIREKTEM Zugriff auf Caddy:
+#   Die Zeile "header_up X-Real-IP {remote_host}" setzt die Client-Adresse aus der TCP-Verbindung zu Caddy.
+#   Sitzt Cloudflare oder ein zweiter Proxy/Load-Balancer davor, ist {remote_host} nur dessen Adresse:
+#   dann teilen sich ALLE Nutzer eine Bremse (Rate-Limit, Fehlversuch-Sperre). In dem Fall stattdessen
+#   TRUSTED_PROXY_HOPS in der App-Umgebung setzen (siehe docs/BETRIEB.md) und diese Datei anpassen.
+#   Nie dem Client-Header X-Real-IP / X-Forwarded-For vertrauen, solange kein vertrauenswürdiger Proxy ihn setzt.
+
+<DOMAIN> {
+	encode zstd gzip
+
+	request_body {
+		max_size 12MB   # größte Route: KI-Scan (8 MB), alles andere liegt weit darunter
+	}
+
+	reverse_proxy 127.0.0.1:<PORT> {
+		# Die echte Adresse setzt der Proxy selbst und überschreibt, was der Client schickt:
+		header_up X-Real-IP {remote_host}
+		header_up -X-Forwarded-For
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	# Keine eigene CSP und kein eigenes HSTS: beides setzt die App (CSP mit Nonce je Anfrage).
+	# Seiten (HTML) nie zwischenspeichern; kein Cache-Plugin vor die App schalten.
+}
+
+# In der App-Umgebung muss gesetzt sein:  CLIENT_IP_HEADER=x-real-ip

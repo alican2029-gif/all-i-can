@@ -1,0 +1,40 @@
+# ALL I CAN – systemd-Dienst (Vorlage, keine Geheimnisse)
+# Installieren nach /etc/systemd/system/allican.service, dann:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now allican
+# Voraussetzung: als Benutzer <APP_USER> in <APP_DIR> ausgeführt: npm ci && npm run build
+# (<APP_DIR> z. B. /opt/allican/app, <APP_USER> z. B. allican, <PORT> Standard 3001)
+#
+# Start wie im Repo: "next start" (next.config.mjs hat kein "output: standalone"). `npm run build` kopiert per prebuild
+# scripts/copy-vendor.mjs nach public/vendor; beim Start über node direkt entfällt der prestart-Schritt, das ist ok, solange der Build lief.
+# Die Umgebungsdatei im <APP_DIR> (Rechte 600, siehe deploy/ Vorlage für Produktion) liest `next start` selbst;
+# NEXT_PUBLIC_* werden beim BUILD eingebaut.
+
+[Unit]
+Description=ALL I CAN (Next.js, ein Prozess)
+After=network.target
+
+[Service]
+User=<APP_USER>
+WorkingDirectory=<APP_DIR>
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+# Fest an Loopback gebunden (-H): der Node-Port ist von außen nie erreichbar, nur über Caddy.
+ExecStart=/usr/bin/node <APP_DIR>/node_modules/next/dist/bin/next start -H 127.0.0.1 -p <PORT>
+Restart=on-failure
+RestartSec=3
+
+# Leitplanke gegen OOM: begrenzt nur diesen Dienst, damit er nicht den ganzen Server mitreißt.
+# Richtwert für den Piloten: MemoryHigh 768M bremst früher, MemoryMax 1G ist die harte Grenze. Nach Beobachtung anpassen.
+# n8n und ein optionales lokales Modell (Ollama) laufen als EIGENE Dienste mit eigenen Grenzen;
+# ein Modell braucht je nach Größe mehrere GB und gehört nicht auf einen kleinen VPS neben die App.
+MemoryHigh=<MEMORY_HIGH>
+MemoryMax=<MEMORY_MAX>
+
+# Härtung
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
