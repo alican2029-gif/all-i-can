@@ -170,7 +170,7 @@ function PlanningAi() {
   const new26 = systemQuestions([]).filter((q) => q.new2026).map((q) => q.ref);
   const notYet = Array.from(new Set(new26)).filter((ref) => !s.audits.some((a) => a.kind === 'system' && yearOf(a) >= Y && a.chapters.some((c) => ref === c || ref.startsWith(c + '.'))));
   return (
-    <Card tone="ai" title="KI-Assistent: Auditplanung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Auditplanung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Prüft das Auditprogramm gegen den 3-Jahres-Zertifizierungszyklus – Vorschläge werden erst nach deinem Klick zum Audit-Entwurf.</p>
       <div className="space-y-3 text-xs" data-testid="plan-ai">
         <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5">
@@ -766,7 +766,7 @@ function AuditAi({ a }: { a: QAudit }) {
   const rk = a.productGroup ? reklamationDefects(s).filter((d) => d.productGroup === a.productGroup) : [];
   const openPrev = prev?.findings.filter((f) => !f.closedAt && f.kind !== 'positiv') ?? [];
   return (
-    <Card tone="ai" title="KI-Assistent: Vorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Vorbereitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="audit-ai">
         <li><b>Letztes vergleichbares Audit:</b> {prev ? <><Link to={`/audit/${prev.id}`} className="font-semibold text-brand-700 underline">{prev.nr}</Link> ({fmtDate(prev.date)}) – {plural(prev.findings.length, 'Feststellung', 'Feststellungen')}{openPrev.length ? <span className="font-bold text-red-700">, {openPrev.length} noch offen – unbedingt nachprüfen!</span> : ', alle geschlossen'}</> : 'keines – Erstaudit'}</li>
         {sfm.length > 0 && <li><b>Offene Shopfloor-Punkte im Bereich ({sfm.length}):</b> {sfm.slice(0, 3).map((p) => <Link key={p.id} to={`/sfm/${p.id}`} className="block text-brand-700 hover:underline">{p.nr} {p.title}</Link>)}</li>}

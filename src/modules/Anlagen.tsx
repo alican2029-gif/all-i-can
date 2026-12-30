@@ -661,7 +661,7 @@ function AssetAiCard({ a }: { a: Asset }) {
     setHints((l) => (l ?? []).filter((x) => x.id !== h.id));
   };
   return (
-    <Card tone="ai" title="KI-Assistent: Instandhaltung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Instandhaltung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Prüft Intervall, Häufung von Defekten, Sperre bei Ablauf, Kontakte und Rückverfolgung. Vorschläge sind <b>Entwürfe</b> – erst „Prüfen &amp; übernehmen“ ändert die Daten.</p>
       <Btn variant="soft" icon={<LuSparkles />} className="!justify-start" onClick={() => setHints(assetHints(s, a))} data-testid="asset-ai">Gerät prüfen</Btn>
       {hints && (hints.length === 0 ? <p className="mt-3 text-sm text-emerald-800">Keine Auffälligkeiten.</p> : (

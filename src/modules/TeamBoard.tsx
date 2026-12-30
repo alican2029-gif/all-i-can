@@ -52,7 +52,7 @@ export function TeamBoardPage() {
   return (
     <ToolFrame title="Team-Board" icon={<LuTrophy />} subtitle="Erfolge und Dank – an Teams, nicht an Einzelne" steps={STEPS} audit={may ? { type: 'teampost', id: '*' } : undefined}
       ai={may ? (
-        <Card tone="ai" title="KI-Assistent: Vorschläge" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="Hinweise: Vorschläge" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           {suggestions.length ? (
             <ul className="space-y-2 text-xs" data-testid="team-ai">
               {suggestions.map((x) => (

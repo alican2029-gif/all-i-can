@@ -596,7 +596,7 @@ function SkillDialog({ s, k, onClose }: { s: AppState; k?: Skill; onClose: () =>
 function SkillAi({ hints, onTake }: { hints: SkillHint[]; onTake: (h: SkillHint) => void }) {
   const perm = usePerm();
   return (
-    <Card tone="ai" title="KI-Assistent: Qualifikationen" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Qualifikationen" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Sucht Sammelschulungen (≥ 3 Personen mit Bedarf), Engpässe bei der Vertretung (Mindestanzahl je Team) und überfällige Onboarding-Schritte. „Prüfen &amp; übernehmen“ füllt nur den Planer vor – gespeichert wird erst dort.</p>
       {hints.length === 0 ? <p className="text-sm text-emerald-800">Keine Auffälligkeiten.</p> : (
         <ul className="space-y-2.5" data-testid="sk-hints">

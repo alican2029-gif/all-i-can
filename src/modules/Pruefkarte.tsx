@@ -584,7 +584,7 @@ export function PkSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: bool
     <>
       <div className="hidden lg:block"><Card title="Live-Vorschau: so sieht es der Werker" icon={<LuEye />}><PkPreview d={d} r={r} /></Card></div>
       {perm.editDok && r.card && (r.status === 'entwurf' || r.status === 'in_pruefung') && (
-        <Card tone="ai" title="KI-Assistent: Prüfkarte" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="Hinweise: Prüfkarte" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-3 text-xs text-slate-600">Prüft Toleranz (Toleranztabellen), Eignung des Prüfmittels, Schutzausrüstung, Reaktion und Fehlermeldungen zum Artikel. Vorschläge sind <b>Entwürfe</b> – erst „Prüfen &amp; übernehmen“ ändert die Karte.</p>
           <Btn variant="soft" icon={<LuSparkles />} className="!justify-start" onClick={() => setHints(cardHints(s, d, r.card!))} data-testid="pk-ai">Prüfkarte prüfen</Btn>
           {hints.length > 0 && (

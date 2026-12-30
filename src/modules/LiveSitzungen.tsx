@@ -124,7 +124,7 @@ export function LiveSitzungenPage() {
   return (
     <ToolFrame title="Live-Sitzungen" icon={<LuRadio />} subtitle="Mitmachen per QR-Code, ohne Konto" steps={STEPS} audit={{ type: 'live', id: '*' }}
       ai={
-        <Card tone="ai" title="KI-Assistent: Vorschläge" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="Hinweise: Vorschläge" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           {groupIdeas.length > 0 && (
             <ul className="mb-3 space-y-2 text-xs" data-testid="group-ideas">
               {groupIdeas.map((g) => (

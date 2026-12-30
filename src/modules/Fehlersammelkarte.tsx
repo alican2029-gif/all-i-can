@@ -240,7 +240,7 @@ function FskAi({ alerts, rows, o, share }: { alerts: FskAlert[]; rows: FskRow[];
   if (share > 0.1) tips.push(`Datenqualität: ${Math.round(share * 100)} % der Fehler sind „${restTypeLabel()}“ – in der Fehleraufnahme genauer zuordnen, sonst bleiben Trends unsichtbar.`);
   if (!alerts.length) tips.push('Aktuell keine Ausreißer. Steigende Kurven (rot) trotzdem im Shopfloor-Meeting ansprechen, bevor sie zur Warnung werden.');
   return (
-    <Card tone="ai" title="KI-Assistent: Trends" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Trends" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-3 text-xs text-slate-600">Vergleicht die letzten 7 Tage mit dem Schnitt der 30 Tage davor (Warnung ab +50 %, kritisch ab +100 %, mindestens 3 Fälle) und schaut, wo und in welcher Schicht sich die Fälle ballen. Hinweise sind <b>Entwürfe</b> zum Besprechen.</p>
       <ul className="space-y-2">{tips.map((t, i) => <li key={i} className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-2.5 text-sm text-slate-800" data-suggestion><span className="mr-1.5 rounded bg-amber-200 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-amber-900">KI-Hinweis</span>{t}</li>)}</ul>
       <p className="mt-3 text-xs text-slate-600">Schwellen: {fmt1(50)} % / {fmt1(100)} %, Basis 30 Tage, Mindestanzahl 3.</p>

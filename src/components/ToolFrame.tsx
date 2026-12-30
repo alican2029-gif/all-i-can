@@ -95,19 +95,19 @@ export function ToolFrame({ title, icon, subtitle, steps, status, statusLabel, o
         {banner}
       </header>
 
-      <div className={hasAside ? 'grid gap-4 xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]' : 'grid gap-4'}>
+      <div className={hasAside ? 'grid gap-4 min-[1440px]:grid-cols-[minmax(0,65fr)_minmax(0,35fr)]' : 'grid gap-4'}>
         <div className="min-w-0 space-y-4" data-zone="arbeitsbereich">
           {children}
           {audit && <div className="hidden print:block"><AuditTable type={audit.type} id={audit.id} /></div>}
         </div>
 
         {hasAside && (
-          <aside className="no-print min-w-0" data-zone="ki-audit" aria-label="KI-Assistent">
-            <button type="button" className="mb-2 flex w-full items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900 xl:hidden" onClick={() => setAsideOpen(!asideOpen)} aria-expanded={asideOpen}>
-              <span className="flex items-center gap-2"><LuSparkles /> KI-Assistent</span>
+          <aside className="no-print order-first min-w-0 min-[1440px]:order-none" data-zone="ki-audit" aria-label="Hinweise und Verlauf">
+            <button type="button" className="mb-2 flex w-full items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm font-bold text-amber-900 min-[1440px]:hidden" onClick={() => setAsideOpen(!asideOpen)} aria-expanded={asideOpen}>
+              <span className="flex items-center gap-2"><LuSparkles /> Hinweise &amp; Verlauf</span>
               <span className="text-xs">{asideOpen ? 'einklappen' : 'ausklappen'}</span>
             </button>
-            <div className={(asideOpen ? 'block' : 'hidden') + ' space-y-4 xl:sticky xl:top-4 xl:block xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto xl:pr-1'}>
+            <div className={(asideOpen ? 'block' : 'hidden') + ' space-y-4 min-[1440px]:sticky min-[1440px]:top-4 min-[1440px]:block min-[1440px]:max-h-[calc(100vh-2rem)] min-[1440px]:overflow-y-auto min-[1440px]:pr-1'}>
               {ai}
             </div>
           </aside>

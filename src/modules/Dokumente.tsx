@@ -186,7 +186,7 @@ function Register({ tab }: { tab: Tab }) {
       ]} /></> : <Btn variant="secondary" icon={<LuMonitor />} onClick={() => go('/karten')}>Prüfkarten an der Maschine</Btn>}
       banner={toRead.length > 0 ? <Notice kind="warn"><b>{toRead.length === 1 ? 'Ein Dokument wartet' : `${toRead.length} Dokumente warten`} auf deine Lesebestätigung:</b> <span className="mt-1 flex flex-col sm:mt-0 sm:inline-flex sm:flex-row sm:flex-wrap sm:gap-x-2">{toRead.map((d) => <Link key={d.id} to={`/dokumente/${d.id}`} className="flex min-h-12 items-center font-semibold underline sm:inline sm:min-h-0">{d.nr} {d.title}</Link>)}</span></Notice> : undefined}
       ai={perm.editDok ? (<>
-        <Card tone="ai" title="KI-Assistent: Steuerungs-Check" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="Steuerungs-Check: Handlungsbedarf" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-2 text-xs text-slate-600">Wo die Dokumentensteuerung gerade Aufmerksamkeit braucht. Hinweise, keine automatischen Änderungen.</p>
           <ul className="space-y-1.5" data-testid="dok-check">
             {check.map((c, i) => (
@@ -355,7 +355,7 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
   return (
     <ToolFrame title="Neues Dokument" icon={<LuFilePlus />} subtitle="Stammdaten festlegen – der Inhalt folgt im nächsten Schritt" steps={STEPS_REGISTER} back={{ to: '/dokumente', label: 'Zurück zum Register' }} status="offen" statusLabel="Noch nicht angelegt"
       ai={
-        <Card tone="ai" title="KI-Assistent: Einordnung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="Hinweise: Einordnung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           {guess && guess !== f.kind ? (
             <div data-suggestion className="rounded-lg border-2 border-dashed border-amber-300 bg-amber-50/60 p-3">
               <AiTag />
@@ -486,7 +486,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
         )}
       </>}
       ai={d.mode === 'pruefkarte' ? <PkSide d={d} r={r} edit={edit} /> : d.mode === 'anleitung' && perm.editDok ? <GuideSide d={d} r={r} edit={edit} /> : perm.editDok && d.mode === 'prozess' && (r.status === 'entwurf' || r.status === 'in_pruefung') ? <ProcAiCard d={d} r={r} edit={edit} onPick={setProcSel} /> : perm.editDok && (r.status === 'entwurf' || r.status === 'in_pruefung') ? (
-        <Card tone="ai" title="KI-Assistent: Dokument" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+        <Card tone="ai" title="Hinweise: Dokument" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
           <p className="mb-3 text-xs text-slate-600">Vorschläge sind <b>Entwürfe</b>. Erst mit „Prüfen &amp; übernehmen“ landen sie im Dokument. Lücken sind mit „__“ markiert.</p>
           <div className="flex flex-col gap-2">
             {d.mode === 'text' && <Btn variant="soft" icon={<LuSparkles />} className="!justify-start" disabled={!edit} onClick={() => setHints(suggestOutline(d, r))} data-testid="ai-outline">Gliederung vorschlagen</Btn>}

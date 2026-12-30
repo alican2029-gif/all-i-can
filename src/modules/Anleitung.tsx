@@ -307,7 +307,7 @@ export function GuideSide({ d, r, edit }: { d: Dokument; r: DokRevision; edit: b
           )}
         </Card>
       )}
-      <Card tone="ai" title="KI-Assistent: Bildanleitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+      <Card tone="ai" title="Hinweise: Bildanleitung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
         <p className="mb-2 text-xs text-slate-600">Gute Anleitungen: ein Schritt = eine Handlung, Foto mit Pfeil, Titel unter 40 Zeichen, Prüfschritt am Ende. Hinweise, keine automatischen Änderungen.</p>
         {hints.length === 0 ? <p className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Keine Auffälligkeiten.</p> : (
           <ul className="space-y-1.5" data-testid="guide-hints">{hints.map((h, i) => <li key={i} className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">{h.step ? <b>Schritt {h.step}: </b> : null}{h.text}</li>)}</ul>

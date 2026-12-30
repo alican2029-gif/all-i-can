@@ -359,7 +359,7 @@ function RiskAi({ s, onTake }: { s: AppState; onTake: (x: RiskSuggestion) => voi
   const sug = useMemo(() => riskSuggestions(s), [s]);
   const todo = activeRisks(s).map((r) => ({ r, is: riskIssues(s, r) })).filter((x) => x.is.length).sort((a, b) => currentScore(b.r) - currentScore(a.r)).slice(0, 6);
   return (
-    <Card tone="ai" title={<span className="inline-flex items-center gap-2"><LuSparkles className="text-amber-600" aria-hidden /> KI-Assistent: Risiken</span>} right={<span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">regelbasiert</span>}>
+    <Card tone="ai" title={<span className="inline-flex items-center gap-2"><LuSparkles className="text-amber-600" aria-hidden /> Hinweise: Risiken</span>} right={<span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-700">regelbasiert</span>}>
       <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-700">Neue Risiken aus den Live-Daten</h3>
       {!sug.length ? <p className="mb-3 text-sm text-slate-700">Keine neuen Auffälligkeiten in Anlagen, Wareneingang, Qualifikation, Fehlertrends und Prozessverantwortung.</p> : (
         <ul className="mb-3 space-y-2" data-testid="rk-sug">

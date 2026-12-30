@@ -243,7 +243,7 @@ function Assistant({ s }: { s: AppState }) {
   const sup = supplierDefectsWithoutCost(s, y, costs);
   const done = allMeasures(s).filter((m) => m.done && !costs.some((c) => c.kind === 'einsparung' && c.refId === m.id && !c.removed)).length;
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="cost-ai">
         {t.byType[0] && <li><b>Größter Kostenblock {y}:</b> {t.byType[0].label} mit {eur(t.byType[0].amount)} ({t.total ? Math.round((t.byType[0].amount / t.total) * 100) : 0} %).</li>}
         {old.length > 0 && <li className="text-amber-800"><b>{old.length} Forderungen</b> seit über 30 Tagen offen ({eur(old.reduce((a, c) => a + c.amount, 0))}) – Belastungsanzeige an den Lieferanten schicken.</li>}

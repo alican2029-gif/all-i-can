@@ -151,7 +151,7 @@ function Assistant({ s }: { s: AppState }) {
   const late = list.filter((h) => h.status === 'uebergeben' && (h.handedAt ?? '') < new Date(Date.now() - remind * 6e4).toISOString());
   const alone = list.filter((h) => h.alone && h.takenAt && h.takenAt > new Date(Date.now() - 30 * 864e5).toISOString()).length;
   return (
-    <Card tone="ai" title="KI-Assistent" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2 text-xs" data-testid="ho-ai">
         {safety.length > 0 && <li className="text-red-800"><b>{safety.length} offene Sicherheitspunkte</b> – vor Schichtbeginn klären, ggf. als Fehlermeldung oder Shopfloor-Punkt eskalieren.</li>}
         {old.length > 0 && <li className="text-amber-800"><b>{old.length} Punkte</b> sind seit über 3 Tagen offen – ins Shopfloor-Meeting mitnehmen.</li>}

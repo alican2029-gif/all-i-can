@@ -117,6 +117,9 @@ function Routed() {
   // Modul der Firma ausgeschaltet (7a), obwohl die Person den Bereich sonst öffnen dürfte: verständliche Seite statt stiller Umleitung
   const moduleOff = !!area && !allowed && rightsAccess(role, area);
 
+  // Seitenwechsel: immer oben beginnen (Hash-Routen scrollen sonst nicht zurück). Reiter innerhalb einer Seite (parts[2]) bleiben ausgenommen.
+  useEffect(() => { window.scrollTo(0, 0); }, [area, param]);
+
   // Nicht erlaubte Bereiche sofort auf die Startseite der Rolle umleiten
   useEffect(() => {
     if (!area || (!allowed && !moduleOff)) go(homeFor(role));

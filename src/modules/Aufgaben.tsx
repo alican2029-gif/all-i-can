@@ -181,7 +181,7 @@ function FocusCard({ tasks }: { tasks: Task[] }) {
   const weight = (t: Task) => { const d = days(t); return (d < 0 ? 100 + -d * 3 : d === 0 ? 80 : Math.max(0, 40 - d * 3)) + (/reklam|kunde/i.test(t.origin + t.title) && d <= 7 ? 30 : 0) + (t.source === 'Feststellung' ? 8 : 0) + (t.source === 'Shopfloor' ? 6 : 0); };
   const top = [...tasks].filter((t) => t.due).sort((a, b) => weight(b) - weight(a)).slice(0, 3);
   return (
-    <Card tone="ai" title="KI-Assistent: Fokus heute" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Fokus heute" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <p className="mb-2 text-xs text-slate-600">Reihenfolge-Vorschlag: Überfälliges zuerst (je älter, desto weiter oben), Kundenfristen der nächsten 7 Tage vorgezogen, dann Heutiges.</p>
       {top.length === 0 ? <p className="text-xs text-slate-500">Nichts Dringendes.</p> : (
         <ol className="space-y-2 text-sm" data-testid="focus">

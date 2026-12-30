@@ -158,7 +158,7 @@ function PortfolioAi() {
   active.forEach((p) => p.tasks.filter((t) => !t.doneAt && t.owner && t.start <= in14 && t.end >= today).forEach((t) => { const k = personKey(t.owner); const c = load.get(k) ?? { name: t.owner, n: 0 }; c.n++; load.set(k, c); }));
   const top = Array.from(load.values()).sort((a, b) => b.n - a.n).slice(0, 4);
   return (
-    <Card tone="ai" title="KI-Assistent: Portfolio" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Portfolio" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2.5 text-xs" data-testid="pf-ai">
         {active.map((p) => ({ p, h: health(p) })).filter((x) => x.h.reasons.length).map(({ p, h }) => <li key={p.id}><Link to={`/projekte/${p.id}`} className="font-bold text-brand-700 hover:underline">{p.nr}</Link> <span className={cx('font-semibold', h.status === 'offen' ? 'text-red-700' : 'text-amber-800')}>{h.label}:</span> {h.reasons.join(' · ')}</li>)}
         {top.length > 0 && <li><b>Auslastung nächste 14 Tage (parallele Arbeitspakete):</b><ul className="mt-1 space-y-0.5">{top.map((x) => <li key={x.name} className={cx(x.n >= 4 && 'font-bold text-red-700')}>{x.name}: {x.n}{x.n >= 4 ? ' – Überlastung prüfen' : ''}</li>)}</ul></li>}
@@ -642,7 +642,7 @@ function ProjectAi({ p, tab }: { p: Project; tab: Tab }) {
   const h = health(p);
   const lateT = p.tasks.filter((t) => taskLate(t));
   return (
-    <Card tone="ai" title="KI-Assistent: Projektsteuerung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
+    <Card tone="ai" title="Hinweise: Projektsteuerung" icon={<LuSparkles className="text-amber-500" />} right={<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600">regelbasiert</span>}>
       <ul className="space-y-2.5 text-xs" data-testid="pj-ai">
         {open.length > 0 && <li><b>Bis zum nächsten Gate fehlt:</b><ul className="mt-1 list-disc space-y-0.5 pl-4">{open.map((c) => <li key={c.label}>{c.label}</li>)}</ul></li>}
         {h.reasons.length > 0 && <li><b className={h.status === 'offen' ? 'text-red-700' : 'text-amber-800'}>{h.label}:</b> {h.reasons.join(' · ')}</li>}
