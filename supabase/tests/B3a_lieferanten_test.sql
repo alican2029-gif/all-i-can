@@ -80,7 +80,10 @@ select public.t_ok((select supplier_id is null from public.protocols where id = 
 
 -- ---------- Nummer fest, deaktivieren, zusammenführen ----------
 select public.t_err($$update public.suppliers set nr = '79999' where id = '$$ || :'s1' || $$'$$, 'fest', 'verwendete Nummer bleibt fest');
-update public.suppliers set nr = '70022' where id = :'s2' and not public.supplier_used(:'s2');
+:OP
+select public.supplier_used(:'s2') as s2_used \gset
+:AS_FREI
+update public.suppliers set nr = '70022' where id = :'s2' and not :'s2_used'::boolean;
 insert into public.suppliers (org_id, nr, name) values (:ORG_A, '70009', 'Gusswerk Ost Werk 2') returning id as s3 \gset
 :AS_BEGR
 update public.inspection_orders set supplier_id = :'s3' where id = :'o2';

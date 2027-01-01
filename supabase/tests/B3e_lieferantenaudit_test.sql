@@ -40,9 +40,9 @@ select public.qaudit_set_status(:'au', 'submit');
 :AS_FREI
 select public.qaudit_release(:'au', '{"nr":"' || :'au_nr' || '","kind":"extern","answers":{},"findings":[],"summary":"Test"}', 'Erfüllungsgrad 55 %');
 select public.t_ok((select pct = 55 from public.supplier_audit_results where id = :'au'), 'Erfüllungsgrad 55 % (10+8+4+0 von 40, n.a. zählt nicht)');
-select public.t_ok(public.supplier_audit_matches(:'au', :'s1') and not public.supplier_audit_matches(:'au', :'s2'), 'Audit gehört zum Lieferanten');
 select public.t_err($$update public.audits set supplier_id = '$$ || :'s2' || $$' where id = '$$ || :'au' || $$'$$, 'abgeschlossen|fest', 'freigegebenes Audit fest');
 :OP
+select public.t_ok(public.supplier_audit_matches(:'au', :'s1') and not public.supplier_audit_matches(:'au', :'s2'), 'Audit gehört zum Lieferanten');
 select public.t_ok(public.supplier_used(:'s1'), 'Audit zählt als Verwendung (Nummer fest)');
 select public.t_ok((select count(*) = 0 from public.supplier_audit_results where id <> :'au' and nr like 'AU-%' and supplier_id = :'s1'), 'nur freigegebene Lieferantenaudits in der Sicht');
 
@@ -91,7 +91,7 @@ select (public.supplier_merge(:ORG_A, :'s_new', :'s_into'))->>'audits' as n_merg
 select public.t_ok(:'n_merge' = '1' and (select supplier_id = :'s_into' from public.audits where id = :'au_free'), 'Zusammenführen hängt offene Audits um');
 select (public.supplier_merge(:ORG_A, :'s1', :'s_into'))->>'audits' as n_merge2 \gset
 select public.t_ok(:'n_merge2' = '0' and (select supplier_id = :'s1' from public.audits where id = :'au'), 'freigegebenes Audit bleibt beim alten Verweis');
-select public.t_ok(public.supplier_audit_matches(:'au', :'s_into'), 'zählt über den Alias für den Ziel-Lieferanten');
 :OP
+select public.t_ok(public.supplier_audit_matches(:'au', :'s_into'), 'zählt über den Alias für den Ziel-Lieferanten');
 select public.t_ok((select ok from public.audit_verify(:ORG_A)), 'Audit-Kette gültig');
 select 'Alle Tests bestanden (3e)';

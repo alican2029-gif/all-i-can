@@ -36,10 +36,12 @@ select public.t_ok(public.notify_error('{"handoverRemindMin": 60, "mail": true, 
 select public.t_ok((public.notify_settings(:ORG_A)->>'handoverRemindMin')::int = 120, 'Standard 120 min');
 :AS_BEAR
 update public.org_settings set notify = '{"handoverRemindMin": 30, "mail": true, "handoverTo": []}' where org_id = :ORG_A;
+:OP
 select public.t_ok((public.notify_settings(:ORG_A)->>'handoverRemindMin')::int = 120, 'Bearbeiter ändert die Frist nicht');
 :AS_ADMIN
 select public.t_err($$update public.org_settings set notify = '{"handoverRemindMin": 1000, "mail": true, "handoverTo": []}' where org_id = '$$ || :'org_a' || $$'$$, 'org_settings_notify_check', 'ungültige Frist abgelehnt');
 update public.org_settings set notify = '{"handoverRemindMin": 60, "mail": true, "handoverTo": []}' where org_id = :ORG_A;
+:OP
 select public.t_ok((public.notify_settings(:ORG_A)->>'handoverRemindMin')::int = 60, 'Administrator stellt 60 min ein');
 
 -- ---------- 2. Erinnerung nach Ablauf der Frist ----------

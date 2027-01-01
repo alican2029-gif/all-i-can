@@ -19,7 +19,8 @@ select public.org_today(:ORG_A) as today \gset
 -- Der Kreis 'dok:VA' wurde schon im Kern-Test benutzt: erwartete Nummern relativ zum Zählerstand
 select coalesce((select value from public.org_counters where org_id = :ORG_A and counter_key = 'dok:VA' and year = 0), 0) as va0 \gset
 select public.dok_fmt_nr(:ORG_A, 'VA', :va0 + 1) as va1, public.dok_fmt_nr(:ORG_A, 'VA', :va0 + 2) as va2, public.dok_fmt_nr(:ORG_A, 'VA', :va0 + 10) as va10,
-       public.dok_fmt_nr(:ORG_A, 'VA', :va0 + 11) as va11, public.dok_fmt_nr(:ORG_A, 'VA', :va0 + 12) as va12 \gset
+       public.dok_fmt_nr(:ORG_A, 'VA', :va0 + 11) as va11, public.dok_fmt_nr(:ORG_A, 'VA', :va0 + 12) as va12,
+       public.dok_fmt_nr(:ORG_A, 'AA', 1) as aa1 \gset
 create or replace view public.t_last_audit as
   select l.* from public.audit_log l where l.org_id = (select id from public.organizations where slug = 'muster-fertigung') order by l.id desc limit 1;
 grant select on public.t_last_audit to authenticated;
@@ -44,7 +45,7 @@ select public.t_ok(:'d4_nr' = :'va11', 'eigene Nummer aus dem Nummernkreis zieht
 insert into public.documents (org_id, nr, kind, title) values (:ORG_A, 'EXT-DIN-1', 'EXT', 'Externe Norm') returning id as d5 \gset
 select public.t_err($$insert into public.documents (org_id, nr, kind, title) values ('$$ || :ORG_A || $$', 'ext-din-1', 'EXT', 'Doppelt')$$, 'schon vergeben', 'eigene Nummer doppelt (auch in anderer Schreibweise) abgelehnt');
 insert into public.documents (org_id, nr, kind, title) values (:ORG_A, '', 'AA', 'Arbeitsanweisung Montage') returning id as d6, nr as d6_nr \gset
-select public.t_ok(:'d6_nr' = public.dok_fmt_nr(:ORG_A, 'AA', 1), 'Zähler je Art getrennt, Format aus den Einstellungen');
+select public.t_ok(:'d6_nr' = :'aa1', 'Zähler je Art getrennt, Format aus den Einstellungen');
 
 -- =====================================================================================================
 -- 2. Revisionen: fortlaufend, nur ein offener Entwurf, Status nur per RPC
