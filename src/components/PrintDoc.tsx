@@ -116,10 +116,11 @@ export function PrintDoc(p: Props) {
 
         {p.children}
 
-        {/* Unterschriften / Freigabe */}
+        {/* Unterschriften und Hinweis bleiben zusammen: der Hinweis steht nie allein auf einer Folgeseite */}
+        <div className="avoid-break" data-testid="closing-block">
         <section className="avoid-break mt-6" data-testid="signatures">
           <h2 className="mb-2 border-b-2 border-slate-800 pb-1 text-[12px] font-extrabold">Erstellung und Freigabe</h2>
-          <div className={cx('grid items-start gap-6', sigs.length >= 3 ? 'grid-cols-3' : 'grid-cols-2')}>
+          <div className={cx('grid items-start', sigs.length === 4 ? 'grid-cols-4 gap-4' : sigs.length >= 3 ? 'grid-cols-3 gap-6' : 'grid-cols-2 gap-6')}>
             {sigs.map((s) => (
               <div key={s.role} className="flex min-w-0 flex-col text-[10.5px]">
                 <div className="flex h-12 items-end">{s.electronic && s.at ? <span className="rounded border border-emerald-500 px-2 py-1 font-semibold text-emerald-800">✓ elektronisch freigegeben {fmtDateTime(s.at)}</span> : null}</div>
@@ -137,6 +138,7 @@ export function PrintDoc(p: Props) {
           {!draft && ' Die elektronische Freigabe ist eine einfache elektronische Signatur im Sinne der eIDAS-Verordnung (EU) Nr. 910/2014, Art. 3 Nr. 10; wo vertraglich oder gesetzlich eine handschriftliche oder qualifizierte Signatur verlangt ist, ist diese zusätzlich einzuholen.'}
           {' '}Ausgedruckte Exemplare unterliegen nicht dem Änderungsdienst – maßgeblich ist die freigegebene elektronische Fassung. Ausdruck am {printedAt} durch {user ? `${currentName()} (${LEVEL_LABEL[user.level].replace(/\s*\(([^)]*)\)\s*$/, ' · $1')})` : '–'}.
         </section>
+        </div>
 
         {p.auditAppendix && state === 'error' && (
           <p className="mt-6 font-bold text-red-800">Anhang fehlt: Der Audit-Trail konnte nicht vom Server geladen werden.</p>

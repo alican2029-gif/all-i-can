@@ -1,7 +1,7 @@
 // Auswahllisten je Firma: alle Listen, aus denen in der App gewählt wird, an einer Stelle pflegen.
 // Lesen: Bearbeiter und QM-Leitung. Pflegen: Host, Administrator, QM-Leitung (Rolle „leitung“).
 // Nichts wird gelöscht: Einträge werden umbenannt (alter Name bleibt zugeordnet) oder deaktiviert.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LuArrowDown, LuArrowUp, LuCheck, LuClock, LuFactory, LuFiles, LuLock, LuNetwork, LuListChecks, LuPencil, LuPlus, LuSparkles, LuUndo2, LuX } from 'react-icons/lu';
 import { ToolFrame } from '../components/ToolFrame';
 import { Btn, Card, Notice, TextField } from '../components/ui';
@@ -19,7 +19,10 @@ import { Link } from '../lib/router';
 import { useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { MAX_ACTIVE, TIME_OPTIONS, actShift, allShifts, codeFor, crossesMidnight, hhmm, reassigned, shiftLength, shiftProblems, shiftRange, DAY } from '../lib/shifts';
-import { DIGITS_MAX, DIGITS_MIN, DOK_KINDS, actDokKinds, allKindCfg, cleanCfg, fmtNrWith, kindProblems, kindUsage } from '../lib/dokKinds';
+import { DIGITS_MAX, DIGITS_MIN, DOK_KINDS, actDokKinds, allKindCfg, cleanCfg, kindProblems, kindUsage } from '../lib/dokKinds';
+import { kindNextNr } from '../lib/dokNrPreview';
+import { backendOf } from '../lib/db/adapter';
+import { loadDokCountersCloud } from '../lib/db/nummern';
 import { DOK_KIND_HINT, type AppState, type DokKind, type DokKindCfg, type PickItem, type PickListKey, type Shift } from '../types';
 
 const STEPS: [string, string, string] = [
@@ -311,7 +314,16 @@ function KindEditor({ s, edit }: { s: AppState; edit: boolean }) {
   const clean = Object.fromEntries(DOK_KINDS.map((k) => [k, cleanCfg(d[k])])) as Record<DokKind, DokKindCfg>;
   const problems = kindProblems(clean, s);
   const dirty = JSON.stringify(clean) !== JSON.stringify(saved);
-  const next = (k: DokKind) => { let n = (s.counters.dok?.[k] ?? 0) + 1; const taken = new Set(s.dokumente.map((x) => x.nr.toLowerCase())); while (taken.has(fmtNrWith(clean[k], n).toLowerCase())) n++; return fmtNrWith(clean[k], n); };
+  // Mit Datenbank gilt der Zähler des Servers; bis er geladen ist (oder bei Fehler) steht nur das Präfix da, nie eine geratene Nummer
+  const server = backendOf('dokumente') === 'supabase';
+  const [counters, setCounters] = useState<Partial<Record<string, number>> | null>(null);
+  useEffect(() => {
+    if (!server) return;
+    let on = true;
+    loadDokCountersCloud().then((c) => { if (on) setCounters(c); }).catch(() => { if (on) setCounters(null); });
+    return () => { on = false; };
+  }, [server, s.dokumente]);
+  const next = (k: DokKind) => kindNextNr(clean[k], k, s.counters.dok, server ? counters : undefined, s.dokumente.map((x) => x.nr));
   const save = () => {
     if (actDokKinds.save(d)) { toast('Dokumentarten gespeichert – neue Einstellungen gelten für neue Nummern.'); setD(allKindCfg()); }
     else toast('Speichern nicht möglich – bitte die Hinweise prüfen.', 'warn');

@@ -4,6 +4,7 @@
 // Zähler je Art läuft bei geändertem Präfix einfach weiter. Supabase: org_settings.doc_kinds in stammdaten.sql.
 import { DOK_KIND_LABEL, type AppState, type DokKind, type DokKindCfg } from '../types';
 import { background, stammdatenCloud } from './cloudWrite';
+import { fmtNrWith } from './dokNrPreview';
 import { commit, getState, setSlices } from './store';
 
 export const DOK_KINDS: DokKind[] = ['QH', 'VA', 'AA', 'PA', 'FB', 'EXT'];
@@ -21,8 +22,7 @@ export const kindShort = (k: DokKind, s: S = st()) => kindCfg(k, s).short;
 /** „AA – Arbeitsanweisung“ für Auswahlfelder */
 export const kindOption = (k: DokKind, s: S = st()) => `${kindShort(k, s)} – ${kindLabel(k, s)}`;
 
-/** Nummer aus Präfix + Laufnummer mit Stellen, z. B. „AA-014“ */
-export const fmtNrWith = (c: Pick<DokKindCfg, 'prefix' | 'digits'>, n: number) => `${c.prefix}${String(n).padStart(c.digits, '0')}`;
+export { fmtNrWith };
 export const fmtNr = (k: DokKind, n: number, s: S = st()) => fmtNrWith(kindCfg(k, s), n);
 const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\/-]/g, '\\$&');
 /** Passt eine Nummer zum aktuellen Nummernkreis der Art? Liefert die Laufnummer (für den Zähler) oder null */

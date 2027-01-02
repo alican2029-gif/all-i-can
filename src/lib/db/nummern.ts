@@ -32,3 +32,10 @@ export const setCounterCloud = (key: string, next: number) => runQueued('konto',
   if (r.error) throw r.error;
   return r.data as { key: string; counter: number; next: number; changed: boolean };
 }, { reload: false });
+
+/** Zählerstand je Dokumentart (org_counters 'dok:<Art>', Jahr 0) – dieselbe Quelle, aus der der Server die Nummer vergibt */
+export async function loadDokCountersCloud(): Promise<Partial<Record<string, number>>> {
+  const r = await sb().from('org_counters').select('counter_key, value').eq('org_id', orgOrThrow()).eq('year', 0).like('counter_key', 'dok:%');
+  if (r.error) throw r.error;
+  return Object.fromEntries((r.data ?? []).map((x) => [String(x.counter_key).slice(4), Number(x.value)]));
+}

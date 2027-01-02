@@ -9,6 +9,7 @@ import { Link } from '../lib/router';
 import { cx } from '../lib/util';
 import { makeQr, qrPath } from '../lib/qr';
 import { ASSET_KIND_SHORT, assetBase, assetMatches, assetUrl, findAssetByCode, isLocalOnly, normBase } from '../lib/assetLogic';
+import { fitPt, labelLayout, textEm } from '../lib/labelLayout';
 import { logLabelsPrinted, setLabelBase } from '../lib/assetStore';
 import { LogoMark } from '../components/Logo';
 import { Btn, Notice } from '../components/ui';
@@ -38,24 +39,29 @@ export function QrSvg({ text, sizeMm, ecc = 'Q', className, title }: { text: str
   );
 }
 
-/** Ein Etikett, Maße in mm. Schrift und QR wachsen mit der Etikettenhöhe. */
+const nowrap = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const;
+/** Ein Etikett, Maße in mm. Aufteilung und Schriftgrößen: src/lib/labelLayout.ts (kein Wort und keine Nummer wird abgeschnitten). */
 export function AssetLabel({ a, base, f, due }: { a: Asset; base: string; f: LabelFormat; due: boolean }) {
-  const pad = Math.max(1.5, f.h * 0.06);
-  const qr = f.h - 2 * pad;
-  const k = f.h / 30; // Schriftgröße relativ zu 30 mm Höhe
+  const { pad, qr, text, k, nrPt, namePt } = labelLayout(f.w, f.h, a.nr, a.name);
+  const fit = (t: string, pt: number) => `${fitPt(textEm(t), text, pt * k, 4.5)}pt`;
+  const info = `${ASSET_KIND_SHORT[a.kind]}${a.serial ? ` · SN ${a.serial}` : ''}`;
+  const dueKind = a.checkKind || 'Prüfung', dueDate = `bis ${monthYear(a.nextDue)}`;
+  // Extrafette Schrift läuft breiter (Faktor 1,15); wird es trotzdem eng, kürzt nur die Prüfart, nie das Datum
+  const duePt = fitPt(textEm(`${dueKind} ${dueDate}`) * 1.15, text - 1.6 * k - 0.5, 6 * k, 4);
+  const scan = 'Scannen: Status · Defekt melden';
   return (
-    <div className="flex overflow-hidden bg-white text-black" style={{ width: `${f.w}mm`, height: `${f.h}mm`, padding: `${pad}mm`, gap: `${pad}mm`, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }} data-testid="asset-label">
+    <div className="flex items-center overflow-hidden bg-white text-black" style={{ width: `${f.w}mm`, height: `${f.h}mm`, padding: `${pad}mm`, gap: `${pad}mm`, fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif' }} data-testid="asset-label">
       <QrSvg text={assetUrl(base, a.nr)} sizeMm={qr} title={`QR-Code ${a.nr}`} className="shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col justify-between" style={{ lineHeight: 1.12 }}>
-        <div className="flex items-center" style={{ gap: `${0.8 * k}mm`, fontSize: `${5.2 * k}pt`, fontWeight: 700, letterSpacing: '0.04em' }}><LogoMark size={Math.round(11 * k)} />ALL I CAN</div>
-        <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: `${12.5 * k}pt`, fontWeight: 800, letterSpacing: '-0.01em' }}>{a.nr}</div>
-        <div className="overflow-hidden" style={{ fontSize: `${6.4 * k}pt`, fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{a.name}</div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center [&>*]:shrink-0" style={{ lineHeight: 1.15, gap: `${1.1 * k}mm` }}>
+        <div className="flex items-center" style={{ gap: `${0.8 * k}mm`, fontSize: `${5.2 * k}pt`, fontWeight: 700, letterSpacing: '0.04em', whiteSpace: 'nowrap' }}><LogoMark size={Math.round(11 * k)} /><span>ALL I CAN</span></div>
+        <div style={{ ...nowrap, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: `${nrPt}pt`, fontWeight: 800, letterSpacing: '-0.01em' }} data-testid="asset-label-nr">{a.nr}</div>
+        <div lang="de" className="overflow-hidden" style={{ fontSize: `${namePt}pt`, fontWeight: 600, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }} data-testid="asset-label-name">{a.name}</div>
         {due && a.intervalMonths > 0 ? (
-          <div style={{ fontSize: `${6 * k}pt`, fontWeight: 800, border: '0.25mm solid #000', padding: `${0.3 * k}mm ${0.8 * k}mm`, alignSelf: 'flex-start' }}>{a.checkKind || 'Prüfung'} bis {monthYear(a.nextDue)}</div>
+          <div className="flex" style={{ maxWidth: '100%', gap: '0.3em', whiteSpace: 'nowrap', fontSize: `${duePt}pt`, fontWeight: 800, border: '0.25mm solid #000', padding: `${0.3 * k}mm ${0.8 * k}mm`, alignSelf: 'flex-start' }} data-testid="asset-label-due"><span className="min-w-0" style={nowrap}>{dueKind}</span><span className="shrink-0">{dueDate}</span></div>
         ) : (
-          <div style={{ fontSize: `${5 * k}pt` }}>{ASSET_KIND_SHORT[a.kind]}{a.serial ? ` · SN ${a.serial}` : ''}</div>
+          <div style={{ ...nowrap, fontSize: fit(info, 5) }}>{info}</div>
         )}
-        <div style={{ fontSize: `${4.8 * k}pt`, fontWeight: 600 }}>Scannen: Status · Defekt melden</div>
+        <div style={{ fontSize: fit(scan, 4.8), fontWeight: 600 }}>{scan}</div>
       </div>
     </div>
   );

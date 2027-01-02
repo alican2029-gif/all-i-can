@@ -1,7 +1,8 @@
 // Dokumentenlenkung (ISO 9001, 7.5) – reine Logik ohne Seiteneffekte: Zustand, Fristen, Lesebestätigung, Freigabe-Prüfung, Prüfsumme.
 import { type AppState, type Dept, type DokKind, type DokRead, type DokRevision, type DokStep, type Dokument, type Employee, type User } from '../types';
 import { itemsIn } from './picklistDefs';
-import { fmtNr as fmtNrDk, kindLabel } from './dokKinds';
+import { kindCfg, kindLabel } from './dokKinds';
+import { nextFreeNr } from './dokNrPreview';
 import { daysBetween, sha256, todayISO, uid } from './util';
 import { allDepartments, deptLabel, deptTag } from './masterData';
 import { checkFlow } from './procLogic';
@@ -55,12 +56,8 @@ export const revLabel = (d: Dokument, r: DokRevision) => (d.kind === 'EXT' && r.
 // ---------- Nummernkreis: Kürzel-Laufnummer, z. B. AA-014 ----------
 // Nummernformat je Art aus den Einstellungen (Paket 3e)
 export { fmtNr } from './dokKinds';
-const fmtNrIn = (s: AppState, kind: DokKind, n: number) => fmtNrDk(kind, n, s);
 export function nextNr(s: AppState, kind: DokKind): { nr: string; n: number } {
-  let n = (s.counters.dok?.[kind] ?? 0) + 1;
-  const taken = new Set(s.dokumente.map((d) => d.nr.toLowerCase()));
-  while (taken.has(fmtNrIn(s, kind, n).toLowerCase())) n++;
-  return { nr: fmtNrIn(s, kind, n), n };
+  return nextFreeNr(kindCfg(kind, s), s.counters.dok?.[kind] ?? 0, s.dokumente.map((d) => d.nr));
 }
 export const nrTaken = (s: AppState, nr: string, exceptId?: string) => s.dokumente.some((d) => d.id !== exceptId && d.nr.trim().toLowerCase() === nr.trim().toLowerCase());
 
