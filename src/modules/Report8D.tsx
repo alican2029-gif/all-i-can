@@ -1,5 +1,6 @@
 import { SupplierPicker } from '../components/SupplierPicker';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { normalizeReport } from '../lib/migrate';
 import { PersonField } from '../components/PersonField';
 import { LuArrowRight, LuCheck, LuCircle, LuFileText, LuLink, LuPlus, LuSend, LuSparkles, LuStamp, LuTrash2, LuUndo2 } from 'react-icons/lu';
 import { rowAp, withRule, AP_LABEL, AP_CLASS } from '../lib/fmeaLogic';
@@ -236,7 +237,8 @@ function Toggle({ label, on, disabled, onChange }: { label: string; on: boolean;
 // ---- Editor -------------------------------------------------------------------------------------
 export function ReportEditor({ id }: { id: string }) {
   const perm = usePerm();
-  const r = useStore((s) => s.reports.find((x) => x.id === id));
+  const rRaw = useStore((s) => s.reports.find((x) => x.id === id));
+  const r = useMemo(() => (rRaw ? normalizeReport(rRaw) : undefined), [rRaw]);   // nie am unvollständigen JSON abstürzen
   const d = useStore((s) => s.defects.find((x) => x.id === r?.defectId));
   const a = useStore((s) => s.analyses.find((x) => x.id === r?.analysisId));
   const measures = useStore((s) => s.measures.filter((m) => m.refType === '8d' && m.refId === id));

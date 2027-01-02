@@ -247,7 +247,7 @@ function PdfPreview({ c }: { c: CertCheck }) {
   useEffect(() => {
     let u: string | null = null; let alive = true;
     if (!c.fileKey) { setUrl(null); return; }
-    void getFile(c.fileKey).then((b) => { if (!alive) return; if (!b) { setMiss(true); return; } u = URL.createObjectURL(b); setUrl(u); });
+    void getFile(c.fileKey).then((b) => { if (!alive) return; if (!b) { setMiss(true); return; } u = URL.createObjectURL(new Blob([b], { type: 'application/pdf' })); setUrl(u); });   // fester Typ: nie als HTML ausführbar
     return () => { alive = false; if (u) URL.revokeObjectURL(u); };
   }, [c.fileKey]);
   if (!c.fileKey) return <Notice kind="warn">Es ist noch keine PDF hinterlegt.</Notice>;

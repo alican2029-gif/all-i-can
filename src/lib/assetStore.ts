@@ -4,6 +4,7 @@
 // Mit Supabase (Bereich „anlagen“, AP 1d): gleiche Prüfungen, dann Store sofort ändern und im Hintergrund über die RPCs speichern –
 // Inventar-Nr., Historien-Eintrag mit Namen und Audit-Eintrag setzt die Datenbank, siehe src/lib/cloudWrite.ts und src/lib/db/anlagen.ts.
 // Neue Assets und Dokumente bekommen eine UUID (Schlüssel der Supabase-Tabellen). Dateien bleiben bis 1j im Browser des erfassenden Geräts.
+import { openBlob } from './openBlob';
 import type { AppState, Asset, AssetContact, AssetDoc, AssetDocKind, AssetEvent, AssetKind, DokFile } from '../types';
 import { ASSET_DEFAULTS, ASSET_KIND_SHORT, DOC_KIND_LABEL, assetAmpel, assetBlockers, emptyContact, intervalText, nextAssetNr, nextDueFrom } from './assetLogic';
 import { anlagenCloud, background, type AnlagenWriter } from './cloudWrite';
@@ -15,6 +16,7 @@ import { seedBlob } from './dokSeed';
 import { permsFor } from './perm';
 import { clip, todayISO, uid, uuid } from './util';
 import { toast } from './toast';
+import { checkUpload } from './uploadAllow';
 
 const now = () => new Date().toISOString();
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '(leer)' : `„${clip(String(v), 60)}“`);
@@ -38,8 +40,10 @@ async function storeFile(file: File, image = false): Promise<DokFile> {
     await putFile(`dok:${f.id}`, blob);
     return f;
   }
-  const f: DokFile = { id: uid(), name: file.name, type: file.type || 'application/octet-stream', size: file.size, sha256: await fileSha256(file) };
-  await putFile(`dok:${f.id}`, file);
+  const c = await checkUpload(file);   // Endung, MIME-Typ und Dateianfang (wie bei Dokumenten)
+  if (!c.ok) { toast(c.msg, 'warn'); throw new Error(c.msg); }
+  const f: DokFile = { id: uid(), name: file.name, type: c.mime, size: c.blob.size, sha256: await fileSha256(c.blob) };
+  await putFile(`dok:${f.id}`, c.blob);
   return f;
 }
 
@@ -235,8 +239,6 @@ export function logLabelsPrinted(nrs: string[], base: string, format: string) {
 export async function openStored(f: DokFile, download = false): Promise<void> {
   const blob = (await getFile(`dok:${f.id}`).catch(() => undefined)) ?? seedBlob(f.id);
   if (!blob) { toast('Datei liegt nur auf dem erfassenden Gerät – bis zur zentralen Datei-Ablage bleiben Dateien im Browser, in dem sie hochgeladen wurden.', 'warn'); return; }
-  const url = URL.createObjectURL(blob);
-  if (download) { const el = document.createElement('a'); el.href = url; el.download = f.name; document.body.appendChild(el); el.click(); el.remove(); }
-  else window.open(url, '_blank', 'noopener');
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  openBlob(blob, f.name, download);
+
 }

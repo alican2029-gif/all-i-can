@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { normalizeReport } from '../lib/migrate';
 import { D7_ITEMS, EVAL_LABEL, ISNOT_ROWS, M7 } from '../types';
 import { useStore } from '../lib/store';
 import { apText, withRule } from '../lib/fmeaLogic';
@@ -23,7 +25,8 @@ const P = ({ children }: { children: React.ReactNode }) => <p className="whitesp
 
 export function Print8D({ id }: { id: string }) {
   const perm = usePerm();
-  const r = useStore((s) => s.reports.find((x) => x.id === id));
+  const rRaw = useStore((s) => s.reports.find((x) => x.id === id));
+  const r = useMemo(() => (rRaw ? normalizeReport(rRaw) : undefined), [rRaw]);   // nie am unvollständigen JSON abstürzen
   const d = useStore((s) => s.defects.find((x) => x.id === r?.defectId));
   const a = useStore((s) => s.analyses.find((x) => x.id === r?.analysisId));
   const ms = useStore((s) => s.measures.filter((m) => m.refType === '8d' && m.refId === id));

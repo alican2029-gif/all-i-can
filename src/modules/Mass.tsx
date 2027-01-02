@@ -8,7 +8,7 @@ import { getState, useStore } from '../lib/store';
 import { actP, protocolHash } from '../lib/pruefStore';
 import { pruefenCloud } from '../lib/cloudWrite';
 import { GENERAL_TOL_OPTIONS, download, evalRow, fmtNum, fmtTol, lookupTol, parseNum, protocolSummary } from '../lib/pruefLogic';
-import { DEMO_NAME, DRAWING_CONTRACT, runDrawingAi } from '../lib/drawingAi';
+import { DEMO_NAME, isDemoDrawing, DRAWING_CONTRACT, runDrawingAi } from '../lib/drawingAi';
 import { blobToBase64, getFile } from '../lib/fileStore';
 import { ModelCard } from './mass/MassModel';
 import { Drawing, loadDemo } from './mass/MassDrawing';
@@ -294,12 +294,12 @@ function DrawingAi({ p, disabled }: { p: MassProtokoll; disabled: boolean }) {
     setBusy(true); setNote(null);
     try {
       let cur = getState().protocols.find((x) => x.id === p.id)!;
-      if (demo && cur.file?.name !== DEMO_NAME) { await loadDemo(cur); cur = getState().protocols.find((x) => x.id === p.id)!; }
+      if (demo && !isDemoDrawing(cur.file?.name)) { await loadDemo(cur); cur = getState().protocols.find((x) => x.id === p.id)!; }
       let file: { name: string; mime: string; base64: string } | null = null;
-      if (cur.file && cur.file.name !== DEMO_NAME) {
+      if (cur.file && !isDemoDrawing(cur.file.name)) {
         const b = await getFile(cur.file.id);
         if (b) file = { name: cur.file.name, mime: cur.file.mime, base64: await blobToBase64(b) };
-      } else if (cur.file) file = { name: DEMO_NAME, mime: 'image/svg+xml', base64: '' };
+      } else if (cur.file) file = { name: DEMO_NAME, mime: 'image/png', base64: '' };
       const res = await runDrawingAi(file, norms.filter((n) => n.active).map((n) => (n.cls ? `${n.code}-${n.cls}` : n.code)));
       if (res.rows.length) {
         const gt = res.generalTol.toUpperCase().includes('2768') ? `ISO 2768-${(res.generalTol.match(/2768\s*-?\s*([fmcv])/i)?.[1] ?? 'm').toLowerCase()}` : res.generalTol;

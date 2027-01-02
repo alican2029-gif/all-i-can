@@ -70,8 +70,8 @@ export function planSections(i: PlanInput): Record<SectionId, SectionPlan> {
   const fotos: SectionPlan = {
     id: 'fotos', applicable: true,
     open: i.photoCount === 0 || i.photoLost > 0,
-    tone: i.photoCount === 0 || i.photoLost > 0 ? 'warn' : 'neutral',
-    summary: i.photoLost > 0 ? `${i.photoLost} nicht gespeichert` : i.photoCount === 0 ? 'kein Foto – Pflicht' : n(i.photoCount, 'Foto', 'Fotos'),
+    tone: i.photoLost > 0 ? 'warn' : 'neutral',
+    summary: i.photoLost > 0 ? `${i.photoLost} nicht gespeichert` : i.photoCount === 0 ? 'kein Foto' : n(i.photoCount, 'Foto', 'Fotos'),
   };
 
   const kosten: SectionPlan = {

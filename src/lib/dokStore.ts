@@ -1,5 +1,6 @@
 // Aktionen der Dokumentenlenkung. Jede Änderung über commit() → LocalStorage + Audit-Trail.
 import { isPdfFile, readAndStoreDocText } from './docTextStore';
+import { checkUpload } from './uploadAllow';
 import { type Bildanleitung, type Dept, type DokFile, type GuideStep, type DokKind, type DokRevision, type DokStep, type DokRead, type Dokument, type PkMark, type PkMerkmal, type PkPruefmittel, type PkRecord, type ProcFlow, type Pruefkarte, type Workplace } from '../types';
 import { kindLabel, nrSeq } from './dokKinds';
 import { deptLabel } from './masterData';
@@ -454,9 +455,11 @@ export const actD = {
     if (!d || !o || o.status !== 'entwurf') return false;
     if (file.size > MAX_FILE) { toast(`Die Datei ist ${fmtSize(file.size)} groß – möglich sind höchstens ${fmtSize(MAX_FILE)}.`, 'warn'); return false; }
     if (!file.size) { toast('Die Datei ist leer.', 'warn'); return false; }
+    const c = await checkUpload(file);   // Endung, MIME-Typ und Dateianfang – nicht nur das accept des Browsers
+    if (!c.ok) { toast(c.msg, 'warn'); return false; }
     try {
-      const f: DokFile = { id: uid(), name: file.name, type: file.type || 'application/octet-stream', size: file.size, sha256: await fileSha256(file) };
-      await putFile(`dok:${f.id}`, file);
+      const f: DokFile = { id: uid(), name: file.name, type: c.mime, size: c.blob.size, sha256: await fileSha256(c.blob) };
+      await putFile(`dok:${f.id}`, c.blob);
       const old = o.file;
       // Die alte Datei nur löschen, wenn keine andere Revision sie noch verwendet (ein neuer Entwurf startet mit der gültigen Datei)
       if (old && !d.revisions.some((r) => r.rev !== o.rev && r.file?.id === old.id)) void delFile(`dok:${old.id}`).catch(() => undefined);

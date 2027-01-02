@@ -5,7 +5,8 @@ import { FEATURE_CATALOG } from './featureLogic.ts';
 import { REQUIRED_CATALOG, REQUIRED_FORMS, defaultFormRows, fieldsOf, isRequired, levelsOf, missingRequired, parseRequiredMessage, visibleForms, type RequiredFormRow, type RequiredLevel } from './requiredLogic.ts';
 
 const SQL = readFileSync(new URL('../../supabase/migrations/20261215160000_pflichtfelder.sql', import.meta.url), 'utf8');
-const part = SQL.slice(SQL.indexOf('function public.required_catalog()'), SQL.indexOf('function public.required_forms()'));
+// letzte Fassung von required_catalog(): Foto freiwillig
+const part = readFileSync(new URL('../../supabase/migrations/20270102120000_foto_optional.sql', import.meta.url), 'utf8');
 const str = (s: string | undefined) => (s === undefined || s === 'null' || s === 'null::text' ? undefined : s.replace(/^'|'$/g, ''));
 /** ('form', 'field', 'Label', 'modul', 'tabelle', 'spalte', 'vtype', min, cond_key, cond_val, alt_col, '{a,b}', 'def', core, ord) */
 const sqlCatalog = [...part.matchAll(/^\s*\(('[a-z]+'), ('[a-z_]+'),\s+'([^']+)',\s+'([a-z0-9_]+)',\s+'([a-z_]+)',\s+'([a-z_]+)',\s+'([a-z]+)',\s+(\d+),\s+(null(?:::text)?|'[a-z_]+'),\s+(null(?:::text)?|'[A-Za-z]+'),\s+(null(?:::text)?|'[a-z_]+'),\s+'\{([a-z,]+)\}(?:'::text\[\]|'),\s+'([a-z]+)',\s+(true|false),\s+(\d+)\)/gm)]
@@ -23,10 +24,10 @@ test('Formulare == required_forms(); jedes Modul ist in featureLogic schaltbar',
   for (const f of REQUIRED_CATALOG) assert.ok(FEATURE_CATALOG.some((x) => x.key === f.module && !x.neverOff), f.module);
 });
 
-test('Standard = heutiges Verhalten der Fehlermeldung (Fehler.tsx): leere Meldung → alle sieben Pflichten', () => {
+test('Standard = heutiges Verhalten der Fehlermeldung (Fehler.tsx): leere Meldung → alle Pflichten, Foto freiwillig', () => {
   const lv = levelsOf('defect');
   const miss = missingRequired('defect', 'anlegen', { article: '', batch: '', location: '', blocked: null, description: '', qty: null, origin: 'intern' }, lv, { photos: 0 });
-  assert.deepEqual(miss.map((m) => m.field), ['article', 'batch', 'location', 'blocked', 'description', 'photos']);
+  assert.deepEqual(miss.map((m) => m.field), ['article', 'batch', 'location', 'blocked', 'description']);
   const full = { article: 'Welle', batch: 'C-1', error_type: 'Kratzer', location: 'Montage', blocked: false, description: 'Kratzer an der Oberseite', qty: null, origin: 'intern' };
   assert.deepEqual(missingRequired('defect', 'anlegen', full, lv, { photos: 1 }), []);
   assert.deepEqual(missingRequired('defect', 'abschliessen', full, lv, { photos: 0 }), [], 'Standard hat keine Pflicht beim Abschließen');

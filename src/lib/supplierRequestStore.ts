@@ -2,6 +2,7 @@
 //   Supabase: Tabellen supplier_8d_requests / supplier_8d_events, Funktionen s8d_request_* (src/lib/db/lieferant8d.ts). Statuswechsel nur dort.
 //   Lokaler Prototyp-Modus: dieselben Regeln aus supplierRequestLogic.ts; Daten im Browser dieses Geräts.
 // Kein externer Zugang: die QS erfasst, was der Lieferant geschickt hat (Originaltext, optional Datei). Die Lieferantennote bleibt unberührt.
+import { checkUpload } from './uploadAllow';
 import { useSyncExternalStore } from 'react';
 import { notifiesStore, mayLoad, type LoadTrigger, ACTION_LABEL, EVENT_LABEL, cancelError, createError, receiveError, reworkError, s8dTasks, type S8dEvent, type S8dRequest } from './supplierRequestLogic';
 import { currentName } from './auth';
@@ -168,9 +169,11 @@ export async function cancelRequest(id: string, reason: string): Promise<Res> {
 export async function storeAnswerFile(f: File): Promise<{ ok: true; file: AnswerFile } | { ok: false; msg: string }> {
   if (f.size > 25 * 1024 * 1024) return { ok: false, msg: 'Die Datei ist größer als 25 MB.' };
   try {
-    const sha = await sha256Hex(f);
+    const c = await checkUpload(f);
+    if (!c.ok) return c;
+    const sha = await sha256Hex(c.blob);
     const key = `sup8d:${uuid()}`;
-    await putFile(key, f);
+    await putFile(key, c.blob);
     return { ok: true, file: { key, sha, name: f.name.slice(0, 200) } };
   } catch (e) { return { ok: false, msg: `Die Datei konnte nicht abgelegt werden: ${errText(e)}` }; }
 }

@@ -42,7 +42,7 @@ export function CloudUsers() {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Aktive Benutzer" value={users.filter((u) => u.active).length} sub={`${users.length} Konten gesamt`} />
         <Stat label="Administratoren" value={users.filter((u) => u.active && (u.level === 'admin' || u.level === 'host')).length} sub="inkl. Host" />
-        <Stat label="Einladung offen" value={users.filter((u) => u.active && !u.lastLogin).length} tone="amber" sub="noch nie angemeldet" />
+        <Stat label="Noch nie angemeldet" value={users.filter((u) => u.active && !u.lastLogin).length} tone="amber" sub="aktiv, erste Anmeldung offen" />
         <Stat label="Deaktiviert" value={users.filter((u) => !u.active).length} />
       </div>
       {edit && <CloudUserEditor key={edit === 'new' ? 'new' : edit.id} u={edit === 'new' ? null : edit} onDone={() => setEdit(null)} />}
@@ -59,7 +59,7 @@ export function CloudUsers() {
               <li key={u.id} data-user={u.email} className={cx('flex flex-wrap items-center gap-3 rounded-2xl border p-3', !u.active ? 'border-slate-200 bg-slate-50 opacity-70' : 'border-slate-200 bg-white')}>
                 <Avatar u={u} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-900">{fullName(u)}</span><LevelBadge l={u.level} />{u.id === me.id && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">DU</span>}{!u.active && <span className="rounded-full bg-slate-300 px-2 py-0.5 text-xs font-bold text-slate-700">DEAKTIVIERT</span>}{u.active && !u.lastLogin && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Einladung offen</span>}</div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-slate-900">{fullName(u)}</span><LevelBadge l={u.level} />{u.id === me.id && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">DU</span>}{!u.active && <span className="rounded-full bg-slate-300 px-2 py-0.5 text-xs font-bold text-slate-700">DEAKTIVIERT</span>}{u.active && !u.lastLogin && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">Noch nie angemeldet</span>}</div>
                   <div className="text-xs text-slate-500">{u.email || '–'}{u.personalNr ? ` · Personalnr. ${u.personalNr}` : ''}{u.position ? ` · ${u.position}` : ''}{u.dept && deptLabel(u.dept) !== u.position ? ` · ${deptLabel(u.dept)}` : ''}</div>
                   <div className="text-xs text-slate-500">{u.areas ? `Bereiche: ${u.areas.map((a) => AREA_LABEL[a as Area] ?? a).join(', ')}` : 'Alle Bereiche der Stufe'} · {u.lastLogin ? `zuletzt angemeldet ${fmtDateTime(u.lastLogin)}` : 'noch nie angemeldet'}</div>
                 </div>

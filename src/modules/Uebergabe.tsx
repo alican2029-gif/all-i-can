@@ -3,6 +3,7 @@
 // Übernahme der Vorschicht (andere Person; allein nur mit Begründung), offene Punkte früherer Schichten schließen, Punkte der eigenen
 // Schicht mit Foto und Verweis, Ampel + Zusammenfassung und „Übergeben“. Nichts wird gelöscht; alles im Audit-Trail je Übergabe.
 'use client';
+import { featureOn } from '../lib/featureLogic';
 import { fmtRemind, notifyOf } from '../lib/notifyLogic';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
@@ -277,11 +278,11 @@ function AddItem({ h }: { h: ShiftHandover }) {
   const [kind, setKind] = useState<HandoverKind | ''>(''); const [text, setText] = useState(''); const [open, setOpen] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null); const [link, setLink] = useState(''); const [busy, setBusy] = useState(false);
   const links = useMemo(() => {
-    const d = s.defects.filter((x) => x.status !== 'freigegeben').slice(0, 40).map((x) => ({ v: `defect|${x.id}`, label: `${x.nr} · ${x.errorType || x.description.slice(0, 40)}` }));
-    const p = s.sfmPoints.filter((x) => !x.closedAt).slice(0, 40).map((x) => ({ v: `sfm|${x.id}`, label: `${x.nr} · ${x.title}` }));
-    const a = (s.assets ?? []).filter((x) => x.active && x.kind === 'maschine').map((x) => ({ v: `asset|${x.id}`, label: `${x.nr} · ${x.name}` }));
+    const d = !featureOn(s.features, 'fehler') ? [] : s.defects.filter((x) => x.status !== 'freigegeben').slice(0, 40).map((x) => ({ v: `defect|${x.id}`, label: `${x.nr} · ${x.errorType || x.description.slice(0, 40)}` }));
+    const p = !featureOn(s.features, 'sfm') ? [] : s.sfmPoints.filter((x) => !x.closedAt).slice(0, 40).map((x) => ({ v: `sfm|${x.id}`, label: `${x.nr} · ${x.title}` }));
+    const a = !featureOn(s.features, 'anlagen') ? [] : (s.assets ?? []).filter((x) => x.active && x.kind === 'maschine').map((x) => ({ v: `asset|${x.id}`, label: `${x.nr} · ${x.name}` }));
     return { d, p, a };
-  }, [s.defects, s.sfmPoints, s.assets]);
+  }, [s.defects, s.sfmPoints, s.assets, s.features]);
   const save = async () => {
     if (!kind) { toast('Bitte zuerst die Art antippen.', 'warn'); return; }
     const [t, id] = link.split('|');

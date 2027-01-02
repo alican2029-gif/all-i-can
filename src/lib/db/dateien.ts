@@ -7,6 +7,7 @@
 import { registerFileCloud } from '../fileStore';
 import { sha256 } from '../util';
 import { fetchAllPages, uploadFile, type StorageErrorLike, type UploadDeps } from '../fileUploadLogic';
+import { storageBlob } from '../uploadAllow';
 import { backendOf, getActiveOrg, registerAdapter } from './adapter';
 import { sb } from './client';
 
@@ -43,7 +44,7 @@ const uploadDeps = (org: string): UploadDeps => ({
     return (data?.sha256 as string | undefined) ?? undefined;
   },
   put: async (sha, blob) => ({
-    error: (await sb().storage.from(BUCKET).upload(`${org}/${sha}`, blob, { contentType: blob.type || 'application/octet-stream', upsert: false })).error as StorageErrorLike | null,
+    error: (await sb().storage.from(BUCKET).upload(`${org}/${sha}`, blob, { contentType: blob.type, upsert: false })).error as StorageErrorLike | null,
   }),
   register: async (key, sha, blob) => {
     const { error } = await sb().rpc('file_register', { p_org: org, p_key: key, p_sha256: sha, p_size: blob.size, p_mime: blob.type || '' });
@@ -52,7 +53,8 @@ const uploadDeps = (org: string): UploadDeps => ({
 });
 
 async function upload(key: string, blob: Blob): Promise<void> {
-  await uploadFile(key, blob, uploadDeps(orgOrThrow()));
+  const org = orgOrThrow();
+  await uploadFile(key, await storageBlob(blob), uploadDeps(org));
 }
 
 /** Wird fertig, sobald file_objects der Firma geladen ist (Abruf der Fachdaten läuft parallel dazu). */
@@ -82,7 +84,7 @@ async function download(key: string): Promise<Blob | undefined> {
   const org = orgOrThrow();
   const sha = await shaOf(key);
   if (!sha) return undefined;
-  const s = await sb().storage.from(BUCKET).createSignedUrl(`${org}/${sha}`, URL_SECONDS);
+  const s = await sb().storage.from(BUCKET).createSignedUrl(`${org}/${sha}`, URL_SECONDS, { download: true });
   if (s.error || !s.data?.signedUrl) throw s.error ?? new Error('Kein Link zur Datei');
   const r = await fetch(s.data.signedUrl);
   if (!r.ok) throw new Error(`Datei nicht abrufbar (${r.status})`);
@@ -100,7 +102,7 @@ function adopt(key: string, blob: Blob): void {
     // Erst den Abruf von file_objects abwarten (läuft parallel zu den Fachdaten), sonst wäre „known“ beim kalten Reload noch leer
     await Promise.race([loadedFor(org), new Promise<void>((r) => setTimeout(r, 10000))]);
     if (known.has(key) && knownOrg === org) return;
-    await uploadFile(key, blob, uploadDeps(org), true);
+    await uploadFile(key, await storageBlob(blob), uploadDeps(org), true);
   })()
     .catch((e) => console.warn(`Datei ${key} konnte nicht in den Speicher übernommen werden:`, e instanceof Error ? e.message : e))
     .finally(() => adopting.delete(key));

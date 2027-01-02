@@ -87,6 +87,7 @@ $P -f tests/Z1_richtung_kundenfassung_test.sql 2>&1 | grep -E "bestanden|FEHL|ER
 $P -f tests/Z2_lieferant_8d_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Lieferanten-8D (Anforderung, Antwort, Runden, Akzeptieren, Storno): /"
 $P -f tests/AA1_erstpruefung_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Abteilungs-Erstprüfung (RLS, Schreibschutz, Mehrfach-Abteilung, Fristen): /"
 $P -f tests/Z1_interne_funktionen_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests Interne Funktionen und Sequenzen (Rechte): /"
+$P -f tests/Z3_report8d_defaults_test.sql 2>&1 | grep -E "bestanden|FEHL|ERROR|error" | sed "s/^ */  Verhaltenstests 8D-JSON-Defaults (fehlende Unterfelder werden ergänzt): /"
 for f in migrations/*.sql; do $P -f $f >/dev/null 2>&1 || { echo "FEHLER zweiter Lauf mit Daten: $f"; exit 1; }; done; echo "  Migrationen erneut auf befüllter DB: ok"
 ORG=$($P -c "select id from organizations where slug='muster-fertigung'")
 cat > /tmp/conc.sql <<SQL

@@ -9,7 +9,7 @@
 import type { AppState, IshikawaCause, Report8D } from '../../types';
 import { registerFehlerWriter } from '../cloudWrite';
 import type { AuditTrailRow } from '../masterDataDb';
-import { emptyIsNot, reportExtras } from '../migrate';
+import { emptyIsNot, reportExtras, normalizeReport } from '../migrate';
 import {
   analysisFromRow, defectFromRow, defectToInsert, diffFehler, fehlerAuditEntry, reportFromRow, reportToRow,
   photoFileKey, type AnalysisRow, type DefectPhotoRow, type DefectRow, type Report8DRow,
@@ -64,7 +64,7 @@ async function loadFehler(orgId: string): Promise<Partial<AppState>> {
   if (legacy.length && filesOnServer()) void movePhotos(legacy as { id: string; data_url: string }[]);
   const defectList = ((defects.data ?? []) as DefectRow[]).map((d) => defectFromRow(d, byDefect.get(d.id) ?? []));
   const analysisList = ((analyses.data ?? []) as AnalysisRow[]).map((r) => { const { a, hidden } = analysisFromRow(r); if (Object.keys(hidden).length) hiddenCauses.set(a.id, hidden); return a; });
-  const reportList = ((reports.data ?? []) as Report8DRow[]).map((r) => reportFromRow(r, reportBase()));
+  const reportList = ((reports.data ?? []) as Report8DRow[]).map((r) => normalizeReport(reportFromRow(r, reportBase())));
   const nr = <X extends { id: string; nr: string }>(l: X[]) => { const m = new Map(l.map((x) => [x.id, x.nr])); return (id: string) => m.get(id) ?? ''; };
   const look = { defectNr: nr(defectList), analysisNr: nr(analysisList), reportNr: nr(reportList) };
   const entries = ((audit.data ?? []) as AuditTrailRow[]).map((r) => fehlerAuditEntry(r, look)).filter((e): e is NonNullable<typeof e> => !!e).reverse();

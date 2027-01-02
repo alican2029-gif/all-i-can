@@ -1,5 +1,7 @@
 // Lieferanten-8D einfordern (Paket 5.1b): Karte im Block „Außenwirkung“ des 8D und in der Fehlermeldung.
 // Statuskette senkrecht (390 px einspaltig), Statuschip mit Text und Symbol, eine Hauptaktion, der Rest im „…“-Menü. Antworten erfasst die QS von Hand.
+import { openBlob } from '../lib/openBlob';
+import { UPLOAD_ACCEPT } from '../lib/uploadAllow';
 import { useEffect, useState } from 'react';
 import { LuCheck, LuChevronDown, LuCircle, LuClock, LuEllipsis, LuPaperclip, LuTriangleAlert, LuX } from 'react-icons/lu';
 import { useStore } from '../lib/store';
@@ -129,7 +131,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
             <TextField label="Eingegangen am" type="date" value={received} onChange={setReceived} max={todayISO()} />
             <div>
               <label className="flex min-h-12 cursor-pointer items-center gap-2 text-sm font-semibold text-brand-700 underline"><LuPaperclip aria-hidden />{file ? `Datei: ${file.name}` : 'Datei der Antwort anhängen (optional)'}
-                <input type="file" className="hidden" data-testid="s8d-file" onChange={(e) => void pick(e.target.files?.[0])} /></label>
+                <input type="file" accept={UPLOAD_ACCEPT} className="hidden" data-testid="s8d-file" onChange={(e) => void pick(e.target.files?.[0])} /></label>
             </div>
           </>}
           {mode === 'accept' && <TextField label="Anmerkung (optional)" multiline rows={2} value={text} onChange={setText} />}
@@ -155,7 +157,7 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
               <li key={e.id} className="py-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2"><b>{EVENT_LABEL[e.kind]}</b><span className="text-xs text-slate-600">Runde {e.round} · {fmtDateTime(e.createdAt)} · {e.byName}{e.channel === 'lieferant_erfasst' ? ' · von Hand erfasst' : ''}</span></div>
                 {e.body && <p className="mt-0.5 whitespace-pre-wrap text-slate-800">{e.body}</p>}
-                {e.fileKey && <button type="button" className="tap mt-1 gap-1 text-sm font-semibold text-brand-700 underline" onClick={() => void openFile(e.fileKey)}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
+                {e.fileKey && <button type="button" className="tap mt-1 gap-1 text-sm font-semibold text-brand-700 underline" onClick={() => void openFile(e.fileKey, e.fileName || 'Antwort')}><LuPaperclip aria-hidden />{e.fileName || 'Datei öffnen'}</button>}
               </li>
             ))}
           </ul>
@@ -173,10 +175,8 @@ export function SupplierRequestCard({ defectId }: { defectId: string }) {
   );
 }
 
-async function openFile(key: string) {
+async function openFile(key: string, name: string) {
   const b = await getFile(key);
   if (!b) { toast('Die Datei wurde nicht gefunden.', 'warn'); return; }
-  const url = URL.createObjectURL(b);
-  window.open(url, '_blank', 'noopener');
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  openBlob(b, name);
 }

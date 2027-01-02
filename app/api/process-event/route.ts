@@ -16,7 +16,7 @@ const DOWN = 'Prozess-Webhook nicht erreichbar.';
 export async function POST(req: Request) {
   try {
     const c = await caller(req);
-    throttle(`event:${c.user.id}`, 600);   // ERP-Import legt viele Aufträge auf einmal an
+    throttle(`event:${c.user.id}`, 600);   // viele Prüfaufträge können kurz hintereinander angelegt werden (Wareneingang, Tablet)
     if (Number(req.headers.get('content-length') ?? 0) > PROCESS_MAX_BYTES) throw new HttpError(413, AI_ERROR.size);
     const raw = await req.text();
     if (Buffer.byteLength(raw) > PROCESS_MAX_BYTES) throw new HttpError(413, AI_ERROR.size);

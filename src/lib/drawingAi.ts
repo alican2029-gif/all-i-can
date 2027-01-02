@@ -52,7 +52,9 @@ function fromJson(data: unknown): Omit<DrawingResult, 'mode'> {
   return { generalTol: String(d.generalTolerance ?? d.generalTol ?? ''), drawingNo: String(d.drawingNo ?? ''), drawingRev: String(d.drawingRev ?? ''), rows };
 }
 
-export const DEMO_NAME = 'Demo-Zeichnung Z-200512 Motorhalter MH-1.svg';
+export const DEMO_NAME = 'Demo-Zeichnung Z-200512 Motorhalter MH-1.png';
+/** auch ältere Protokolle, in denen die Demo-Zeichnung noch als SVG liegt */
+export const isDemoDrawing = (name: string | undefined) => name === DEMO_NAME || name === DEMO_NAME.replace(/png$/, 'svg');
 
 function demo(): Omit<DrawingResult, 'mode'> {
   const r = (feature: string, nominal: number, p: Partial<DraftRow> = {}): DraftRow => { const { id: _i, nr: _n, ...b } = emptyRow(0); return { ...b, feature, nominal, confidence: 0.95, ...p }; };
@@ -72,7 +74,7 @@ function demo(): Omit<DrawingResult, 'mode'> {
 }
 
 export async function runDrawingAi(file: { name: string; mime: string; base64: string } | null, norms: string[]): Promise<DrawingResult> {
-  const isDemo = !file || file.name === DEMO_NAME;
+  const isDemo = !file || isDemoDrawing(file.name);
   const mode = aiMode();
   if (mode === 'ollama' && !isDemo) return { mode: 'sim', generalTol: '', drawingNo: '', drawingRev: '', rows: [], note: 'Die lokale KI (Ollama) kann keine Zeichnungen lesen. Maße bitte manuell erfassen – oder für das Zeichnungslesen n8n mit einem Bildmodell nutzen.' };
   if (mode === 'n8n' && !isDemo) {
@@ -114,4 +116,20 @@ ${dim(640, 80, 655, 80, '3 0/−0,1', 648, 72)}${dim(640, 330, 715, 330, '15', 6
 <text x="8" y="93" font-size="13" font-weight="bold">Allgemeintoleranz ISO 2768-mK</text><text x="208" y="93" font-size="13">Maßstab 5:1</text>
 <text x="8" y="128" font-size="12">DEMO – keine echte Zeichnung</text><text x="208" y="128" font-size="12">Maße in mm</text></g>
 </svg>`;
+}
+
+/** Demo-Zeichnung als PNG (im Browser gerendert) – SVG nimmt der Datei-Speicher bewusst nicht an */
+export async function demoDrawingPng(): Promise<Blob> {
+  const W = 1800, H = 1120;
+  const svg = demoDrawingSvg().replace('<svg ', `<svg width="${W}" height="${H}" `);   // feste Größe: sonst zeichnet Firefox nichts
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    c.getContext('2d')!.drawImage(img, 0, 0, W, H);
+    return await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Demo-Zeichnung konnte nicht erzeugt werden.'))), 'image/png'));
+  } finally { URL.revokeObjectURL(url); }
 }

@@ -44,7 +44,7 @@ import { setSpeechConsent, speechConsent } from '../lib/legal';
 
 const STEPS: [string, string, string] = [
   'Schnelle Aufnahme eines Fehlers direkt in Halle oder Wareneingang – vom Handy aus, in unter einer Minute.',
-  'Bereich/Ort antippen, „Teile gesperrt?“ (Ja/Nein), ein kurzer Satz und mindestens ein Foto – das genügt. Artikel, Charge, Fehlerart u. a. stehen unter „Weitere Angaben“ (sonst ergänzt sie die QM). Pflichtfelder sind mit * markiert.',
+  'Bereich/Ort antippen, „Teile gesperrt?“ (Ja/Nein), ein kurzer Satz – das genügt. Ein Foto hilft bei der Analyse. Artikel, Charge, Fehlerart u. a. stehen unter „Weitere Angaben“ (sonst ergänzt sie die QM). Pflichtfelder sind mit * markiert.',
   'Alle Daten wandern ohne Neueingabe in die Ursachenanalyse (5W & Ishikawa) und später in D1–D3 des 8D-Reports. Jede Änderung wird im Audit-Trail protokolliert.',
 ];
 
@@ -451,6 +451,9 @@ export function FehlerEditor({ id }: { id?: string }) {
   const mode = { quick, formActive: reqActive };
   const skip = skippedRequired(mode);
   const rq = (f: string) => isRequired(reqLevels, f);
+  // Foto ist freiwillig; Pflicht nur, wenn die Firma es unter Pflichtfelder so eingestellt hat
+  const photoNeeded = rq('photos') || isRequired(reqLevels, 'photos', 'abschliessen');
+  const photoTitle = rq('photos') ? <>Fotos <span className="text-red-600">*</span></> : 'Fotos';
   const errors = useMemo(() => {
     const e: Partial<Record<keyof Draft, string>> = {};
     const row = { article: v.article, batch: v.batch, error_type: v.errorType, location: v.location, blocked: v.blocked, description: v.description, qty: v.qty === '' ? null : Number(v.qty), origin: v.origin, product_group: v.productGroup, fehlerbild: v.fehlerbild, fehlerbild_proposal: v.fehlerbildProposal, delivery_date: v.deliveryDate };
@@ -637,13 +640,13 @@ export function FehlerEditor({ id }: { id?: string }) {
   );
   const photoBody = (
     <>
-        <PhotoGrid photos={v.photos} onRemove={!locked && (isNew || v.photos.length > 1) ? (i) => setField('photos', v.photos.filter((_, j) => j !== i)) : undefined} />
+        <PhotoGrid photos={v.photos} onRemove={!locked && (isNew || v.photos.length > 1 || !photoNeeded) ? (i) => setField('photos', v.photos.filter((_, j) => j !== i)) : undefined} />
         {!locked && (
           <div className="no-print mt-3">
             <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => addPhotos(e.target.files)} data-testid="photo-input" aria-label="Foto aufnehmen oder hochladen" />
             <Btn variant="soft" icon={<LuCamera />} onClick={() => fileRef.current?.click()} disabled={busy || v.photos.length >= 5}>{busy ? 'Foto wird verarbeitet …' : 'Foto aufnehmen / hochladen'}</Btn>
             <span className="ml-3 whitespace-nowrap text-xs text-slate-500">{v.photos.length} von 5 Fotos</span>
-            <p className="mt-2 text-xs text-slate-500">Pflicht: Mindestens ein Foto – es belegt den Fehler und hilft bei der Ursachensuche.</p>
+            <p className="mt-2 text-xs text-slate-500">{photoNeeded ? 'Pflicht in Ihrer Firma: mindestens ein Foto.' : 'Foto hilft bei der Analyse.'}</p>
             {eff('photos') && <p className="mt-2 text-xs font-medium text-red-600" role="alert">{eff('photos')}</p>}
             {photoErrs.length > 0 && <div className="mt-2"><Notice kind="err"><ul className="space-y-0.5" role="alert">{photoErrs.map((m) => <li key={m}>{m}</li>)}</ul></Notice></div>}
           </div>
@@ -661,7 +664,7 @@ export function FehlerEditor({ id }: { id?: string }) {
     </>
   );
   const photoCard = (
-      <Card title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />}>
+      <Card title={photoTitle} icon={<LuCamera />}>
         {photoBody}
       </Card>
   );
@@ -786,7 +789,7 @@ export function FehlerEditor({ id }: { id?: string }) {
 
           <FoldCard title="Kundenreklamation & Produkt-Pareto" icon={<LuClipboardList />} summary={plan.rekla.summary} tone={plan.rekla.tone} autoOpen={plan.rekla.open} applicable={plan.rekla.applicable} testId="fold-rekla">{reklaBody}</FoldCard>
 
-          <FoldCard title={<>Fotos <span className="text-red-600">*</span></>} icon={<LuCamera />} summary={plan.fotos.summary} tone={plan.fotos.tone} autoOpen={plan.fotos.open} testId="fold-fotos">{photoBody}</FoldCard>
+          <FoldCard title={photoTitle} icon={<LuCamera />} summary={plan.fotos.summary} tone={plan.fotos.tone} autoOpen={plan.fotos.open} testId="fold-fotos">{photoBody}</FoldCard>
 
           {!isNew && defect && canAccess(perm.role, 'kosten') && (
             <FoldCard title="Fehlerkosten" icon={<LuEuro />} summary={plan.kosten.summary} tone={plan.kosten.tone} autoOpen={plan.kosten.open} className="no-print" testId="fold-kosten"><DefectCosts defectId={defect.id} bare /></FoldCard>

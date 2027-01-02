@@ -13,7 +13,7 @@ Jedes Modul und jedes Werkzeug MUSS zwingend diesem einheitlichen 3-Teile-Aufbau
 
 ## 3. Prozesskette & Datenfluss (Keine Doppelarbeit!)
 Daten, die einmal erfasst wurden (z. B. Auftragsnummer, Artikel/Bauteil, Fehlerbeschreibung, Fotos), müssen automatisch in den nächsten Prozessschritt übernommen werden:
-- **Modul 1: Schnelle Fehleraufnahme (Mobile-First für Halle/Wareneingang):** Pflichtfelder (Artikel, Charge/Auftrag, Fehlerart, Fehlerort, Sofort-Sperre Ja/Nein, Foto-Upload). Bei Herkunft „Kundenreklamation“ zusätzlich Pflicht: Produktgruppe und Lieferdatum; optional Fehlerbild (Pareto-Schlüssel) und Abrechnung (Kulanz / verrechnet).
+- **Modul 1: Schnelle Fehleraufnahme (Mobile-First für Halle/Wareneingang):** Pflichtfelder (Artikel, Charge/Auftrag, Fehlerart, Fehlerort, Sofort-Sperre Ja/Nein); Foto freiwillig, je Firma als Pflicht einstellbar. Bei Herkunft „Kundenreklamation“ zusätzlich Pflicht: Produktgruppe und Lieferdatum; optional Fehlerbild (Pareto-Schlüssel) und Abrechnung (Kulanz / verrechnet).
 - **Modul 2: Ursachenanalyse (5-Why & Ishikawa / 7M):** Übernimmt den Fehler aus Modul 1. Geführte 5-Why-Kette + strukturiertes Ishikawa-Board (Mensch, Maschine, Methode, Material, Mitwelt, Messung, Management).
 - **Modul 3: 8D-Report Generator:** Zieht automatisch die Stammdaten & Fotos aus Modul 1 (nach D1/D2/D3) und die Ursachen aus Modul 2 (nach D4). Geführte Eingabe für D5 (Abstellmaßnahmen), D6 (Wirksamkeitsprüfung), D7 (Vorbeugung / FMEA-Verweis) und D8 (Abschluss).
 - **Modul 4: Prozess-FMEA & Pareto-Cockpit:**

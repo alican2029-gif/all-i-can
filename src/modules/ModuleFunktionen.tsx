@@ -1,14 +1,14 @@
 // Verwaltung → „Module & Funktionen“ (Phase E, 7a): Firmenschalter je Modul und für sensible KI-Funktionen.
 // Ein ausgeschaltetes Modul verschwindet aus Menü, Suche und Start; neue Daten sperrt die Datenbank, KI-Aufrufe der Server.
 // Es werden nie Daten gelöscht oder verändert, der Audit-Trail bleibt sichtbar.
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { LuLock } from 'react-icons/lu';
 import { useStore } from '../lib/store';
 import { areaLabelFor, usePerm } from '../lib/perm';
 import { NAV } from '../components/Shell';
 import { Btn, Card, Notice } from '../components/ui';
 import { FEATURE_CATALOG, NEVER_OFF_REASON, QMS_KERN_OFF, dependentsOf, featureDef, featureOn, isQmsKern } from '../lib/featureLogic';
-import { featureLabel, setFeature } from '../lib/featureStore';
+import { featureBusy, featureLabel, setFeature } from '../lib/featureStore';
 import { cloudEnabled } from '../lib/db/env';
 import { toast } from '../lib/toast';
 import { cx } from '../lib/util';
@@ -20,6 +20,7 @@ function ModuleRow({ k, label }: { k: string; label: string }) {
   const perm = usePerm();
   const flags = useStore((s) => s.features);
   const [busy, setBusy] = useState(false);
+  const anyBusy = useSyncExternalStore(featureBusy.subscribe, featureBusy.get, () => false);   // alle Schalter warten, bis die Änderung durch ist
   const on = featureOn(flags, k);
   const needs = featureDef(k)?.requires ?? [];
   const usedBy = dependentsOf(k);
@@ -31,7 +32,7 @@ function ModuleRow({ k, label }: { k: string; label: string }) {
   };
   return (
     <li className="flex items-start gap-3 py-2" data-testid={`feature-row-${k}`}>
-      <input type="checkbox" role="switch" id={`feature-${k}`} checked={on} disabled={!perm.editSettings || busy} onChange={(e) => void change(e.target.checked)}
+      <input type="checkbox" role="switch" id={`feature-${k}`} checked={on} disabled={!perm.editSettings || busy || anyBusy} onChange={(e) => void change(e.target.checked)}
         className="mt-0.5 size-5 shrink-0" data-testid={`feature-${k}`} aria-label={`Modul ${label}`} />
       <label htmlFor={`feature-${k}`} className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-slate-900">{label} <span className={cx('ml-1 rounded-full px-2 py-0.5 text-xs font-bold', on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700')}>{on ? 'An' : 'Aus'}</span></span>

@@ -31,6 +31,7 @@ import { QrSvg } from './AnlagenEtiketten';
 import { ToolFrame } from '../components/ToolFrame';
 import { Redirect } from '../components/Redirect';
 import { Btn, Card, Collapsible, Dialog, Empty, Notice } from '../components/ui';
+import { UPLOAD_ACCEPT } from '../lib/uploadAllow';
 import { AssetKiCard, KiGapOverview, KiGapReport } from './AnlagenKi';
 import { AssetChatButton } from './AnlagenChat';
 
@@ -378,7 +379,7 @@ function CheckForm({ a, onDone }: { a: Asset; onDone: () => void }) {
       <label className="block"><span className={lbl}>{result === 'nio' ? <>Befund <span className="text-red-600">*</span></> : 'Bemerkung (optional)'}</span><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={inp} placeholder={result === 'nio' ? 'Was ist außerhalb der Toleranz bzw. nicht in Ordnung?' : 'z. B. Prüfer, Kalibrierschein-Nr.'} data-testid="asset-check-note" /></label>
       <div>
         <span className={lbl}>Prüfprotokoll / Kalibrierschein <span className="text-red-600">*</span></span>
-        <input ref={ref} type="file" accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx" className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} data-testid="asset-check-file" />
+        <input ref={ref} type="file" accept={UPLOAD_ACCEPT} className="sr-only" tabIndex={-1} aria-hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} data-testid="asset-check-file" />
         <button type="button" onClick={() => ref.current?.click()} className={cx('flex w-full items-center gap-3 rounded-xl border-2 border-dashed px-4 py-4 text-left', file ? 'border-emerald-400 bg-emerald-50' : 'border-slate-300 bg-white hover:bg-slate-50')}>
           <LuUpload className="text-2xl text-slate-600" aria-hidden /><span className="min-w-0 flex-1 text-sm">{file ? <><b className="block truncate">{file.name}</b><span className="text-slate-600">{Math.max(1, Math.round(file.size / 1024))} KB · anderes wählen</span></> : <><b>Datei wählen oder Foto aufnehmen</b><span className="block text-slate-600">PDF, Bild, Word oder Excel bis 15 MB</span></>}</span>
         </button>

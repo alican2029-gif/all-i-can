@@ -8,9 +8,9 @@ test('Schnellmeldung: Artikel, Charge, Menge entfallen – aber nur ohne aktivie
   assert.deepEqual(skippedRequired({ quick: false, formActive: false }), []); // Büro: unverändert streng
 });
 
-test('Schnellmeldung: Ort, Sperre, Foto, Satz bleiben Pflicht (nicht in der Lockerungsliste)', () => {
+test('Schnellmeldung: Ort, Sperre, Satz bleiben Pflicht (nicht in der Lockerungsliste)', () => {
   const skipped = skippedRequired({ quick: true, formActive: false });
-  for (const f of ['location', 'blocked', 'photos', 'description']) assert.equal(skipped.includes(f), false);
+  for (const f of ['location', 'blocked', 'description']) assert.equal(skipped.includes(f), false);
 });
 
 test('Schnellmeldung: leere Fehlerart wird zum Sammelposten, eine gewählte bleibt, im Büro bleibt leer leer', () => {

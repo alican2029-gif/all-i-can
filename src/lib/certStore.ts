@@ -3,6 +3,7 @@
 //             der Browser schickt nur die Originaleingabe (Wert, Einheit, Text), nie ein Urteil.
 //   Lokaler Prototyp-Modus: dieselben Regeln aus certLogic.ts; Daten im Browser dieses Geräts (nur zum Ausprobieren, Siegel nur lokal).
 // Eigener kleiner Store (wie docTextStore): die Zeugnisse liegen nicht im zentralen App-Store.
+import { checkUpload } from './uploadAllow';
 import { useSyncExternalStore } from 'react';
 import type { ArticleRef, PruefAuftrag } from '../types';
 import { MIN_REASON, evalRow, overallVerdict, parseNumberText, reasonOk, sealBody, specItemsError, type CertStatus, type RowEval, type SpecItem } from './certLogic';
@@ -121,12 +122,13 @@ async function sha256Blob(b: Blob): Promise<string> {
 }
 /** Zeugnis-PDF ablegen (Supabase: Speicher der Firma; lokal: Zwischenspeicher dieses Geräts). Gibt Schlüssel, Prüfsumme und Name zurück. */
 export async function storeCertFile(f: File): Promise<{ ok: true; key: string; sha: string; name: string } | { ok: false; msg: string }> {
-  if (!(f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) return { ok: false, msg: 'Bitte eine PDF-Datei wählen.' };
   if (f.size > 25 * 1024 * 1024) return { ok: false, msg: 'Die Datei ist größer als 25 MB.' };
   try {
-    const sha = await sha256Blob(f);
+    const c = await checkUpload(f, ['pdf'], 'PDF');
+    if (!c.ok) return c;
+    const sha = await sha256Blob(c.blob);
     const key = `cert:${uuid()}`;
-    await putFile(key, f);
+    await putFile(key, c.blob);
     return { ok: true, key, sha, name: f.name.slice(0, 200) };
   } catch (e) { return { ok: false, msg: `Die Datei konnte nicht abgelegt werden: ${errText(e)}` }; }
 }

@@ -29,11 +29,12 @@ import { FlowDiagram, SopTable } from '../components/ProcView';
 import { DocSection, PrintDoc } from '../components/PrintDoc';
 import { PkCard, PkEditor, PkRegister, PkResults, PkSide, PkSpecTable, Scaled, usePhotoUrl } from './Pruefkarte';
 import { Btn, Card, LinkBtn, Dialog, Empty, LockBanner, MoreMenu, Notice, SelectField, TextField } from '../components/ui';
-import { backendOf } from '../lib/db/adapter';
+import { backendOf, savedNr, trackNr, useNrPending } from '../lib/db/adapter';
 import { NR_SERVER_NOTE, nrPreview } from '../lib/dokNrPreview';
 import { kindCfg } from '../lib/dokKinds';
 import { useRequiredLevels } from '../lib/requiredStore';
 import { useDeputies } from '../lib/vertretungStore';
+import { UPLOAD_ACCEPT } from '../lib/uploadAllow';
 import { docApprovalGuard, representing } from '../lib/deputyLogic';
 import { isRequired, missingRequired } from '../lib/requiredLogic';
 
@@ -348,7 +349,11 @@ function NewDok({ preset }: { preset?: 'prozess' | 'pruefkarte' }) {
     setTried(true);
     if (!ok || !f.kind) { toast('Bitte die markierten Pflichtfelder ausfüllen.', 'warn'); return; }
     const d = actD.create({ kind: f.kind, title: f.title, mode: f.mode, nr: f.nr, process: f.process, owner: f.owner, issuer: f.issuer, audience: f.audience, reviewMonths: Number(f.reviewMonths) });
-    if (d) { toast(`${d.nr} als Entwurf angelegt.`); go(`/dokumente/${d.id}/entwurf`); }
+    if (d) {
+      trackNr('dokumente', d.id);
+      void savedNr('dokumente', () => getState().dokumente.find((x) => x.id === d.id)?.nr, d.nr).then((nr) => toast(`${nr} als Entwurf angelegt.`));
+      go(`/dokumente/${d.id}/entwurf`);
+    }
   };
   const e = (k: keyof typeof err) => tried && err[k];
 
@@ -432,6 +437,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
   const reqLevels = useRequiredLevels('document');
   const dep = useDeputies();
   const covers = useMemo(() => (dep.list ? representing(dep.list) : []), [dep.list]);
+  const nrPending = useNrPending(id);   // Nummer kommt vom Server: bis dahin keine geschätzte Nummer zeigen
 
   if (!d) return <Empty>Dokument nicht gefunden. <Link to="/dokumente" className="font-semibold text-brand-700 underline">Zum Register</Link></Empty>;
   const v = validRev(d);
@@ -462,7 +468,7 @@ function Detail({ id, sub }: { id: string; sub?: string }) {
   };
 
   return (
-    <ToolFrame title={`${d.nr} · ${d.title || '(ohne Titel)'}`} icon={<LuFiles />} subtitle={<span className="flex flex-wrap items-center gap-2"><KindTag k={d.kind} />{d.process && <span>{d.process}</span>}<span>· verantwortlich {d.owner || '–'}</span></span>}
+    <ToolFrame title={`${nrPending ? 'Nummer wird vergeben …' : d.nr} · ${d.title || '(ohne Titel)'}`} icon={<LuFiles />} subtitle={<span className="flex flex-wrap items-center gap-2"><KindTag k={d.kind} />{d.process && <span>{d.process}</span>}<span>· verantwortlich {d.owner || '–'}</span></span>}
       steps={STEPS_DOC} status={status} statusLabel={statusLabel} back={{ to: '/dokumente', label: 'Zurück zum Register' }}
       onExport={() => go(openTo(d, r))} exportLabel="Öffnen / als PDF exportieren"
       audit={{ type: 'dok', id: d.id }}
@@ -757,9 +763,9 @@ function FileCard({ d, r, edit }: { d: Dokument; r: DokRevision; edit: boolean }
         {unchanged && <Notice kind="warn">Im Entwurf liegt noch die <b>gültige Datei aus Rev. {v!.rev}</b>. Herunterladen, bearbeiten und die geänderte Datei hier hochladen.</Notice>}
         {edit && (
           <div>
-            <input ref={input} type="file" id="dok-file-input" className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} data-testid="file-input" />
+            <input ref={input} type="file" id="dok-file-input" accept={UPLOAD_ACCEPT} className="sr-only" onChange={(e) => void pick(e.target.files?.[0])} data-testid="file-input" />
             <label htmlFor="dok-file-input" className={cx('inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold', busy ? 'bg-slate-300 text-white' : 'bg-brand-600 text-white hover:bg-brand-700')}><LuUpload aria-hidden /> {busy ? 'Wird gespeichert …' : r.file ? 'Geänderte Datei hochladen' : 'Datei hochladen'}</label>
-            <p className="mt-1.5 text-xs text-slate-600">Word, Excel, PDF oder Bild, höchstens {fmtSize(MAX_FILE)}. {backendOf('dateien') === 'supabase' ? 'Die Datei liegt im gesicherten Speicher der Firma (unveränderlich, mit SHA-256) und ist auf allen Geräten abrufbar.' : 'Im Prototyp liegt die Datei nur im Speicher dieses Browsers und ist nicht in der Datensicherung enthalten.'}</p>
+            <p className="mt-1.5 text-xs text-slate-600">Word, Excel, PDF oder Bild (JPG, PNG, WebP), höchstens {fmtSize(MAX_FILE)}. {backendOf('dateien') === 'supabase' ? 'Die Datei liegt im gesicherten Speicher der Firma (unveränderlich, mit SHA-256) und ist auf allen Geräten abrufbar.' : 'Im Prototyp liegt die Datei nur im Speicher dieses Browsers und ist nicht in der Datensicherung enthalten.'}</p>
           </div>
         )}
       </div>
@@ -776,6 +782,7 @@ export function DokPrint({ id, rev }: { id: string; rev?: string }) {
   if (!d) return <Empty>Dokument nicht gefunden.</Empty>;
   const r = (rev ? revOf(d, Number(rev)) : undefined) ?? validRev(d) ?? openRev(d) ?? latestRev(d);
   const archived = r.status === 'ersetzt' || r.status === 'zurueckgezogen';
+  let secNo = 0; const nx = () => String(++secNo);   // Abschnittsnummern ohne Lücke, auch wenn optionale Abschnitte fehlen
   const open = r.status === 'entwurf' || r.status === 'in_pruefung';
   if (open && !perm.editDok) return <Empty>Diese Fassung ist noch nicht freigegeben.</Empty>;
   if (archived && !perm.editDok && perm.role !== 'leser') return <Empty>Diese Fassung ist ungültig und steht nur im Archiv. <Link to={`/dokumente/${d.id}`} className="font-semibold text-brand-700 underline">Zur gültigen Fassung</Link></Empty>;
@@ -821,26 +828,26 @@ export function DokPrint({ id, rev }: { id: string; rev?: string }) {
         </>
       ) : d.mode === 'prozess' && r.flow ? (
         <>
-          <DocSection k="1" title="Zweck"><p className="whitespace-pre-wrap">{r.purpose || '–'}</p></DocSection>
-          {r.scope && <DocSection k="2" title="Geltungsbereich"><p className="whitespace-pre-wrap">{r.scope}</p></DocSection>}
-          <DocSection k="3" title="Ablauf im Überblick (Flussdiagramm)"><div className="rounded border border-slate-300 p-2" data-testid="print-flow"><FlowDiagram flow={r.flow} label={`Flussdiagramm ${d.title}`} /></div></DocSection>
-          <DocSection k="4" title="Ablaufbeschreibung"><SopTable flow={r.flow} compact /></DocSection>
-          {r.related && <DocSection k="5" title="Mitgeltende Unterlagen"><p className="whitespace-pre-wrap">{r.related}</p></DocSection>}
+          <DocSection k={nx()} title="Zweck"><p className="whitespace-pre-wrap">{r.purpose || '–'}</p></DocSection>
+          {r.scope && <DocSection k={nx()} title="Geltungsbereich"><p className="whitespace-pre-wrap">{r.scope}</p></DocSection>}
+          <DocSection k={nx()} title="Ablauf im Überblick (Flussdiagramm)"><div className="rounded border border-slate-300 p-2" data-testid="print-flow"><FlowDiagram flow={r.flow} label={`Flussdiagramm ${d.title}`} /></div></DocSection>
+          <DocSection k={nx()} title="Ablaufbeschreibung"><SopTable flow={r.flow} compact /></DocSection>
+          {r.related && <DocSection k={nx()} title="Mitgeltende Unterlagen"><p className="whitespace-pre-wrap">{r.related}</p></DocSection>}
         </>
       ) : (
         <>
-          <DocSection k="1" title="Zweck"><p className="whitespace-pre-wrap">{r.purpose || '–'}</p></DocSection>
-          {r.scope && <DocSection k="2" title="Geltungsbereich"><p className="whitespace-pre-wrap">{r.scope}</p></DocSection>}
+          <DocSection k={nx()} title="Zweck"><p className="whitespace-pre-wrap">{r.purpose || '–'}</p></DocSection>
+          {r.scope && <DocSection k={nx()} title="Geltungsbereich"><p className="whitespace-pre-wrap">{r.scope}</p></DocSection>}
           {r.steps.length > 0 && (
-            <DocSection k="3" title="Ablauf">
+            <DocSection k={nx()} title="Ablauf">
               <table className="w-full border-collapse text-[11px]" data-testid="print-steps">
                 <thead><tr><th className={cx(H, 'w-9')}>Nr.</th><th className={H}>Was ist zu tun?</th><th className={cx(H, 'w-36')}>Wer?</th><th className={cx(H, 'w-[30%]')}>Hinweis / Prüfmerkmal</th></tr></thead>
                 <tbody>{r.steps.map((x, i) => <tr key={x.id} className="avoid-break"><td className={cx(T, 'text-center font-semibold')}>{i + 1}</td><td className={T}>{x.text}</td><td className={T}>{x.who || '–'}</td><td className={T}>{x.note}</td></tr>)}</tbody>
               </table>
             </DocSection>
           )}
-          {r.body && <DocSection k="4" title={needsSteps(d.kind) ? 'Weitere Festlegungen' : 'Inhalt'}><p className="whitespace-pre-wrap">{r.body}</p></DocSection>}
-          {r.related && <DocSection k="5" title="Mitgeltende Unterlagen"><p className="whitespace-pre-wrap">{r.related}</p></DocSection>}
+          {r.body && <DocSection k={nx()} title={needsSteps(d.kind) ? 'Weitere Festlegungen' : 'Inhalt'}><p className="whitespace-pre-wrap">{r.body}</p></DocSection>}
+          {r.related && <DocSection k={nx()} title="Mitgeltende Unterlagen"><p className="whitespace-pre-wrap">{r.related}</p></DocSection>}
         </>
       )}
       <DocSection title="Änderungshistorie">

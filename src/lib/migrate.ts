@@ -1,5 +1,5 @@
-import type { AppState, DecisionMatrix, D7Checks, IsNotKey, IsNotRow, Report8D } from '../types';
-import { D7_ITEMS } from '../types';
+import type { AppState } from '../types';
+import { emptyIsNot, emptyDecision, emptyD7, reportExtras, normalizeReport } from './reportNormalize';
 import { uid } from './util';
 import { backfillDirection } from './directionLogic';
 import { withFmea } from './fmeaSeed';
@@ -60,25 +60,6 @@ const withAuditProcesses = (s: AppState): AppState => {
   };
 };
 
-export const emptyIsNot = (): Record<IsNotKey, IsNotRow> => ({
-  was: { is: '', not: '', diff: '', change: '' }, wo: { is: '', not: '', diff: '', change: '' },
-  wann: { is: '', not: '', diff: '', change: '' }, wieviel: { is: '', not: '', diff: '', change: '' },
-});
-
-export const emptyDecision = (): DecisionMatrix => ({
-  goal: '', variants: ['Variante 1', 'Variante 2', 'Variante 3'],
-  must: [{ text: '', ok: [null, null, null] }, { text: '', ok: [null, null, null] }, { text: '', ok: [null, null, null] }],
-  soll: [1, 2, 3, 4].map(() => ({ text: '', weight: 5, scores: [0, 0, 0] as [number, number, number] })),
-});
-
-export const emptyD7 = (): D7Checks => Object.fromEntries(D7_ITEMS.map((i) => [i.key, { state: 'offen', note: '', owner: '' }])) as D7Checks;
-
-export const reportExtras = (): Omit<Report8D, keyof Report8DCore> => ({
-  title: '', supplier: '', sponsor: '', startDate: '', effort: [], isNot: emptyIsNot(), d2Gap: '', d3Effect: '', d3Risk: '',
-  d4Tun: '', d4Sua: '', d4Sun: '', decision: emptyDecision(), d6Lifted: false, d7Checks: emptyD7(),
-  reviewPartner: '', d8Understood: false, d8Effective: false, d8Comment: '',
-});
-type Report8DCore = Pick<Report8D, 'id' | 'nr' | 'defectId' | 'analysisId' | 'createdAt' | 'status' | 'd1Leader' | 'd1Team' | 'd1Partner' | 'd2Problem' | 'd3Containment' | 'd3Customer' | 'd4RootCause' | 'd6Method' | 'd6Result' | 'd6Date' | 'd7Text' | 'd8Text' | 'd8Date' | 'approvedBy' | 'approvedAt'>;
 
 /** Füllt fehlende Felder älterer Speicherstände auf. */
 /** AP D3a/D3b: Webhook-Adressen (KI, Prozess-Ereignisse) liegen nur noch auf dem Server. Alte Speicherstände verlieren sie; die Wahl „n8n“ bleibt. */
@@ -90,14 +71,15 @@ function withoutWebhooks(s: AppState): AppState {
 
 export function migrate(s: AppState): AppState {
   s = withoutWebhooks(s);
-  const ex = reportExtras();
   return withSuppliers(withAuditProcesses(withCategories(withArticles(withRisks(withMap(withSkills(withAssets(withDok(withAuth(withProjects(withAudit(withSfm(withPareto(withPruef(withFmea({
     ...s,
     // Altbestand reparieren: Pflicht-Textfelder dürfen nie fehlen (sonst stürzt die Detailansicht ab)
     // AP 5.1a: Altbestand – nur Reklamation ohne Lieferant wird automatisch zu „Kunde“, alles andere bleibt „nicht eingestuft“
     defects: s.defects.map((d) => { const dir = backfillDirection(d); return { ...d, description: d.description ?? '', article: d.article ?? '', batch: d.batch ?? '', photos: d.photos ?? [], ...(dir ? { direction: dir, directionSource: 'altbestand' as const } : {}) }; }),
-    reports: s.reports.map((r) => ({ ...ex, ...r, startDate: (r as Partial<Report8D>).startDate ?? (r.createdAt || '').slice(0, 10), isNot: { ...ex.isNot, ...(r as Partial<Report8D>).isNot }, d7Checks: { ...ex.d7Checks, ...(r as Partial<Report8D>).d7Checks }, decision: (r as Partial<Report8D>).decision ?? ex.decision, effort: (r as Partial<Report8D>).effort ?? [] })),
+    reports: s.reports.map((r) => normalizeReport(r)),
   }))))))))))))))));
 }
 
 export { uid };
+
+export { emptyIsNot, emptyDecision, emptyD7, reportExtras, normalizeReport };

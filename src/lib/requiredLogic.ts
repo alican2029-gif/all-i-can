@@ -25,7 +25,7 @@ const ALL: readonly RequiredLevel[] = ['aus', 'anlegen', 'abschliessen'];
 const F = (form: string, field: string, label: string, module: string, tbl: string, col: string, vtype: RequiredVType, minLen: number, allowed: readonly RequiredLevel[], def: RequiredLevel, core = false, cond?: [string, string], altCol?: string): RequiredField =>
   ({ form, field, label, module, tbl, col, vtype, minLen, allowed, def, core, ...(cond ? { condKey: cond[0], condVal: cond[1] } : {}), ...(altCol ? { altCol } : {}) });
 
-/** Reihenfolge und Standard = heutiges Browser-Verhalten (Quelle der Wahrheit ist required_catalog() in der Datenbank) */
+/** Reihenfolge und Standard = heutiges Browser-Verhalten; Foto seit 02.01.2027 freiwillig (Quelle der Wahrheit ist required_catalog() in der Datenbank) */
 export const REQUIRED_CATALOG: readonly RequiredField[] = [
   F('defect', 'article', 'Artikel / Bauteil', 'fehler', 'defects', 'article', 'text', 2, ALL, 'anlegen'),
   F('defect', 'batch', 'Charge oder Auftragsnummer', 'fehler', 'defects', 'batch', 'text', 3, ALL, 'anlegen'),
@@ -34,7 +34,7 @@ export const REQUIRED_CATALOG: readonly RequiredField[] = [
   F('defect', 'blocked', 'Sperre ja/nein', 'fehler', 'defects', 'blocked', 'bool', 0, ALL, 'anlegen'),
   F('defect', 'description', 'Fehlerbeschreibung (mind. 15 Zeichen)', 'fehler', 'defects', 'description', 'text', 15, ALL, 'anlegen'),
   F('defect', 'qty', 'Menge', 'fehler', 'defects', 'qty', 'num', 0, ALL, 'aus'),
-  F('defect', 'photos', 'Foto (mind. eines)', 'fehler', 'defects', 'id', 'photos', 0, ALL, 'anlegen'),
+  F('defect', 'photos', 'Foto (mind. eines)', 'fehler', 'defects', 'id', 'photos', 0, ALL, 'aus'),
   F('defect', 'product_group', 'Produktgruppe (Reklamation)', 'fehler', 'defects', 'product_group', 'text', 1, ALL, 'anlegen', false, ['origin', 'reklamation']),
   F('defect', 'fehlerbild', 'Fehlerbild (Reklamation)', 'fehler', 'defects', 'fehlerbild', 'text', 1, ALL, 'anlegen', false, ['origin', 'reklamation'], 'fehlerbild_proposal'),
   F('defect', 'delivery_date', 'Lieferdatum (Reklamation)', 'fehler', 'defects', 'delivery_date', 'date', 0, ALL, 'anlegen', false, ['origin', 'reklamation']),

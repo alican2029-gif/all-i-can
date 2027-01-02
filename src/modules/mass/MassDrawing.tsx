@@ -14,11 +14,12 @@ import type { DxfUnits, MassProtokoll } from '../../types';
 import { actP } from '../../lib/pruefStore';
 import { getFile, putFile } from '../../lib/fileStore';
 import { fileSha256 } from '../../lib/dokStore';
-import { DEMO_NAME, demoDrawingSvg } from '../../lib/drawingAi';
+import { DEMO_NAME, demoDrawingPng } from '../../lib/drawingAi';
 import { DXF_MIME, inspectDxf, isDxf, loadDxf } from '../../lib/dxf/load';
 import { UNIT_LABEL, type DxfDoc } from '../../lib/dxf/parse';
 import { DEMO_SOLL_NAME, demoSollDxf } from '../../lib/dxf/demo';
 import { DEMO_PDF_NAME, demoPdf } from '../../lib/pdf/demo';
+import { checkUpload } from '../../lib/uploadAllow';
 import { uid } from '../../lib/util';
 import { toast } from '../../lib/toast';
 import { Btn, Card } from '../../components/ui';
@@ -68,14 +69,21 @@ export async function storeFile(p: MassProtokoll, blob: Blob, name: string) {
     const f = await openPdf(new Uint8Array(await blob.arrayBuffer()));   // wirft bei unlesbarer/geschützter Datei
     void f.doc.loadingTask.destroy();
   }
-  const typed = dxf && blob.type !== DXF_MIME ? new Blob([blob], { type: DXF_MIME }) : blob;
+  // Typ immer selbst setzen (Browser melden DXF oft ohne Typ); PDF und Bilder zusätzlich nach Endung und Dateianfang prüfen
+  let typed: Blob;
+  if (dxf) typed = new Blob([blob], { type: DXF_MIME });
+  else {
+    const c = await checkUpload(new File([blob], name, { type: blob.type }), ['pdf', 'png', 'jpg', 'jpeg', 'webp'], 'DXF, PDF oder Bild (JPG, PNG, WebP)');
+    if (!c.ok) throw new Error(c.msg);
+    typed = c.blob;
+  }
   const id = uid();
   const sha256 = await fileSha256(typed);
   await putFile(id, typed);
   actP.updateProtocol(p.id, { file: { id, name, mime: typed.type || 'application/octet-stream', size: typed.size, sha256, ...(units ? { units } : {}) } },
     `Zeichnung hinterlegt: „${name}“ (${Math.round(typed.size / 1024)} KB${units ? `, DXF in ${UNIT_LABEL[units]}` : ''}, SHA-256 ${sha256.slice(0, 16)}…)`);
 }
-export const loadDemo = (p: MassProtokoll) => storeFile(p, new Blob([demoDrawingSvg()], { type: 'image/svg+xml' }), DEMO_NAME);
+export const loadDemo = (p: MassProtokoll) => demoDrawingPng().then((b) => storeFile(p, b, DEMO_NAME));
 export const loadDemoDxf = (p: MassProtokoll) => storeFile(p, new Blob([demoSollDxf()], { type: DXF_MIME }), DEMO_SOLL_NAME);
 export const loadDemoPdf = (p: MassProtokoll) => storeFile(p, new Blob([demoPdf() as BlobPart], { type: 'application/pdf' }), DEMO_PDF_NAME);
 
@@ -149,14 +157,14 @@ export function Drawing({ p, disabled, canScan, measuring, stage, sel, onSel }: 
         <div className="no-print mb-3 flex flex-wrap gap-2">
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white">
             <LuUpload /> {p.file ? 'Andere Zeichnung' : 'Zeichnung hochladen'} (DXF / PDF / Bild)
-            <input type="file" accept=".dxf,image/vnd.dxf,application/dxf,application/pdf,image/*" className="hidden" data-testid="drawing-file" disabled={busy}
+            <input type="file" accept=".dxf,image/vnd.dxf,application/dxf,application/pdf,image/png,image/jpeg,image/webp" className="hidden" data-testid="drawing-file" disabled={busy}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
           </label>
           <Btn variant="secondary" icon={<LuDraftingCompass />} onClick={() => setSketch([])} data-testid="sketch-open">Skizze zeichnen</Btn>
           {doc && doc.shapes.length <= 3000 && <Btn variant="secondary" icon={<LuDraftingCompass />} onClick={() => setSketch(sketchFromDoc(doc))} data-testid="sketch-edit" title="Linien, Rechtecke, Kreise, Texte und Längenmaße der DXF in die Skizze übernehmen">Als Skizze bearbeiten</Btn>}
           <Btn variant="secondary" icon={<LuFileCode2 />} onClick={() => void loadDemoDxf(p)} data-testid="demo-dxf">Demo-DXF laden</Btn>
           <Btn variant="secondary" icon={<LuFileText />} onClick={() => void loadDemoPdf(p).catch((e: Error) => toast(e.message, 'err'))} data-testid="demo-pdf">Demo-PDF laden</Btn>
-          <Btn variant="secondary" icon={<LuImage />} onClick={() => void loadDemo(p)} data-testid="demo-drawing">Demo-Bild laden</Btn>
+          <Btn variant="secondary" icon={<LuImage />} onClick={() => void loadDemo(p).catch((e: Error) => toast(e.message, 'err'))} data-testid="demo-drawing">Demo-Bild laden</Btn>
         </div>
       )}
       {!p.file ? <p className="text-sm text-slate-500">Keine Zeichnung hinterlegt. DXF aus dem CAD und PDF-Zeichnungen zeigen Maße zum Anklicken; auf Bildern Ballons an beliebiger Stelle.</p> : (

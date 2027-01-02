@@ -55,7 +55,7 @@ test('Kundenreklamation: nur bei Richtung Kunde zutreffend, offen solange Angabe
 });
 test('Fotos: fehlendes Foto und nicht gespeicherte Fotos halten die Karte offen', () => {
   assert.equal(plan({ photoCount: 0 }).fotos.open, true);
-  assert.equal(plan({ photoCount: 0 }).fotos.summary, 'kein Foto – Pflicht');
+  assert.equal(plan({ photoCount: 0 }).fotos.summary, 'kein Foto');
   const lost = plan({ photoCount: 1, photoLost: 2 });
   assert.equal(lost.fotos.open, true); assert.equal(lost.fotos.summary, '2 nicht gespeichert'); assert.equal(lost.fotos.tone, 'warn');
   assert.equal(plan({ photoCount: 1 }).fotos.summary, '1 Foto');
